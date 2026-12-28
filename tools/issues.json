@@ -1,0 +1,992 @@
+[
+  {
+    "task_id": "1.1.1.1",
+    "title": "[1.1.1.1] SPEC preservation and stable requirement IDs",
+    "body": "## Task 1.1.1.1 — SPEC preservation and stable requirement IDs\n\n- **Task ID:** 1.1.1.1\n- **Title:** SPEC preservation and stable requirement IDs\n- **Requirement IDs:** SYS-0001, SYS-0002, SYS-0003, SYS-0004, SYS-0005, SYS-0006, SYS-0007, SYS-0008, SYS-0009, SYS-0010\n- **Objective:** Preserve every supplied Drive America requirement in SPEC.md and assign stable IDs.\n\n**Exact scope:** Annotate every requirement bullet in SPEC.md with a stable ID from the scheme in SPEC §17; record the assignment tool.\n\n**Explicit non-goals:** No implementation code; no rewording of requirement text.\n\n**Dependencies:** None\n\n**Expected files or modules:** SPEC.md, tools/assign_requirement_ids.py, tools/requirements.json\n\n**Acceptance criteria:**\n\n1. Every requirement bullet in SPEC.md §2–§16 carries a unique stable ID\n2. IDs are unique and never reused\n3. Re-running the assignment tool is idempotent\n\n**Validation:** python3 tools/assign_requirement_ids.py and inspect diff; grep for bullets missing IDs\n\n**Risk and rollback:** Risk: accidental rewording. Rollback: revert commit; IDs are regenerable from the original text.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.1.2.1",
+    "title": "[1.1.2.1] REQUIREMENT_TRACEABILITY structure",
+    "body": "## Task 1.1.2.1 — REQUIREMENT_TRACEABILITY structure\n\n- **Task ID:** 1.1.2.1\n- **Title:** REQUIREMENT_TRACEABILITY structure\n- **Requirement IDs:** SYS-0001, SYS-0005\n- **Objective:** Create the traceability catalog mapping every requirement ID to a task/implementation/test/limitation.\n\n**Exact scope:** Generate REQUIREMENT_TRACEABILITY.md from tools/requirements.json with status labels and mapping columns; provide the updater tool.\n\n**Explicit non-goals:** No task mappings yet beyond initial Proposed status.\n\n**Dependencies:** 1.1.1.1\n\n**Expected files or modules:** REQUIREMENT_TRACEABILITY.md, tools/gen_traceability.py, tools/update_traceability.py\n\n**Acceptance criteria:**\n\n1. All 1645 requirement IDs appear with status Proposed\n2. Generator and updater run without error\n\n**Validation:** python3 tools/gen_traceability.py; inspect REQUIREMENT_TRACEABILITY.md\n\n**Risk and rollback:** Risk: drift between SPEC and traceability. Rollback: regenerate from requirements.json.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.1.3.1",
+    "title": "[1.1.3.1] ARCHITECTURE documentation",
+    "body": "## Task 1.1.3.1 — ARCHITECTURE documentation\n\n- **Task ID:** 1.1.3.1\n- **Title:** ARCHITECTURE documentation\n- **Requirement IDs:** SYS-0001, SYS-0005, SYS-0008\n- **Objective:** Record the system architecture and module boundaries.\n\n**Exact scope:** Write ARCHITECTURE.md: layered module map (core, world, render, vehicle, traffic, audio, ui), runtime data flow, build and test architecture.\n\n**Explicit non-goals:** No code; documents the intended design, not a final implementation.\n\n**Dependencies:** None\n\n**Expected files or modules:** ARCHITECTURE.md\n\n**Acceptance criteria:**\n\n1. Documents every module boundary and data-flow direction\n2. Build and test architecture described\n\n**Validation:** Manual review against MASTER_PROMPT §3 and the repository layout\n\n**Risk and rollback:** Risk: document drift. Rollback: revert commit.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.1.4.1",
+    "title": "[1.1.4.1] DECISIONS record: Godot evaluation and renderer selection",
+    "body": "## Task 1.1.4.1 — DECISIONS record: Godot evaluation and renderer selection\n\n- **Task ID:** 1.1.4.1\n- **Title:** DECISIONS record: Godot evaluation and renderer selection\n- **Requirement IDs:** SYS-0002, SYS-0006, SYS-0007, SYS-0008\n- **Objective:** Record the Godot WASM evaluation and the chosen non-WASM renderer with evidence.\n\n**Exact scope:** Write DECISIONS.md ADR-0001 (Godot disqualified: browser export ships the engine as a WASM binary, verified against Godot web-export documentation) and ADR-0002 (custom WebGL2 renderer).\n\n**Explicit non-goals:** No engine code; the decision record only.\n\n**Dependencies:** None\n\n**Expected files or modules:** DECISIONS.md\n\n**Acceptance criteria:**\n\n1. Godot's WASM-based browser export is documented as disqualifying\n2. WebGL2 chosen with capability-detection fallback policy recorded\n3. Decision history preserved\n\n**Validation:** Manual review; confirm the Godot WASM claim against official export documentation\n\n**Risk and rollback:** Risk: premature technology lock-in. Rollback: supersede with a new ADR if evidence changes.\n\n**Status:** ready\n\n**Task type:** research\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:research",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.1.5.1",
+    "title": "[1.1.5.1] COMPATIBILITY_MATRIX documentation",
+    "body": "## Task 1.1.5.1 — COMPATIBILITY_MATRIX documentation\n\n- **Task ID:** 1.1.5.1\n- **Title:** COMPATIBILITY_MATRIX documentation\n- **Requirement IDs:** SYS-0008\n- **Objective:** Record browser, API, renderer, device, and feature support with fallbacks.\n\n**Exact scope:** Write COMPATIBILITY_MATRIX.md: WebGL2 baseline, WebGPU optional, input device matrix, hardware tiers, hosting targets, force-feedback policy.\n\n**Explicit non-goals:** No detection code yet; the matrix is the specification for the runtime probe.\n\n**Dependencies:** None\n\n**Expected files or modules:** COMPATIBILITY_MATRIX.md\n\n**Acceptance criteria:**\n\n1. Every API and device class has a documented status and fallback\n2. WASM and remote dependencies marked prohibited\n\n**Validation:** Manual review\n\n**Risk and rollback:** Risk: unsupported assumptions. Rollback: revert commit; matrix is living documentation.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.1.6.1",
+    "title": "[1.1.6.1] ASSET_MANIFEST and provenance policy",
+    "body": "## Task 1.1.6.1 — ASSET_MANIFEST and provenance policy\n\n- **Task ID:** 1.1.6.1\n- **Title:** ASSET_MANIFEST and provenance policy\n- **Requirement IDs:** SYS-0010\n- **Objective:** Establish asset provenance rules and the asset manifest.\n\n**Exact scope:** Write ASSET_MANIFEST.md: policy for cleared assets, the procedural-only baseline, and vehicle-data provenance rules.\n\n**Explicit non-goals:** No assets are imported in this task.\n\n**Dependencies:** None\n\n**Expected files or modules:** ASSET_MANIFEST.md\n\n**Acceptance criteria:**\n\n1. Manifest exists with policy and the current all-procedural entry\n2. Uncleared-asset rule documented\n\n**Validation:** Manual review\n\n**Risk and rollback:** Risk: rights violations later. Rollback: policy update via new commit.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.1.7.1",
+    "title": "[1.1.7.1] TASK_TEMPLATE and ROADMAP documentation",
+    "body": "## Task 1.1.7.1 — TASK_TEMPLATE and ROADMAP documentation\n\n- **Task ID:** 1.1.7.1\n- **Title:** TASK_TEMPLATE and ROADMAP documentation\n- **Requirement IDs:** SYS-0001, SYS-0005\n- **Objective:** Define the required task fields and the ordered phase roadmap.\n\n**Exact scope:** Write TASK_TEMPLATE.md (required task fields) and ROADMAP.md (ordered phases with dependencies and exit criteria).\n\n**Explicit non-goals:** No backlog entries yet; template only.\n\n**Dependencies:** None\n\n**Expected files or modules:** TASK_TEMPLATE.md, ROADMAP.md\n\n**Acceptance criteria:**\n\n1. Template contains every required field\n2. Roadmap lists phase dependencies and exit criteria, no time-based targets\n\n**Validation:** Manual review\n\n**Risk and rollback:** Risk: missing fields in later tasks. Rollback: revert commit.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.1.8.1",
+    "title": "[1.1.8.1] TEST_PLAN and QUALITY_GATES documentation",
+    "body": "## Task 1.1.8.1 — TEST_PLAN and QUALITY_GATES documentation\n\n- **Task ID:** 1.1.8.1\n- **Title:** TEST_PLAN and QUALITY_GATES documentation\n- **Requirement IDs:** SYS-0001, SYS-0002, SYS-0003, SYS-0008\n- **Objective:** Record the test strategy and the merge/release gates.\n\n**Exact scope:** Write TEST_PLAN.md (test layers, coverage by domain, validation standards) and QUALITY_GATES.md (task, merge, release, honesty gates).\n\n**Explicit non-goals:** No test code yet; strategy only.\n\n**Dependencies:** None\n\n**Expected files or modules:** TEST_PLAN.md, QUALITY_GATES.md\n\n**Acceptance criteria:**\n\n1. All required validation domains covered\n2. Release gate requires verified runnable increment\n\n**Validation:** Manual review\n\n**Risk and rollback:** Risk: gates too weak. Rollback: tighten via new commit.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.1.9.1",
+    "title": "[1.1.9.1] GitHub backlog: labels, issues, and task claims",
+    "body": "## Task 1.1.9.1 — GitHub backlog: labels, issues, and task claims\n\n- **Task ID:** 1.1.9.1\n- **Title:** GitHub backlog: labels, issues, and task claims\n- **Requirement IDs:** SYS-0001\n- **Objective:** Convert the hierarchical task tree into GitHub Issues as the live task record.\n\n**Exact scope:** Create protocol labels if absent; create one GitHub Issue per leaf task with full fields from TASK_TEMPLATE.md; maintain the index in TASKS.md.\n\n**Explicit non-goals:** No implementation; backlog bookkeeping only.\n\n**Dependencies:** 1.1.1.1, 1.1.7.1\n\n**Expected files or modules:** TASKS.md, GitHub Issues\n\n**Acceptance criteria:**\n\n1. Every leaf task has an Issue with full fields and correct labels\n2. TASKS.md index matches the Issues\n\n**Validation:** gh issue list count equals leaf task count; spot-check Issue bodies\n\n**Risk and rollback:** Risk: duplicate or missing issues. Rollback: close duplicates, recreate.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.2.1.1",
+    "title": "[1.2.1.1] Godot browser-export artifact verification",
+    "body": "## Task 1.2.1.1 — Godot browser-export artifact verification\n\n- **Task ID:** 1.2.1.1\n- **Title:** Godot browser-export artifact verification\n- **Requirement IDs:** SYS-0002, SYS-0006\n- **Objective:** Verify the actual Godot browser export artifact and its WASM requirement.\n\n**Exact scope:** Research Godot web export: confirm the export ships a .wasm engine binary and requires WebGL2; record evidence in DECISIONS.md.\n\n**Explicit non-goals:** No Godot project is built; verification is documentary.\n\n**Dependencies:** None\n\n**Expected files or modules:** DECISIONS.md (ADR-0001)\n\n**Acceptance criteria:**\n\n1. Evidence recorded from official Godot export documentation\n2. Conclusion explicitly stated: WASM export disqualified\n\n**Validation:** Review ADR-0001 evidence links and conclusion\n\n**Risk and rollback:** Risk: incorrect conclusion. Rollback: supersede ADR with corrected evidence.\n\n**Status:** ready\n\n**Task type:** research\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:research",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.2.2.1",
+    "title": "[1.2.2.1] WebGL2 capability probe prototype",
+    "body": "## Task 1.2.2.1 — WebGL2 capability probe prototype\n\n- **Task ID:** 1.2.2.1\n- **Title:** WebGL2 capability probe prototype\n- **Requirement IDs:** SYS-0007, SYS-0008\n- **Objective:** Prototype and measure WebGL2 capability detection in a browser.\n\n**Exact scope:** Create a minimal standalone HTML probe that detects WebGL2 context, extensions, and renders a simple scene; record results in DECISIONS.md.\n\n**Explicit non-goals:** Not the game renderer; probe artifact only.\n\n**Dependencies:** 1.2.1.1\n\n**Expected files or modules:** probe/webgl2-probe.html (dev-only), DECISIONS.md\n\n**Acceptance criteria:**\n\n1. Probe detects context and extension availability\n2. Capability list recorded as evidence for ADR-0002\n\n**Validation:** Open probe in a browser; verify detection output and record results\n\n**Risk and rollback:** Risk: mis-detected capabilities. Rollback: probe is dev-only and not shipped.\n\n**Status:** ready\n\n**Task type:** research\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:research",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.2.3.1",
+    "title": "[1.2.3.1] Renderer architecture selection",
+    "body": "## Task 1.2.3.1 — Renderer architecture selection\n\n- **Task ID:** 1.2.3.1\n- **Title:** Renderer architecture selection\n- **Requirement IDs:** SYS-0007, SYS-0008\n- **Objective:** Select the rendering architecture based on the evaluation evidence.\n\n**Exact scope:** Record ADR-0002: custom WebGL2 renderer, WebGPU optional behind the same interface; update COMPATIBILITY_MATRIX.md accordingly.\n\n**Explicit non-goals:** No renderer implementation in this task.\n\n**Dependencies:** 1.2.1.1, 1.2.2.1\n\n**Expected files or modules:** DECISIONS.md (ADR-0002), COMPATIBILITY_MATRIX.md\n\n**Acceptance criteria:**\n\n1. Selection recorded with alternatives and rationale\n2. Fallback policy documented\n\n**Validation:** Review ADR-0002 and the compatibility matrix\n\n**Risk and rollback:** Risk: architecture churn. Rollback: supersede ADR only with new evidence.\n\n**Status:** ready\n\n**Task type:** research\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:research",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.3.1.1",
+    "title": "[1.3.1.1] Standalone build pipeline",
+    "body": "## Task 1.3.1.1 — Standalone build pipeline\n\n- **Task ID:** 1.3.1.1\n- **Title:** Standalone build pipeline\n- **Requirement IDs:** SYS-0001, SYS-0003, SYS-0004\n- **Objective:** Create the dependency-free build that bundles all sources into one self-contained HTML file.\n\n**Exact scope:** Implement tools/build.js: concatenate src/**/*.js in dependency order, inline CSS, emit dist/drive-america.html with a boot script.\n\n**Explicit non-goals:** No game content yet; the pipeline builds a skeleton page.\n\n**Dependencies:** 1.1.3.1\n\n**Expected files or modules:** tools/build.js, dist/drive-america.html\n\n**Acceptance criteria:**\n\n1. Build runs with plain Node and no npm install\n2. Output is one HTML file with all code inlined\n3. Build is reproducible from a clean checkout\n\n**Validation:** node tools/build.js; inspect dist/drive-america.html for inlined scripts\n\n**Risk and rollback:** Risk: ordering mistakes in concatenation. Rollback: fix order in build.js; regenerate.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.3.2.1",
+    "title": "[1.3.2.1] Test harness",
+    "body": "## Task 1.3.2.1 — Test harness\n\n- **Task ID:** 1.3.2.1\n- **Title:** Test harness\n- **Requirement IDs:** SYS-0001\n- **Objective:** Establish the headless, dependency-free test runner.\n\n**Exact scope:** Create tests/ layout and a runner using Node's built-in test runner; wire an npm script (test) with no external dependencies.\n\n**Explicit non-goals:** No tests of game behavior yet; harness only.\n\n**Dependencies:** 1.3.1.1\n\n**Expected files or modules:** tests/unit/.gitkeep-equivalent smoke test, package.json\n\n**Acceptance criteria:**\n\n1. node --test runs and passes a smoke test\n2. No external dependencies in package.json\n\n**Validation:** npm test (or node --test tests/) exits 0\n\n**Risk and rollback:** Risk: runner misconfiguration. Rollback: revert harness commit.\n\n**Status:** ready\n\n**Task type:** test\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:test",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.3.3.1",
+    "title": "[1.3.3.1] Artifact self-containment validator",
+    "body": "## Task 1.3.3.1 — Artifact self-containment validator\n\n- **Task ID:** 1.3.3.1\n- **Title:** Artifact self-containment validator\n- **Requirement IDs:** SYS-0001, SYS-0002, SYS-0003\n- **Objective:** Create automated checks that the final artifact is self-contained and free of prohibited dependencies.\n\n**Exact scope:** Implement tools/validate_artifact.js: scan the built HTML for remote references (http(s)://, script src, link href, fetch/XHR to remote), .wasm references, and ES module imports; fail on any hit.\n\n**Explicit non-goals:** Validation of the current skeleton only; not a replacement for content tests.\n\n**Dependencies:** 1.3.1.1\n\n**Expected files or modules:** tools/validate_artifact.js\n\n**Acceptance criteria:**\n\n1. Validator exits non-zero when a remote reference, script src, or .wasm reference is injected\n2. Validator passes the clean build\n3. Validator is runnable via node with no dependencies\n\n**Validation:** node tools/validate_artifact.js on a clean build and on an intentionally broken copy\n\n**Risk and rollback:** Risk: validator misses an obfuscated reference. Rollback: strengthen patterns; artifact regenerated by build.\n\n**Status:** ready\n\n**Task type:** test\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:test",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.3.4.1",
+    "title": "[1.3.4.1] Static dev preview server",
+    "body": "## Task 1.3.4.1 — Static dev preview server\n\n- **Task ID:** 1.3.4.1\n- **Title:** Static dev preview server\n- **Requirement IDs:** SYS-0004\n- **Objective:** Provide a local static server for development and artifact smoke checks.\n\n**Exact scope:** Add a dependency-free Node static file server (serves repository root on a configurable port) for local preview.\n\n**Explicit non-goals:** Not a deployment artifact; dev tooling only.\n\n**Dependencies:** 1.3.1.1\n\n**Expected files or modules:** tools/serve.js\n\n**Acceptance criteria:**\n\n1. Server serves the repository and the built artifact over HTTP\n2. No backend dependencies\n\n**Validation:** Start the server; fetch the built page over HTTP and confirm it loads\n\n**Risk and rollback:** Risk: port conflicts in development. Rollback: dev-only tool; remove or reconfigure.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.4.1.1",
+    "title": "[1.4.1.1] Math library",
+    "body": "## Task 1.4.1.1 — Math library\n\n- **Task ID:** 1.4.1.1\n- **Title:** Math library\n- **Requirement IDs:** SYS-0005\n- **Objective:** Provide vec/mat/quat math used by world, renderer, and physics.\n\n**Exact scope:** Implement src/core/math.js: Vec2/3/4, Mat3/4, Quat, clamp, lerp, smoothstep, easing, and comparison helpers; DOM-free.\n\n**Explicit non-goals:** No GPU or DOM interaction; pure math only.\n\n**Dependencies:** 1.3.2.1\n\n**Expected files or modules:** src/core/math.js, tests/unit/core/math.test.js\n\n**Acceptance criteria:**\n\n1. Vector/matrix/quaternion operations produce correct known values\n2. Helper functions clamp and interpolate correctly\n3. No NaN on identity/zero inputs\n\n**Validation:** node --test tests/unit/core/math.test.js\n\n**Risk and rollback:** Risk: sign errors. Rollback: revert commit; library is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.4.2.1",
+    "title": "[1.4.2.1] Deterministic seeded PRNG",
+    "body": "## Task 1.4.2.1 — Deterministic seeded PRNG\n\n- **Task ID:** 1.4.2.1\n- **Title:** Deterministic seeded PRNG\n- **Requirement IDs:** SYS-0005\n- **Objective:** Provide the deterministic random generator that all world generation builds on.\n\n**Exact scope:** Implement src/core/rng.js: 64-bit seedable PRNG with stream helpers, integer and float range utilities; DOM-free.\n\n**Explicit non-goals:** No terrain or placement generation in this task.\n\n**Dependencies:** 1.4.1.1\n\n**Expected files or modules:** src/core/rng.js, tests/unit/core/rng.test.js\n\n**Acceptance criteria:**\n\n1. Same seed yields identical sequences across runs\n2. Range helpers stay within bounds\n3. Sub-streams derived from one seed do not repeat the parent stream\n\n**Validation:** node --test tests/unit/core/rng.test.js\n\n**Risk and rollback:** Risk: poor statistical quality. Rollback: revert; interface stays stable.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.4.3.1",
+    "title": "[1.4.3.1] Configuration system",
+    "body": "## Task 1.4.3.1 — Configuration system\n\n- **Task ID:** 1.4.3.1\n- **Title:** Configuration system\n- **Requirement IDs:** SYS-0008\n- **Objective:** Provide layered configuration for defaults, user overrides, profiles, and quality tiers.\n\n**Exact scope:** Implement src/core/config.js: deep-merge defaults with saved overrides, profile overlays (arcade/assisted/simulation/hardcore), quality tier selection; DOM-free with injected storage.\n\n**Explicit non-goals:** No UI for settings yet; the system is programmatic.\n\n**Dependencies:** 1.4.1.1\n\n**Expected files or modules:** src/core/config.js, tests/unit/core/config.test.js\n\n**Acceptance criteria:**\n\n1. Defaults load unchanged\n2. Overrides merge without mutating defaults\n3. Profile overlays apply and compose correctly\n4. Unknown keys are rejected or ignored deterministically\n\n**Validation:** node --test tests/unit/core/config.test.js\n\n**Risk and rollback:** Risk: merge bugs corrupting settings. Rollback: revert; settings re-merge from defaults.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.4.4.1",
+    "title": "[1.4.4.1] Save and persistence abstraction",
+    "body": "## Task 1.4.4.1 — Save and persistence abstraction\n\n- **Task ID:** 1.4.4.1\n- **Title:** Save and persistence abstraction\n- **Requirement IDs:** SYS-0013 series\n- **Objective:** Provide versioned, migrating save storage over browser-native persistence.\n\n**Exact scope:** Implement src/core/save.js: schema versioning, write/read with migration hooks, corruption fallback, storage abstraction (localStorage with injectable backend for tests).\n\n**Explicit non-goals:** No game state saved yet; the storage layer only.\n\n**Dependencies:** 1.4.3.1\n\n**Expected files or modules:** src/core/save.js, tests/unit/core/save.test.js\n\n**Acceptance criteria:**\n\n1. Round-trip preserves values\n2. Schema migration path works\n3. Corrupted payload falls back without throwing\n4. Missing storage degrades gracefully\n\n**Validation:** node --test tests/unit/core/save.test.js\n\n**Risk and rollback:** Risk: data loss on schema changes. Rollback: migrations are additive and versioned.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.4.5.1",
+    "title": "[1.4.5.1] Event emitter",
+    "body": "## Task 1.4.5.1 — Event emitter\n\n- **Task ID:** 1.4.5.1\n- **Title:** Event emitter\n- **Requirement IDs:** SYS-0001\n- **Objective:** Provide the minimal typed event bus used for cross-system communication.\n\n**Exact scope:** Implement src/core/events.js: on/off/once/emit with unsubscribe handles; DOM-free.\n\n**Explicit non-goals:** No system wiring yet; utility only.\n\n**Dependencies:** 1.4.1.1\n\n**Expected files or modules:** src/core/events.js, tests/unit/core/events.test.js\n\n**Acceptance criteria:**\n\n1. Handlers receive payloads\n2. Unsubscribe prevents further delivery\n3. Once-handlers fire exactly once\n\n**Validation:** node --test tests/unit/core/events.test.js\n\n**Risk and rollback:** Risk: leaked listeners. Rollback: utility is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "1.4.6.1",
+    "title": "[1.4.6.1] Fixed-timestep clock",
+    "body": "## Task 1.4.6.1 — Fixed-timestep clock\n\n- **Task ID:** 1.4.6.1\n- **Title:** Fixed-timestep clock\n- **Requirement IDs:** PHY fixed-timestep requirement\n- **Objective:** Provide the fixed-timestep accumulator that decouples simulation from rendering.\n\n**Exact scope:** Implement src/core/clock.js: fixed-step accumulator with max-steps guard, frame-pacing helpers; DOM-free.\n\n**Explicit non-goals:** No simulation integrated yet; timing utility only.\n\n**Dependencies:** 1.4.1.1\n\n**Expected files or modules:** src/core/clock.js, tests/unit/core/clock.test.js\n\n**Acceptance criteria:**\n\n1. Steps occur at the configured fixed rate regardless of frame rate\n2. Accumulator clamps pathological frame gaps\n3. Deterministic step count for a given elapsed time\n\n**Validation:** node --test tests/unit/core/clock.test.js\n\n**Risk and rollback:** Risk: drift under slow frames. Rollback: utility is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.1.1.1",
+    "title": "[2.1.1.1] Terrain noise generation",
+    "body": "## Task 2.1.1.1 — Terrain noise generation\n\n- **Task ID:** 2.1.1.1\n- **Title:** Terrain noise generation\n- **Requirement IDs:** WRL-0023, WRL-0024\n- **Objective:** Generate deterministic terrain noise fields for elevation and grade.\n\n**Exact scope:** Implement src/world/terrain_noise.js: seeded value/gradient noise, fractal octaves, elevation and grade sampling; DOM-free.\n\n**Explicit non-goals:** No meshes or rendering; noise sampling only.\n\n**Dependencies:** 1.4.2.1\n\n**Expected files or modules:** src/world/terrain_noise.js, tests/unit/world/terrain_noise.test.js\n\n**Acceptance criteria:**\n\n1. Same seed yields identical noise fields\n2. Values are bounded and smooth\n3. Grade derivation is consistent with elevation differences\n\n**Validation:** node --test tests/unit/world/terrain_noise.test.js\n\n**Risk and rollback:** Risk: non-determinism across engines. Rollback: revert; noise API is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.1.2.1",
+    "title": "[2.1.2.1] Heightfield and chunk terrain data",
+    "body": "## Task 2.1.2.1 — Heightfield and chunk terrain data\n\n- **Task ID:** 2.1.2.1\n- **Title:** Heightfield and chunk terrain data\n- **Requirement IDs:** WRL-0023, WRL-0024, WRL-0032\n- **Objective:** Produce per-chunk heightfield data structures for terrain.\n\n**Exact scope:** Implement src/world/terrain.js: chunk heightfield generation from terrain noise, elevation samples, and chunk-local coordinate mapping; DOM-free.\n\n**Explicit non-goals:** No mesh building or rendering.\n\n**Dependencies:** 2.1.1.1\n\n**Expected files or modules:** src/world/terrain.js, tests/unit/world/terrain.test.js\n\n**Acceptance criteria:**\n\n1. Chunk heightfields are deterministic per seed\n2. Adjacent chunks agree on shared boundary samples\n3. Heightfield resolution is configurable and consistent\n\n**Validation:** node --test tests/unit/world/terrain.test.js\n\n**Risk and rollback:** Risk: seam discontinuities. Rollback: regenerate chunks; data-only change.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.1.3.1",
+    "title": "[2.1.3.1] Terrain classification and materials",
+    "body": "## Task 2.1.3.1 — Terrain classification and materials\n\n- **Task ID:** 2.1.3.1\n- **Title:** Terrain classification and materials\n- **Requirement IDs:** WRL-0013, WRL-0014, WRL-0015, WRL-0028, WRL-0029, WRL-0031\n- **Objective:** Classify terrain into environment types and assign surface material data.\n\n**Exact scope:** Implement src/world/terrain_class.js: classification of forest/desert/countryside/etc. from elevation, moisture, and noise; surface material parameters per class; DOM-free.\n\n**Explicit non-goals:** No rendering of materials; classification data only.\n\n**Dependencies:** 2.1.2.1\n\n**Expected files or modules:** src/world/terrain_class.js, tests/unit/world/terrain_class.test.js\n\n**Acceptance criteria:**\n\n1. Classification is deterministic and stable per seed\n2. Each class yields valid material parameters\n3. Boundary samples classify consistently\n\n**Validation:** node --test tests/unit/world/terrain_class.test.js\n\n**Risk and rollback:** Risk: noisy classification boundaries. Rollback: revert; classification is additive data.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.2.1.1",
+    "title": "[2.2.1.1] Road hierarchy and deterministic graph",
+    "body": "## Task 2.2.1.1 — Road hierarchy and deterministic graph\n\n- **Task ID:** 2.2.1.1\n- **Title:** Road hierarchy and deterministic graph\n- **Requirement IDs:** WRL-0001, WRL-0002, WRL-0004, WRL-0005, WRL-0006, WRL-0017, WRL-0018, WRL-0019\n- **Objective:** Generate the seeded road hierarchy and a connected road graph.\n\n**Exact scope:** Implement src/world/road_graph.js: interstate/highway/arterial/collector/local hierarchy generation, node/edge graph with lane data, deterministic per seed; DOM-free.\n\n**Explicit non-goals:** No intersections, interchanges, or geometry beyond the graph.\n\n**Dependencies:** 2.1.2.1\n\n**Expected files or modules:** src/world/road_graph.js, tests/unit/world/road_graph.test.js\n\n**Acceptance criteria:**\n\n1. Same seed yields identical graph\n2. Graph is connected within generated region\n3. Road classes respect hierarchy adjacency rules\n4. Every edge has valid lane and direction data\n\n**Validation:** node --test tests/unit/world/road_graph.test.js\n\n**Risk and rollback:** Risk: disconnected graph. Rollback: regenerate seed region; generator is deterministic.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.2.2.1",
+    "title": "[2.2.2.1] Intersection generation",
+    "body": "## Task 2.2.2.1 — Intersection generation\n\n- **Task ID:** 2.2.2.1\n- **Title:** Intersection generation\n- **Requirement IDs:** WRL-0007, WRL-0008, WRL-0009, WRL-0010, WRL-0022, WRL-0036, WRL-0040\n- **Objective:** Generate road intersections with valid topology and right-of-way data.\n\n**Exact scope:** Implement src/world/intersections.js: intersection nodes, approach lanes, traffic-control assignment, right-of-way rules; integrated into the road graph; DOM-free.\n\n**Explicit non-goals:** No rendering; no traffic simulation yet.\n\n**Dependencies:** 2.2.1.1\n\n**Expected files or modules:** src/world/intersections.js, tests/unit/world/intersections.test.js\n\n**Acceptance criteria:**\n\n1. Intersections connect only to valid approaching roads\n2. Control assignments are deterministic\n3. No orphan lanes at any intersection\n\n**Validation:** node --test tests/unit/world/intersections.test.js\n\n**Risk and rollback:** Risk: invalid topology. Rollback: regenerate; intersection data is derived from the graph.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.2.3.1",
+    "title": "[2.2.3.1] Interchanges, bridges, and tunnels",
+    "body": "## Task 2.2.3.1 — Interchanges, bridges, and tunnels\n\n- **Task ID:** 2.2.3.1\n- **Title:** Interchanges, bridges, and tunnels\n- **Requirement IDs:** WRL-0003, WRL-0020, WRL-0025\n- **Objective:** Generate limited-access interchanges and bridge/tunnel placements.\n\n**Exact scope:** Implement src/world/interchanges.js: interchange templates on highway junctions, bridge/tunnel segments with elevation handling; DOM-free.\n\n**Explicit non-goals:** No rendering of structures; topology and elevation data only.\n\n**Dependencies:** 2.2.1.1, 2.1.2.1\n\n**Expected files or modules:** src/world/interchanges.js, tests/unit/world/interchanges.test.js\n\n**Acceptance criteria:**\n\n1. Interchanges connect highway junctions without at-grade crossings\n2. Bridge and tunnel segments carry valid elevation data\n3. Placement is deterministic per seed\n\n**Validation:** node --test tests/unit/world/interchanges.test.js\n\n**Risk and rollback:** Risk: elevation conflicts. Rollback: regenerate; data-only change.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.2.4.1",
+    "title": "[2.2.4.1] Road geometry: crown, banking, markings",
+    "body": "## Task 2.2.4.1 — Road geometry: crown, banking, markings\n\n- **Task ID:** 2.2.4.1\n- **Title:** Road geometry: crown, banking, markings\n- **Requirement IDs:** WRL-0024, WRL-0030, WRL-0031\n- **Objective:** Produce road segment geometry with crown, banking, and marking data.\n\n**Exact scope:** Implement src/world/road_geometry.js: per-segment centerline, width, crown, banking from elevation, lane markings and sign data; DOM-free.\n\n**Explicit non-goals:** No mesh building or rendering.\n\n**Dependencies:** 2.2.1.1, 2.1.2.1\n\n**Expected files or modules:** src/world/road_geometry.js, tests/unit/world/road_geometry.test.js\n\n**Acceptance criteria:**\n\n1. Segments form continuous centerlines\n2. Crown and banking are consistent with elevation\n3. Markings follow lane data\n4. All geometry is deterministic per seed\n\n**Validation:** node --test tests/unit/world/road_geometry.test.js\n\n**Risk and rollback:** Risk: geometry/collision mismatch. Rollback: regenerate; single-pass data source.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.2.5.1",
+    "title": "[2.2.5.1] Road surface data and collision metadata",
+    "body": "## Task 2.2.5.1 — Road surface data and collision metadata\n\n- **Task ID:** 2.2.5.1\n- **Title:** Road surface data and collision metadata\n- **Requirement IDs:** WRL-0031, WRL-0035\n- **Objective:** Derive surface friction data and collision metadata from road geometry in one pass.\n\n**Exact scope:** Implement src/world/road_surface.js: surface material lookup, friction values, and collision metadata derived from the same geometry pass; DOM-free.\n\n**Explicit non-goals:** No collision solver; metadata only.\n\n**Dependencies:** 2.2.4.1\n\n**Expected files or modules:** src/world/road_surface.js, tests/unit/world/road_surface.test.js\n\n**Acceptance criteria:**\n\n1. Surface and collision data derive from the same geometry\n2. Sampled collision points lie on segment surfaces\n3. Friction values are within defined ranges\n\n**Validation:** node --test tests/unit/world/road_surface.test.js\n\n**Risk and rollback:** Risk: render/physics divergence. Rollback: regenerate; single-pass design prevents divergence.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.3.1.1",
+    "title": "[2.3.1.1] Chunk grid and generation pipeline",
+    "body": "## Task 2.3.1.1 — Chunk grid and generation pipeline\n\n- **Task ID:** 2.3.1.1\n- **Title:** Chunk grid and generation pipeline\n- **Requirement IDs:** WRL-0032, WRL-0035\n- **Objective:** Build the chunk pipeline that generates world chunks around a position.\n\n**Exact scope:** Implement src/world/chunks.js: chunk grid indexing, generation of terrain+roads+environment per chunk, lifecycle state; DOM-free.\n\n**Explicit non-goals:** No loading/unloading policy yet; generation pipeline only.\n\n**Dependencies:** 2.1.2.1, 2.2.1.1, 2.4.1.1\n\n**Expected files or modules:** src/world/chunks.js, tests/unit/world/chunks.test.js\n\n**Acceptance criteria:**\n\n1. Chunks generate deterministically from their coordinates and seed\n2. Chunk boundaries share consistent data\n3. Pipeline produces complete chunk payloads\n\n**Validation:** node --test tests/unit/world/chunks.test.js\n\n**Risk and rollback:** Risk: boundary inconsistencies. Rollback: regenerate chunks.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.3.2.1",
+    "title": "[2.3.2.1] Predictive chunk loading",
+    "body": "## Task 2.3.2.1 — Predictive chunk loading\n\n- **Task ID:** 2.3.2.1\n- **Title:** Predictive chunk loading\n- **Requirement IDs:** WRL-0033, WRL-0035\n- **Objective:** Load and unload chunks around the player with predictive loading.\n\n**Exact scope:** Implement src/world/streaming.js: neighborhood loading policy, unload of distant chunks, predictive loading ahead of travel direction; DOM-free policy layer.\n\n**Explicit non-goals:** No rendering or scene management; streaming policy only.\n\n**Dependencies:** 2.3.1.1\n\n**Expected files or modules:** src/world/streaming.js, tests/unit/world/streaming.test.js\n\n**Acceptance criteria:**\n\n1. Chunks within the radius are present\n2. Distant chunks are released\n3. Predictive loading prefetches chunks along the expected travel direction\n\n**Validation:** node --test tests/unit/world/streaming.test.js\n\n**Risk and rollback:** Risk: thrashing under fast travel. Rollback: policy tuning via configuration.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.3.3.1",
+    "title": "[2.3.3.1] Deterministic regeneration",
+    "body": "## Task 2.3.3.1 — Deterministic regeneration\n\n- **Task ID:** 2.3.3.1\n- **Title:** Deterministic regeneration\n- **Requirement IDs:** WRL-0034, SYS-0005\n- **Objective:** Verify and enforce that any chunk can be regenerated identically from the seed.\n\n**Exact scope:** Add regeneration tests and a regeneration helper that drops cached chunk data and rebuilds from seed; DOM-free.\n\n**Explicit non-goals:** No new generation features; verification and helper only.\n\n**Dependencies:** 2.3.1.1\n\n**Expected files or modules:** tests/integration/world/determinism.test.js, src/world/chunks.js (helper)\n\n**Acceptance criteria:**\n\n1. Regenerated chunks are byte-identical to originals\n2. Regeneration works after cache clear\n\n**Validation:** node --test tests/integration/world/determinism.test.js\n\n**Risk and rollback:** Risk: hidden state in chunks. Rollback: regenerate; helper is additive.\n\n**Status:** ready\n\n**Task type:** test\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:test",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.4.1.1",
+    "title": "[2.4.1.1] Vegetation placement data",
+    "body": "## Task 2.4.1.1 — Vegetation placement data\n\n- **Task ID:** 2.4.1.1\n- **Title:** Vegetation placement data\n- **Requirement IDs:** WRL-0013, WRL-0028\n- **Objective:** Generate deterministic vegetation placement data per chunk.\n\n**Exact scope:** Implement src/world/vegetation.js: plant/tree placement from terrain class and noise, density controls, instance records; DOM-free.\n\n**Explicit non-goals:** No rendering of vegetation; placement data only.\n\n**Dependencies:** 2.1.3.1\n\n**Expected files or modules:** src/world/vegetation.js, tests/unit/world/vegetation.test.js\n\n**Acceptance criteria:**\n\n1. Placement is deterministic per seed\n2. Vegetation avoids road surfaces\n3. Density controls change counts predictably\n\n**Validation:** node --test tests/unit/world/vegetation.test.js\n\n**Risk and rollback:** Risk: placement on roads. Rollback: regenerate; data-only change.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.4.2.1",
+    "title": "[2.4.2.1] Roadside objects",
+    "body": "## Task 2.4.2.1 — Roadside objects\n\n- **Task ID:** 2.4.2.1\n- **Title:** Roadside objects\n- **Requirement IDs:** WRL-0027, WRL-0030\n- **Objective:** Place signs, barriers, lighting, and roadside objects deterministically.\n\n**Exact scope:** Implement src/world/roadside.js: object placement rules by road class, sign and marking records, deterministic placement; DOM-free.\n\n**Explicit non-goals:** No rendering; placement records only.\n\n**Dependencies:** 2.2.4.1\n\n**Expected files or modules:** src/world/roadside.js, tests/unit/world/roadside.test.js\n\n**Acceptance criteria:**\n\n1. Objects are deterministic per seed\n2. Placement respects road class rules\n3. No objects overlap road driving lanes\n\n**Validation:** node --test tests/unit/world/roadside.test.js\n\n**Risk and rollback:** Risk: overlapping placements. Rollback: regenerate; data-only change.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.4.3.1",
+    "title": "[2.4.3.1] Buildings and district variation",
+    "body": "## Task 2.4.3.1 — Buildings and district variation\n\n- **Task ID:** 2.4.3.1\n- **Title:** Buildings and district variation\n- **Requirement IDs:** WRL-0010, WRL-0011, WRL-0012, WRL-0026, WRL-0029\n- **Objective:** Generate city, town, suburban, and district building placement data.\n\n**Exact scope:** Implement src/world/districts.js: settlement generation, district zoning, building footprints and placement; DOM-free.\n\n**Explicit non-goals:** No building rendering; placement data only.\n\n**Dependencies:** 2.1.3.1, 2.2.1.1\n\n**Expected files or modules:** src/world/districts.js, tests/unit/world/districts.test.js\n\n**Acceptance criteria:**\n\n1. Districts form deterministically per seed\n2. Buildings avoid road corridors\n3. Settlement types match terrain context\n\n**Validation:** node --test tests/unit/world/districts.test.js\n\n**Risk and rollback:** Risk: buildings blocking roads. Rollback: regenerate; data-only change.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "2.4.4.1",
+    "title": "[2.4.4.1] Weather and time-of-day state",
+    "body": "## Task 2.4.4.1 — Weather and time-of-day state\n\n- **Task ID:** 2.4.4.1\n- **Title:** Weather and time-of-day state\n- **Requirement IDs:** WRL-0046, WRL-0047, WRL-0048, WRL-0049\n- **Objective:** Define the weather and time-of-day state machine used by world and rendering.\n\n**Exact scope:** Implement src/world/weather.js: weather states (clear, rain, fog, snow), intensity parameters, day/night time progression, deterministic seeded initial state; DOM-free.\n\n**Explicit non-goals:** No weather rendering or physics effects; state only.\n\n**Dependencies:** 1.4.2.1\n\n**Expected files or modules:** src/world/weather.js, tests/unit/world/weather.test.js\n\n**Acceptance criteria:**\n\n1. State transitions are deterministic for a seed\n2. Intensity parameters are bounded\n3. Time progression advances consistently\n\n**Validation:** node --test tests/unit/world/weather.test.js\n\n**Risk and rollback:** Risk: unstable transitions. Rollback: revert; state machine is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.1.1.1",
+    "title": "[3.1.1.1] WebGL2 context and capability detection",
+    "body": "## Task 3.1.1.1 — WebGL2 context and capability detection\n\n- **Task ID:** 3.1.1.1\n- **Title:** WebGL2 context and capability detection\n- **Requirement IDs:** SYS-0007, SYS-0008\n- **Objective:** Create the WebGL2 context and runtime capability detection with fallbacks.\n\n**Exact scope:** Implement src/render/gl.js: context creation, capability probe (extensions, limits), unsupported-browser reporting; follows COMPATIBILITY_MATRIX.md.\n\n**Explicit non-goals:** No scene rendering yet; context and probe only.\n\n**Dependencies:** 1.2.3.1\n\n**Expected files or modules:** src/render/gl.js, tests/unit/render/gl.test.js (probe logic, DOM-free parts)\n\n**Acceptance criteria:**\n\n1. Context creation fails gracefully when WebGL2 is unavailable\n2. Capability probe reports the detected feature set\n3. Fallback behavior matches the compatibility matrix\n\n**Validation:** node --test tests/unit/render/gl.test.js; manual browser check of the probe output\n\n**Risk and rollback:** Risk: context loss handling. Rollback: revert; detection is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.1.2.1",
+    "title": "[3.1.2.1] Shader program management",
+    "body": "## Task 3.1.2.1 — Shader program management\n\n- **Task ID:** 3.1.2.1\n- **Title:** Shader program management\n- **Requirement IDs:** SYS-0001\n- **Objective:** Provide shader compilation, caching, and variant management.\n\n**Exact scope:** Implement src/render/shader.js: program compilation with error reporting, uniform/attribute setup, shader cache; DOM-free logic with injected GL.\n\n**Explicit non-goals:** No game shaders yet; the management layer only.\n\n**Dependencies:** 3.1.1.1\n\n**Expected files or modules:** src/render/shader.js, tests/unit/render/shader.test.js\n\n**Acceptance criteria:**\n\n1. Compile errors surface readable messages\n2. Programs cache by source key\n3. Uniform/attribute binding is validated\n\n**Validation:** node --test tests/unit/render/shader.test.js with a stub GL context\n\n**Risk and rollback:** Risk: shader compile failures at runtime. Rollback: revert; layer is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.1.3.1",
+    "title": "[3.1.3.1] Camera and lens",
+    "body": "## Task 3.1.3.1 — Camera and lens\n\n- **Task ID:** 3.1.3.1\n- **Title:** Camera and lens\n- **Requirement IDs:** VIS-0400 series (camera)\n- **Objective:** Implement the driving and free camera with lens parameters.\n\n**Exact scope:** Implement src/render/camera.js: chase-camera positioning, look-ahead, free-camera controls, lens distortion parameters; DOM-free math.\n\n**Explicit non-goals:** No rendering; camera math only.\n\n**Dependencies:** 1.4.1.1\n\n**Expected files or modules:** src/render/camera.js, tests/unit/render/camera.test.js\n\n**Acceptance criteria:**\n\n1. Chase camera follows vehicle with smooth look-ahead\n2. Camera never inverts or clips through ground by default\n3. Lens parameters apply as documented\n\n**Validation:** node --test tests/unit/render/camera.test.js\n\n**Risk and rollback:** Risk: camera flipping at high speed. Rollback: revert; camera math is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.2.1.1",
+    "title": "[3.2.1.1] Procedural sky, sun, and atmosphere",
+    "body": "## Task 3.2.1.1 — Procedural sky, sun, and atmosphere\n\n- **Task ID:** 3.2.1.1\n- **Title:** Procedural sky, sun, and atmosphere\n- **Requirement IDs:** VIS-0380 series (sky/atmosphere)\n- **Objective:** Render the procedural sky with sun position and atmospheric haze.\n\n**Exact scope:** Implement src/render/sky.js: sky shader, sun/moon disc, horizon haze, sun position from time-of-day; DOM-free math + shader.\n\n**Explicit non-goals:** No clouds or weather effects yet.\n\n**Dependencies:** 3.1.1.1, 3.1.2.1, 2.4.4.1\n\n**Expected files or modules:** src/render/sky.js\n\n**Acceptance criteria:**\n\n1. Sky shows a moving sun consistent with time-of-day\n2. Haze is consistent with camera distance\n3. No shader errors at any sun angle\n\n**Validation:** Manual smoke check in browser across day/night; check console for shader errors\n\n**Risk and rollback:** Risk: shader precision issues at horizon. Rollback: revert; sky is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.2.2.1",
+    "title": "[3.2.2.1] Cloud rendering and animation",
+    "body": "## Task 3.2.2.1 — Cloud rendering and animation\n\n- **Task ID:** 3.2.2.1\n- **Title:** Cloud rendering and animation\n- **Requirement IDs:** VIS-0385 series (clouds)\n- **Objective:** Render deterministic clouds with parallax and animation.\n\n**Exact scope:** Implement src/render/clouds.js: cloud layer shader, seeded cloud distribution, wind animation; follows weather state.\n\n**Explicit non-goals:** No volumetric cloud simulation; layered cloud rendering.\n\n**Dependencies:** 3.2.1.1, 2.4.4.1\n\n**Expected files or modules:** src/render/clouds.js\n\n**Acceptance criteria:**\n\n1. Clouds move with wind direction\n2. Cloud coverage follows weather state\n3. Distribution is deterministic per seed\n\n**Validation:** Manual smoke check; determinism check via seeded parameters\n\n**Risk and rollback:** Risk: performance cost. Rollback: revert; cloud layer is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.3.1.1",
+    "title": "[3.3.1.1] Terrain mesh generation and LOD",
+    "body": "## Task 3.3.1.1 — Terrain mesh generation and LOD\n\n- **Task ID:** 3.3.1.1\n- **Title:** Terrain mesh generation and LOD\n- **Requirement IDs:** WRL-0023, VIS-0310 series (terrain/LOD)\n- **Objective:** Build terrain meshes from heightfields with distance-based LOD.\n\n**Exact scope:** Implement src/render/terrain_mesh.js: heightfield-to-mesh conversion, normal computation, LOD selection by distance; DOM-free mesh data.\n\n**Explicit non-goals:** No shaders or materials yet; mesh data only.\n\n**Dependencies:** 2.1.2.1, 3.1.1.1\n\n**Expected files or modules:** src/render/terrain_mesh.js, tests/unit/render/terrain_mesh.test.js\n\n**Acceptance criteria:**\n\n1. Mesh vertices follow the heightfield\n2. LOD selection reduces triangle count with distance\n3. Mesh data is deterministic per chunk\n\n**Validation:** node --test tests/unit/render/terrain_mesh.test.js\n\n**Risk and rollback:** Risk: mesh/terrain mismatch. Rollback: revert; derived from the same heightfield data.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.3.2.1",
+    "title": "[3.3.2.1] Terrain texturing and material blending",
+    "body": "## Task 3.3.2.1 — Terrain texturing and material blending\n\n- **Task ID:** 3.3.2.1\n- **Title:** Terrain texturing and material blending\n- **Requirement IDs:** VIS-0001, VIS-0030 series (procedural textures/triplanar), WRL-0031\n- **Objective:** Apply procedural terrain texturing with material blending by class.\n\n**Exact scope:** Implement src/render/terrain_tex.js: procedural terrain material parameters, class blending, detail masks; DOM-free parameters + shader hooks.\n\n**Explicit non-goals:** No external texture assets; procedural only.\n\n**Dependencies:** 2.1.3.1, 3.3.1.1\n\n**Expected files or modules:** src/render/terrain_tex.js\n\n**Acceptance criteria:**\n\n1. Terrain colors blend between adjacent classes\n2. Material parameters come from terrain classification\n3. No external texture references\n\n**Validation:** Manual smoke check; artifact validator for external references\n\n**Risk and rollback:** Risk: visual noise. Rollback: revert; parameters are additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.4.1.1",
+    "title": "[3.4.1.1] Instanced road segment rendering",
+    "body": "## Task 3.4.1.1 — Instanced road segment rendering\n\n- **Task ID:** 3.4.1.1\n- **Title:** Instanced road segment rendering\n- **Requirement IDs:** WRL-0031, VIS-0313 series (instancing/batching)\n- **Objective:** Render road segments with instancing and per-segment surface data.\n\n**Exact scope:** Implement src/render/roads.js: road mesh construction from road geometry, instancing, surface tinting from road_surface data.\n\n**Explicit non-goals:** No markings detail beyond base segments in this task.\n\n**Dependencies:** 2.2.4.1, 2.2.5.1, 3.1.1.1\n\n**Expected files or modules:** src/render/roads.js\n\n**Acceptance criteria:**\n\n1. Roads render aligned to generated geometry\n2. Surface tint reflects road surface data\n3. Rendering uses instancing (single draw for segment batches)\n\n**Validation:** Manual smoke check; verify draw call batching in the debug preset\n\n**Risk and rollback:** Risk: alignment mismatch with physics. Rollback: revert; uses the same geometry pass.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.4.2.1",
+    "title": "[3.4.2.1] Road markings and signs rendering",
+    "body": "## Task 3.4.2.1 — Road markings and signs rendering\n\n- **Task ID:** 3.4.2.1\n- **Title:** Road markings and signs rendering\n- **Requirement IDs:** WRL-0030, WRL-0027\n- **Objective:** Render lane markings, signs, and roadside objects.\n\n**Exact scope:** Implement src/render/road_details.js: markings geometry, sign rendering from roadside data, barriers.\n\n**Explicit non-goals:** No traffic-control animation yet.\n\n**Dependencies:** 3.4.1.1, 2.4.2.1\n\n**Expected files or modules:** src/render/road_details.js\n\n**Acceptance criteria:**\n\n1. Markings align with lane data\n2. Signs appear at generated placements\n3. Details cull with distance\n\n**Validation:** Manual smoke check\n\n**Risk and rollback:** Risk: detail overdraw. Rollback: revert; details are additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.5.1.1",
+    "title": "[3.5.1.1] Vehicle body, wheels, and glass rendering",
+    "body": "## Task 3.5.1.1 — Vehicle body, wheels, and glass rendering\n\n- **Task ID:** 3.5.1.1\n- **Title:** Vehicle body, wheels, and glass rendering\n- **Requirement IDs:** VEH-0008, VEH-0009, VEH-0011, VEH-0012, VEH-0013, VEH-0014, VEH-0015\n- **Objective:** Render vehicle bodies with wheels, glass, and rotating parts.\n\n**Exact scope:** Implement src/render/vehicle.js: parametric vehicle body mesh, wheel rotation, glass shading, mechanical part animation hooks.\n\n**Explicit non-goals:** No traffic vehicles yet; the player vehicle renderer only.\n\n**Dependencies:** 3.1.1.1, 3.1.2.1\n\n**Expected files or modules:** src/render/vehicle.js\n\n**Acceptance criteria:**\n\n1. Wheels rotate with vehicle speed\n2. Glass renders transparently with reflections\n3. Mechanical animation hooks drive from simulation state\n\n**Validation:** Manual smoke check; console error-free\n\n**Risk and rollback:** Risk: shader complexity. Rollback: revert; renderer is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.5.2.1",
+    "title": "[3.5.2.1] Vehicle lights and cockpit rendering",
+    "body": "## Task 3.5.2.1 — Vehicle lights and cockpit rendering\n\n- **Task ID:** 3.5.2.1\n- **Title:** Vehicle lights and cockpit rendering\n- **Requirement IDs:** VEH-0010, VEH-0016, VEH-0017\n- **Objective:** Render functional headlights, tail lights, and the cockpit.\n\n**Exact scope:** Implement src/render/vehicle_lights.js and src/render/cockpit.js: light cones, emissive lamps, dashboard and instrument rendering.\n\n**Explicit non-goals:** No light-shadow baking; dynamic lights only.\n\n**Dependencies:** 3.5.1.1\n\n**Expected files or modules:** src/render/vehicle_lights.js, src/render/cockpit.js\n\n**Acceptance criteria:**\n\n1. Headlights illuminate forward at night\n2. Tail lights and signals render correctly\n3. Cockpit instruments display simulation values\n\n**Validation:** Manual smoke check at day and night\n\n**Risk and rollback:** Risk: light performance cost. Rollback: revert; lights are additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.6.1.1",
+    "title": "[3.6.1.1] Sun lighting and shadows",
+    "body": "## Task 3.6.1.1 — Sun lighting and shadows\n\n- **Task ID:** 3.6.1.1\n- **Title:** Sun lighting and shadows\n- **Requirement IDs:** VIS-0080 series (lighting/shadows)\n- **Objective:** Implement directional sun lighting with shadow mapping.\n\n**Exact scope:** Implement src/render/lighting.js: directional light, shadow map generation and sampling, cascade distance configuration.\n\n**Explicit non-goals:** No baked lighting yet; dynamic sun only.\n\n**Dependencies:** 3.1.1.1, 3.3.1.1, 3.4.1.1\n\n**Expected files or modules:** src/render/lighting.js\n\n**Acceptance criteria:**\n\n1. Scene is lit consistently with sky sun position\n2. Shadows appear on terrain and roads\n3. Shadow distance follows quality tier\n\n**Validation:** Manual smoke check; debug preset shows shadow diagnostics\n\n**Risk and rollback:** Risk: shadow acne/peter-panning. Rollback: revert; lighting is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.6.2.1",
+    "title": "[3.6.2.1] Dynamic per-object lights and probes",
+    "body": "## Task 3.6.2.1 — Dynamic per-object lights and probes\n\n- **Task ID:** 3.6.2.1\n- **Title:** Dynamic per-object lights and probes\n- **Requirement IDs:** VIS-0110 series (probes/dynamic lights)\n- **Objective:** Add dynamic lights for vehicles and probe-based ambient approximations.\n\n**Exact scope:** Implement src/render/dynamic_lights.js: per-vehicle light sources, light probe approximations for ambient, update budgets.\n\n**Explicit non-goals:** No full global illumination; approximations only.\n\n**Dependencies:** 3.6.1.1, 3.5.2.1\n\n**Expected files or modules:** src/render/dynamic_lights.js\n\n**Acceptance criteria:**\n\n1. Vehicle lights contribute to scene illumination\n2. Probe ambient is stable and deterministic\n3. Light counts respect quality tiers\n\n**Validation:** Manual smoke check; performance preset diagnostics\n\n**Risk and rollback:** Risk: light count explosion. Rollback: revert; budgets enforce limits.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.7.1.1",
+    "title": "[3.7.1.1] Tonemapping, color grading, and AA",
+    "body": "## Task 3.7.1.1 — Tonemapping, color grading, and AA\n\n- **Task ID:** 3.7.1.1\n- **Title:** Tonemapping, color grading, and AA\n- **Requirement IDs:** VIS-0230 series (tonemapping/AA)\n- **Objective:** Implement the base post-processing chain.\n\n**Exact scope:** Implement src/render/postfx.js: tonemapping (filmic), color grading, temporal/spatial AA selection by capability.\n\n**Explicit non-goals:** No weather-specific effects yet.\n\n**Dependencies:** 3.1.1.1, 3.6.1.1\n\n**Expected files or modules:** src/render/postfx.js\n\n**Acceptance criteria:**\n\n1. Image output is tone-mapped and graded\n2. AA method adapts to capability\n3. No banding or shader errors\n\n**Validation:** Manual smoke check across quality tiers\n\n**Risk and rollback:** Risk: banding or cost. Rollback: revert; postfx chain is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.7.2.1",
+    "title": "[3.7.2.1] Weather and wetness visual effects",
+    "body": "## Task 3.7.2.1 — Weather and wetness visual effects\n\n- **Task ID:** 3.7.2.1\n- **Title:** Weather and wetness visual effects\n- **Requirement IDs:** VIS-0250 series (weather/wet), VIS-0380 series\n- **Objective:** Implement rain, wet surface, fog, and precipitation visuals.\n\n**Exact scope:** Implement src/render/weather_fx.js: rain streaks, wetness blending, fog, puddles, windshield effects; driven by weather state.\n\n**Explicit non-goals:** No full volumetric fog simulation; layered effects.\n\n**Dependencies:** 3.7.1.1, 2.4.4.1\n\n**Expected files or modules:** src/render/weather_fx.js\n\n**Acceptance criteria:**\n\n1. Wet/dry transitions follow weather state\n2. Rain and fog appear with weather intensity\n3. Effects respect quality tiers\n\n**Validation:** Manual smoke check in rain and fog states\n\n**Risk and rollback:** Risk: fill-rate cost. Rollback: revert; effects are additive and tier-gated.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "3.8.1.1",
+    "title": "[3.8.1.1] Canvas HUD and DOM overlay rendering",
+    "body": "## Task 3.8.1.1 — Canvas HUD and DOM overlay rendering\n\n- **Task ID:** 3.8.1.1\n- **Title:** Canvas HUD and DOM overlay rendering\n- **Requirement IDs:** UX-0006, UX-0013\n- **Objective:** Provide the HUD rendering layer for driving information and overlays.\n\n**Exact scope:** Implement src/render/hud.js: canvas HUD drawing primitives, DOM overlay management, widget update pipeline from simulation state.\n\n**Explicit non-goals:** No preset configuration yet; the rendering layer only.\n\n**Dependencies:** 1.4.1.1\n\n**Expected files or modules:** src/render/hud.js\n\n**Acceptance criteria:**\n\n1. HUD elements update from simulation state\n2. DOM overlays render above canvas\n3. HUD drawing is frame-budget aware\n\n**Validation:** Manual smoke check in driving view\n\n**Risk and rollback:** Risk: HUD cost. Rollback: revert; layer is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.1.1.1",
+    "title": "[4.1.1.1] Vehicle state and parameter system",
+    "body": "## Task 4.1.1.1 — Vehicle state and parameter system\n\n- **Task ID:** 4.1.1.1\n- **Title:** Vehicle state and parameter system\n- **Requirement IDs:** VEH-0001, VEH-0007, PHY-0001\n- **Objective:** Define the vehicle state data structure and parameter system.\n\n**Exact scope:** Implement src/vehicle/state.js: vehicle parameters (mass, geometry, powertrain), state (position, velocity, rotation), telemetry buffer; DOM-free.\n\n**Explicit non-goals:** No physics integration yet; data model only.\n\n**Dependencies:** 1.4.1.1, 1.4.3.1\n\n**Expected files or modules:** src/vehicle/state.js, tests/unit/vehicle/state.test.js\n\n**Acceptance criteria:**\n\n1. State initializes from parameters\n2. Telemetry records simulation values\n3. Parameter validation rejects invalid masses/dimensions\n\n**Validation:** node --test tests/unit/vehicle/state.test.js\n\n**Risk and rollback:** Risk: schema churn. Rollback: revert; additive migration via config.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.1.2.1",
+    "title": "[4.1.2.1] Mass and weight distribution",
+    "body": "## Task 4.1.2.1 — Mass and weight distribution\n\n- **Task ID:** 4.1.2.1\n- **Title:** Mass and weight distribution\n- **Requirement IDs:** PHY-0001, PHY-0002, PHY-0004\n- **Objective:** Implement vehicle mass, center of gravity, and weight distribution.\n\n**Exact scope:** Implement src/vehicle/mass.js: axle loads, weight distribution from parameters, load-transfer helpers; DOM-free.\n\n**Explicit non-goals:** No suspension or tire forces yet.\n\n**Dependencies:** 4.1.1.1\n\n**Expected files or modules:** src/vehicle/mass.js, tests/unit/vehicle/mass.test.js\n\n**Acceptance criteria:**\n\n1. Axle loads match the mass distribution\n2. Load transfer under acceleration/braking is physically consistent\n3. No negative or NaN loads under normal inputs\n\n**Validation:** node --test tests/unit/vehicle/mass.test.js\n\n**Risk and rollback:** Risk: incorrect distribution. Rollback: revert; pure functions.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.1.3.1",
+    "title": "[4.1.3.1] Tire model",
+    "body": "## Task 4.1.3.1 — Tire model\n\n- **Task ID:** 4.1.3.1\n- **Title:** Tire model\n- **Requirement IDs:** PHY-0030 series (tires)\n- **Objective:** Implement the tire force model with slip, load sensitivity, and grip.\n\n**Exact scope:** Implement src/vehicle/tires.js: slip angle/ratio computation, grip curves, load sensitivity, combined slip; DOM-free.\n\n**Explicit non-goals:** No temperature/wear in this task; force model only.\n\n**Dependencies:** 4.1.2.1\n\n**Expected files or modules:** src/vehicle/tires.js, tests/unit/vehicle/tires.test.js\n\n**Acceptance criteria:**\n\n1. Forces are bounded by grip curves\n2. Load sensitivity reduces peak grip with load\n3. Combined slip behaves monotonically\n4. No NaN under extreme slip\n\n**Validation:** node --test tests/unit/vehicle/tires.test.js\n\n**Risk and rollback:** Risk: unstable forces. Rollback: revert; model is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.1.4.1",
+    "title": "[4.1.4.1] Suspension",
+    "body": "## Task 4.1.4.1 — Suspension\n\n- **Task ID:** 4.1.4.1\n- **Title:** Suspension\n- **Requirement IDs:** PHY-0010 series (suspension)\n- **Objective:** Implement spring/damper suspension with travel limits and load transfer.\n\n**Exact scope:** Implement src/vehicle/suspension.js: per-wheel spring/damper, travel limits, bump response, load transfer integration; DOM-free.\n\n**Explicit non-goals:** No steering interaction yet.\n\n**Dependencies:** 4.1.2.1, 4.1.3.1\n\n**Expected files or modules:** src/vehicle/suspension.js, tests/unit/vehicle/suspension.test.js\n\n**Acceptance criteria:**\n\n1. Wheels stay within travel limits\n2. Spring/damper response is stable under step inputs\n3. Load transfer matches mass distribution\n\n**Validation:** node --test tests/unit/vehicle/suspension.test.js\n\n**Risk and rollback:** Risk: oscillation instability. Rollback: revert; tuning via parameters.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.1.5.1",
+    "title": "[4.1.5.1] Steering",
+    "body": "## Task 4.1.5.1 — Steering\n\n- **Task ID:** 4.1.5.1\n- **Title:** Steering\n- **Requirement IDs:** PHY-0020 series (steering)\n- **Objective:** Implement steering geometry and driver steering input.\n\n**Exact scope:** Implement src/vehicle/steering.js: steering ratio, lock, Ackermann approximation, self-aligning torque, steering state; DOM-free.\n\n**Explicit non-goals:** No force-feedback hardware in this task; signal generation only.\n\n**Dependencies:** 4.1.4.1\n\n**Expected files or modules:** src/vehicle/steering.js, tests/unit/vehicle/steering.test.js\n\n**Acceptance criteria:**\n\n1. Steering angle respects lock limits\n2. Self-aligning torque returns the wheel straight\n3. Steering response is stable and bounded\n\n**Validation:** node --test tests/unit/vehicle/steering.test.js\n\n**Risk and rollback:** Risk: jitter at lock. Rollback: revert; model is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.1.6.1",
+    "title": "[4.1.6.1] Engine and powertrain",
+    "body": "## Task 4.1.6.1 — Engine and powertrain\n\n- **Task ID:** 4.1.6.1\n- **Title:** Engine and powertrain\n- **Requirement IDs:** PHY-0050 series (engine)\n- **Objective:** Implement engine torque curves and throttle behavior.\n\n**Exact scope:** Implement src/vehicle/engine.js: torque/power curves, RPM behavior, rev limiter, throttle response, engine braking; DOM-free.\n\n**Explicit non-goals:** No transmission in this task; engine only.\n\n**Dependencies:** 4.1.1.1\n\n**Expected files or modules:** src/vehicle/engine.js, tests/unit/vehicle/engine.test.js\n\n**Acceptance criteria:**\n\n1. Torque output follows the curve\n2. Rev limiter caps RPM\n3. Throttle response is stable\n4. Engine braking responds to throttle\n\n**Validation:** node --test tests/unit/vehicle/engine.test.js\n\n**Risk and rollback:** Risk: incorrect curve interpolation. Rollback: revert; data-driven curves.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.1.7.1",
+    "title": "[4.1.7.1] Transmission and differentials",
+    "body": "## Task 4.1.7.1 — Transmission and differentials\n\n- **Task ID:** 4.1.7.1\n- **Title:** Transmission and differentials\n- **Requirement IDs:** PHY-0090 series (drivetrain/transmission)\n- **Objective:** Implement gear ratios, transmissions, and differential behavior.\n\n**Exact scope:** Implement src/vehicle/drivetrain.js: manual/automatic/sequential behavior, clutch engagement, differential types, torque distribution; DOM-free.\n\n**Explicit non-goals:** No hydraulics; drivetrain logic only.\n\n**Dependencies:** 4.1.6.1\n\n**Expected files or modules:** src/vehicle/drivetrain.js, tests/unit/vehicle/drivetrain.test.js\n\n**Acceptance criteria:**\n\n1. Gear ratios produce expected wheel torque\n2. Clutch engagement is stable\n3. Differential behavior matches the selected type\n\n**Validation:** node --test tests/unit/vehicle/drivetrain.test.js\n\n**Risk and rollback:** Risk: shift instability. Rollback: revert; model is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.1.8.1",
+    "title": "[4.1.8.1] Braking",
+    "body": "## Task 4.1.8.1 — Braking\n\n- **Task ID:** 4.1.8.1\n- **Title:** Braking\n- **Requirement IDs:** PHY-0110 series (braking)\n- **Objective:** Implement brake force, distribution, and ABS.\n\n**Exact scope:** Implement src/vehicle/brakes.js: brake pressure/force, bias, lock detection, ABS modulation, brake temperature; DOM-free.\n\n**Explicit non-goals:** No brake fade detail beyond temperature in this task.\n\n**Dependencies:** 4.1.2.1\n\n**Expected files or modules:** src/vehicle/brakes.js, tests/unit/vehicle/brakes.test.js\n\n**Acceptance criteria:**\n\n1. Brake force follows pressure and bias\n2. ABS modulates locking wheels\n3. No wheel locks when ABS is enabled on grippy surfaces\n\n**Validation:** node --test tests/unit/vehicle/brakes.test.js\n\n**Risk and rollback:** Risk: brake instability. Rollback: revert; model is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.1.9.1",
+    "title": "[4.1.9.1] Aerodynamics",
+    "body": "## Task 4.1.9.1 — Aerodynamics\n\n- **Task ID:** 4.1.9.1\n- **Title:** Aerodynamics\n- **Requirement IDs:** PHY-0120 series (aerodynamics)\n- **Objective:** Implement drag, downforce, and aerodynamic balance.\n\n**Exact scope:** Implement src/vehicle/aero.js: drag/downforce from speed, balance, slipstream effects; DOM-free.\n\n**Explicit non-goals:** No active aero; passive aero model only.\n\n**Dependencies:** 4.1.1.1\n\n**Expected files or modules:** src/vehicle/aero.js, tests/unit/vehicle/aero.test.js\n\n**Acceptance criteria:**\n\n1. Drag rises with speed squared\n2. Downforce scales with speed\n3. Forces remain stable at all speeds\n\n**Validation:** node --test tests/unit/vehicle/aero.test.js\n\n**Risk and rollback:** Risk: numerical overflow at extreme speeds. Rollback: revert; model is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.1.10.1",
+    "title": "[4.1.10.1] Collision and damage",
+    "body": "## Task 4.1.10.1 — Collision and damage\n\n- **Task ID:** 4.1.10.1\n- **Title:** Collision and damage\n- **Requirement IDs:** PHY-0140 series (collision/damage)\n- **Objective:** Implement vehicle-world and vehicle-vehicle collision with damage.\n\n**Exact scope:** Implement src/vehicle/collision.js: collision detection against road/terrain data, response, damage accumulation, damage-dependent handling modifiers; DOM-free.\n\n**Explicit non-goals:** No debris physics; response and damage state only.\n\n**Dependencies:** 2.2.5.1, 4.1.2.1\n\n**Expected files or modules:** src/vehicle/collision.js, tests/unit/vehicle/collision.test.js\n\n**Acceptance criteria:**\n\n1. Collisions produce a response consistent with impact velocity\n2. Damage accumulates and affects handling\n3. No tunneling at normal speeds\n\n**Validation:** node --test tests/unit/vehicle/collision.test.js\n\n**Risk and rollback:** Risk: penetration jitter. Rollback: revert; model is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.1.11.1",
+    "title": "[4.1.11.1] Thermal systems",
+    "body": "## Task 4.1.11.1 — Thermal systems\n\n- **Task ID:** 4.1.11.1\n- **Title:** Thermal systems\n- **Requirement IDs:** PHY-0160 series (thermal)\n- **Objective:** Implement heat transfer for engine, brakes, and tires.\n\n**Exact scope:** Implement src/vehicle/thermal.js: thermal models for engine, brakes, tires, fluids, cooling; DOM-free.\n\n**Explicit non-goals:** No mechanical failure simulation yet; temperatures only.\n\n**Dependencies:** 4.1.6.1, 4.1.8.1, 4.1.3.1\n\n**Expected files or modules:** src/vehicle/thermal.js, tests/unit/vehicle/thermal.test.js\n\n**Acceptance criteria:**\n\n1. Temperatures converge stably\n2. Cooling responds to load and speed\n3. Temperatures stay bounded\n\n**Validation:** node --test tests/unit/vehicle/thermal.test.js\n\n**Risk and rollback:** Risk: thermal runaway. Rollback: revert; model is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.2.1.1",
+    "title": "[4.2.1.1] Fixed-timestep simulation loop",
+    "body": "## Task 4.2.1.1 — Fixed-timestep simulation loop\n\n- **Task ID:** 4.2.1.1\n- **Title:** Fixed-timestep simulation loop\n- **Requirement IDs:** PHY fixed-timestep, SYS-0001\n- **Objective:** Integrate vehicle systems into the fixed-timestep simulation loop.\n\n**Exact scope:** Implement src/vehicle/sim.js: per-step integration of all vehicle subsystems with the fixed-timestep clock; DOM-free.\n\n**Explicit non-goals:** No player input binding yet; simulation integration only.\n\n**Dependencies:** 1.4.6.1, 4.1.1.1, 4.1.2.1, 4.1.3.1, 4.1.4.1, 4.1.5.1, 4.1.6.1, 4.1.7.1, 4.1.8.1, 4.1.9.1, 4.1.10.1, 4.1.11.1\n\n**Expected files or modules:** src/vehicle/sim.js, tests/integration/vehicle/sim.test.js\n\n**Acceptance criteria:**\n\n1. Simulation advances deterministically at the fixed rate\n2. Vehicle stays on the road under gentle steering\n3. No NaN in state over long runs\n4. Behavior is consistent across simulated frame rates\n\n**Validation:** node --test tests/integration/vehicle/sim.test.js\n\n**Risk and rollback:** Risk: integration divergence. Rollback: revert; tests guard regressions.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "4.2.2.1",
+    "title": "[4.2.2.1] Telemetry and validation",
+    "body": "## Task 4.2.2.1 — Telemetry and validation\n\n- **Task ID:** 4.2.2.1\n- **Title:** Telemetry and validation\n- **Requirement IDs:** PHY-0390 series (validation), TST-0001 series\n- **Objective:** Provide telemetry recording and physics validation scenarios.\n\n**Exact scope:** Implement src/vehicle/telemetry.js and tests/integration/vehicle/validation.test.js: telemetry stream, invariant checks, regression scenarios.\n\n**Explicit non-goals:** No UI for telemetry yet; recording and tests only.\n\n**Dependencies:** 4.2.1.1\n\n**Expected files or modules:** src/vehicle/telemetry.js, tests/integration/vehicle/validation.test.js\n\n**Acceptance criteria:**\n\n1. Telemetry records the full state set\n2. Invariant checks pass on reference scenarios\n3. Regression scenarios detect known-bad behavior\n\n**Validation:** node --test tests/integration/vehicle/validation.test.js\n\n**Risk and rollback:** Risk: flaky tolerances. Rollback: revert; tolerances are explicit constants.\n\n**Status:** ready\n\n**Task type:** test\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:test",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "5.1.1.1",
+    "title": "[5.1.1.1] Traffic spawning and routing",
+    "body": "## Task 5.1.1.1 — Traffic spawning and routing\n\n- **Task ID:** 5.1.1.1\n- **Title:** Traffic spawning and routing\n- **Requirement IDs:** WRL-0036, WRL-0042, WRL-0043, WRL-0044\n- **Objective:** Spawn traffic on the road graph with routing and despawning.\n\n**Exact scope:** Implement src/traffic/traffic.js: spawn points on road classes, routing along the graph, despawn at destinations; DOM-free.\n\n**Explicit non-goals:** No lane-level behavior yet; spawn/routing only.\n\n**Dependencies:** 2.2.1.1, 4.1.1.1\n\n**Expected files or modules:** src/traffic/traffic.js, tests/unit/traffic/traffic.test.js\n\n**Acceptance criteria:**\n\n1. Spawned vehicles follow valid routes\n2. Density follows configuration\n3. Despawning keeps active counts bounded\n\n**Validation:** node --test tests/unit/traffic/traffic.test.js\n\n**Risk and rollback:** Risk: spawn starvation. Rollback: revert; policy is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "5.1.2.1",
+    "title": "[5.1.2.1] Lane following and lane changes",
+    "body": "## Task 5.1.2.1 — Lane following and lane changes\n\n- **Task ID:** 5.1.2.1\n- **Title:** Lane following and lane changes\n- **Requirement IDs:** WRL-0037, WRL-0038, WRL-0041\n- **Objective:** Implement lane-following and lane-change behavior.\n\n**Exact scope:** Implement src/traffic/lanes.js: lane positioning, speed compliance, lane-change decision logic; DOM-free.\n\n**Explicit non-goals:** No intersection behavior yet.\n\n**Dependencies:** 5.1.1.1, 2.2.2.1\n\n**Expected files or modules:** src/traffic/lanes.js, tests/unit/traffic/lanes.test.js\n\n**Acceptance criteria:**\n\n1. Vehicles hold their lane\n2. Lane changes only occur when safe\n3. Speeds respect limits\n\n**Validation:** node --test tests/unit/traffic/lanes.test.js\n\n**Risk and rollback:** Risk: oscillating decisions. Rollback: revert; decision logic is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "5.1.3.1",
+    "title": "[5.1.3.1] Intersection behavior and right-of-way",
+    "body": "## Task 5.1.3.1 — Intersection behavior and right-of-way\n\n- **Task ID:** 5.1.3.1\n- **Title:** Intersection behavior and right-of-way\n- **Requirement IDs:** WRL-0039, WRL-0040\n- **Objective:** Implement intersection handling, traffic control, merging, and yielding.\n\n**Exact scope:** Implement src/traffic/intersections.js: stop/yield/go on control assignments, merging and yielding at merges; DOM-free.\n\n**Explicit non-goals:** No traffic-light animation rendering.\n\n**Dependencies:** 5.1.2.1, 2.2.2.1\n\n**Expected files or modules:** src/traffic/intersections.js, tests/unit/traffic/intersections.test.js\n\n**Acceptance criteria:**\n\n1. Vehicles respect right-of-way at intersections\n2. Control assignments are honored\n3. No collisions in reference scenarios\n\n**Validation:** node --test tests/unit/traffic/intersections.test.js\n\n**Risk and rollback:** Risk: deadlock at junctions. Rollback: revert; logic is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "5.1.4.1",
+    "title": "[5.1.4.1] Traffic performance LOD",
+    "body": "## Task 5.1.4.1 — Traffic performance LOD\n\n- **Task ID:** 5.1.4.1\n- **Title:** Traffic performance LOD\n- **Requirement IDs:** WRL-0048, PERF-0016 series\n- **Objective:** Implement distance/density-based traffic LOD and fidelity scaling.\n\n**Exact scope:** Implement src/traffic/lod.js: update-rate and detail scaling by distance, population budgets per quality tier; DOM-free.\n\n**Explicit non-goals:** No rendering changes; LOD policy only.\n\n**Dependencies:** 5.1.1.1\n\n**Expected files or modules:** src/traffic/lod.js, tests/unit/traffic/lod.test.js\n\n**Acceptance criteria:**\n\n1. Near vehicles update at full fidelity\n2. Distant vehicles update at reduced fidelity\n3. Population respects the budget\n\n**Validation:** node --test tests/unit/traffic/lod.test.js\n\n**Risk and rollback:** Risk: pop-in from LOD changes. Rollback: revert; policy is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "5.2.1.1",
+    "title": "[5.2.1.1] Police patrol behavior",
+    "body": "## Task 5.2.1.1 — Police patrol behavior\n\n- **Task ID:** 5.2.1.1\n- **Title:** Police patrol behavior\n- **Requirement IDs:** WRL-0046, WRL-0047\n- **Objective:** Spawn police vehicles with patrol behavior.\n\n**Exact scope:** Implement src/traffic/police.js: police spawning, patrol routing, and traffic-like driving; DOM-free.\n\n**Explicit non-goals:** No pursuit logic yet; patrol only.\n\n**Dependencies:** 5.1.2.1\n\n**Expected files or modules:** src/traffic/police.js, tests/unit/traffic/police.test.js\n\n**Acceptance criteria:**\n\n1. Police spawn on valid roads\n2. Patrol routes follow the graph\n3. Police drive within traffic rules during patrol\n\n**Validation:** node --test tests/unit/traffic/police.test.js\n\n**Risk and rollback:** Risk: police behaving like normal traffic only. Rollback: revert; additive behavior.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "5.2.2.1",
+    "title": "[5.2.2.1] Law-enforcement interaction and pursuit",
+    "body": "## Task 5.2.2.1 — Law-enforcement interaction and pursuit\n\n- **Task ID:** 5.2.2.1\n- **Title:** Law-enforcement interaction and pursuit\n- **Requirement IDs:** WRL-0048, WRL-0049\n- **Objective:** Implement detection, interaction, and pursuit behavior.\n\n**Exact scope:** Implement src/traffic/pursuit.js: violation detection, interaction states, pursuit logic with termination conditions; DOM-free.\n\n**Explicit non-goals:** No radio/UI systems; behavior only.\n\n**Dependencies:** 5.2.1.1\n\n**Expected files or modules:** src/traffic/pursuit.js, tests/unit/traffic/pursuit.test.js\n\n**Acceptance criteria:**\n\n1. Violations are detected from player behavior\n2. Pursuit follows and terminates on defined conditions\n3. State machine is stable\n\n**Validation:** node --test tests/unit/traffic/pursuit.test.js\n\n**Risk and rollback:** Risk: runaway pursuits. Rollback: revert; termination conditions guard.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.1.1.1",
+    "title": "[6.1.1.1] Boot and loading",
+    "body": "## Task 6.1.1.1 — Boot and loading\n\n- **Task ID:** 6.1.1.1\n- **Title:** Boot and loading\n- **Requirement IDs:** UX-0001\n- **Objective:** Implement the boot and loading flow.\n\n**Exact scope:** Implement src/ui/boot.js: capability checks, asset-free loading, transition to the main menu, unsupported-browser screen.\n\n**Explicit non-goals:** No gameplay init in this task.\n\n**Dependencies:** 1.3.1.1, 3.1.1.1\n\n**Expected files or modules:** src/ui/boot.js\n\n**Acceptance criteria:**\n\n1. Boot validates capabilities before continuing\n2. Loading completes without network access\n3. Unsupported browsers see a clear message\n\n**Validation:** Manual smoke check in a supported and unsupported context\n\n**Risk and rollback:** Risk: boot hangs. Rollback: revert; boot flow is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.1.2.1",
+    "title": "[6.1.2.1] Main menu",
+    "body": "## Task 6.1.2.1 — Main menu\n\n- **Task ID:** 6.1.2.1\n- **Title:** Main menu\n- **Requirement IDs:** UX-0002\n- **Objective:** Implement the main menu.\n\n**Exact scope:** Implement src/ui/menu.js: menu navigation by keyboard, controller, and touch; entries for garage, settings, performance, continue.\n\n**Explicit non-goals:** No gameplay in this task.\n\n**Dependencies:** 6.1.1.1, 1.4.5.1\n\n**Expected files or modules:** src/ui/menu.js\n\n**Acceptance criteria:**\n\n1. Menu navigates with all input methods\n2. Entries launch their targets\n3. Save data loads for continue\n\n**Validation:** Manual smoke check with each input method\n\n**Risk and rollback:** Risk: navigation bugs. Rollback: revert; additive screen.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.1.3.1",
+    "title": "[6.1.3.1] Garage and vehicle selection",
+    "body": "## Task 6.1.3.1 — Garage and vehicle selection\n\n- **Task ID:** 6.1.3.1\n- **Title:** Garage and vehicle selection\n- **Requirement IDs:** UX-0003, UX-0004, VEH-0001, VEH-0007\n- **Objective:** Implement the garage and vehicle selection with a vehicle catalog.\n\n**Exact scope:** Implement src/ui/garage.js and src/vehicle/catalog.js: vehicle list with categories, verified vs. estimated spec provenance, selection persistence.\n\n**Explicit non-goals:** No vehicle customization depth beyond selection in this task.\n\n**Dependencies:** 6.1.2.1, 4.1.1.1\n\n**Expected files or modules:** src/ui/garage.js, src/vehicle/catalog.js\n\n**Acceptance criteria:**\n\n1. Vehicles are browsable by category\n2. Specs show provenance and confidence\n3. Selection persists via save system\n\n**Validation:** Manual smoke check; save/load round-trip test\n\n**Risk and rollback:** Risk: invented specs presented as verified. Rollback: catalog data corrected in a new commit.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.1.4.1",
+    "title": "[6.1.4.1] World entry and driving session start",
+    "body": "## Task 6.1.4.1 — World entry and driving session start\n\n- **Task ID:** 6.1.4.1\n- **Title:** World entry and driving session start\n- **Requirement IDs:** UX-0005\n- **Objective:** Implement world entry from the garage into a driving session.\n\n**Exact scope:** Implement src/ui/world_entry.js: seed entry, world generation start, chunk streaming warm-up, session transition.\n\n**Explicit non-goals:** No in-session HUD in this task.\n\n**Dependencies:** 6.1.3.1, 2.3.2.1\n\n**Expected files or modules:** src/ui/world_entry.js\n\n**Acceptance criteria:**\n\n1. A seed enters and generates the starting neighborhood\n2. The session starts at a valid road position\n3. Entry is repeatable for the same seed\n\n**Validation:** Manual smoke check with a fixed seed\n\n**Risk and rollback:** Risk: spawn off-road. Rollback: revert; spawn logic is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.1.5.1",
+    "title": "[6.1.5.1] Driving HUD",
+    "body": "## Task 6.1.5.1 — Driving HUD\n\n- **Task ID:** 6.1.5.1\n- **Title:** Driving HUD\n- **Requirement IDs:** UX-0006\n- **Objective:** Implement the core driving HUD.\n\n**Exact scope:** Implement src/ui/hud.js: speed, gear, and essential driving information wired to simulation state; uses src/render/hud.js.\n\n**Explicit non-goals:** No preset system yet; core HUD only.\n\n**Dependencies:** 6.1.4.1, 3.8.1.1, 4.2.1.1\n\n**Expected files or modules:** src/ui/hud.js\n\n**Acceptance criteria:**\n\n1. HUD shows live speed and gear\n2. Values match simulation state\n3. HUD updates at frame rate without stutter\n\n**Validation:** Manual smoke check; values cross-checked against telemetry\n\n**Risk and rollback:** Risk: stale values. Rollback: revert; HUD is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.1.6.1",
+    "title": "[6.1.6.1] Pause menu",
+    "body": "## Task 6.1.6.1 — Pause menu\n\n- **Task ID:** 6.1.6.1\n- **Title:** Pause menu\n- **Requirement IDs:** UX-0007\n- **Objective:** Implement the pause menu.\n\n**Exact scope:** Implement src/ui/pause.js: pause states, resume, settings access, quit to menu, input handling.\n\n**Explicit non-goals:** No settings editing in this task.\n\n**Dependencies:** 6.1.5.1\n\n**Expected files or modules:** src/ui/pause.js\n\n**Acceptance criteria:**\n\n1. Pause halts the simulation without quitting\n2. Resume continues correctly\n3. Quit returns to the menu cleanly\n\n**Validation:** Manual smoke check\n\n**Risk and rollback:** Risk: pause/state desync. Rollback: revert; additive screen.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.1.7.1",
+    "title": "[6.1.7.1] Settings",
+    "body": "## Task 6.1.7.1 — Settings\n\n- **Task ID:** 6.1.7.1\n- **Title:** Settings\n- **Requirement IDs:** UX-0008\n- **Objective:** Implement the settings screen over the configuration system.\n\n**Exact scope:** Implement src/ui/settings.js: graphics, controls, simulation-depth, and audio settings bound to src/core/config.js with persistence.\n\n**Explicit non-goals:** No benchmark integration yet.\n\n**Dependencies:** 6.1.2.1, 1.4.3.1, 1.4.4.1\n\n**Expected files or modules:** src/ui/settings.js\n\n**Acceptance criteria:**\n\n1. Every setting persists and restores\n2. Changes apply without restart where feasible\n3. Invalid values are rejected\n\n**Validation:** Manual smoke check; save/load test\n\n**Risk and rollback:** Risk: settings corruption. Rollback: revert; config system validates.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.1.8.1",
+    "title": "[6.1.8.1] Save and resume",
+    "body": "## Task 6.1.8.1 — Save and resume\n\n- **Task ID:** 6.1.8.1\n- **Title:** Save and resume\n- **Requirement IDs:** UX-0012, SYS-0013 series\n- **Objective:** Implement save and resume of sessions and settings.\n\n**Exact scope:** Implement src/ui/save.js: session save (seed, vehicle, position), resume flow, migration safety.\n\n**Explicit non-goals:** No cloud persistence; browser-native only.\n\n**Dependencies:** 6.1.4.1, 1.4.4.1\n\n**Expected files or modules:** src/ui/save.js, tests/integration/ui/save.test.js\n\n**Acceptance criteria:**\n\n1. Sessions save and resume to the same world state\n2. Corrupt saves degrade gracefully\n3. Schema migrations preserve data\n\n**Validation:** node --test tests/integration/ui/save.test.js; manual smoke check\n\n**Risk and rollback:** Risk: save loss. Rollback: revert; versioned schema with migrations.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.2.1.1",
+    "title": "[6.2.1.1] Preset system and widget mixing",
+    "body": "## Task 6.2.1.1 — Preset system and widget mixing\n\n- **Task ID:** 6.2.1.1\n- **Title:** Preset system and widget mixing\n- **Requirement IDs:** UX-0013, UX-0018\n- **Objective:** Build the configurable HUD preset system with widget mixing.\n\n**Exact scope:** Implement src/ui/presets.js: preset definitions, widget registry, per-widget visibility overrides so presets are not mutually exclusive.\n\n**Explicit non-goals:** No individual preset content yet; the system only.\n\n**Dependencies:** 6.1.5.1\n\n**Expected files or modules:** src/ui/presets.js, tests/unit/ui/presets.test.js\n\n**Acceptance criteria:**\n\n1. Presets switch widget visibility\n2. Individual widgets can override any preset\n3. Preset selection persists\n\n**Validation:** node --test tests/unit/ui/presets.test.js\n\n**Risk and rollback:** Risk: preset lock-in. Rollback: revert; overrides guarantee mixing.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.2.2.1",
+    "title": "[6.2.2.1] Driving and Casual presets",
+    "body": "## Task 6.2.2.1 — Driving and Casual presets\n\n- **Task ID:** 6.2.2.1\n- **Title:** Driving and Casual presets\n- **Requirement IDs:** UX-0013, UX-0014\n- **Objective:** Implement the Driving and Casual preset contents.\n\n**Exact scope:** Define Driving (minimal HUD) and Casual (approachable information and assists) widget sets.\n\n**Explicit non-goals:** No new widget types; configuration of existing widgets.\n\n**Dependencies:** 6.2.1.1\n\n**Expected files or modules:** src/ui/presets.js (definitions)\n\n**Acceptance criteria:**\n\n1. Driving shows only essential information\n2. Casual adds approachable aids and information\n3. Both are selectable and persisted\n\n**Validation:** Manual smoke check of both presets\n\n**Risk and rollback:** Risk: incorrect widget sets. Rollback: revert; definitions are additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.2.3.1",
+    "title": "[6.2.3.1] Light Racing and Competitive Racing presets",
+    "body": "## Task 6.2.3.1 — Light Racing and Competitive Racing presets\n\n- **Task ID:** 6.2.3.1\n- **Title:** Light Racing and Competitive Racing presets\n- **Requirement IDs:** UX-0015, UX-0016\n- **Objective:** Implement the racing preset contents.\n\n**Exact scope:** Define Light Racing (speed, gear, route, timing, basic telemetry) and Competitive Racing (detailed telemetry, timing, tire/vehicle info) widget sets.\n\n**Explicit non-goals:** No new telemetry sources; widget configuration only.\n\n**Dependencies:** 6.2.1.1, 4.2.2.1\n\n**Expected files or modules:** src/ui/presets.js (definitions)\n\n**Acceptance criteria:**\n\n1. Light Racing shows route/timing/gear information\n2. Competitive Racing shows detailed telemetry\n3. Both are configurable\n\n**Validation:** Manual smoke check of both presets\n\n**Risk and rollback:** Risk: missing data sources. Rollback: revert; definitions are additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.2.4.1",
+    "title": "[6.2.4.1] Performance Monitoring and Debugging presets",
+    "body": "## Task 6.2.4.1 — Performance Monitoring and Debugging presets\n\n- **Task ID:** 6.2.4.1\n- **Title:** Performance Monitoring and Debugging presets\n- **Requirement IDs:** UX-0017, UX-0018\n- **Objective:** Implement the diagnostic preset contents.\n\n**Exact scope:** Define Performance Monitoring (FPS, frame time, diagnostics) and Debugging (coordinates, seed/chunks, physics state, AI state, logs, developer controls) widget sets.\n\n**Explicit non-goals:** No new profiling sources beyond what exists; widget configuration only.\n\n**Dependencies:** 6.2.1.1, 7.1.2.1\n\n**Expected files or modules:** src/ui/presets.js (definitions)\n\n**Acceptance criteria:**\n\n1. Performance preset shows measurable frame diagnostics\n2. Debugging preset shows world and physics state\n3. Both are configurable\n\n**Validation:** Manual smoke check of both presets\n\n**Risk and rollback:** Risk: diagnostics showing fabricated values. Rollback: revert; values come from real measurements.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.3.1.1",
+    "title": "[6.3.1.1] Simulation profile system",
+    "body": "## Task 6.3.1.1 — Simulation profile system\n\n- **Task ID:** 6.3.1.1\n- **Title:** Simulation profile system\n- **Requirement IDs:** UX-0011\n- **Objective:** Implement arcade/assisted/simulation/hardcore profiles over one vehicle model.\n\n**Exact scope:** Implement src/vehicle/profiles.js: profile definitions that configure assists and detail over the shared simulation model.\n\n**Explicit non-goals:** No separate physics models per profile.\n\n**Dependencies:** 4.2.1.1, 1.4.3.1\n\n**Expected files or modules:** src/vehicle/profiles.js, tests/unit/vehicle/profiles.test.js\n\n**Acceptance criteria:**\n\n1. Each profile applies its assist and detail settings\n2. The underlying model remains the same across profiles\n3. Profile selection persists\n\n**Validation:** node --test tests/unit/vehicle/profiles.test.js\n\n**Risk and rollback:** Risk: profile-specific behavior drift. Rollback: revert; profiles configure one model.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.3.2.1",
+    "title": "[6.3.2.1] Assists configuration",
+    "body": "## Task 6.3.2.1 — Assists configuration\n\n- **Task ID:** 6.3.2.1\n- **Title:** Assists configuration\n- **Requirement IDs:** UX-0011, PHY-0390 series\n- **Objective:** Expose individual assists and realism settings.\n\n**Exact scope:** Implement src/vehicle/assists.js: ABS, traction control, stability control, steering assistance, damage severity, tire temperature/wear, mechanical failures, weather influence, fuel/energy management toggles wired to simulation.\n\n**Explicit non-goals:** No new physics models; toggles configure existing systems.\n\n**Dependencies:** 6.3.1.1\n\n**Expected files or modules:** src/vehicle/assists.js, tests/unit/vehicle/assists.test.js\n\n**Acceptance criteria:**\n\n1. Each assist toggle changes its system's behavior\n2. Settings persist and restore\n3. Disabled assists do not affect the model when off\n\n**Validation:** node --test tests/unit/vehicle/assists.test.js\n\n**Risk and rollback:** Risk: assists silently altering the model. Rollback: revert; toggles are additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.4.1.1",
+    "title": "[6.4.1.1] Audio core and mixing",
+    "body": "## Task 6.4.1.1 — Audio core and mixing\n\n- **Task ID:** 6.4.1.1\n- **Title:** Audio core and mixing\n- **Requirement IDs:** AUD-0001, AUD-0011, AUD-0012\n- **Objective:** Build the Web Audio synthesis core with mixing controls.\n\n**Exact scope:** Implement src/audio/core.js: audio context management, master/music/sfx mix, mute and volume controls, graceful degradation.\n\n**Explicit non-goals:** No sound content yet; the core only.\n\n**Dependencies:** 1.4.3.1\n\n**Expected files or modules:** src/audio/core.js\n\n**Acceptance criteria:**\n\n1. Audio starts after a user gesture\n2. Mix levels apply and persist\n3. Missing Web Audio degrades gracefully\n\n**Validation:** Manual smoke check; console error-free\n\n**Risk and rollback:** Risk: autoplay blocking. Rollback: revert; core is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.4.2.1",
+    "title": "[6.4.2.1] Engine sound synthesis",
+    "body": "## Task 6.4.2.1 — Engine sound synthesis\n\n- **Task ID:** 6.4.2.1\n- **Title:** Engine sound synthesis\n- **Requirement IDs:** AUD-0001, AUD-0002, AUD-0003\n- **Objective:** Synthesize engine sound by RPM and load.\n\n**Exact scope:** Implement src/audio/engine.js: oscillator/noise engine tone mapped to RPM and throttle, intake and exhaust layers.\n\n**Explicit non-goals:** No transmission whine detail beyond basics.\n\n**Dependencies:** 6.4.1.1, 4.1.6.1\n\n**Expected files or modules:** src/audio/engine.js\n\n**Acceptance criteria:**\n\n1. Engine pitch follows RPM\n2. Load changes tone characteristics\n3. Sound stops cleanly at idle\n\n**Validation:** Manual smoke check; values cross-checked with telemetry\n\n**Risk and rollback:** Risk: unpleasant aliasing. Rollback: revert; synthesis parameters are tunable.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "6.4.3.1",
+    "title": "[6.4.3.1] Tire, road, wind, and impact audio",
+    "body": "## Task 6.4.3.1 — Tire, road, wind, and impact audio\n\n- **Task ID:** 6.4.3.1\n- **Title:** Tire, road, wind, and impact audio\n- **Requirement IDs:** AUD-0004, AUD-0005, AUD-0006, AUD-0007, AUD-0008\n- **Objective:** Synthesize tire/road noise, wind, suspension/impact, and weather audio.\n\n**Exact scope:** Implement src/audio/environment.js: speed-linked tire/road noise, wind noise, impact and collision sounds, weather audio driven by weather state.\n\n**Explicit non-goals:** No spatial audio processor yet; panning only.\n\n**Dependencies:** 6.4.1.1, 2.4.4.1, 4.1.10.1\n\n**Expected files or modules:** src/audio/environment.js\n\n**Acceptance criteria:**\n\n1. Noise levels follow speed and surface\n2. Wind follows weather state\n3. Impacts produce appropriate responses\n\n**Validation:** Manual smoke check across weather states\n\n**Risk and rollback:** Risk: noisy mix. Rollback: revert; levels are tunable.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "7.1.1.1",
+    "title": "[7.1.1.1] Capability and quality-setting detection",
+    "body": "## Task 7.1.1.1 — Capability and quality-setting detection\n\n- **Task ID:** 7.1.1.1\n- **Title:** Capability and quality-setting detection\n- **Requirement IDs:** PERF-0001, PERF-0002, PERF-0005\n- **Objective:** Detect browser, device, and rendering capabilities and quality settings.\n\n**Exact scope:** Implement src/perf/detect.js: capability detection over the renderer probe and device hints; collects candidate quality settings.\n\n**Explicit non-goals:** No benchmark runs yet; detection only.\n\n**Dependencies:** 3.1.1.1, 1.4.3.1\n\n**Expected files or modules:** src/perf/detect.js\n\n**Acceptance criteria:**\n\n1. Capabilities are reported accurately\n2. Candidate settings enumerate correctly\n3. Detection never throws\n\n**Validation:** Manual and unit checks against COMPATIBILITY_MATRIX.md\n\n**Risk and rollback:** Risk: over-reporting capabilities. Rollback: revert; detection is additive.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "7.1.2.1",
+    "title": "[7.1.2.1] Benchmark scene and frame-time measurement",
+    "body": "## Task 7.1.2.1 — Benchmark scene and frame-time measurement\n\n- **Task ID:** 7.1.2.1\n- **Title:** Benchmark scene and frame-time measurement\n- **Requirement IDs:** PERF-0003, PERF-0004\n- **Objective:** Run representative benchmark scenes and measure actual frame-time behavior.\n\n**Exact scope:** Implement src/perf/benchmark.js: benchmark scenes (menu, world drive, heavy scene), frame-time measurement with percentiles.\n\n**Explicit non-goals:** No recommendations yet; measurement only.\n\n**Dependencies:** 7.1.1.1\n\n**Expected files or modules:** src/perf/benchmark.js\n\n**Acceptance criteria:**\n\n1. Frame times are measured, not estimated\n2. Percentiles are computed correctly\n3. Runs complete without hanging\n\n**Validation:** Manual benchmark run; verify percentile output\n\n**Risk and rollback:** Risk: measurement noise. Rollback: revert; percentiles are robust statistics.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "7.1.3.1",
+    "title": "[7.1.3.1] Configuration recommendation and profiles",
+    "body": "## Task 7.1.3.1 — Configuration recommendation and profiles\n\n- **Task ID:** 7.1.3.1\n- **Title:** Configuration recommendation and profiles\n- **Requirement IDs:** PERF-0006, PERF-0007, PERF-0008, PERF-0009, PERF-0010\n- **Objective:** Recommend and persist a quality configuration with manual overrides.\n\n**Exact scope:** Implement src/perf/recommend.js: recommendation from measurements, profile save/restore, manual override that wins over recommendations.\n\n**Explicit non-goals:** No adaptive runtime scaling yet; static recommendation only.\n\n**Dependencies:** 7.1.2.1, 1.4.3.1, 1.4.4.1\n\n**Expected files or modules:** src/perf/recommend.js, tests/unit/perf/recommend.test.js\n\n**Acceptance criteria:**\n\n1. Recommendations come from measured results\n2. Profiles persist and restore\n3. Manual overrides take precedence\n4. Recommendations never promise unmeasurable targets\n\n**Validation:** node --test tests/unit/perf/recommend.test.js\n\n**Risk and rollback:** Risk: over-promising. Rollback: revert; honesty gate enforced.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "7.2.1.1",
+    "title": "[7.2.1.1] Adaptive quality controller",
+    "body": "## Task 7.2.1.1 — Adaptive quality controller\n\n- **Task ID:** 7.2.1.1\n- **Title:** Adaptive quality controller\n- **Requirement IDs:** PERF-0016 series\n- **Objective:** Adjust quality at runtime from measured frame behavior.\n\n**Exact scope:** Implement src/perf/adaptive.js: frame-time-driven quality adjustment with stability guards, tiered step changes.\n\n**Explicit non-goals:** No new effects; scaling existing quality settings.\n\n**Dependencies:** 7.1.2.1\n\n**Expected files or modules:** src/perf/adaptive.js, tests/unit/perf/adaptive.test.js\n\n**Acceptance criteria:**\n\n1. Quality adjusts from measured frame times\n2. Adjustments avoid oscillation\n3. User manual settings are respected\n\n**Validation:** node --test tests/unit/perf/adaptive.test.js\n\n**Risk and rollback:** Risk: visual instability. Rollback: revert; stability guards limit adjustments.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "7.2.2.1",
+    "title": "[7.2.2.1] Quality tier presets",
+    "body": "## Task 7.2.2.1 — Quality tier presets\n\n- **Task ID:** 7.2.2.1\n- **Title:** Quality tier presets\n- **Requirement IDs:** PERF-0016 series\n- **Objective:** Define configurable quality tiers across adaptation axes.\n\n**Exact scope:** Define tier presets (resolution/render scale, shadows, reflections, lighting, AO, volumetrics, particles, vegetation, LOD, traffic, fidelity, postfx) in config.\n\n**Explicit non-goals:** No adaptive logic; static tiers only.\n\n**Dependencies:** 1.4.3.1\n\n**Expected files or modules:** src/core/config.js (tier definitions), tests/unit/perf/tiers.test.js\n\n**Acceptance criteria:**\n\n1. Each tier sets every axis consistently\n2. Tiers are selectable and persist\n3. Invalid tier combinations are rejected\n\n**Validation:** node --test tests/unit/perf/tiers.test.js\n\n**Risk and rollback:** Risk: inconsistent tiers. Rollback: revert; definitions are data.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:normal",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "8.1.1.1",
+    "title": "[8.1.1.1] Final build pipeline and artifact",
+    "body": "## Task 8.1.1.1 — Final build pipeline and artifact\n\n- **Task ID:** 8.1.1.1\n- **Title:** Final build pipeline and artifact\n- **Requirement IDs:** SYS-0001, SYS-0003, SYS-0004\n- **Objective:** Finalize the build pipeline producing the verified standalone artifact.\n\n**Exact scope:** Complete tools/build.js for all modules; integrate the artifact validator into the build; document the build process.\n\n**Explicit non-goals:** No gameplay changes; packaging only.\n\n**Dependencies:** 6.1.4.1, 1.3.1.1, 1.3.3.1\n\n**Expected files or modules:** tools/build.js, dist/drive-america.html\n\n**Acceptance criteria:**\n\n1. Build produces one self-contained HTML file\n2. Artifact validator passes on the build\n3. The file runs the game offline\n\n**Validation:** node tools/build.js && node tools/validate_artifact.js; manual smoke check\n\n**Risk and rollback:** Risk: missed external references. Rollback: validator gate blocks release.\n\n**Status:** ready\n\n**Task type:** implementation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:implementation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "8.1.2.1",
+    "title": "[8.1.2.1] GitHub Pages deployment check",
+    "body": "## Task 8.1.2.1 — GitHub Pages deployment check\n\n- **Task ID:** 8.1.2.1\n- **Title:** GitHub Pages deployment check\n- **Requirement IDs:** SYS-0004\n- **Objective:** Verify the artifact deploys and runs under static GitHub Pages hosting.\n\n**Exact scope:** Document and validate the deployment path: artifact placement, no server dependencies, offline behavior under the pages host.\n\n**Explicit non-goals:** No backend or deployment automation in the repository.\n\n**Dependencies:** 8.1.1.1\n\n**Expected files or modules:** DEPLOYMENT.md (or section in ARCHITECTURE.md)\n\n**Acceptance criteria:**\n\n1. Deployment steps are documented\n2. Artifact runs from the static host\n3. No network dependency at runtime\n\n**Validation:** Static-host smoke check; artifact validator\n\n**Risk and rollback:** Risk: host-specific restrictions. Rollback: artifact is static; redeploy.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "8.2.1.1",
+    "title": "[8.2.1.1] Full regression suite gate",
+    "body": "## Task 8.2.1.1 — Full regression suite gate\n\n- **Task ID:** 8.2.1.1\n- **Title:** Full regression suite gate\n- **Requirement IDs:** TST-0001 series, SYS-0001, SYS-0002, SYS-0003\n- **Objective:** Establish the full regression gate for releases.\n\n**Exact scope:** Wire unit, integration, and artifact validation into a single gate command; document expected results.\n\n**Explicit non-goals:** No new features; gate wiring only.\n\n**Dependencies:** 1.3.2.1, 1.3.3.1\n\n**Expected files or modules:** package.json scripts, QUALITY_GATES.md\n\n**Acceptance criteria:**\n\n1. One command runs the full suite\n2. Failures fail the gate\n3. Results are recorded per release\n\n**Validation:** Run the gate command; confirm pass/fail behavior\n\n**Risk and rollback:** Risk: gate bypass. Rollback: gate is enforced before release.\n\n**Status:** ready\n\n**Task type:** test\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:test",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "8.2.2.1",
+    "title": "[8.2.2.1] Release creation workflow",
+    "body": "## Task 8.2.2.1 — Release creation workflow\n\n- **Task ID:** 8.2.2.1\n- **Title:** Release creation workflow\n- **Requirement IDs:** SYS-0001\n- **Objective:** Create and verify the first GitHub Release with the artifact.\n\n**Exact scope:** Create the release: version/tag, summary, task IDs, test evidence, known limitations, artifact upload; update RELEASE_NOTES.md.\n\n**Explicit non-goals:** No code changes; release bookkeeping.\n\n**Dependencies:** 8.2.1.1\n\n**Expected files or modules:** GitHub Release, RELEASE_NOTES.md\n\n**Acceptance criteria:**\n\n1. Release contains the artifact and complete notes\n2. Test evidence is accurate\n3. Known limitations are stated\n\n**Validation:** Verify the release page and attached artifact\n\n**Risk and rollback:** Risk: unverified release. Rollback: release policy gate prevents it.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:critical",
+      "status:ready"
+    ]
+  },
+  {
+    "task_id": "8.2.3.1",
+    "title": "[8.2.3.1] Known-limitations tracking",
+    "body": "## Task 8.2.3.1 — Known-limitations tracking\n\n- **Task ID:** 8.2.3.1\n- **Title:** Known-limitations tracking\n- **Requirement IDs:** SYS-0008, TST-0001 series\n- **Objective:** Maintain an honest registry of deferred, platform-limited, and rejected items.\n\n**Exact scope:** Create and maintain LIMITATIONS.md (or equivalent section) mapping deferred requirements to their status and rationale; reference it from traceability.\n\n**Explicit non-goals:** No feature work; tracking only.\n\n**Dependencies:** 8.2.1.1\n\n**Expected files or modules:** LIMITATIONS.md\n\n**Acceptance criteria:**\n\n1. Every deferred/platform-limited requirement is listed with rationale\n2. Traceability references match\n\n**Validation:** Cross-check traceability notes against the limitations list\n\n**Risk and rollback:** Risk: silently dropped requirements. Rollback: regenerate from traceability.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** normal\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:normal",
+      "status:ready"
+    ]
+  }
+]
