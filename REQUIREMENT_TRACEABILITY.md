@@ -1641,12 +1641,12 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | UX-0010 | Performance setup. | Proposed | — | — | — |
 | UX-0011 | Simulation-depth setup. | Proposed | — | — | — |
 | UX-0012 | Save/resume. | Implemented | 6.1.8.1 | integration test tests/integration/ui/save.test.js (12); full suite 629/629 | Session payloads (seed/vehicle/position) with validation, resume flow, v1->v2 migration, corrupt-save degradation, clearSession |  |
-| UX-0013 | **Driving:** immersive, minimal HUD. | Implemented | 3.8.1.1 | node --test tests/unit/render/hud.test.js | Canvas HUD drawing primitives, DOM overlay management, and frame-budget aware widget update pipeline implemented and unit-tested. |  |
+| UX-0013 | **Driving:** immersive, minimal HUD. | Implemented | 6.2.1.1 | unit test tests/unit/ui/presets.test.js (17); full suite 646/646 | HUD preset system: widget registry, per-widget visibility overrides that mix across presets, persist/restore of preset selection |  |  |
 | UX-0014 | **Casual:** approachable information and assistance. | Proposed | — | — | — |
 | UX-0015 | **Light Racing:** speed, gear, route/lap information, timing, basic telemetry. | Proposed | — | — | — |
 | UX-0016 | **Competitive Racing:** detailed telemetry, timing, tire and vehicle information, configurable displays. | Proposed | — | — | — |
 | UX-0017 | **Performance Monitoring:** FPS, frame time, available CPU/GPU/memory information, rendering and streaming diagnostics. | Proposed | — | — | — |
-| UX-0018 | **Debugging:** coordinates, world seed/chunks, physics state, collision geometry, AI state, rendering diagnostics, logs, and developer controls. | Proposed | — | — | — |
+| UX-0018 | **Debugging:** coordinates, world seed/chunks, physics state, collision geometry, AI state, rendering diagnostics, logs, and developer controls. | Implemented | 6.2.1.1 | unit test tests/unit/ui/presets.test.js (17); full suite 646/646 | HUD preset system: widget registry, per-widget visibility overrides that mix across presets, persist/restore of preset selection |  |
 
 ## PERF — Performance and benchmarking (25 requirements)
 
