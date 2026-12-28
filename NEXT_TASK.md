@@ -1,18 +1,20 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 8.3.2.1 — Saved benchmark profiles (next leaf)
+## 4.10.2.1 — Damage from impacts + handling degradation (next leaf)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
   were anti-spam-refused 2026-12-28 — spaced single mutations only.
-- **Objective:** persist benchmark results (frame-time percentiles,
-  quality tier used, device-ish label user-chosen) into the save
-  (settings/profile area of src/save.js with sanitization + migration),
-  list saved profiles, allow delete/apply-quality. Pure helpers in a
-  small module (src/benchmarkProfiles.js) + minimal UI wiring where
-  the existing benchmark lives in main.js. No browser benchmark claims:
-  profiles store whatever the in-page benchmark measured that session.
-- **Acceptance:** helpers unit-tested (sanitize hostile shapes/NaN,
-  cap count, round-trip through save migration, apply maps to known
-  quality tiers only); existing save tests still pass.
+- **Objective:** pure module src/damage.js: impactDamageStep(damage,
+  impactSpeed) bounded 0..1 (slow taps ~free, fast hits costly),
+  damageFactors(damage) -> {grip, power} derates, damageTint for paint
+  darkening. Wire: stepVehicle env.damage scales grip limit + drive
+  force; main.js collision sites (prop + traffic, speed BEFORE the
+  *= damp) accumulate playerDamage; race panel shows DMG%; paint
+  darkens via damageTint; entering the garage repairs (damage=0) —
+  document that rule. Steering pull explicitly out of scope.
+- **Acceptance:** helpers unit-tested (monotone, bounds, gentle tap
+  ~0, max hit <1 per impact, factors unity at 0 damage, garbage-safe);
+  physics integration test (damaged car accelerates/brakes measurably
+  less, never negative); existing tests still pass.
 - **Validation:** `npm test && npm run build && npm run check`.
 
 ## Done since this file was written
@@ -22,7 +24,8 @@
   4.9.2.1 tyre temp/wear + engine cooling v0.2.3 ·
   3.2.2.2 brake glow + tyre deformation v0.2.4 ·
   7.4.2.1 interior/exterior audio mix v0.2.5 ·
-  3.2.2.3 dirt layering (damage deferred) v0.2.6.
+  3.2.2.3 dirt layering (damage deferred) v0.2.6 ·
+  8.3.2.1 saved benchmark profiles v0.2.7.
   All on PR #341 (pending review/merge on main). Issues #9/#261/#11
   closes were anti-spam-refused 2026-12-28 — retry spaced, once each.
 

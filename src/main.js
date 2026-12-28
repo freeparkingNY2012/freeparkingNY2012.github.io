@@ -11,8 +11,9 @@ import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 import { thermalVisualState } from './thermalVisuals.js';
 import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.js';
+import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 
-const BUILD = '0.2.6';
+const BUILD = '0.2.7';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -983,7 +984,58 @@ function syncSettingsUI() {
   $('mainMeta').textContent = `Vehicle: ${getVehicle(settings.vehicleId).name} · Seed ${settings.seed} · ${settings.simProfile} · ${settings.quality}`;
   $('mainMeta').textContent += ` · renderer: WebGL · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
+  renderBenchmarkProfiles();
 }
+
+// Saved benchmark profiles (task 8.3.2.1): list + Apply/Delete. Built with
+// DOM textContent (labels are user data — never innerHTML).
+function renderBenchmarkProfiles() {
+  const host = $('benchProfiles');
+  if (!host) return;
+  host.textContent = '';
+  const list = settings.benchmarkProfiles || [];
+  if (!list.length) return;
+  const title = document.createElement('div');
+  title.className = 'mono';
+  title.style.cssText = 'font-size:12.5px;color:var(--dim);margin-top:8px';
+  title.textContent = 'Saved benchmark profiles:';
+  host.appendChild(title);
+  for (const p of list) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const txt = document.createElement('span');
+    txt.className = 'mono';
+    txt.style.cssText = 'font-size:12.5px;color:var(--dim)';
+    txt.textContent = formatProfileLine(p);
+    const applyBtn = document.createElement('button');
+    applyBtn.className = 'btn small'; applyBtn.textContent = 'Apply';
+    applyBtn.dataset.action = 'apply'; applyBtn.dataset.id = p.id;
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn small danger'; delBtn.textContent = 'Delete';
+    delBtn.dataset.action = 'delete'; delBtn.dataset.id = p.id;
+    row.append(txt, applyBtn, delBtn);
+    host.appendChild(row);
+  }
+}
+$('benchProfiles').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  if (btn.dataset.action === 'delete') {
+    settings.benchmarkProfiles = removeBenchmarkProfile(settings.benchmarkProfiles, id);
+    save(); renderBenchmarkProfiles();
+    toast('Benchmark profile deleted.');
+  } else if (btn.dataset.action === 'apply') {
+    const p = (settings.benchmarkProfiles || []).find(x => x.id === id);
+    if (!p) return;
+    const tier = applyProfileTier(p);
+    settings.quality = tier;
+    $('set-quality').value = tier;
+    applyQuality(tier);
+    save();
+    toast(`Applied benchmark profile: ${tier} quality.`);
+  }
+});
 function readSettingsUI() {
   settings.seed = parseInt($('set-seed').value, 10) || DEFAULT_SETTINGS.seed;
   settings.simProfile = $('set-profile').value;
@@ -1087,6 +1139,17 @@ function runBenchmark() {
     if (base.fps < settings.targetFps * 0.8) rec = base.q === 'high' ? 'medium' : 'low';
     else if (base.fps > settings.targetFps * 1.5 && base.q === 'low') rec = 'medium';
     out.textContent = `Measured ${base.q}: ${base.ms.toFixed(2)} ms/frame (${base.fps.toFixed(1)} FPS render-only, ${renderer.info.render.calls} calls last frame). Recommended: ${rec} for ${settings.targetFps} FPS target. ${settings.quality === 'auto' ? 'Auto mode is on — it applies this adaptively.' : 'Apply manually in Quality.'}`;
+    // Persist as a saved benchmark profile (task 8.3.2.1).
+    const profile = makeBenchmarkProfile({
+      tier: rec, msPerFrame: base.ms, fps: base.fps, targetFps: settings.targetFps,
+      calls: renderer.info.render.calls, at: Date.now(),
+      deviceLabel: `${navigator.platform || 'unknown device'}`.slice(0, 24),
+    });
+    if (profile) {
+      settings.benchmarkProfiles = addBenchmarkProfile(settings.benchmarkProfiles, profile);
+      save(); renderBenchmarkProfiles();
+      out.textContent += ' Saved as a benchmark profile below.';
+    }
     if (settings.quality === prev) applyQuality(rec === base.q ? base.q : rec);
   });
 }

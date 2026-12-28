@@ -524,10 +524,10 @@ test('interchanges: distance queries find ramps and reject far points', async ()
 test('main.js imports every helper module it uses (missing-import regression guard)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  for (const mod of ['./hudPresets.js', './instruments.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js']) {
+  for (const mod of ['./hudPresets.js', './instruments.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'instrumentState', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'instrumentState', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -810,4 +810,69 @@ test('dirtTint/dirtRoughness: clean = base paint, filthy = dusty but recognisabl
   assert.equal(surfaceKeyOf(SURFACES.asphalt), 'asphalt');
   assert.equal(surfaceKeyOf({}), 'asphalt');
   assert.equal(surfaceKeyOf(undefined), 'asphalt');
+});
+
+// ---------- saved benchmark profiles (task 8.3.2.1) ----------
+test('benchmark profiles: sanitize drops garbage, clamps numbers, caps count', async () => {
+  const { sanitizeBenchmarkProfiles, sanitizeBenchmarkProfile, MAX_BENCHMARK_PROFILES } = await import('../src/benchmarkProfiles.js');
+  assert.deepEqual(sanitizeBenchmarkProfiles(null), []);
+  assert.deepEqual(sanitizeBenchmarkProfiles('nope'), []);
+  assert.deepEqual(sanitizeBenchmarkProfiles([null, 42, {}, { msPerFrame: -1, fps: 60 }, { msPerFrame: 16, fps: NaN }]), []);
+  const [p] = sanitizeBenchmarkProfiles([{ id: 'x', tier: 'ultra', msPerFrame: 99999, fps: 99999, targetFps: -5, calls: 1e9, at: -3, label: '  My Rig  ', deviceLabel: 'pc' }]);
+  assert.equal(p.tier, 'medium'); // unknown tier falls back, entry kept
+  assert.equal(p.msPerFrame, 1000);
+  assert.equal(p.fps, 1000);
+  assert.equal(p.targetFps, 1);
+  assert.equal(p.calls, 100000);
+  assert.equal(p.at, 0);
+  assert.equal(p.label, 'My Rig');
+  assert.equal(sanitizeBenchmarkProfile(null), null);
+  const many = Array.from({ length: 30 }, (_, i) => ({ id: 'p' + i, tier: 'high', msPerFrame: 10, fps: 100, at: i }));
+  assert.equal(sanitizeBenchmarkProfiles(many).length, MAX_BENCHMARK_PROFILES);
+  // hostile keys must not leak through
+  const hostile = sanitizeBenchmarkProfiles([{ msPerFrame: 10, fps: 100, __proto__: { polluted: 1 } }]);
+  assert.equal({}.polluted, undefined);
+  assert.equal(hostile.length, 1);
+});
+test('benchmark profiles: make/add/remove/apply round-trip', async () => {
+  const { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } = await import('../src/benchmarkProfiles.js');
+  const p1 = makeBenchmarkProfile({ tier: 'low', msPerFrame: 33.3, fps: 30, targetFps: 60, calls: 120, at: 1700000000000, deviceLabel: 'laptop' });
+  assert.ok(p1 && p1.tier === 'low' && p1.id.includes('bench-'));
+  assert.equal(makeBenchmarkProfile(null), null);
+  assert.equal(makeBenchmarkProfile({ tier: 'low' }), null); // no measurements
+  let list = addBenchmarkProfile([], p1);
+  assert.equal(list.length, 1);
+  const p2 = makeBenchmarkProfile({ tier: 'high', msPerFrame: 8, fps: 125, targetFps: 60, at: 1700000001000 });
+  list = addBenchmarkProfile(list, p2);
+  assert.equal(list.length, 2);
+  // re-adding same id replaces, does not duplicate
+  list = addBenchmarkProfile(list, { ...p2, fps: 120 });
+  assert.equal(list.length, 2);
+  assert.equal(list.find(p => p.id === p2.id).fps, 120);
+  // cap: oldest dropped
+  let big = [];
+  for (let i = 0; i < 15; i++) big = addBenchmarkProfile(big, makeBenchmarkProfile({ tier: 'medium', msPerFrame: 10, fps: 100, at: 1000 + i, id: 'b' + i }));
+  assert.equal(big.length, 12);
+  assert.equal(big[0].id, 'b3');
+  list = removeBenchmarkProfile(list, p1.id);
+  assert.deepEqual(list.map(p => p.id), [p2.id]);
+  assert.equal(applyProfileTier(p2), 'high');
+  assert.equal(applyProfileTier(null), 'medium');
+  assert.equal(applyProfileTier({ tier: 'auto', msPerFrame: 10, fps: 60 }), 'medium'); // auto never applied blindly
+  const line = formatProfileLine(p1);
+  assert.ok(line.includes('low') && line.includes('33.30 ms') && line.includes('laptop') && line.includes('2023-11-14'));
+  assert.equal(formatProfileLine(null), '');
+});
+test('benchmark profiles survive save migration round-trip', async () => {
+  const { migrateSave, DEFAULT_SETTINGS } = await import('../src/save.js');
+  const { makeBenchmarkProfile } = await import('../src/benchmarkProfiles.js');
+  const prof = makeBenchmarkProfile({ tier: 'medium', msPerFrame: 12.5, fps: 80, targetFps: 60, calls: 200, at: 1700000000000, label: 'Desktop' });
+  const out = migrateSave({ ...DEFAULT_SETTINGS, benchmarkProfiles: [prof, { junk: true }, null] });
+  assert.equal(out.benchmarkProfiles.length, 1);
+  assert.equal(out.benchmarkProfiles[0].label, 'Desktop');
+  const fresh = migrateSave(null);
+  assert.deepEqual(fresh.benchmarkProfiles, []);
+  // mutating the migrated copy must not pollute defaults
+  fresh.benchmarkProfiles.push(prof);
+  assert.equal(DEFAULT_SETTINGS.benchmarkProfiles.length, 0);
 });

@@ -238,3 +238,17 @@ browser/device pass still owed. See CURRENT_STATE.md.
   collision-impulse model to drive them yet, so VEH-009 is Partial,
   not Implemented. Browser look check owed under #1.
 - Verification: `npm test` 93/93, build + standalone gate pass.
+
+## v0.2.7 — Saved benchmark profiles (task 8.3.2.1)
+- Pure helpers in `src/benchmarkProfiles.js` (tested): sanitize with
+  hostile-input guards (garbage entries dropped, numbers clamped,
+  tier fallback, 12-profile cap), add/replace/remove, apply-tier,
+  format. Persisted as `settings.benchmarkProfiles` through the
+  normal save migration.
+- Benchmark button now saves its real measurement as a profile;
+  the settings screen lists saved profiles with Apply (sets that
+  measured tier, never blind 'auto') and Delete. List built via
+  textContent (no HTML injection from labels).
+- Honest scope: profiles store what the in-page benchmark measured
+  in that session/browser only — no cross-device claims.
+- Verification: `npm test` 96/96, build + standalone gate pass.
