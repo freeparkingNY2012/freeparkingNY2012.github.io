@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { InputState, classifyGamepadId, sanitizeWheelProfile, mapWheelDevice, DEFAULT_WHEEL_PROFILE, DEFAULT_KEY_BINDINGS, sanitizeKeyBindings } from '../src/input.js';
+import { InputState, classifyGamepadId, sanitizeWheelProfile, mapWheelDevice, DEFAULT_WHEEL_PROFILE, DEFAULT_KEY_BINDINGS, sanitizeKeyBindings, normalizeDeviceId, sanitizeDeviceProfiles, saveDeviceProfile, getDeviceProfile, MAX_DEVICE_PROFILES } from '../src/input.js';
 import { migrateSave, DEFAULT_SETTINGS } from '../src/save.js';
 
 const btn = (value = 0) => ({ value, pressed: value > 0.3 });
@@ -142,4 +142,22 @@ test('save migration carries sanitised keyBindings with safe defaults', () => {
   assert.equal(migrated.keyBindings.brake, DEFAULT_KEY_BINDINGS.brake);
   assert.equal(migrated.keyBindings.left, DEFAULT_KEY_BINDINGS.left);
   assert.deepEqual(migrateSave(null).keyBindings, DEFAULT_KEY_BINDINGS);
+});
+
+test('per-device profiles: normalize, sanitize, cap, round-trip, and migrate', () => {
+  assert.equal(normalizeDeviceId('  G29   Driving Force  '), 'g29 driving force');
+  assert.equal(normalizeDeviceId(null), '');
+  assert.deepEqual(sanitizeDeviceProfiles(null), {});
+  let profiles = {};
+  for (let i = 0; i < MAX_DEVICE_PROFILES + 3; i++) {
+    profiles = saveDeviceProfile(profiles, `Device ${i}`, { calibration: { steerDeadzone: 0.2 }, wheelProfile: { steerInvert: i % 2 === 0 } });
+  }
+  assert.equal(Object.keys(profiles).length, MAX_DEVICE_PROFILES);
+  const got = getDeviceProfile(profiles, 'DEVICE 10');
+  assert.ok(got);
+  assert.equal(got.calibration.steerDeadzone, 0.2);
+  assert.equal(got.wheelProfile.steerInvert, true);
+  assert.equal(getDeviceProfile(profiles, 'device 0'), null, 'oldest trimmed past cap');
+  const migrated = migrateSave({ deviceProfiles: { ' My Pad ': { calibration: { steerExpo: 1.5 } } } });
+  assert.equal(migrated.deviceProfiles['my pad'].calibration.steerExpo, 1.5);
 });

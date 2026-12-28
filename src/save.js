@@ -1,5 +1,5 @@
 // Versioned browser persistence (SPEC §13). Pure helpers + localStorage adapter.
-import { sanitizeCalibration, DEFAULT_CALIBRATION, sanitizeWheelProfile, DEFAULT_WHEEL_PROFILE, sanitizeKeyBindings, DEFAULT_KEY_BINDINGS } from './input.js';
+import { sanitizeCalibration, DEFAULT_CALIBRATION, sanitizeWheelProfile, DEFAULT_WHEEL_PROFILE, sanitizeKeyBindings, DEFAULT_KEY_BINDINGS, sanitizeDeviceProfiles } from './input.js';
 import { sanitizeBenchmarkProfiles } from './perf.js';
 export const SAVE_KEY = 'drive-america-save';
 export const SAVE_VERSION = 2;
@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS = {
   wheelProfile: { ...DEFAULT_WHEEL_PROFILE },
   benchmarkProfiles: { low: null, medium: null, high: null },
   keyBindings: { ...DEFAULT_KEY_BINDINGS },
+  deviceProfiles: {},
 };
 
 export function sanitizeProgress(p) {
@@ -75,6 +76,7 @@ export function migrateSave(raw) {
   out.wheelProfile = sanitizeWheelProfile(raw.wheelProfile);
   out.benchmarkProfiles = sanitizeBenchmarkProfiles(raw.benchmarkProfiles);
   out.keyBindings = sanitizeKeyBindings(raw.keyBindings);
+  out.deviceProfiles = sanitizeDeviceProfiles(raw.deviceProfiles);
   return out;
 }
 

@@ -145,6 +145,55 @@ export function mapWheelDevice(pad, profile, calibration) {
   };
 }
 
+// ---------- per-device profiles (task 7.3 remainder, INP-006) ----------
+export const MAX_DEVICE_PROFILES = 8;
+export function normalizeDeviceId(id) {
+  if (typeof id !== 'string') return '';
+  return id.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
+}
+export function sanitizeDeviceProfiles(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    if (count >= MAX_DEVICE_PROFILES) break;
+    const key = normalizeDeviceId(k);
+    if (!key || !v || typeof v !== 'object') continue;
+    out[key] = {
+      calibration: sanitizeCalibration(v.calibration),
+      wheelProfile: sanitizeWheelProfile(v.wheelProfile),
+    };
+    count++;
+  }
+  return out;
+}
+export function saveDeviceProfile(profiles, id, entry) {
+  const base = sanitizeDeviceProfiles(profiles);
+  const key = normalizeDeviceId(id);
+  if (!key) return base;
+  const src = entry && typeof entry === 'object' ? entry : {};
+  const next = {
+    ...base,
+    [key]: {
+      calibration: sanitizeCalibration(src.calibration),
+      wheelProfile: sanitizeWheelProfile(src.wheelProfile),
+    },
+  };
+  const keys = Object.keys(next);
+  if (keys.length > MAX_DEVICE_PROFILES) {
+    const trimmed = {};
+    for (const k of keys.slice(keys.length - MAX_DEVICE_PROFILES)) trimmed[k] = next[k];
+    return trimmed;
+  }
+  return next;
+}
+export function getDeviceProfile(profiles, id) {
+  const key = normalizeDeviceId(id);
+  if (!key || !profiles || typeof profiles !== 'object') return null;
+  const base = sanitizeDeviceProfiles(profiles);
+  return base[key] || null;
+}
+
 export class InputState {
   constructor() {
     this.keys = new Set();

@@ -94,7 +94,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   7.1.3.1 ✅ touch buttons [INP-003]
 - 7.2 Peripherals — 7.2.1.1 ✅ rumble adapter, labelled not-FFB [INP-005];
   7.2.2.1 ✅ wheel/pedal/shifter Gamepad-API adapters (v0.1.10, tested) [INP-004]
-- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; 7.3.2.1 ✅ remappable driving keys + settings selects + save migration (v0.1.12, tested) [INP-006]; per-device profiles ⬜ backlog
+- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; 7.3.2.1 ✅ remappable driving keys + settings selects + save migration (v0.1.12, tested) [INP-006]; per-device profiles ✅ (v0.1.15, tested, capped save map)
 - 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
   7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 ✅ spatial/interior mix (v0.1.9, tested) [AUD-003]
 
