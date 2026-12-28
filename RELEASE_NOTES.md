@@ -293,6 +293,19 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.12 — Intersection priority (task 6.1.2.2 remainder, Issue #35)
+- Right-of-way at intersection boxes in the traffic follower beyond stop
+  lines: `priorityConflict` — committed agents (well past the line) never
+  yield; a crossing rival inside the box owns it; both approaching, the
+  closer to its stop line goes first (ties by agents-array index);
+  same-axis and stopped-at-line rivals claim nothing.
+- Follower holds at the line with the same braking cap as signals and
+  fails open after 12 s of close-range holding (anti-deadlock).
+  Found+fixed during testing: a yielding agent creeping on braking
+  inertia must not flip to committed at the line.
+- Tests: helper rules, never-share-the-box integration, both-clear,
+  fail-open timing. Combined suite 108/108; build + gate pass.
+
 ## v0.2.11 — Key remapping v1 (task 7.3.2.1, Issue #254 remap half)
 - Remappable primary keyboard bindings (accelerate/brake/steer/handbrake):
   `sanitizeKeymap` (valid codes, dedupe, cap 3/action, first-action-wins

@@ -1042,3 +1042,74 @@ test('laneChange legacy: without options.agents behaviour is unchanged', async (
   assert.equal(lateralOffsetFor(a), 0);
   assert.equal(a.lane, undefined, 'no lane state created without agents option');
 });
+
+// ---------- intersection priority (task 6.1.2.2 remainder, #35) ----------
+function priRouteZ(z0) { const r = []; for (let z = z0; z <= 400; z += 20) r.push({ x: -3.1, z }); return r; }
+function priRouteX(x0) { const r = []; for (let x = x0; x <= 400; x += 20) r.push({ x, z: 3.1 }); return r; }
+test('priority: rival inside box holds; committed agent never yields', async () => {
+  const { priorityConflict, insideIntersectionBox } = await import('../src/traffic.js');
+  const me = laneTestAgent(-3.1, -40, 0, 8, 10, priRouteZ(-40)); // 33 m to stop line of node (0,0)
+  const inside = laneTestAgent(-2, 3.1, Math.PI / 2, 8, 10, priRouteX(-2));
+  assert.ok(insideIntersectionBox(inside, { i: 0, j: 0 }));
+  const c = priorityConflict(me, [me, inside]);
+  assert.equal(c.hold, true); assert.equal(c.reason, 'rival-inside');
+  assert.ok(c.node.i === 0 && c.node.j === 0, `node ${JSON.stringify(c.node)}`); // -0-safe
+  const self = priorityConflict(inside, [me, inside]);
+  assert.equal(self.hold, false); assert.equal(self.committed, true);
+  // Same-axis rival inside the box (same-direction flow) -> no priority hold.
+  const sameDir = laneTestAgent(-3.1, -2, 0, 8, 10, priRouteZ(-2));
+  assert.equal(priorityConflict(me, [me, sameDir]).hold, false);
+  assert.equal(priorityConflict(me, null).hold, false);
+  assert.equal(priorityConflict(me, []).hold, false);
+  assert.equal(priorityConflict(null, [me]).hold, false);
+});
+test('priority: closer rival wins, tie breaks by agents index, stopped rival claims nothing', async () => {
+  const { priorityConflict } = await import('../src/traffic.js');
+  const me = laneTestAgent(-3.1, -40, 0, 8, 10, priRouteZ(-40)); // dist 33
+  const closer = laneTestAgent(-27, 3.1, Math.PI / 2, 8, 10, priRouteX(-27)); // dist 20
+  const c1 = priorityConflict(me, [me, closer]);
+  assert.equal(c1.hold, true); assert.equal(c1.reason, 'rival-closer');
+  assert.equal(priorityConflict(closer, [me, closer]).hold, false);
+  const tie = laneTestAgent(-40, 3.1, Math.PI / 2, 8, 10, priRouteX(-40)); // dist 33, tie
+  assert.equal(priorityConflict(me, [me, tie]).hold, false, 'lower index goes first');
+  const c2 = priorityConflict(me, [tie, me]);
+  assert.equal(c2.hold, true); assert.equal(c2.reason, 'rival-tie-index');
+  assert.equal(priorityConflict(tie, [tie, me]).hold, false);
+  const stopped = laneTestAgent(-7.6, 3.1, Math.PI / 2, 0, 10, priRouteX(-40));
+  stopped.x = -7.6;
+  assert.equal(priorityConflict(me, [me, stopped]).hold, false, 'stopped rival at the line claims nothing');
+  const sameAxisCloser = laneTestAgent(-3.1, -20, 0, 8, 10, priRouteZ(-20));
+  assert.equal(priorityConflict(me, [me, sameAxisCloser]).hold, false, 'same approach corridor ignored');
+});
+test('priority integration: crossing agents never share the box and both clear', async () => {
+  const { advanceRouteFollower, insideIntersectionBox } = await import('../src/traffic.js');
+  const a = laneTestAgent(-3.1, -80, 0, 10, 10, priRouteZ(-80));
+  const b = laneTestAgent(-80, 3.1, Math.PI / 2, 10, 10, priRouteX(-80));
+  const agents = [a, b];
+  let bothInside = false, crossedAt = -1, sawHold = false;
+  for (let i = 0; i < 60 * 60; i++) {
+    advanceRouteFollower(a, 1 / 60, { agents });
+    advanceRouteFollower(b, 1 / 60, { agents });
+    assert.ok(Number.isFinite(a.x) && Number.isFinite(a.z) && Number.isFinite(b.x) && Number.isFinite(b.z));
+    if (a.priorityHeld || b.priorityHeld) sawHold = true;
+    if (insideIntersectionBox(a, { i: 0, j: 0 }) && insideIntersectionBox(b, { i: 0, j: 0 })) bothInside = true;
+    if (a.z > 30 && b.x > 30) { crossedAt = i / 60; break; }
+  }
+  assert.equal(bothInside, false, 'agents must never occupy the box simultaneously');
+  assert.ok(sawHold, 'one agent must have yielded at the line');
+  assert.ok(crossedAt > 0 && crossedAt < 45, `both clear without deadlock (crossedAt=${crossedAt})`);
+});
+test('priority fail-open: frozen rival in box blocks only until timeout', async () => {
+  const { advanceRouteFollower } = await import('../src/traffic.js');
+  const me = laneTestAgent(-3.1, -8, 0, 0, 10, priRouteZ(-8));
+  const frozen = laneTestAgent(0, 3.1, Math.PI / 2, 0, 0, priRouteX(0));
+  frozen.targetSpeed = 0;
+  let enteredAt = -1;
+  for (let i = 0; i < 60 * 16; i++) {
+    advanceRouteFollower(me, 1 / 60, { agents: [me, frozen] });
+    if (me.z > -6.5 && enteredAt < 0) enteredAt = i / 60;
+  }
+  assert.ok(enteredAt > 11, `must not enter while rival frozen (enteredAt=${enteredAt})`);
+  assert.ok(enteredAt < 15, `fail-open after ~12 s hold (enteredAt=${enteredAt})`);
+  assert.ok(me.z > 0, 'proceeds through after timeout');
+});

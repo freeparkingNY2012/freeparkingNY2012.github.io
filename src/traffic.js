@@ -348,6 +348,75 @@ export function decideLaneChange(agent, agents, ctx = {}) {
   }
 }
 
+// ---------- intersection priority (task 6.1.2.2 remainder, #35) ----------
+// Right-of-way inside an intersection box, on top of signal compliance.
+// The box is the square |x-nx|<=7, |z-nz|<=7 around the node centre (the
+// stop line sits at its edge). Rules (deterministic, no RNG):
+//  - an agent well past its stop line (distanceToStopLine <= -1.5, i.e.
+//    actually inside the box — a yielding agent creeping on braking
+//    inertia to the line must NOT flip to committed) never yields;
+//  - a crossing rival already INSIDE the box owns it -> hold at the line;
+//  - both approaching: the rival closer to its stop line goes first,
+//    ties break to the lower index in the agents array;
+//  - stopped rivals outside the box don't claim priority (a rival held
+//    by a red light or by this very rule at the line must not block the
+//    agent that has the right of way); same-axis rivals never trigger a
+//    priority hold (car-following/leader logic owns those).
+// The follower fails open after PRIORITY_HOLD_TIMEOUT_SEC of accumulated
+// close-range holding so a stuck rival cannot deadlock the junction.
+export const INTERSECTION_BOX_HALF = STOP_LINE_OFFSET; // 7 m
+export const PRIORITY_HOLD_TIMEOUT_SEC = 12;
+export const PRIORITY_COMMIT_DISTANCE = -1.5; // distanceToStopLine at/below = committed
+export function insideIntersectionBox(agent, node) {
+  if (!agent || !node || !Number.isFinite(agent.x) || !Number.isFinite(agent.z)) return false;
+  const { x, z } = nodeToWorld(node);
+  return Math.abs(agent.x - x) <= INTERSECTION_BOX_HALF && Math.abs(agent.z - z) <= INTERSECTION_BOX_HALF;
+}
+function axisOfHeading(h) {
+  return Math.abs(Math.cos(h || 0)) >= Math.abs(Math.sin(h || 0)) ? 'z' : 'x';
+}
+function nextIntersectionFor(agent) {
+  if (!agent || !Array.isArray(agent.route) || agent.route.length < 1) return null;
+  const idx = Number.isFinite(agent.waypointIndex) ? Math.min(agent.waypointIndex, agent.route.length - 1) : 0;
+  const up = upcomingSignal(agent, agent.route[idx], 1, 0); // geometry only; phases ignored
+  if (!up) return null;
+  return { node: up.node, axis: up.approachAxis, distanceToStopLine: up.distanceToStopLine };
+}
+/**
+ * Pure priority decision for `agent` against `agents` (array order is the
+ * tie-break order). Returns {hold, node, distanceToStopLine, rival,
+ * reason, committed}. Does not mutate the agent.
+ */
+export function priorityConflict(agent, agents) {
+  const none = { hold: false, node: null, distanceToStopLine: null, rival: null, reason: null, committed: false };
+  if (!agent || !Array.isArray(agents)) return none;
+  const mine = nextIntersectionFor(agent);
+  if (!mine) return none;
+  const base = { node: mine.node, distanceToStopLine: mine.distanceToStopLine, rival: null, reason: null };
+  if (mine.distanceToStopLine <= PRIORITY_COMMIT_DISTANCE) return { ...base, hold: false, committed: true };
+  const myIdx = agents.indexOf(agent);
+  for (let bi = 0; bi < agents.length; bi++) {
+    const other = agents[bi];
+    if (!other || other === agent) continue;
+    if (insideIntersectionBox(other, mine.node)) {
+      if (axisOfHeading(other.heading) === mine.axis) continue; // same-direction flow: leader logic owns it
+      return { ...base, hold: true, rival: other, reason: 'rival-inside' };
+    }
+    const theirs = nextIntersectionFor(other);
+    if (!theirs || !sameNode(theirs.node, mine.node)) continue;
+    if (theirs.axis === mine.axis) continue; // same approach corridor
+    if ((other.speed || 0) < 0.75) continue; // stopped rival outside the box claims nothing
+    if (theirs.distanceToStopLine <= PRIORITY_COMMIT_DISTANCE) return { ...base, hold: true, rival: other, reason: 'rival-committed' };
+    if (theirs.distanceToStopLine < mine.distanceToStopLine - 0.01) {
+      return { ...base, hold: true, rival: other, reason: 'rival-closer' };
+    }
+    if (Math.abs(theirs.distanceToStopLine - mine.distanceToStopLine) <= 0.01 && myIdx >= 0 && bi < myIdx) {
+      return { ...base, hold: true, rival: other, reason: 'rival-tie-index' };
+    }
+  }
+  return { ...base, hold: false };
+}
+
 /**
  * Advance an agent along lane waypoints by one dt. Mutates
  * {x,z,heading,speed,targetSpeed,route,waypointIndex}. Returns:
@@ -426,6 +495,26 @@ export function advanceRouteFollower(agent, dt, options = {}) {
         if (cap === 0) agent.speed = 0; // held at the line until green
       }
     }
+  }
+  // Intersection priority (#35 remainder): hold at the stop line while a
+  // crossing rival owns the box; committed agents never yield. Fail-open
+  // after the timeout so a stuck rival cannot deadlock the junction.
+  agent.priorityHeld = false;
+  if (Array.isArray(options.agents)) {
+    const pc = priorityConflict(agent, options.agents);
+    agent.priorityNode = pc.node || null;
+    agent.priorityDistance = Number.isFinite(pc.distanceToStopLine) ? pc.distanceToStopLine : null;
+    const nodeKey = pc.node ? `${pc.node.i},${pc.node.j}` : '';
+    if (nodeKey !== agent.priorityNodeKey) { agent.priorityNodeKey = nodeKey; agent.priorityHoldSec = 0; }
+    if (pc.hold && pc.distanceToStopLine < 25) {
+      agent.priorityHoldSec = (agent.priorityHoldSec || 0) + stepDt;
+      if (agent.priorityHoldSec <= PRIORITY_HOLD_TIMEOUT_SEC) {
+        agent.priorityHeld = true;
+        const cap = pc.distanceToStopLine <= 0.5 ? 0 : Math.sqrt(2 * 3.0 * Math.max(0, pc.distanceToStopLine - 0.4));
+        desiredSpeed = Math.min(desiredSpeed, cap);
+        if (cap === 0) agent.speed = 0;
+      }
+    } else if (!pc.hold) agent.priorityHoldSec = 0;
   }
   const speedRate = desiredSpeed < agent.speed ? 5 : 0.8;
   agent.speed += (desiredSpeed - agent.speed) * Math.min(1, stepDt * speedRate);
