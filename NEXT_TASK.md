@@ -13,9 +13,10 @@
   build, standalone gate, and artifact match.
 
 ## Coordinated task — do not duplicate PR #341
-PR #341 is still owned by its contributor and is actively changing. It overlaps
-integrated cockpit/interchange work; leave it untouched and coordinate before
-starting the connector integration below.
+PR #341 is still owned by its contributor and is actively changing. Its #10/#11
+comments claim rendered suspension/interchange work that conflicts with this
+branch's pure-#11 prototype and the other #10 claim. Leave it untouched and
+coordinate before merging or starting the connector integration below.
 
 ## 3.2.1.6 — Interchange-grade highway connectors (Issue #32)
 - **Requirements:** WRL · **Status:** ready, but coordinated/blocked pending
@@ -62,3 +63,10 @@ Node tests are not a browser pass.
 #12 post-processing probe (browser measurement owed) · #25 WebGPU probe
 (browser/device evidence owed) · #45 WebHID FFB research · key remapping and per-device profiles. Reconcile
 duplicate issue IDs against this file and GitHub labels before claiming.
+
+## GitHub handoff blocker
+- The branch is pushed through `0091c06`, with a clean working tree. PR creation
+  attempts received GitHub's temporary secondary content-creation rate limit;
+  no PR for this branch has been created yet. Retry once after the block clears.
+- Do not interpret the passing Node gate as browser, audible, visual, device,
+  or rendered-FPS validation.
