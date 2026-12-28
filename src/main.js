@@ -15,8 +15,9 @@ import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, appl
 import { impactDamageStep, damageTint } from './damage.js';
 import { probePostFx, summarizeCaps } from './postfxProbe.js';
 import { skyGradientStops, sunGlow } from './skyEnv.js';
+import { evaluateBudgets } from './streamBudgets.js';
 
-const BUILD = '0.2.18';
+const BUILD = '0.2.19';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -1475,7 +1476,9 @@ function updateHUD(dt) {
       `RENDER ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles || 0).toLocaleString()} tris\n` +
       `AI traffic ${activeTraffic} · police ${policeMesh.visible ? 'active' : 'idle'}\n` +
       `SURFACE ${surf.label} · preset ${settings.hud?.preset || 'casual'}\n` +
-      `POSTFX tier=${postFxProbe.result.tier} (${summarizeCaps(postFxProbe.caps)})`;
+      `POSTFX tier=${postFxProbe.result.tier} (${summarizeCaps(postFxProbe.caps)})\n` +
+      (() => { const b = evaluateBudgets({ triangles: renderer.info.render.triangles || 0, calls: renderer.info.render.calls, chunks: chunks.size }, appliedQuality);
+              return `BUDGET ${b.ok ? 'ok' : 'OVER: ' + b.warnings.join('; ')} [${b.tier}]`; })();
   }
   if (hudWidgets.perf && settings.showPerf) {
     const p = $('perf'); p.style.display = 'block';

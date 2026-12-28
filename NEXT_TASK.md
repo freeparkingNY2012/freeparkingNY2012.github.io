@@ -1,19 +1,20 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 10.1.1.2 — Texture/geometry streaming budgets (next leaf)
+## docs-sync — Traceability/task/version consistency sweep (next leaf)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
   were anti-spam-refused 2026-12-28 — spaced single mutations only.
   NOTE: follow-up PR for v0.2.11+ still needs creating when the
   anti-spam limit lifts (branch pushed; main@120c002 merged back in).
-- **Objective:** pure budget evaluator src/streamBudgets.js:
-  BUDGETS per quality tier {triangles, calls, chunks} + 
-  evaluateBudgets({triangles, calls, chunks}, quality) ->
-  {ok, warnings[], utilization{...}} garbage-safe, unknown quality
-  falls back to medium. main.js debug panel appends a BUDGET line
-  (measured renderer.info + loaded chunk count vs tier budget).
-- **Acceptance:** unit tests (under/over per tier, boundary, garbage,
-  fallback); debug line wired; docs state budgets are starting
-  points to calibrate in-browser under #8, not measured truths.
+- **Objective:** sweep docs vs code truth: grep stale version strings
+  (BUILD/package.json/docs heads), completed-leaf markers (TASKS.md
+  checkboxes vs RELEASE_NOTES), and traceability claims vs shipped
+  code (e.g. SAV-002 flat chunk-count, PHY-007 traffic coupling,
+  VIS-005/006/010 rows). Fix drift; do NOT invent new features here.
+  **Special care:** `tools/gen_traceability.py` would REVERT curated
+  traceability — never run it without re-applying curation.
+- **Acceptance:** `grep -rn "0.2.1[0-8]"` shows only historical
+  version refs (release notes/changelog), no stale "current" claims;
+  tests still green; one commit `docs: ... (v0.2.20)`.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
 
 ## Done since this file was written

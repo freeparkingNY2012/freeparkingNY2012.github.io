@@ -418,3 +418,14 @@ browser/device pass still owed. See CURRENT_STATE.md.
   existing colour sky. SSAO/GI/volumetrics stay deferred.
 - Verification: `npm test` 123/123, build + standalone + verify pass.
   Visual check in a real browser still owed under #1.
+
+## v0.2.19 — Texture/geometry streaming budgets (task 10.1.1.2)
+- Pure evaluator `src/streamBudgets.js` (tested): per-tier budgets
+  {triangles, calls, chunks} for low/medium/high, utilization ratios,
+  warnings when over; unknown tier falls back to medium, garbage-safe
+  (incl. `__proto__` key guard).
+- Debug panel now appends a `BUDGET ok|OVER: ... [tier]` line from
+  live renderer.info + loaded chunk count.
+- Honest scope: budget numbers are starting points to calibrate
+  against real browser/device measurements (issue #8), not truths.
+- Verification: `npm test` 125/125, build + standalone + verify pass.

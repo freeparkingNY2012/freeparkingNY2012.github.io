@@ -464,10 +464,10 @@ test('interchanges: distance queries find ramps and reject far points', async ()
 test('main.js imports every helper module it uses (missing-import regression guard)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js', './postfxProbe.js', './skyEnv.js']) {
+  for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js', './postfxProbe.js', './skyEnv.js', './streamBudgets.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles', 'probePostFx', 'skyGradientStops']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles', 'probePostFx', 'skyGradientStops', 'evaluateBudgets']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -1451,4 +1451,37 @@ test('skyEnv: dusk horizon is warm, sun glow tracks the day arc', async () => {
     const g = sunGlow(h);
     assert.ok(Number.isFinite(g.u) && Number.isFinite(g.v) && Number.isFinite(g.intensity), `garbage hour ${h} safe`);
   }
+});
+
+// ---------- streaming budgets (task 10.1.1.2) ----------
+test('streamBudgets: under/over budget per tier with boundaries', async () => {
+  const { evaluateBudgets, STREAM_BUDGETS } = await import('../src/streamBudgets.js');
+  const under = evaluateBudgets({ triangles: 100_000, calls: 100, chunks: 10 }, 'high');
+  assert.equal(under.ok, true);
+  assert.deepEqual(under.warnings, []);
+  assert.ok(under.utilization.triangles < 0.1);
+  const over = evaluateBudgets({ triangles: 2_000_000, calls: 900, chunks: 60 }, 'high');
+  assert.equal(over.ok, false);
+  assert.equal(over.warnings.length, 3);
+  assert.ok(over.warnings.some(w => w.includes('triangles')));
+  // exactly at budget is ok (utilization 1.0, not > 1)
+  const hb = STREAM_BUDGETS.high;
+  assert.equal(evaluateBudgets({ triangles: hb.triangles, calls: hb.calls, chunks: hb.chunks }, 'high').ok, true);
+  // higher tier tolerates what lower tier rejects
+  assert.equal(evaluateBudgets({ triangles: 500_000, calls: 300, chunks: 25 }, 'low').ok, false);
+  assert.equal(evaluateBudgets({ triangles: 500_000, calls: 300, chunks: 25 }, 'medium').ok, true);
+  assert.equal(evaluateBudgets({ triangles: 500_000, calls: 300, chunks: 25 }, 'high').ok, true);
+});
+test('streamBudgets: unknown tier falls back, garbage safe', async () => {
+  const { evaluateBudgets, STREAM_BUDGETS } = await import('../src/streamBudgets.js');
+  assert.equal(evaluateBudgets({}, 'ultra').tier, 'medium');
+  assert.equal(evaluateBudgets({}, 'ultra').budget, STREAM_BUDGETS.medium);
+  assert.equal(evaluateBudgets(null, null).ok, true);
+  assert.deepEqual(evaluateBudgets(null, null).utilization, { triangles: 0, calls: 0, chunks: 0 });
+  const g = evaluateBudgets({ triangles: NaN, calls: -5, chunks: 'x' }, 'low');
+  assert.deepEqual(g.utilization, { triangles: 0, calls: 0, chunks: 0 });
+  assert.equal(g.ok, true);
+  assert.equal(evaluateBudgets(undefined, '__proto__').tier, 'medium', 'proto key not a tier');
+  const mid = evaluateBudgets({ triangles: 300_000 }, 'medium');
+  assert.equal(mid.utilization.triangles, 0.5);
 });
