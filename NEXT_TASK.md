@@ -1,5 +1,9 @@
 # Drive America — Next Task (exact, claimable cold)
 
+## 10.1.1.3 — DONE in PR (this branch, pending merge): interior/exterior acoustic switch
+Cabin lowpass + wind gain switch on camera mode; AUD-003 traceability row
+updated. Listening pass still owed under #1.
+
 ## 4.2.6.2 — DONE in PR (this branch, pending merge): slope gravity on grades
 stepVehicle now takes an optional grade (rise/run along heading, clamped
 ±0.35, NaN-safe): downhill slope force m·g·grade, standstill creep with

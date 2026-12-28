@@ -17,8 +17,12 @@ export class GameAudio {
       this.master.gain.value = muted ? 0 : volume * 0.5;
       this.master.connect(this.ctx.destination);
 
+      // Cabin EQ: engineGain -> cabinFilter -> master. Interior = muffled top end.
+      this.cabinFilter = this.ctx.createBiquadFilter(); this.cabinFilter.type = 'lowpass';
+      this.cabinFilter.frequency.value = 900; // interior default until update() says otherwise
+      this.cabinFilter.connect(this.master);
       this.engineGain = this.ctx.createGain(); this.engineGain.gain.value = 0.0;
-      this.engineGain.connect(this.master);
+      this.engineGain.connect(this.cabinFilter);
       this.engineOsc = this.ctx.createOscillator(); this.engineOsc.type = 'sawtooth';
       this.engineOsc2 = this.ctx.createOscillator(); this.engineOsc2.type = 'square';
       const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
@@ -45,14 +49,18 @@ export class GameAudio {
   applyMute() { if (this.master) this.master.gain.value = this.muted ? 0 : this.volume * 0.5; }
   setMuted(m) { this.muted = m; this.applyMute(); }
   setVolume(v) { this.volume = v; this.applyMute(); }
-  update({ rpm, load, speed, baseHz = 55, offroad = 0, raining = false }) {
+  update({ rpm, load, speed, baseHz = 55, offroad = 0, raining = false, interior = true }) {
     if (!this.ctx || !this.started) return;
     const t = this.ctx.currentTime;
+    // Interior/exterior mix: cabin muffle + slight presence boost through the glass-free exterior.
+    if (this.cabinFilter) {
+      this.cabinFilter.frequency.setTargetAtTime(interior ? 750 : 5200, t, 0.12);
+      this.engineGain.gain.setTargetAtTime(interior ? (0.05 + load * 0.16) : (0.03 + load * 0.12), t, 0.08);
+    }
     const hz = Math.max(30, baseHz + (rpm / 60) * 1.6);
     this.engineOsc.frequency.setTargetAtTime(hz, t, 0.05);
     this.engineOsc2.frequency.setTargetAtTime(hz * 0.5 + 2, t, 0.05);
-    this.engineGain.gain.setTargetAtTime(0.05 + load * 0.16, t, 0.08);
-    const wind = Math.min(0.22, Math.abs(speed) * 0.0035 + offroad * 0.05);
+    const wind = Math.min(0.22, Math.abs(speed) * 0.0035 + offroad * 0.05) * (interior ? 0.75 : 1.25);
     this.noiseGain.gain.setTargetAtTime(wind, t, 0.15);
     this.rainGain.gain.setTargetAtTime(raining ? 0.10 : 0.0, t, 0.3);
   }

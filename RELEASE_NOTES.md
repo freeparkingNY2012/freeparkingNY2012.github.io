@@ -73,6 +73,16 @@
   load shift, clamp/NaN safety. Combined suites 68/68; build + gate pass.
 - **Browser pass still owed under #1.**
 
+## Unreleased (branch arena/f03ee632) — Interior/exterior acoustic switch (AUD-003, #43)
+
+- GameAudio routes the engine synth through a cabin lowpass: interior
+  (hood/cockpit camera) ≈ 750 Hz muffle with reduced load gain and trimmed
+  wind; exterior (chase/cinematic) opens to ≈ 5.2 kHz with a wind boost.
+  Camera-driven from main.js `audio.update({ interior })`.
+- No audio assets added; procedural WebAudio unchanged otherwise. Build +
+  standalone gate pass; 68/68 Node tests. **Listening verification owed
+  under #1 (no speakers/GPU in sandbox).**
+
 ## v0.1.3 — Parallel-branch reconciliation (PR #66)
 Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
 based on `5a19739`) into the v0.1.2 line. Shipped game unchanged
