@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mulberry32, hash2, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkKeyFor } from '../src/rng.js';
 import { VEHICLES, getVehicle } from '../src/vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
-import { migrateSave, DEFAULT_SETTINGS, profileAssists } from '../src/save.js';
+import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
   const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
@@ -97,6 +97,20 @@ test('save migration v1->v2 and garbage safety', () => {
   const bad = migrateSave({ version: 2, quality: 'ultra', weather: 'snow', timeOfDay: 99, volume: 7 });
   assert.equal(bad.quality, 'auto'); assert.equal(bad.weather, 'clear');
   assert.equal(bad.timeOfDay, 24); assert.equal(bad.volume, 1);
+});
+test('progress: defaults, sanitisation, banking without double-count basics', () => {
+  assert.deepEqual(sanitizeProgress(null), { distanceMi: 0, topSpeedMph: 0, drives: 0 });
+  assert.deepEqual(sanitizeProgress({ distanceMi: -5, topSpeedMph: NaN, drives: 2.9 }),
+    { distanceMi: 0, topSpeedMph: 0, drives: 2 });
+  const p1 = bankProgress({ distanceMi: 10, topSpeedMph: 80, drives: 3 }, 2.5, 65);
+  assert.equal(p1.distanceMi, 12.5); assert.equal(p1.topSpeedMph, 80); assert.equal(p1.drives, 3);
+  const p2 = bankProgress(p1, 0.5, 121);
+  assert.equal(p2.distanceMi, 13); assert.equal(p2.topSpeedMph, 121);
+  // negative/NaN segments never subtract
+  assert.equal(bankProgress(p2, -4, NaN).distanceMi, 13);
+  // migration preserves valid progress, resets garbage
+  assert.equal(migrateSave({ version: 2, progress: { distanceMi: 4, topSpeedMph: 90, drives: 7 } }).progress.drives, 7);
+  assert.equal(migrateSave({ version: 2, progress: 'junk' }).progress.distanceMi, 0);
 });
 test('sim profiles differ in assists coherently', () => {
   assert.equal(profileAssists('hardcore').abs, false);

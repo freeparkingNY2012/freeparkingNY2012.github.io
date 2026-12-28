@@ -1,5 +1,16 @@
 # Drive America — Release Notes
 
+## v0.1.1 — Hotfix + lifetime progress (task 8.2.2.1, Issue #16)
+- Fixed: v0.1.0 `startDrive` referenced `settings.progress` before the save
+  schema defined it (Drive button would throw for fresh saves). Caught by
+  post-merge audit of a parallel-edit race that also dropped the chunk-seam
+  road de-duplication, finer ground mesh (seg 20→36) and traffic heading
+  easing — all restored and verified by grep + gates.
+- Added: lifetime progress persistence (distance/top-speed/drives banked
+  every 5 s, on pause, vehicle swap, tab hide/unload; shown on main menu,
+  pause screen and HUD odometer). Unit-tested (`bankProgress`).
+- Verified: `npm test` 14/14, build + standalone gate pass.
+
 ## v0.1.0 — First playable procedural drive (single HTML)
 Status: built + unit-tested + standalone-gated. Real-browser manual pass owed
 (see TEST_PLAN.md); do not treat as fully validated.

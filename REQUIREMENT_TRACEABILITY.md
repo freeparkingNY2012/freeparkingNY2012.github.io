@@ -95,7 +95,7 @@ PERF-002 manual overrides + tier independence ✓ · PERF-003 perf overlay measu
 AUD-001 engine by RPM/load ✓ 7.4.1.1 · AUD-002 tyre/wind/rain/collision ✓ ·
 AUD-003 spatial/interior-exterior — Deferred 7.4.2.x ·
 SAV-001 versioned settings/vehicle/seed/profiles ✓ 8.2.1.1 (migration tested ✓) ·
-SAV-002 progress/garage-state — Deferred 8.2.2.x (seed+odo in-session now).
+SAV-002 progress/garage-state — Implemented in part (lifetime distance/top-speed/drives banked to save, main.js + save.js bankProgress, Issue #16, unit-tested); garage collection/unlocks Deferred 8.2.2.x.
 
 ## Testing requirements (SPEC §16) status: see TEST_PLAN.md.
 Determinism ✓ · connectivity-by-construction ✓ · physics invariants ✓ ·
