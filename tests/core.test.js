@@ -472,3 +472,62 @@ test('hud presets: save migration carries a valid hud config and defaults bad on
   const absent = migrateSave({});
   assert.equal(absent.hud.preset, 'casual');
 });
+
+// ---------- interchange ramps (task 2.2.3.1, issue #11) ----------
+test('interchanges: four quadrant arcs connect the highway centrelines', async () => {
+  const { rampArcs, RAMP_RADIUS } = await import('../src/interchanges.js');
+  const arcs = rampArcs(720, -720);
+  assert.equal(arcs.length, 4);
+  for (const arc of arcs) {
+    const [x0, z0] = arc.points[0];
+    const [x1, z1] = arc.points[arc.points.length - 1];
+    // one endpoint on the horizontal highway (z = centre), other on the vertical (x = centre)
+    const startOnH = Math.abs(z0 - (-720)) < 1e-6, endOnH = Math.abs(z1 - (-720)) < 1e-6;
+    const startOnV = Math.abs(x0 - 720) < 1e-6, endOnV = Math.abs(x1 - 720) < 1e-6;
+    assert.ok((startOnH && endOnV) || (startOnV && endOnH), `arc endpoints ${x0},${z0} -> ${x1},${z1}`);
+    // every point lies on the quadrant circle
+    const [ccx, ccz] = arc.center;
+    for (const [px, pz] of arc.points) {
+      assert.ok(Math.abs(Math.hypot(px - ccx, pz - ccz) - RAMP_RADIUS) < 1e-6);
+    }
+    // centroid sits in its own quadrant relative to the crossing centre
+    assert.equal(Math.sign(arc.centroid[0] - 720), arc.quadrant[0]);
+    assert.equal(Math.sign(arc.centroid[1] - (-720)), arc.quadrant[1]);
+    // polyline length approximates the quarter circumference
+    let len = 0;
+    for (let i = 1; i < arc.points.length; i++) len += Math.hypot(arc.points[i][0] - arc.points[i - 1][0], arc.points[i][1] - arc.points[i - 1][1]);
+    assert.ok(Math.abs(len - RAMP_RADIUS * Math.PI / 2) < RAMP_RADIUS * 0.06, `arc length ${len}`);
+  }
+});
+test('interchanges: distance queries find ramps and reject far points', async () => {
+  const { distToRamps, isOnRamp, interchangeCentersNear, RAMP_HALF_WIDTH, HIGHWAY_SPACING } = await import('../src/interchanges.js');
+  const centers = interchangeCentersNear(720, -720);
+  assert.equal(centers.length, 4);
+  for (const c of centers) {
+    assert.equal(Math.abs(c.x % HIGHWAY_SPACING), 0);
+    assert.equal(Math.abs(c.z % HIGHWAY_SPACING), 0);
+  }
+  const { rampArcs } = await import('../src/interchanges.js');
+  const mid = rampArcs(720, -720)[0].centroid;
+  assert.ok(distToRamps(mid[0], mid[1]) < 1e-6);
+  assert.equal(isOnRamp(mid[0], mid[1]), true);
+  // the crossing centre itself is on the highways, not on a ramp arc
+  assert.ok(distToRamps(720, -720) > RAMP_HALF_WIDTH);
+  // circle centre (quadrant hub) is one radius from every arc point
+  const arc0 = rampArcs(720, -720)[0];
+  assert.ok(Math.abs(distToRamps(arc0.center[0], arc0.center[1], [{ x: 720, z: -720 }]) - 60) < 1);
+  // far from any crossing: no ramp
+  assert.equal(isOnRamp(720 + 300, -720 + 300), false);
+  assert.ok(!isFinite(distToRamps(720 + 300, -720 + 300)) || distToRamps(720 + 300, -720 + 300) > 100);
+});
+
+test('main.js imports every helper module it uses (missing-import regression guard)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  for (const mod of ['./hudPresets.js', './instruments.js', './interchanges.js']) {
+    assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
+  }
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'instrumentState', 'distToRamps', 'rampArcs']) {
+    assert.ok(src.includes(name), `src/main.js should use ${name}`);
+  }
+});

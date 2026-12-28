@@ -8,8 +8,9 @@ import { GameAudio } from './audio.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 import { instrumentState } from './instruments.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
+import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 
-const BUILD = '0.1.9';
+const BUILD = '0.2.0';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -159,6 +160,8 @@ function surfaceAt(x, z) {
   const wet = settings.weather === 'rain' || settings.weather === 'storm';
   const hw = roadHalfWidthAt(x, z);
   if (hw > 0) return wet ? SURFACES.wet : SURFACES.asphalt;
+  // Interchange ramps (task 2.2.3.1): curved connectors are drivable asphalt.
+  if (distToRamps(x, z) <= RAMP_HALF_WIDTH) return wet ? SURFACES.wet : SURFACES.asphalt;
   const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
   const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
   if (Math.min(Math.abs(x - rx), Math.abs(z - rz)) < hw + 3) return SURFACES.gravel;
@@ -169,7 +172,8 @@ function surfaceAt(x, z) {
 function distToRoad(x, z) {
   const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
   const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
-  return Math.min(Math.abs(x - rx), Math.abs(z - rz));
+  // Include interchange ramps so prop scatter keeps clear of them too.
+  return Math.min(Math.abs(x - rx), Math.abs(z - rz), distToRamps(x, z));
 }
 
 // ---------- chunk streaming ----------
@@ -219,6 +223,33 @@ function buildRoadStrip(group, vertical, line, from, to) {
   return g;
 }
 
+// Curved interchange ramp ribbon (task 2.2.3.1): terrain-conforming strip
+// along a ramp arc, same material/UV scheme as straight road strips.
+function buildRampStrip(group, arc) {
+  const pts = arc.points;
+  const verts = [], uvs = [], idx = [];
+  for (let i = 0; i < pts.length; i++) {
+    const [x, z] = pts[i];
+    const [nx, nz] = pts[Math.min(i + 1, pts.length - 1)];
+    const [px, pz] = pts[Math.max(i - 1, 0)];
+    let dx = nx - px, dz = nz - pz;
+    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    const ox2 = -dz * RAMP_HALF_WIDTH, oz2 = dx * RAMP_HALF_WIDTH;
+    verts.push(x - ox2, groundHeight(x - ox2, z - oz2) + 0.07, z - oz2,
+               x + ox2, groundHeight(x + ox2, z + oz2) + 0.07, z + oz2);
+    uvs.push(0, i * 0.5, 1, i * 0.5);
+    if (i > 0) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, MAT.road);
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  return g;
+}
+
 function buildChunk(cx, cz) {
   const { x: ox, z: oz } = chunkOrigin(cx, cz);
   const group = new THREE.Group();
@@ -248,6 +279,23 @@ function buildChunk(cx, cz) {
   // +360 edge belongs to the neighbour) to avoid duplicated z-fighting strips.
   for (const lx of [ox, ox + ROAD_SPACING]) disposables.push(buildRoadStrip(group, true, lx, oz, oz + CHUNK_SIZE));
   for (const lz of [oz, oz + ROAD_SPACING]) disposables.push(buildRoadStrip(group, false, lz, ox, ox + CHUNK_SIZE));
+
+  // Interchange ramps (task 2.2.3.1): at highway x highway crossings
+  // (720 m lattice). Each ramp is owned by the chunk containing its
+  // centroid, so arcs never duplicate across chunk borders.
+  {
+    const iMin = Math.floor((ox - RAMP_RADIUS) / HIGHWAY_SPACING) - 1, iMax = Math.ceil((ox + CHUNK_SIZE + RAMP_RADIUS) / HIGHWAY_SPACING) + 1;
+    const jMin = Math.floor((oz - RAMP_RADIUS) / HIGHWAY_SPACING) - 1, jMax = Math.ceil((oz + CHUNK_SIZE + RAMP_RADIUS) / HIGHWAY_SPACING) + 1;
+    for (let ii = iMin; ii <= iMax; ii++) for (let jj = jMin; jj <= jMax; jj++) {
+      const ccx = ii * HIGHWAY_SPACING, ccz = jj * HIGHWAY_SPACING;
+      for (const arc of rampArcs(ccx, ccz)) {
+        const [mx, mz] = arc.centroid;
+        if (mx >= ox && mx < ox + CHUNK_SIZE && mz >= oz && mz < oz + CHUNK_SIZE) {
+          disposables.push(buildRampStrip(group, arc));
+        }
+      }
+    }
+  }
 
   const buildings = [], houses = [], roofs = [], trees = [], pines = [], poles = [], lamps = [], rocks = [], barriers = [];
   const bColors = [];

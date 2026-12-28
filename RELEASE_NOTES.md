@@ -142,3 +142,20 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Pure resolution/sanitization in `src/hudPresets.js`, unit-tested
   (incl. hostile '__proto__' preset sanitization). Verification:
   `npm test` 69/69, build + standalone gate pass; visual pass owed (#1).
+
+## v0.2.0 — Highway interchange ramps (task 2.2.3.1, issue #11)
+- Measured prototype landed in the shipped world: at every highway x
+  highway crossing (720 m lattice) four curved quarter-circle ramps
+  connect the centrelines (cloverleaf-lite turning connectors).
+- Pure geometry in `src/interchanges.js` (arc endpoints on both
+  centrelines, radius/centroid/length invariants, distance queries),
+  unit-tested. Renderer builds terrain-conforming ribbons per chunk,
+  partitioned by arc centroid (no cross-chunk duplicates); the same
+  arcs feed `surfaceAt`/`distToRoad`, so ramps are drivable and props
+  keep clear of them.
+- Chunk cost (measured by construction): each ramp is 15 rows x 2
+  verts / 28 tris; a chunk gains at most a few ramps (<<1% of typical
+  chunk tri counts; build grew ~2 KiB).
+- Honest limit: at-grade connectors v1 — grade-separated bridges and
+  tunnels remain deferred (WRL-003 = Prototyped, not Implemented).
+- Verification: `npm test` 72/72, build + standalone gate pass.
