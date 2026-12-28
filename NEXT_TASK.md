@@ -4,6 +4,11 @@
 Cabin lowpass + wind gain switch on camera mode; AUD-003 traceability row
 updated. Listening pass still owed under #1.
 
+## 7.1.2.1 — DONE in PR (this branch, pending merge): one manufacturer-sourced vehicle
+'supercar-rwd' → 2020 Corvette C8 with cited sources (MotorTrend, C/D,
+R&T) in vehicles.js `sources`/`verifiedFields`; headline stats are factory
+figures; aero/gearing/brakes remain labelled estimates; confidence 0.9.
+
 ## 4.2.6.2 — DONE in PR (this branch, pending merge): slope gravity on grades
 stepVehicle now takes an optional grade (rise/run along heading, clamped
 ±0.35, NaN-safe): downhill slope force m·g·grade, standstill creep with

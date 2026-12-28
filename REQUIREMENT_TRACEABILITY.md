@@ -37,7 +37,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-013 | Traffic spawning/despawn/LOD | Implemented (radius recycle + district density gate) | respawnTraffic + districtTrafficWeightAt → 6.1.1.2/6.1.2.1 | weights test ✓; manual density pass owed |
 
 ## Vehicles & presentation (SPEC §4)
-| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js (5 archetypes, conf 0.35) → 3.1.1.1 | catalogue tests ✓ |
+| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js (5 entries; supercar → 2020 C8 manufacturer-sourced, conf 0.9; rest archetypes 0.35) → 3.1.1.1 / 7.1.2.1 (#38) | catalogue tests ✓ |
 | VEH-002 | Exterior models | Implemented | buildCarMesh → 3.2.1.1 | visual pass owed |
 | VEH-003 | Interior/cockpit/dashboard | Implemented | mapCockpitInstruments (src/cockpit.js, PR #336) + buildCockpit/syncCockpit in src/main.js → 3.2.2.1 (#9, v0.1.8) | cockpit mapping tests ✓; manual hood-cam observation owed #1 |
 | VEH-004 | Functional lights | Implemented | emissive + spot headlight → 3.2.1.2 | night pass owed |
@@ -62,6 +62,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | PHY-011 | Collision response | Implemented (circle colliders) | main loop → 4.10.1.1 | manual pass owed |
 | PHY-012 | Damage/failures/reliability | Deferred | — → 4.10.2.x | limitation |
 | PHY-013 | Fixed-substep stability | Implemented | 120 Hz tests, 4×/frame runtime → 4.11.1.1 | tests ✓ |
+| VEH-010 | Vehicle spec provenance (track manufacturer/model/source/confidence) | Partial | 1 of 5 roster entries manufacturer-sourced (Corvette C8, 2020); rest archetypes | sources in vehicles.js |
 
 ## Rendering (SPEC §5) — catalog preserved in SPEC.md; per-technique:
 | VIS-001 | PBR-style standard materials + procedural canvas maps | Implemented | MeshStandardMaterial+canvasTex → 5.2.1.1 | visual pass owed |

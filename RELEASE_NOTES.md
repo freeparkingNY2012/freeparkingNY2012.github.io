@@ -83,6 +83,16 @@
   standalone gate pass; 68/68 Node tests. **Listening verification owed
   under #1 (no speakers/GPU in sandbox).**
 
+## Unreleased (branch arena/f03ee632) — Supercar roster entry → 2020 C8 manufacturer-sourced (VEH-004, #38)
+
+- 'supercar-rwd' is now the 2020 Chevrolet Corvette Stingray (C8): mass
+  1,527 kg (dry), weightFront 0.394 (60.6% rear), 369 kW/495 hp, 637 Nm,
+  redline 6,600 rpm, dims 4.63×1.93×1.23 m, wheelbase 2.72 m — sourced from
+  MotorTrend / Car and Driver / Road & Track (URLs in vehicles.js
+  `sources`). Aero/gearing/final-drive/brakes/grip remain labelled gameplay
+  estimates; entry confidence 0.9 (not 1.0) to reflect that honestly.
+- tests unchanged (68/68): core catalogue test still passes (<1 confidence).
+
 ## v0.1.3 — Parallel-branch reconciliation (PR #66)
 Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
 based on `5a19739`) into the v0.1.2 line. Shipped game unchanged
