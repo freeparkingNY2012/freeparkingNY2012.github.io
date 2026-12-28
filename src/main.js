@@ -4,11 +4,17 @@ import { VEHICLES, getVehicle } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
-import { GameAudio } from './audio.js';
+import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
+import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
+import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
+import { thermalVisualState } from './thermalVisuals.js';
+import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.js';
+import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
+import { impactDamageStep, damageTint } from './damage.js';
 
-const BUILD = '0.1.8';
+const BUILD = '0.2.10';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -169,6 +175,8 @@ function surfaceAt(x, z) {
   const wet = settings.weather === 'rain' || settings.weather === 'storm';
   const hw = roadHalfWidthAt(x, z);
   if (hw > 0) return wet ? SURFACES.wet : SURFACES.asphalt;
+  // Interchange ramps (task 2.2.3.1): curved connectors are drivable asphalt.
+  if (distToRamps(x, z) <= RAMP_HALF_WIDTH) return wet ? SURFACES.wet : SURFACES.asphalt;
   const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
   const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
   if (Math.min(Math.abs(x - rx), Math.abs(z - rz)) < hw + 3) return SURFACES.gravel;
@@ -179,7 +187,8 @@ function surfaceAt(x, z) {
 function distToRoad(x, z) {
   const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
   const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
-  return Math.min(Math.abs(x - rx), Math.abs(z - rz));
+  // Include interchange ramps so prop scatter keeps clear of them too.
+  return Math.min(Math.abs(x - rx), Math.abs(z - rz), distToRamps(x, z));
 }
 
 // ---------- chunk streaming ----------
@@ -229,6 +238,33 @@ function buildRoadStrip(group, vertical, line, from, to) {
   return g;
 }
 
+// Curved interchange ramp ribbon (task 2.2.3.1): terrain-conforming strip
+// along a ramp arc, same material/UV scheme as straight road strips.
+function buildRampStrip(group, arc) {
+  const pts = arc.points;
+  const verts = [], uvs = [], idx = [];
+  for (let i = 0; i < pts.length; i++) {
+    const [x, z] = pts[i];
+    const [nx, nz] = pts[Math.min(i + 1, pts.length - 1)];
+    const [px, pz] = pts[Math.max(i - 1, 0)];
+    let dx = nx - px, dz = nz - pz;
+    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    const ox2 = -dz * RAMP_HALF_WIDTH, oz2 = dx * RAMP_HALF_WIDTH;
+    verts.push(x - ox2, groundHeight(x - ox2, z - oz2) + 0.07, z - oz2,
+               x + ox2, groundHeight(x + ox2, z + oz2) + 0.07, z + oz2);
+    uvs.push(0, i * 0.5, 1, i * 0.5);
+    if (i > 0) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, MAT.road);
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  return g;
+}
+
 function buildChunk(cx, cz) {
   const { x: ox, z: oz } = chunkOrigin(cx, cz);
   const group = new THREE.Group();
@@ -258,6 +294,23 @@ function buildChunk(cx, cz) {
   // +360 edge belongs to the neighbour) to avoid duplicated z-fighting strips.
   for (const lx of [ox, ox + ROAD_SPACING]) disposables.push(buildRoadStrip(group, true, lx, oz, oz + CHUNK_SIZE));
   for (const lz of [oz, oz + ROAD_SPACING]) disposables.push(buildRoadStrip(group, false, lz, ox, ox + CHUNK_SIZE));
+
+  // Interchange ramps (task 2.2.3.1): at highway x highway crossings
+  // (720 m lattice). Each ramp is owned by the chunk containing its
+  // centroid, so arcs never duplicate across chunk borders.
+  {
+    const iMin = Math.floor((ox - RAMP_RADIUS) / HIGHWAY_SPACING) - 1, iMax = Math.ceil((ox + CHUNK_SIZE + RAMP_RADIUS) / HIGHWAY_SPACING) + 1;
+    const jMin = Math.floor((oz - RAMP_RADIUS) / HIGHWAY_SPACING) - 1, jMax = Math.ceil((oz + CHUNK_SIZE + RAMP_RADIUS) / HIGHWAY_SPACING) + 1;
+    for (let ii = iMin; ii <= iMax; ii++) for (let jj = jMin; jj <= jMax; jj++) {
+      const ccx = ii * HIGHWAY_SPACING, ccz = jj * HIGHWAY_SPACING;
+      for (const arc of rampArcs(ccx, ccz)) {
+        const [mx, mz] = arc.centroid;
+        if (mx >= ox && mx < ox + CHUNK_SIZE && mz >= oz && mz < oz + CHUNK_SIZE) {
+          disposables.push(buildRampStrip(group, arc));
+        }
+      }
+    }
+  }
 
   const buildings = [], houses = [], roofs = [], trees = [], pines = [], poles = [], lamps = [], rocks = [], barriers = [];
   const bColors = [];
@@ -493,6 +546,7 @@ function buildCarMesh(spec, opts = {}) {
     const tl = new THREE.Mesh(GEO.box, tailMat); tl.scale.set(W * 0.22, 0.12, 0.06); tl.position.set(sx * W * 0.32, 0.32 + bodyH * 0.72, -L * 0.505); g.add(tl);
   }
   g.userData.lampMat = lampMat; g.userData.tailMat = tailMat;
+  if (opts.player) g.userData.paintMat = paint; // dirt tint target (3.2.2.3)
   // Wheels
   const wheels = [];
   const wb = L * 0.58, track = W * 0.5;
@@ -504,7 +558,18 @@ function buildCarMesh(spec, opts = {}) {
       tyre.rotation.z = Math.PI / 2; tyre.castShadow = true;
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius * 0.55, spec.wheelRadius * 0.55, 0.26, 10), MAT.hub);
       hub.rotation.z = Math.PI / 2;
-      spin.add(tyre, hub); steerG.add(spin); g.add(steerG);
+      spin.add(tyre, hub);
+      // Brake discs (task 3.2.2.2): player/police only, one shared
+      // material per car so glow costs a single emissive update.
+      if (opts.player || opts.police) {
+        if (!g.userData.discMat) {
+          g.userData.discMat = new THREE.MeshStandardMaterial({ color: 0x666666, metalness: 0.65, roughness: 0.45, emissive: 0x000000, emissiveIntensity: 1 });
+        }
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius * 0.62, spec.wheelRadius * 0.62, 0.05, 14), g.userData.discMat);
+        disc.rotation.z = Math.PI / 2;
+        spin.add(disc);
+      }
+      steerG.add(spin); g.add(steerG);
       wheels.push({ steerG, spin, front });
     }
   }
@@ -583,17 +648,52 @@ function syncCockpit(spec, state, steerVis) {
 function syncCarMesh(mesh, spec, state, steerVis) {
   mesh.position.set(state.x, groundHeight(state.x, state.z) + 0.02, state.z);
   mesh.rotation.set(0, state.heading, 0);
-  // Body lean/pitch visuals (suspension proxy)
-  const pitch = clamp(-state.throttle * 0.012 + state.brake * 0.02 + ((state.axleLoadR ?? 0.5) - (state.axleLoadF ?? 0.5)) * 0.05, -0.05, 0.07);
+  // Body pitch/roll: suspension travel state when present (player/police
+  // physics), falling back to the older lean proxy for traffic followers.
+  const hasSusp = Array.isArray(state.suspTravel);
+  const pitchSquat = -((state.throttle || 0) * 0.012) + (state.brake || 0) * 0.02;
+  const pitch = clamp(pitchSquat + (hasSusp ? (state.suspPitch || 0) * 0.7 : ((state.axleLoadR ?? 0.5) - (state.axleLoadF ?? 0.5)) * 0.05), -0.08, 0.10);
   mesh.rotation.x = pitch;
-  mesh.rotation.z = clamp((state.yawRate || 0) * -state.speed * 0.0016, -0.05, 0.05);
-  for (const w of mesh.userData.wheels || []) {
+  const rollLean = clamp((state.yawRate || 0) * -state.speed * 0.0016, -0.05, 0.05);
+  mesh.rotation.z = clamp(rollLean + (hasSusp ? (state.suspRoll || 0) * 0.7 : 0), -0.09, 0.09);
+  (mesh.userData.wheels || []).forEach((w, wi) => {
     w.spin.rotation.x = state.wheelSpin || 0;
     if (w.front) w.steerG.rotation.y = (steerVis || 0) * 0.5;
+    if (hasSusp) w.steerG.position.y = spec.wheelRadius + ((state.suspTravel[wi] ?? 0.07) - 0.07) * 0.7;
+  });
+  // Thermal visuals (task 3.2.2.2): brake-disc glow + tyre deformation
+  // from physics state. Player/police meshes only (discs exist there);
+  // traffic meshes have no discMat and states without travel keep
+  // unit scales, so this is a no-op for them.
+  if (mesh.userData.discMat || hasSusp) {
+    const tv = thermalVisualState(state, Math.abs(state.speed || 0));
+    if (mesh.userData.discMat) {
+      const [r, gch, b] = tv.glowRGB;
+      mesh.userData.discMat.emissive.setRGB(r, gch, b);
+      mesh.userData.discMat.emissiveIntensity = tv.glow * 2.4;
+    }
+    if (hasSusp) {
+      (mesh.userData.wheels || []).forEach((w, wi) => {
+        const d = tv.deform[wi] || { scaleY: 1, scaleXZ: 1 };
+        w.steerG.scale.set(d.scaleXZ, d.scaleY, 1);
+      });
+    }
+  }
+  // Dirt layering (task 3.2.2.3) + damage darkening (task 4.10.2.1):
+  // player paint tints dusty-brown/roughens with dirt, then darkens
+  // toward bent-dark steel with impact damage. Player mesh only.
+  if (mesh.userData.paintMat) {
+    const c = spec.color;
+    const base = [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
+    const [r, gch, b] = damageTint(playerDamage, dirtTint(playerDirt, base));
+    mesh.userData.paintMat.color.setRGB(r, gch, b);
+    mesh.userData.paintMat.roughness = dirtRoughness(playerDirt, 0.32);
   }
 }
 
 // ---------- player ----------
+let playerDirt = 0; // surface dirt level 0..1 (task 3.2.2.3, dirt part only)
+let playerDamage = 0; // impact damage 0..1 (task 4.10.2.1; garage repairs)
 let playerSpec = getVehicle(settings.vehicleId);
 let player = createVehicleState(playerSpec);
 let playerMesh = buildCarMesh(playerSpec, { player: true });
@@ -707,7 +807,7 @@ function stepTraffic(t, dt, px, pz) {
   const obstacleSlow = Math.hypot(player.x - t.x, player.z - t.z) < 16;
   const signalDistrict = districtAt(t.x, t.z, settings.seed);
   const signalsEnabled = signalDistrict === 'city' || signalDistrict === 'suburban' || signalDistrict === 'smalltown';
-  if (advanceRouteFollower(t, dt, { obstacleSlow, signalsEnabled, signalSeed: settings.seed, signalTimeSec: simTimeSec }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
+  if (advanceRouteFollower(t, dt, { obstacleSlow, signalsEnabled, signalSeed: settings.seed, signalTimeSec: simTimeSec, agents: traffic }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
 
   t.wheelSpin += (t.speed / t.spec.wheelRadius) * dt;
   const st = { x: t.x, z: t.z, heading: t.heading, wheelSpin: t.wheelSpin, speed: t.speed, throttle: 0.3, brake: 0, yawRate: 0 };
@@ -807,6 +907,38 @@ function applyQuality(q) {
 
 // ---------- UI wiring ----------
 function fmtClock(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+// ---------- HUD presets (task 7.1.1.1, issue #261) ----------
+let hudWidgets = resolveHudWidgets(null);
+function applyHud() {
+  hudWidgets = resolveHudWidgets(settings.hud);
+  const w = hudWidgets;
+  const set = (id, on) => { const el = $(id); if (el) el.style.display = on ? '' : 'none'; };
+  set('speedo', w.speedo);
+  set('minimapWrap', w.minimap);
+  set('hudTop', w.topInfo);
+  set('helpbar', w.helpbar);
+  set('racePanel', w.race);
+  set('debugPanel', w.debug);
+  set('perf', w.perf && settings.showPerf);
+  document.querySelectorAll('#presetBar button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.hudpreset === (settings.hud?.preset || 'casual'));
+  });
+  syncHudUI();
+}
+function syncHudUI() {
+  const sel = $('set-hudpreset'); if (sel) sel.value = settings.hud?.preset || 'casual';
+  const w = resolveHudWidgets(settings.hud);
+  document.querySelectorAll('.hud-widget').forEach((cb) => { cb.checked = !!w[cb.dataset.widget]; });
+}
+function setHudPreset(name, announce = true) {
+  settings.hud = hudWithPreset(settings.hud, name);
+  if (settings.hud.preset === 'performance' || settings.hud.preset === 'debugging') settings.showPerf = true;
+  applyHud(); save();
+  if (announce) toast('HUD preset: ' + (HUD_PRESETS[settings.hud.preset]?.label || settings.hud.preset));
+}
+document.querySelectorAll('#presetBar button').forEach((b) => {
+  b.addEventListener('click', () => setHudPreset(b.dataset.hudpreset));
+});
 function syncSettingsUI() {
   $('set-seed').value = settings.seed;
   $('set-profile').value = settings.simProfile;
@@ -826,7 +958,58 @@ function syncSettingsUI() {
   $('mainMeta').textContent = `Vehicle: ${getVehicle(settings.vehicleId).name} · Seed ${settings.seed} · ${settings.simProfile} · ${settings.quality}`;
   $('mainMeta').textContent += ` · renderer: WebGL · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
+  renderBenchmarkProfiles();
 }
+
+// Saved benchmark profiles (task 8.3.2.1): list + Apply/Delete. Built with
+// DOM textContent (labels are user data — never innerHTML).
+function renderBenchmarkProfiles() {
+  const host = $('benchProfiles');
+  if (!host) return;
+  host.textContent = '';
+  const list = settings.benchmarkProfiles || [];
+  if (!list.length) return;
+  const title = document.createElement('div');
+  title.className = 'mono';
+  title.style.cssText = 'font-size:12.5px;color:var(--dim);margin-top:8px';
+  title.textContent = 'Saved benchmark profiles:';
+  host.appendChild(title);
+  for (const p of list) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const txt = document.createElement('span');
+    txt.className = 'mono';
+    txt.style.cssText = 'font-size:12.5px;color:var(--dim)';
+    txt.textContent = formatProfileLine(p);
+    const applyBtn = document.createElement('button');
+    applyBtn.className = 'btn small'; applyBtn.textContent = 'Apply';
+    applyBtn.dataset.action = 'apply'; applyBtn.dataset.id = p.id;
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn small danger'; delBtn.textContent = 'Delete';
+    delBtn.dataset.action = 'delete'; delBtn.dataset.id = p.id;
+    row.append(txt, applyBtn, delBtn);
+    host.appendChild(row);
+  }
+}
+$('benchProfiles').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  if (btn.dataset.action === 'delete') {
+    settings.benchmarkProfiles = removeBenchmarkProfile(settings.benchmarkProfiles, id);
+    save(); renderBenchmarkProfiles();
+    toast('Benchmark profile deleted.');
+  } else if (btn.dataset.action === 'apply') {
+    const p = (settings.benchmarkProfiles || []).find(x => x.id === id);
+    if (!p) return;
+    const tier = applyProfileTier(p);
+    settings.quality = tier;
+    $('set-quality').value = tier;
+    applyQuality(tier);
+    save();
+    toast(`Applied benchmark profile: ${tier} quality.`);
+  }
+});
 function readSettingsUI() {
   settings.seed = parseInt($('set-seed').value, 10) || DEFAULT_SETTINGS.seed;
   settings.simProfile = $('set-profile').value;
@@ -863,6 +1046,14 @@ for (const id of ['set-seed','set-profile','set-abs','set-tcs','set-manual','set
     if (settings.quality !== qBefore && settings.quality !== 'auto') applyQuality(settings.quality);
   });
 }
+$('set-hudpreset')?.addEventListener('change', (e) => { setHudPreset(e.target.value, false); });
+document.querySelectorAll('.hud-widget').forEach((cb) => {
+  cb.addEventListener('change', () => {
+    settings.hud = hudWithWidgetToggle(settings.hud, cb.dataset.widget, cb.checked);
+    if (cb.dataset.widget === 'perf') settings.showPerf = cb.checked || settings.showPerf;
+    applyHud(); save();
+  });
+});
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => {
   readSettingsUI(); syncSettingsUI();
   if (mode === 'settings-paused' || mode === 'garage-paused') { mode = 'paused'; show('scr-pause'); hudVisibleFix(); }
@@ -922,11 +1113,24 @@ function runBenchmark() {
     if (base.fps < settings.targetFps * 0.8) rec = base.q === 'high' ? 'medium' : 'low';
     else if (base.fps > settings.targetFps * 1.5 && base.q === 'low') rec = 'medium';
     out.textContent = `Measured ${base.q}: ${base.ms.toFixed(2)} ms/frame (${base.fps.toFixed(1)} FPS render-only, ${renderer.info.render.calls} calls last frame). Recommended: ${rec} for ${settings.targetFps} FPS target. ${settings.quality === 'auto' ? 'Auto mode is on — it applies this adaptively.' : 'Apply manually in Quality.'}`;
+    // Persist as a saved benchmark profile (task 8.3.2.1).
+    const profile = makeBenchmarkProfile({
+      tier: rec, msPerFrame: base.ms, fps: base.fps, targetFps: settings.targetFps,
+      calls: renderer.info.render.calls, at: Date.now(),
+      deviceLabel: `${navigator.platform || 'unknown device'}`.slice(0, 24),
+    });
+    if (profile) {
+      settings.benchmarkProfiles = addBenchmarkProfile(settings.benchmarkProfiles, profile);
+      save(); renderBenchmarkProfiles();
+      out.textContent += ' Saved as a benchmark profile below.';
+    }
     if (settings.quality === prev) applyQuality(rec === base.q ? base.q : rec);
   });
 }
 
 function renderGarage() {
+  // Garage repairs impact damage (task 4.10.2.1 repair rule).
+  if (playerDamage > 0) { playerDamage = 0; toast('Damage repaired in the garage.'); }
   const list = $('vehicleList'); list.innerHTML = '';
   for (const v of VEHICLES) {
     const div = document.createElement('div');
@@ -1077,11 +1281,30 @@ function updateHUD(dt) {
   $('hudAssists').textContent = parts.join(' ') || 'no assists';
   $('hudCtrl').textContent = lastPad ? 'PAD' : ('ontouchstart' in window ? 'TOUCH' : 'KB');
   $('hudPolice').style.display = policeActive && policeMesh.visible ? '' : 'none';
-  if (settings.showPerf) {
+  if (hudWidgets.race) {
+    const topTxt = settings.units === 'mph' ? speedMph(player.topSpeedSeen).toFixed(0) + ' mph' : speedKmh(player.topSpeedSeen).toFixed(0) + ' km/h';
+    $('racePanel').textContent =
+      `TELEMETRY\nSESSION ${(player.distance * 0.000621371).toFixed(2)} mi · TOP ${topTxt}\n` +
+      `BRAKE ${Math.round((player.brakeTemp || 0) * 100)}% · SLIP ${(player.slip || 0).toFixed(2)} · DMG ${Math.round(playerDamage * 100)}%\n` +
+      `LOAD F ${Math.round((player.axleLoadF || 0.5) * 100)}% R ${Math.round((player.axleLoadR || 0.5) * 100)}%\n` +
+      `TYRE ${Math.round((player.tyreTemp || 0) * 100)}% GRIP ${Math.round((player.tyreGripFactor || 1) * 100)}% WEAR ${Math.round((player.tyreWear || 0) * 100)}% · COOL ${Math.round((player.coolantTemp || 0) * 100)}%\n` +
+      `STEER ${(player.steering || 0).toFixed(2)} · YAW ${(player.yawRate || 0).toFixed(2)} rad/s`;
+  }
+  if (hudWidgets.debug) {
+    const activeTraffic = traffic.filter(t => t.active).length;
+    $('debugPanel').textContent =
+      `DEBUG\nPOS ${player.x.toFixed(0)}, ${player.z.toFixed(0)} · HDG ${(player.heading * 57.2958).toFixed(0)}°\n` +
+      `${player.speed.toFixed(1)} m/s · ${Math.round(player.rpm)} rpm · gear ${gearLabel}\n` +
+      `SEED ${settings.seed} · CHUNK ${Math.floor(player.x / CHUNK_SIZE)},${Math.floor(player.z / CHUNK_SIZE)} · ${districtAt(player.x, player.z, settings.seed)}\n` +
+      `RENDER ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles || 0).toLocaleString()} tris\n` +
+      `AI traffic ${activeTraffic} · police ${policeMesh.visible ? 'active' : 'idle'}\n` +
+      `SURFACE ${surf.label} · preset ${settings.hud?.preset || 'casual'}`;
+  }
+  if (hudWidgets.perf && settings.showPerf) {
     const p = $('perf'); p.style.display = 'block';
     p.textContent = `${fps.toFixed(0)} FPS · ${frameMs.toFixed(1)} ms · ${renderer.info.render.calls} calls · ${renderer.info.render.triangles.toLocaleString()} tris · ${appliedQuality}${settings.quality === 'auto' ? ' (auto)' : ''}`;
   } else $('perf').style.display = 'none';
-  if (settings.minimap !== false) drawMinimap();
+  if (hudWidgets.minimap) drawMinimap();
 }
 
 // ---------- main loop ----------
@@ -1126,10 +1349,22 @@ function animate() {
       if (snap.throttle > 0.3 && player.gear === -1) inp.reverse = false;
     }
     const surf = surfaceAt(player.x, player.z);
+    // Dirt accumulation (task 3.2.2.3): offroad surfaces dirty the paint,
+    // asphalt/rain clean it. Damage deferred — no collision impulses yet.
+    playerDirt = dirtStep(playerDirt, surfaceKeyOf(surf), Math.abs(player.speed), rawDt,
+      settings.weather === 'rain' || settings.weather === 'storm');
+    // Per-wheel ground heights for the suspension model (task 4.2.2.1):
+    // relative to chassis-centre ground so bumps compress individual wheels.
+    const wbP = Math.max(2.2, playerSpec.length * 0.58), trP = playerSpec.width * 0.5;
+    const fxP = Math.sin(player.heading), fzP = Math.cos(player.heading);
+    const rxP = Math.cos(player.heading), rzP = -Math.sin(player.heading);
+    const gCentre = groundHeight(player.x, player.z);
+    const wheelGround = [[wbP / 2, -trP], [wbP / 2, trP], [-wbP / 2, -trP], [-wbP / 2, trP]].map(([ax, lat]) =>
+      groundHeight(player.x + fxP * ax + rxP * lat, player.z + fzP * ax + rzP * lat) - gCentre);
     // stability assist: damp yawRate influence by trimming steering at speed
     const sub = 4;
     for (let i = 0; i < sub; i++) {
-      stepVehicle(player, playerSpec, inp, rawDt / sub, surf, assists);
+      stepVehicle(player, playerSpec, inp, rawDt / sub, surf, assists, { ground: wheelGround, damage: playerDamage });
       if (prof.stability && settings.assists) { /* modelled via steer smoothing in physics */ }
     }
     // Collisions (buildings/trees)
@@ -1141,6 +1376,7 @@ function animate() {
         const d = Math.sqrt(d2);
         player.x = c.x + dx / d * rr; player.z = c.z + dz / d * rr;
         if (Math.abs(player.speed) > 3) { audio.thud(clamp(Math.abs(player.speed) / 40, 0.15, 0.7)); input.setRumble(lastPad, clamp(Math.abs(player.speed) / 35, 0, 1)); }
+        playerDamage = impactDamageStep(playerDamage, Math.abs(player.speed)); // pre-damp impact speed (4.10.2.1)
         player.speed *= 0.35;
       }
     }
@@ -1151,6 +1387,7 @@ function animate() {
       if (d2 < 20 && d2 > 0.01) {
         const d = Math.sqrt(d2);
         player.x = t.x + dx / d * 4.6; player.z = t.z + dz / d * 4.6;
+        playerDamage = impactDamageStep(playerDamage, Math.abs(player.speed)); // pre-damp impact speed (4.10.2.1)
         player.speed *= 0.55; t.speed *= 0.4;
         if (Math.abs(player.speed) > 4) audio.thud(0.4);
       }
@@ -1171,7 +1408,7 @@ function animate() {
       stepPolice(rawDt, inp);
       if (!policeActive && !over) { /* cooldown handled in stepPolice distance check */ }
     }
-    audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm' });
+    audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm', interior: interiorForCamera(settings.camera) });
     bankTimer += rawDt; if (bankTimer > 5) { bankTimer = 0; bankProgressNow(); }
     ensureChunks(player.x, player.z);
   } else {
@@ -1265,7 +1502,7 @@ async function boot() {
   traffic.forEach(t => respawnTraffic(t, player.x, player.z, true));
   log('Ready. Procedural world live — highways, city, desert & forest streaming around you.');
   $('btn-enter').disabled = false;
-  syncSettingsUI(); renderGarage();
+  syncSettingsUI(); renderGarage(); applyHud();
   setMode('boot'); show('scr-boot');
   window.__driveAmerica = { version: BUILD, settings, player, THREE, renderer, scene };
 }
