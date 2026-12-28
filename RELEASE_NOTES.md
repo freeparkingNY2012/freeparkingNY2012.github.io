@@ -292,3 +292,17 @@ browser/device pass still owed. See CURRENT_STATE.md.
   audio mix, benchmark profiles) retained and re-verified on top.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
+
+## v0.2.10 — Lane changes: overtake manoeuvre v1 (task 6.1.2.2.3)
+- Pure follower logic in src/traffic.js: when blocked by a slower
+  leader in its corridor and the opposing lane is clear of oncoming
+  traffic, a follower eases laterally (2.2 m/s) into the opposing
+  lane, passes, and returns. Suppressed while turning hard, at low
+  speed, and near the route end.
+- main.js passes the traffic agent list into the follower; legacy
+  behaviour without the agents option is byte-identical (tested).
+- Honest scope: single-lane-per-direction roads make this an
+  overtake move, not multi-lane highway weaving; no lateral
+  negotiation with the player/oncoming beyond the 75 m corridor
+  check. Browser visual pass owed under #1.
+- Verification: `npm test` 99/99, build + standalone + verify pass.

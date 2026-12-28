@@ -874,3 +874,104 @@ test('damage derates physics via env.damage (launch + braking), never negative',
   for (let i = 0; i < 120; i++) stepVehicle(s, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
   assert.equal(s.damageGripFactor, 1);
 });
+
+// ---------- lane changes / overtaking (task 6.1.2.2.3) ----------
+function laneTestAgent(x, z, heading, speed, targetSpeed, route) {
+  return { x, z, heading, speed, targetSpeed, route, waypointIndex: 1 };
+}
+test('laneChange decide: initiates only for slower leader with clear opposing lane', async () => {
+  const { decideLaneChange } = await import('../src/traffic.js');
+  const me = laneTestAgent(-3.1, 0, 0, 11, 12); // own lane for +z travel, heading 0
+  const leader = laneTestAgent(-3.1, 20, 0, 6, 6);
+  const oncoming = laneTestAgent(3.1, 55, Math.PI, 8, 8); // opposing lane (x=+3.1), 55 m ahead
+  assert.equal(decideLaneChange(me, [leader]), 'out');
+  assert.equal(decideLaneChange(me, [leader, oncoming]), 'in', 'oncoming must block');
+  assert.equal(decideLaneChange(me, [leader], { headingError: 0.9 }), 'in', 'turning suppresses');
+  assert.equal(decideLaneChange(me, [leader], { atRouteEnd: true }), 'in', 'route end suppresses');
+  const slow = { ...me, speed: 2 };
+  assert.equal(decideLaneChange(slow, [leader]), 'in', 'low speed suppresses');
+  const fastLeader = laneTestAgent(-3.1, 20, 0, 13, 13);
+  assert.equal(decideLaneChange(me, [fastLeader]), 'in', 'no overtake when leader is not slower');
+  const farLeader = laneTestAgent(-3.1, 60, 0, 6, 6);
+  assert.equal(decideLaneChange(me, [farLeader]), 'in', 'leader beyond corridor ignored');
+  assert.equal(decideLaneChange(me, null), 'in');
+  assert.equal(decideLaneChange(me, []), 'in');
+  assert.equal(decideLaneChange(me, [null, 42]), 'in');
+});
+test('laneChange decide: state machine transitions out/passing/returning/in', async () => {
+  const { decideLaneChange } = await import('../src/traffic.js');
+  const leader = laneTestAgent(-3.1, 20, 0, 6, 6);
+  const oncoming = laneTestAgent(3.1, 55, Math.PI, 8, 8);
+  const mk = (state, lateral, z = 0) => ({ ...laneTestAgent(-3.1, z, 0, 11, 12), lane: { state, lateral } });
+  assert.equal(decideLaneChange(mk('out', 6.2), [leader]), 'passing');
+  assert.equal(decideLaneChange(mk('out', 3), [leader]), 'out');
+  assert.equal(decideLaneChange(mk('out', 3), [leader, oncoming]), 'returning', 'abort on oncoming while still behind');
+  // passing: leader alongside in own lane (agent displaced to opposing lane x=+3.1)
+  const passing = mk('passing', 6.2);
+  passing.x = 3.1;
+  const alongside = laneTestAgent(-3.1, 2, 0, 6, 6);
+  assert.equal(decideLaneChange(passing, [alongside]), 'passing', 'hold while alongside');
+  const gone = laneTestAgent(-3.1, -30, 0, 6, 6);
+  assert.equal(decideLaneChange(passing, [gone]), 'returning', 'return once clear behind');
+  assert.equal(decideLaneChange(passing, []), 'returning');
+  assert.equal(decideLaneChange(mk('returning', 3), [leader]), 'returning');
+  assert.equal(decideLaneChange(mk('returning', 0), [leader]), 'in');
+  // garbage lane state does not throw
+  assert.equal(decideLaneChange({ ...mk('in', 0), lane: { state: 'bogus', lateral: NaN } }, [leader]), 'out');
+});
+test('laneChange integration: follower overtakes slower leader and returns', async () => {
+  const { advanceRouteFollower, lateralOffsetFor } = await import('../src/traffic.js');
+  const route = [];
+  for (let z = -50; z <= 450; z += 50) route.push({ x: -3.1, z }); // own lane for +z travel
+  const leader = laneTestAgent(-3.1, 25, 0, 6, 6, route);
+  const follower = laneTestAgent(-3.1, 0, 0, 11, 12, route);
+  const agents = [leader, follower];
+  let maxLat = 0, passed = false;
+  for (let i = 0; i < 60 * 14; i++) {
+    advanceRouteFollower(leader, 1 / 60, { agents });
+    advanceRouteFollower(follower, 1 / 60, { agents });
+    maxLat = Math.max(maxLat, lateralOffsetFor(follower));
+    if (follower.z > leader.z + 6 && lateralOffsetFor(follower) > 5) passed = true;
+    assert.ok(Number.isFinite(follower.x) && Number.isFinite(follower.z) && Number.isFinite(leader.z));
+  }
+  assert.ok(maxLat > 5.5, `follower should move out to opposing lane, maxLat ${maxLat}`);
+  assert.ok(passed, 'follower should get alongside/past the leader while out');
+  assert.ok(follower.z > leader.z + 20, `follower should end well ahead: ${follower.z} vs ${leader.z}`);
+  assert.equal(follower.lane.state, 'in', 'should return to own lane after passing');
+  assert.ok(lateralOffsetFor(follower) < 0.05);
+  assert.equal(leader.lane.state, 'in');
+  assert.equal(lateralOffsetFor(leader), 0, 'leader never lane-changes');
+});
+test('laneChange integration: oncoming traffic blocks the overtake', async () => {
+  const { advanceRouteFollower, lateralOffsetFor } = await import('../src/traffic.js');
+  const routeF = [];
+  for (let z = -50; z <= 400; z += 50) routeF.push({ x: -3.1, z });
+  const routeO = [];
+  for (let z = 150; z >= -300; z -= 50) routeO.push({ x: 3.1, z });
+  const leader = laneTestAgent(-3.1, 20, 0, 6, 6, routeF);
+  const follower = laneTestAgent(-3.1, 0, 0, 11, 12, routeF);
+  const oncoming = laneTestAgent(3.1, 62, Math.PI, 8, 8, routeO);
+  oncoming.waypointIndex = 3; // next waypoint at z=0, ahead in -z travel direction
+  const agents = [leader, follower, oncoming];
+  let maxLat = 0;
+  for (let i = 0; i < 60 * 3; i++) {
+    advanceRouteFollower(follower, 1 / 60, { agents });
+    advanceRouteFollower(oncoming, 1 / 60, { agents });
+    maxLat = Math.max(maxLat, lateralOffsetFor(follower));
+  }
+  assert.ok(maxLat < 0.1, `oncoming within corridor must block lane change, maxLat ${maxLat}`);
+});
+test('laneChange legacy: without options.agents behaviour is unchanged', async () => {
+  const { advanceRouteFollower, lateralOffsetFor } = await import('../src/traffic.js');
+  const route = [];
+  for (let z = -50; z <= 400; z += 50) route.push({ x: -3.1, z });
+  const a = laneTestAgent(-3.1, 0, 0, 10, 12, route);
+  const b = laneTestAgent(-3.1, 0, 0, 10, 12, route);
+  for (let i = 0; i < 60 * 5; i++) {
+    advanceRouteFollower(a, 1 / 60);
+    advanceRouteFollower(b, 1 / 60, { agents: [] });
+  }
+  assert.equal(a.x, b.x); assert.equal(a.z, b.z); assert.equal(a.heading, b.heading); assert.equal(a.speed, b.speed);
+  assert.equal(lateralOffsetFor(a), 0);
+  assert.equal(a.lane, undefined, 'no lane state created without agents option');
+});

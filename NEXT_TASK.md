@@ -1,23 +1,21 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 6.1.2.2.3 — Lane changes (overtake v1) (next leaf)
+## 7.3 key remapping (primary bindings v1) (next leaf)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
   were anti-spam-refused 2026-12-28 — spaced single mutations only.
-- **Objective:** pure follower lane-change in src/traffic.js. Roads are
-  single-lane-per-direction (LANE_OFFSET 3.1), so v1 = overtake move:
-  agent.lane {state:'in'|'out'|'passing'|'returning', lateral} mutated
-  in advanceRouteFollower when options.agents supplied. Leader =
-  agent ahead in corridor slower than targetSpeed; oncoming = opposite
-  heading within 70 m corridor blocks the move. Lateral eases at
-  ~2.2 m/s toward opposing lane (-2*LANE_OFFSET rel. heading), holds
-  while passing, returns when clear. Suppress near turns (|heading
-  error|>0.5) and low speed. Effective waypoint shifted laterally by
-  current lateral so renderer needs no change. Export decideLaneChange
-  + lateralOffsetFor for tests.
-- **Acceptance:** unit tests (blocked follower initiates, oncoming
-  blocks, pass completes and returns to lane, suppressions respected,
-  agents without options.agents behave exactly as before); main.js
-  passes traffic agents into advanceRouteFollower options.
+- **Objective:** remappable primary keyboard bindings in src/input.js:
+  DEFAULT_KEYMAP {throttle,brake,steerLeft,steerRight,handbrake} (lists,
+  defaults = current KeyW/Arrows/etc.), sanitizeKeymap (valid codes only,
+  dedupe, cap 3/action, first-action-wins conflicts, defaults fallback),
+  rebindPrimary, keyLabel. InputState.keymap + setKeymap; snapshot/attach/
+  pollGamepad consume it; defaults reproduce current behaviour exactly.
+  save.js settings.keymap (+migration). Settings UI: per-action row +
+  Rebind capture (next keydown, Esc cancels) + Reset.
+- **Out of scope (document):** reverse/shift keys stay fixed in v1;
+  per-device profiles deferred (backlog remains for that half).
+- **Acceptance:** unit tests (sanitize garbage/conflicts/caps, rebind,
+  labels, InputState snapshot with custom + default keymap, save
+  migration round-trip); existing input tests still pass.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
 
 ## Done since this file was written
@@ -38,7 +36,7 @@
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after 6.1.2.2.3
+### Other ready leaves after 7.3 key remapping
 #12 post-processing probe · #25 WebGPU probe · #45 WebHID FFB research ·
 #38 manufacturer-spec validation · key remapping/per-device profiles
 (7.3 backlog) · bridges/tunnels rules (2.2.2.2).
