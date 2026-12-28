@@ -16,7 +16,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | SYS-004 | GitHub Pages static compatible | Implemented | root index.html → 1.2.2.1 | static file; Pages pass owed 9.x |
 | SYS-005 | Procedural deterministic streamable world primary | Implemented | rng.js/world → 2.1.x | determinism tests ✓ |
 | SYS-006 | Evaluate Godot first; reject WASM exports | Implemented (rejected w/ rationale) | ADR-001 → 1.1.1.1 | decision record |
-| SYS-007 | Evaluate non-WASM rendering via prototypes+measurement | Prototyped; WebGPU go/no-go pending | three.js shipped + real benchmark → 5.1.x; dev-only WebGPU probe → 1.2.1.3.1 (#25; parallel full inventory aliases this as SYS-0007) | Node probe helper/shader tests ✓; real-browser adapter/limits/triangle evidence pending |
+| SYS-007 | Evaluate non-WASM rendering via prototypes+measurement | Prototyped; WebGPU go/no-go and custom-renderer comparison pending | three.js shipped + real benchmark → 5.1.x; WebGPU probe → 1.2.1.3.1 (#25); inline-bundle measurement + ADR-010 → 1.2.1.4 (#27) | Node probe tests ✓; measured HTML/JS/gzip sizes ✓; browser WebGPU/load-cost evidence pending |
 | SYS-008 | Hardware tiers + capability fallbacks | Implemented | QUALITY tiers/auto → 8.3.x | perf overlay (measured) |
 | SYS-009 | Game-first UX, not a website | Implemented | menus/HUD → 8.1.x | manual pass owed |
 | SYS-010 | Asset provenance, no uncleared redistribution | Implemented | ASSET_MANIFEST.md → 1.3.x | manifest review |

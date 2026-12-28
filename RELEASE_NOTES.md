@@ -293,6 +293,18 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.21 — Reproducible inline-bundle feasibility measurement (1.2.1.4, Issue #27)
+- Added `tools/measure-bundle.mjs` and `npm run measure:bundle`: builds the
+  real artifact (or uses `--no-build`), extracts its inline script, and
+  reports exact UTF-8 and gzip byte sizes plus `index.html`/`dist` equality.
+- Measured v0.2.21 output: HTML **886,734 bytes** (gzip **236,808**), inline
+  JS **868,835 bytes** (gzip **231,338**). Added measurement-helper tests;
+  suite **126/126**, build + standalone gate pass.
+- ADR-010 keeps the inline three.js renderer for the current instancing,
+  shadows, custom-shader, and post-processing feature set. The historical
+  `4053a29` renderer also imports three, so no custom-WebGL2 size is claimed;
+  browser load cost and a valid custom-renderer comparison remain pending.
+
 ## v0.2.20 — Dev-only WebGPU capability probe (1.2.1.3.1, Issue #25)
 - Added `tools/webgpu-probe.html` + `tools/webgpu-probe.js`: explicit
   `?run=1` gating, adapter/device detection, selected limits, preferred

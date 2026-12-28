@@ -12,7 +12,7 @@
 - CDN would violate "no required network/external runtime dependency".
 - esbuild bundles three r188 into `src/main.js` output; build injects it into
   the single HTML. Licence (MIT) recorded in `ASSET_MANIFEST.md`.
-- Trade-off: ~800 KiB HTML. Accepted for offline/GitHub Pages robustness.
+- Trade-off: measured v0.2.21 HTML is 886,734 bytes (866 KiB; 236,808 bytes gzip); see ADR-010. Accepted for offline/GitHub Pages robustness.
 
 ## ADR-003 — Deterministic infinite grid world (v1)
 - Grid roads every 180 m with wider interstate lines every 720 m, district
@@ -62,6 +62,23 @@
   baseline. A future WebGPU renderer prototype requires the measured ADR
   evidence above; detection alone is not validation. Revert the probe/ADR
   commit if it ever affects the shipped artifact or offline gate.
+
+## ADR-010 — Inline three.js bundle feasibility (Issue #27)
+- **Measured artifact (v0.2.21):** `npm run measure:bundle -- --json`
+  reported `dist/drive-america.html` = **886,734 bytes** (gzip **236,808**),
+  inline JavaScript = **868,835 bytes** (gzip **231,338**), and
+  `index.html` byte-identical to `dist/drive-america.html`.
+- The measurement tool extracts the actual inline script and computes
+  UTF-8/gzip sizes; it does not hard-code these values. The historical
+  `4053a29` renderer was inspected and also imports `three`, so it is not a
+  valid custom-WebGL2 baseline. No custom-renderer size is claimed.
+- Feature fit: the shipped game uses instancing, PCF shadows, custom
+  materials/shaders, and the optional post chain; the inline bundle supplies
+  these without a runtime CDN. Browser load cost remains unmeasured and is
+  owed in a real browser (#1/#7).
+- **Decision:** keep ADR-002's inline three.js approach for this feature
+  set. Revisit only with a real custom-renderer prototype and comparable
+  size/load/feature measurements; this task does not replace the renderer.
 
 ## Parallel-branch reconciliation (v0.1.3)
 Two sessions built from `5a19739` concurrently. Decision: ship the
