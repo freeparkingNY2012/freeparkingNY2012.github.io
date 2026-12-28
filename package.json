@@ -9,7 +9,7 @@
     "build": "node tools/build.mjs",
     "check": "node tools/check-standalone.mjs",
     "verify": "node tools/verify.mjs",
-    "test": "node --test tests/*.test.js tests/rng.test.mjs tests/world.test.mjs tests/physics.test.mjs tests/save.test.mjs tests/vehicles.test.mjs tests/cockpit.test.mjs tests/unit/traffic/intersections.test.js tests/unit/traffic/lod.test.js"
+    "test": "node --test tests/*.test.js tests/rng.test.mjs tests/world.test.mjs tests/physics.test.mjs tests/save.test.mjs tests/vehicles.test.mjs tests/cockpit.test.mjs tests/unit/traffic/intersections.test.js tests/unit/traffic/lod.test.js tests/unit/traffic/police.test.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

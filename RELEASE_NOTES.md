@@ -1,6 +1,21 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/4c62d6b1) — Police patrol behavior policy (5.2.1.1, #295)
+
+- New `src/traffic/police.js` (DOM-free, policy-only): `createPatrolCar`
+  (plateau route via planGridRoute/buildLaneRoute; id/kind/state='patrol'),
+  `patrolSpawnOk` (density-weighted spawn acceptance), `stepPatrol`
+  (delegates to the shared route follower — identical bend/signal rules as
+  traffic; never exceeds targetSpeed), `patrolOnRoad`, node helper.
+  **No pursuit logic** (5.2.2.1 owns that) and **no game-loop wiring yet** —
+  wiring waits for the open PR #345 (touches src/main.js). Nothing claims
+  runtime police patrol in a browser.
+- tests/unit/traffic/police.test.js: spawn on-road at lane offsets, Manhattan
+  graph adjacency of route nodes, 240 s simulated drive (never above
+  targetSpeed, stays on road, route completes), seed determinism,
+  acceptance probability, input validation — 6 tests. Combined 151/151.
+
 ## Unreleased (branch arena/4c62d6b1) — Project-state documents reconciled (1.1.10.1, #340)
 
 - CURRENT_STATE.md rewritten to reconcile Git/GitHub/Pages state as of
