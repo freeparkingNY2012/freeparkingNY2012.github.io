@@ -49,7 +49,13 @@
   uniform vec3 uLightDir;
   uniform vec3 uColor;
   uniform vec3 uCarPos;
+  uniform int uTonemap; // 0 none, 1 reinhard, 2 aces
   out vec4 frag;
+  vec3 tonemapReinhard(vec3 c){ return c / (1.0 + c); }
+  vec3 tonemapAces(vec3 c){
+    vec3 x = c * 1.0;
+    return clamp((x * (2.51 * x + 0.03)) / (x * (x + 2.43) + 0.59) + 0.14, 0.0, 1.0);
+  }
   void main(){
     vec3 n = normalize(vN);
     float diff = max(dot(n, normalize(uLightDir)), 0.0);
@@ -58,6 +64,8 @@
     float d = length(vWorld - uCarPos);
     float fog = clamp(1.0 - d / 3500.0, 0.0, 1.0);
     vec3 c = vColor.rgb * (ambient + diff * 0.75) * fog + vec3(0.18, 0.22, 0.30) * (1.0 - fog);
+    if (uTonemap == 1) c = tonemapReinhard(c);
+    else if (uTonemap == 2) c = tonemapAces(c);
     frag = vec4(c, 1.0);
   }`;
 
@@ -315,6 +323,7 @@
       const sun = sunState();
       gl.uniform3f(prog.loc.uLightDir, sun.dir[0], sun.dir[1], sun.dir[2]);
       gl.uniform3f(prog.loc.uCarPos, st.x, st.y, st.z);
+      gl.uniform1i(prog.loc.uTonemap, 1); // Reinhard tonemapping
 
       function drawMesh(buf, color, mode, yaw, scale) {
         gl.uniform3f(prog.loc.uColor, ((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255);
