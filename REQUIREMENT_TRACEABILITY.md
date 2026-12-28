@@ -85,7 +85,7 @@ OPT-007 shader/texture streaming budgets — Deferred 10.x · profiling overlay 
 | INP-003 | Touch/mobile layout | Implemented | touch buttons → 7.1.3.1 | device pass owed |
 | INP-004 | Wheel/pedals/shifter adapters | Platform-limited | where APIs permit → 7.2.x | documented |
 | INP-005 | Torque FFB vs rumble distinction | Platform-limited (rumble only) | ADR-008 → 7.2.1.1 | honest labelling ✓ |
-| INP-006 | Calibration/deadzones/remap UI | Implemented in part (calibration) | applyDeadzone/applyCurve/calibrateSteer/calibratePedal + sanitizeCalibration, settings sliders, save migration → 7.3.1.1 (#13, v0.1.7) | dead-zone/curve/sanitise/snapshot/migration tests ✓; key remapping + per-device profiles Deferred (backlog); device check owed #4 |
+| INP-006 | Calibration/deadzones/remap UI | Implemented in part (calibration) | applyDeadzone/applyCurve/calibrateSteer/calibratePedal + sanitizeCalibration, settings sliders, save migration → 7.3.1.1 (#13, v0.1.7) | dead-zone/curve/sanitise/snapshot/migration tests ✓; key remapping Implemented (primary bindings v1, sanitizeKeymap/rebindPrimary → 7.3, v0.2.11, tests ✓); per-device profiles Deferred (backlog); device check owed #4 |
 
 ## UX / profiles / persistence / audio / perf (SPEC §§9–14)
 UX-001 Boot/main/garage/settings/pause/HUD/save-resume ✓ 8.1.x ·

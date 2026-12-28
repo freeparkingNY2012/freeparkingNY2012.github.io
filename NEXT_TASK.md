@@ -1,22 +1,28 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 7.3 key remapping (primary bindings v1) (next leaf)
+## 3.1.2.1 — Vehicle provenance / sourced-data discipline (next leaf)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
   were anti-spam-refused 2026-12-28 — spaced single mutations only.
-- **Objective:** remappable primary keyboard bindings in src/input.js:
-  DEFAULT_KEYMAP {throttle,brake,steerLeft,steerRight,handbrake} (lists,
-  defaults = current KeyW/Arrows/etc.), sanitizeKeymap (valid codes only,
-  dedupe, cap 3/action, first-action-wins conflicts, defaults fallback),
-  rebindPrimary, keyLabel. InputState.keymap + setKeymap; snapshot/attach/
-  pollGamepad consume it; defaults reproduce current behaviour exactly.
-  save.js settings.keymap (+migration). Settings UI: per-action row +
-  Rebind capture (next keydown, Esc cancels) + Reset.
-- **Out of scope (document):** reverse/shift keys stay fixed in v1;
-  per-device profiles deferred (backlog remains for that half).
-- **Acceptance:** unit tests (sanitize garbage/conflicts/caps, rebind,
-  labels, InputState snapshot with custom + default keymap, save
-  migration round-trip); existing input tests still pass.
+- **Objective:** formalize honesty discipline for src/vehicles.js:
+  explicit dataTier per entry ('archetype'|'estimated'|'sourced' — NO
+  'verified' tier), validateVehicleProvenance() pure validator
+  (confidence bounds per tier, archetype note must say not-verified,
+  sourced requires https sourceUrl, names must not contain real-brand
+  tokens), vehicleProvenanceLabel() for UI. Garage shows the label
+  under each vehicle name. All 5 current entries become dataTier
+  'archetype' (confidence 0.35 unchanged).
+- **Acceptance:** unit tests (catalogue passes; synthetic violations
+  rejected: overconfident archetype, sourced-without-URL, verified
+  tier, brand token in name, missing note); garage label rendered.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
+
+## Explicitly NOT next (documented reasoning)
+- Bridges/tunnels (2.2.2.2): roads follow terrain height, so there is
+  no road-grade model to separate — placement-rules-only output would
+  be unconsumed pseudo-work. Revisit only with a grade model.
+- Garage unlocks (8.2.2.1 remainder): SPEC/MASTER_PROMPT define no
+  unlock rules; inventing locks would contradict the "no fabricated
+  specs" rule. Needs a design decision recorded in DECISIONS.md first.
 
 ## Done since this file was written
 - 3.2.2.1 cockpit (#9) v0.1.8 (main PR #339; this branch's duplicate
@@ -36,7 +42,7 @@
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after 7.3 key remapping
+### Other ready leaves after 3.1.2.1
 #12 post-processing probe · #25 WebGPU probe · #45 WebHID FFB research ·
 #38 manufacturer-spec validation · key remapping/per-device profiles
 (7.3 backlog) · bridges/tunnels rules (2.2.2.2).

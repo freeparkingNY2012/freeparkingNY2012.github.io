@@ -306,3 +306,21 @@ browser/device pass still owed. See CURRENT_STATE.md.
   negotiation with the player/oncoming beyond the 75 m corridor
   check. Browser visual pass owed under #1.
 - Verification: `npm test` 99/99, build + standalone + verify pass.
+
+## v0.2.11 — Key remapping, primary bindings v1 (task 7.3)
+- Pure keymap model in src/input.js (tested): DEFAULT_KEYMAP for
+  throttle/brake/steerLeft/steerRight/handbrake, sanitizeKeymap
+  (valid KeyboardEvent codes only, dedupe, cap 3/action, defaults
+  fallback, first-action-wins conflicts), rebindPrimary (replace
+  primary, keep secondaries such as arrows, steals the code from
+  other actions), keyLabel.
+- InputState consumes the keymap everywhere (snapshot/attach/gamepad
+  handbrake latch); defaults reproduce previous behaviour exactly.
+  Persisted as settings.keymap via save migration.
+- Settings UI: per-action rows with Rebind… capture-next-key
+  (Esc cancels, captured key never leaks into driving input) and a
+  Reset button.
+- Honest scope: reverse (R) and keyboard shift edges stay fixed in
+  v1; per-device profiles remain backlog. Browser interaction check
+  owed under #1/#4.
+- Verification: `npm test` 103/103, build + standalone + verify pass.

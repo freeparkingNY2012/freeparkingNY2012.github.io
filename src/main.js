@@ -3,7 +3,7 @@ import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkO
 import { VEHICLES, getVehicle } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
-import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
+import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeymap, rebindPrimary, keyLabel, KEYMAP_ACTIONS } from './input.js';
 import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
@@ -14,7 +14,7 @@ import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.j
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
 
-const BUILD = '0.2.10';
+const BUILD = '0.2.11';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -22,7 +22,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // ---------- settings ----------
 let settings = loadSave();
 const save = () => persistSave(settings);
-const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration);
+const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration); input.setKeymap(settings.keymap);
 bindTouchButtons(document, input);
 const audio = new GameAudio();
 
@@ -959,6 +959,7 @@ function syncSettingsUI() {
   $('mainMeta').textContent += ` · renderer: WebGL · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
   renderBenchmarkProfiles();
+  renderKeymap();
 }
 
 // Saved benchmark profiles (task 8.3.2.1): list + Apply/Delete. Built with
@@ -1010,6 +1011,60 @@ $('benchProfiles').addEventListener('click', (e) => {
     toast(`Applied benchmark profile: ${tier} quality.`);
   }
 });
+
+// Key remapping UI (task 7.3 v1): per-action primary binding, capture-next-key.
+const KEYMAP_LABELS = { throttle: 'Throttle', brake: 'Brake', steerLeft: 'Steer left', steerRight: 'Steer right', handbrake: 'Handbrake' };
+let capturingAction = null;
+function renderKeymap() {
+  const host = $('keymapList');
+  if (!host) return;
+  host.textContent = '';
+  const km = sanitizeKeymap(settings.keymap);
+  for (const action of KEYMAP_ACTIONS) {
+    const codes = km[action];
+    const row = document.createElement('div');
+    row.className = 'row';
+    const txt = document.createElement('span');
+    txt.className = 'mono';
+    txt.style.cssText = 'font-size:12.5px;color:var(--dim)';
+    const primary = codes.length ? keyLabel(codes[0]) : '(unbound)';
+    const secondary = codes.slice(1).map(keyLabel).join(', ');
+    txt.textContent = `${KEYMAP_LABELS[action]}: ${primary}${secondary ? ' (also ' + secondary + ')' : ''}`;
+    const btn = document.createElement('button');
+    btn.className = 'btn small';
+    btn.dataset.action = action;
+    btn.textContent = capturingAction === action ? 'Press a key… (Esc cancels)' : 'Rebind';
+    row.append(txt, btn);
+    host.appendChild(row);
+  }
+}
+$('keymapList').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  capturingAction = btn.dataset.action;
+  renderKeymap();
+});
+$('btn-keymap-reset').addEventListener('click', () => {
+  settings.keymap = sanitizeKeymap(null);
+  input.setKeymap(settings.keymap);
+  save(); renderKeymap();
+  toast('Key bindings reset to defaults.');
+});
+window.addEventListener('keydown', (e) => {
+  if (!capturingAction) return;
+  e.preventDefault(); e.stopPropagation();
+  const action = capturingAction;
+  capturingAction = null;
+  input.keys.delete(e.code);
+  if (e.code !== 'Escape') {
+    settings.keymap = rebindPrimary(settings.keymap, action, e.code);
+    input.setKeymap(settings.keymap);
+    save();
+    toast(`${KEYMAP_LABELS[action]} bound to ${keyLabel(e.code)}.`);
+  }
+  renderKeymap();
+}, true);
+
 function readSettingsUI() {
   settings.seed = parseInt($('set-seed').value, 10) || DEFAULT_SETTINGS.seed;
   settings.simProfile = $('set-profile').value;

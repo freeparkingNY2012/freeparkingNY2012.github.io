@@ -467,7 +467,7 @@ test('main.js imports every helper module it uses (missing-import regression gua
   for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -974,4 +974,87 @@ test('laneChange legacy: without options.agents behaviour is unchanged', async (
   assert.equal(a.x, b.x); assert.equal(a.z, b.z); assert.equal(a.heading, b.heading); assert.equal(a.speed, b.speed);
   assert.equal(lateralOffsetFor(a), 0);
   assert.equal(a.lane, undefined, 'no lane state created without agents option');
+});
+
+// ---------- key remapping (task 7.3 v1) ----------
+test('keymap sanitize: defaults, garbage rejection, dedupe/cap, conflicts', async () => {
+  const { sanitizeKeymap, DEFAULT_KEYMAP, isValidKeyCode } = await import('../src/input.js');
+  assert.deepEqual(sanitizeKeymap(null), DEFAULT_KEYMAP);
+  assert.deepEqual(sanitizeKeymap('junk'), DEFAULT_KEYMAP);
+  assert.deepEqual(sanitizeKeymap({}), DEFAULT_KEYMAP);
+  const custom = sanitizeKeymap({ throttle: ['KeyI', 'KeyI', 'ArrowUp', 'bad code', '', 42, 'KeyJ', 'KeyK'] });
+  assert.deepEqual(custom.throttle, ['KeyI', 'ArrowUp', 'KeyJ']); // dedupe + valid-only + cap 3
+  assert.deepEqual(custom.brake, DEFAULT_KEYMAP.brake); // untouched actions default
+  assert.equal(isValidKeyCode('KeyW'), true);
+  assert.equal(isValidKeyCode('ArrowLeft'), true);
+  assert.equal(isValidKeyCode('Digit3'), true);
+  assert.equal(isValidKeyCode('Space'), true);
+  assert.equal(isValidKeyCode('Key W'), false);
+  assert.equal(isValidKeyCode(''), false);
+  assert.equal(isValidKeyCode(42), false);
+  assert.equal(isValidKeyCode('A'.repeat(25)), false);
+  // conflict: first action wins, later action loses the code
+  const conflict = sanitizeKeymap({ throttle: ['KeyW'], brake: ['KeyW', 'KeyS'] });
+  assert.deepEqual(conflict.throttle, ['KeyW']);
+  assert.deepEqual(conflict.brake, ['KeyS']);
+  // unknown actions dropped; result has exactly the known actions
+  const extra = sanitizeKeymap({ nitro: ['KeyN'], throttle: ['KeyW'] });
+  assert.deepEqual(Object.keys(extra).sort(), ['brake', 'handbrake', 'steerLeft', 'steerRight', 'throttle']);
+  // defaults are not shared/mutated by sanitization
+  const a = sanitizeKeymap(null); a.throttle.push('KeyZ');
+  assert.deepEqual(sanitizeKeymap(null).throttle, ['KeyW', 'ArrowUp']);
+});
+test('keymap rebindPrimary + keyLabel', async () => {
+  const { rebindPrimary, keyLabel, sanitizeKeymap } = await import('../src/input.js');
+  let km = rebindPrimary(null, 'throttle', 'KeyI');
+  assert.deepEqual(km.throttle, ['KeyI', 'ArrowUp']); // primary replaced, secondary kept
+  // rebind steals the code from other actions; emptied action falls back sans code
+  km = rebindPrimary(km, 'brake', 'KeyI');
+  assert.equal(km.brake[0], 'KeyI');
+  assert.deepEqual(km.throttle, ['ArrowUp']);
+  // invalid inputs are no-ops returning a sanitized copy
+  const before = sanitizeKeymap(null);
+  assert.deepEqual(rebindPrimary(before, 'nitro', 'KeyN'), before);
+  assert.deepEqual(rebindPrimary(before, 'brake', 'bad code'), before);
+  assert.deepEqual(rebindPrimary(before, 'brake', ''), before);
+  assert.equal(keyLabel('KeyW'), 'W');
+  assert.equal(keyLabel('Digit3'), '3');
+  assert.equal(keyLabel('ArrowUp'), 'Up arrow');
+  assert.equal(keyLabel('Space'), 'Space');
+  assert.equal(keyLabel('ShiftLeft'), 'ShiftLeft');
+  assert.equal(keyLabel('bad code'), '—');
+  assert.equal(keyLabel(undefined), '—');
+});
+test('InputState consumes keymap (defaults reproduce legacy; custom rebinds)', async () => {
+  const { InputState } = await import('../src/input.js');
+  const inp = new InputState();
+  inp.keys.add('KeyW'); inp.keys.add('ArrowLeft');
+  let s = inp.snapshot();
+  assert.equal(s.throttle, 1);
+  assert.equal(s.steer, -1);
+  inp.keys.clear();
+  assert.equal(inp.snapshot().throttle, 0);
+  inp.setKeymap({ throttle: ['KeyI'], brake: ['KeyK'], steerLeft: ['KeyJ'], steerRight: ['KeyL'], handbrake: ['KeyH'] });
+  inp.keys.add('KeyW'); // old default no longer bound
+  assert.equal(inp.snapshot().throttle, 0);
+  inp.keys.delete('KeyW'); inp.keys.add('KeyI'); inp.keys.add('KeyL'); inp.keys.add('KeyH');
+  s = inp.snapshot();
+  assert.equal(s.throttle, 1);
+  assert.equal(s.steer, 1);
+  assert.equal(s.handbrake, true);
+  // garbage keymap sanitizes to defaults instead of throwing
+  inp.setKeymap({ throttle: 'nope' });
+  inp.keys.clear(); inp.keys.add('KeyW');
+  assert.equal(inp.snapshot().throttle, 1);
+});
+test('keymap survives save migration round-trip', async () => {
+  const { migrateSave, DEFAULT_SETTINGS } = await import('../src/save.js');
+  const out = migrateSave({ ...DEFAULT_SETTINGS, keymap: { throttle: ['KeyI', 'ArrowUp'], handbrake: ['KeyH'], evil: ['KeyW'] } });
+  assert.deepEqual(out.keymap.throttle, ['KeyI', 'ArrowUp']);
+  assert.deepEqual(out.keymap.handbrake, ['KeyH']);
+  assert.equal(out.keymap.evil, undefined);
+  const fresh = migrateSave(null);
+  assert.deepEqual(fresh.keymap.throttle, ['KeyW', 'ArrowUp']);
+  fresh.keymap.throttle.push('KeyZ');
+  assert.deepEqual(DEFAULT_SETTINGS.keymap.throttle, ['KeyW', 'ArrowUp'], 'defaults not polluted');
 });
