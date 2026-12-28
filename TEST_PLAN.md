@@ -27,6 +27,8 @@ node tools/interchange-benchmark.mjs 120
 Its output is CPU geometry generation only, not chunk FPS or GPU evidence;
 see `INTERCHANGE_PROTOTYPE.md` for the recorded run and defer decision.
 
+One-command gate: `npm run verify` (tests + build + standalone + committed-artifact freshness, from PR #159).
+
 Gates (`tools/check-standalone.mjs`): single file exists; no `.wasm`; no
 external `<script src>`/stylesheet/`src|href` URLs; sane size; game marker.
 

@@ -1,15 +1,25 @@
 # Drive America — Release Notes
 
-## Unreleased — validation hardening
-- **2.3.1.2 / Issue #28:** fixed-step frame-chunk soak compares final
-  `x/z/u/v/heading` within `1e-9`; no physics model change was required.
-- **11.1.1.2 / Issue #47:** `npm run verify` adds tests, build, standalone,
-  stale-artifact, and committed-artifact checks. The normal command passes;
-  a deliberate stale-artifact probe fails loudly and restores original files.
-- **2.2.2.1 / Issue #11:** added a pure four-ramp interchange prototype,
-  focused tests, and a Node geometry-generation benchmark. The combined suite
-  is 63/63. Rendered chunk cost and drivable integration remain deferred to
-  #32 and real-browser validation; WRL-003 is not marked implemented.
+## Unreleased — research and validation retained
+- **2.2.2.1 / Issue #11:** pure four-ramp interchange prototype, focused tests,
+  and Node geometry-generation benchmark. Rendered/drivable integration remains
+  #32 and requires real-browser validation; WRL-003 is not marked implemented.
+- **2.3.1.2 / Issue #28** and **11.1.1.2 / Issue #47:** the fixed-step soak and
+  one-command verification gate are integrated with the v0.1.8 line. The merged
+  combined suite is 64/64.
+
+## v0.1.8 — Cockpit interior + visual fixes (task 3.2.2.1, Issue #9)
+- Cockpit in hood camera: dash, twin gauge faces with live needles, steering
+  wheel with spokes that turns with steering, redline/brake warning lamps,
+  A-pillars and mirror — all driven per-frame by `mapCockpitInstruments`
+  (merged from PR #336) over real physics state. Hidden in chase/cinematic.
+- Exterior detail pass: bumpers, grille, mirrors, plate, exhaust, class
+  features (supercar/hatch wing, muscle hood scoop, SUV roof rails).
+- World fixes: tree trunk/canopy geometry now stands on the ground instead
+  of half-buried; building windows glow at night (emissive window map).
+- Also integrated PR #159 content (fixed-step soak test + `npm run verify`)
+  which conflicted on package.json after #336. Combined `npm test` 61/61,
+  build + standalone gate pass. Manual hood-cam/browser check owed #1.
 
 ## v0.1.7 — Input calibration (task 7.3.1.1, Issue #13)
 - Pure helpers in `src/input.js`: rescaled symmetric dead-zone, sign-preserving
@@ -18,9 +28,8 @@
 - Applied to gamepad steer/triggers in `InputState.snapshot` (keyboard and
   touch stay exact); persisted as `inputCalibration` in the versioned save
   with migration/clamping; four settings sliders with live values.
-- Verified at v0.1.7: combined `npm test` 59/59 (dead-zone/curve invariants,
-  sanitisation, snapshot behaviour, save migration), build + gate pass. After
-  merging the independent #28 suite, the combined suite is 60/60.
+- Verified: combined `npm test` 59/59 (dead-zone/curve invariants,
+  sanitisation, snapshot behaviour, save migration), build + gate pass.
   Physical-gamepad confirmation still owed under #4.
 
 ## v0.1.6 — Visual traffic-signal heads (task 6.1.2.2.3, Issue #35)

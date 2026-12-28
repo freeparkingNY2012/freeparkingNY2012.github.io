@@ -1,19 +1,18 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- Baseline restored with `npm ci`; `npm run build` ✅ (~811 KiB single file)
+- Baseline restored with `npm ci`; `npm run build` ✅ (~815 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm run verify` ✅ tests + build + standalone + stale/artifact-match gate;
-  an intentional stale-artifact probe failed loudly and restored the originals.
-- `npm test` ✅ **63/63 pass** combined suites: 28 shipped-line core tests
-  (determinism, physics, load transfer, saves/progress, traffic routing, and
-  signals), 32 retained pure-core tests from `tests/*.test.mjs` (including the
-  #28 frame-chunk soak), and 3 interchange prototype tests.
+- `npm run verify` ✅ tests + build + standalone + stale/artifact-match gate
+  (the deliberate stale-artifact probe also failed safely).
+- `npm test` ✅ **64/64 pass** combined suites: the v0.1.8 shipped-line and
+  cockpit tests, retained pure-core tests including the #28 frame-chunk soak,
+  and 3 interchange prototype tests.
 - GitHub Pages API reported `status: built` for main `/` before this merge
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.1.7 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.1.8 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **graph-
@@ -37,9 +36,9 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 - In-browser boot/drive confirmation on the live Pages URL (#7 remainder).
 
 ## Known limitations
-WebGL2 required · no interiors · lane changes / full priority
-negotiation not modelled (signal compliance only) · interchanges remain a
-pure prototype with rendered chunk/browser validation owed ·
+WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
+lane changes / full priority
+negotiation not modelled (signal compliance only) ·
 no post chain beyond ACES · suspension
 travel/damping model pending (#10 remainder) · vehicle figures are labelled
 gameplay archetypes, not verified factory data.
@@ -55,17 +54,12 @@ gameplay archetypes, not verified factory data.
   to the same leaves as #1–#16). Canonical: #1–#14 validation/features;
   #16 closed by v0.1.1; #33 completed by v0.1.4; #35 signal leaves by
   v0.1.5/v0.1.6 (lane changes/right-of-way remainder in 6.1.2.2 backlog);
-  #13 calibration by v0.1.7.
+  #13 calibration by v0.1.7; #9 cockpit visuals by v0.1.8 (helper via #336).
   Next: NEXT_TASK.md.
 
 ## Current session branch
-- `arena/344f3c61-freeparkingny2012-github-io` retains the independent #28 soak
-  test, #47 verification gate, and #11 pure interchange prototype while merging
-  `origin/main` through `1e678f0` (v0.1.7 input calibration).
-- The concurrent session's detailed #9 cockpit plan is preserved in
-  `NEXT_TASK.md`; this session does not claim or duplicate that work.
-- The alternate pre-reconciliation draft remains in Git stash
-  `alternate-foundation-before-v0.1.3-reconcile`; it is not shipped source.
-- #11 records a geometry-generation measurement and defers renderer/drivable
-  integration to #32; it is not a shipped interchange or browser performance pass.
+- `arena/344f3c61-freeparkingny2012-github-io` synchronizes with main through
+  v0.1.8 (PR #339), including the cockpit and the integrated #28/#47 gates.
+- This session retains the #11 pure interchange prototype and its measurement;
+  rendered/drivable integration remains separate (#32), not a shipped feature.
 - Browser/device validation and live Pages playability remain owed.
