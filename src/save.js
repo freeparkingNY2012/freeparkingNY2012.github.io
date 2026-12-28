@@ -37,6 +37,9 @@ export const DEFAULT_SETTINGS = {
     steerLeft: [...DEFAULT_KEYMAP.steerLeft], steerRight: [...DEFAULT_KEYMAP.steerRight],
     handbrake: [...DEFAULT_KEYMAP.handbrake],
   },
+  // Per-device input profiles (task 7.3 remainder): sanitized below on
+  // every migrate; literal defaults here mirror sanitize(null).
+  deviceProfiles: sanitizeDeviceProfiles(null),
 };
 
 function sanitizeVehicleIds(raw) {
@@ -47,6 +50,46 @@ function sanitizeVehicleIds(raw) {
     if (out.length >= 32) break;
   }
   return out;
+}
+
+// Per-device input profiles (task 7.3 remainder): named snapshots of
+// {calibration, keymap} per device slot. Manual save/apply only in v1 —
+// no automatic device switching (documented). Active settings remain
+// settings.inputCalibration / settings.keymap.
+export const DEVICE_PROFILE_SLOTS = ['keyboard', 'gamepad'];
+function sanitizeSlotProfile(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return { calibration: sanitizeCalibration(src.calibration), keymap: sanitizeKeymap(src.keymap) };
+}
+export function sanitizeDeviceProfiles(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return { keyboard: sanitizeSlotProfile(src.keyboard), gamepad: sanitizeSlotProfile(src.gamepad) };
+}
+// Store copies of the currently active calibration+keymap into a slot.
+// Invalid slot: returns sanitized existing profiles unchanged.
+export function snapshotDeviceProfile(settings, slot) {
+  const out = sanitizeDeviceProfiles(settings && settings.deviceProfiles);
+  if (!DEVICE_PROFILE_SLOTS.includes(slot)) return out;
+  out[slot] = {
+    calibration: sanitizeCalibration(settings.inputCalibration),
+    keymap: sanitizeKeymap(settings.keymap),
+  };
+  return out;
+}
+// Produce a new settings object with the slot's profile applied as the
+// active calibration+keymap. Invalid slot: profiles sanitized, active
+// settings untouched. Never mutates the input settings or stored profile.
+export function applyDeviceProfile(settings, slot) {
+  const profiles = sanitizeDeviceProfiles(settings && settings.deviceProfiles);
+  if (!settings || typeof settings !== 'object') return { deviceProfiles: profiles };
+  if (!DEVICE_PROFILE_SLOTS.includes(slot)) return { ...settings, deviceProfiles: profiles };
+  const p = profiles[slot];
+  return {
+    ...settings,
+    deviceProfiles: profiles,
+    inputCalibration: sanitizeCalibration(p.calibration),
+    keymap: sanitizeKeymap(p.keymap),
+  };
 }
 
 export function sanitizeProgress(p) {
@@ -90,7 +133,7 @@ export function bankProgress(progress, segmentMi, sessionTopSpeedMph) {
 }
 
 export function migrateSave(raw) {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: sanitizeProgress(null), inputCalibration: sanitizeCalibration(null), hud: sanitizeHudConfig(null), benchmarkProfiles: [], keymap: sanitizeKeymap(null) };
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: sanitizeProgress(null), inputCalibration: sanitizeCalibration(null), hud: sanitizeHudConfig(null), benchmarkProfiles: [], keymap: sanitizeKeymap(null), deviceProfiles: sanitizeDeviceProfiles(null) };
   const out = { ...DEFAULT_SETTINGS, ...raw, assists: { ...DEFAULT_SETTINGS.assists, ...(raw.assists || {}) } };
   // v1 -> v2: rename qualityPreset, add minimap/showPerf defaults.
   if (raw.version === 1 && raw.qualityPreset) out.quality = raw.qualityPreset;
@@ -106,6 +149,7 @@ export function migrateSave(raw) {
   out.progress = sanitizeProgress(raw.progress);
   out.inputCalibration = sanitizeCalibration(raw.inputCalibration);
   out.keymap = sanitizeKeymap(raw.keymap);
+  out.deviceProfiles = sanitizeDeviceProfiles(raw.deviceProfiles);
   out.hud = sanitizeHudConfig(raw.hud);
   out.benchmarkProfiles = sanitizeBenchmarkProfiles(raw.benchmarkProfiles);
   return out;

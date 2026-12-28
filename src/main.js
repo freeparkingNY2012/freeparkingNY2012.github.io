@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkOrigin, hash2 } from './rng.js';
 import { VEHICLES, getVehicle, vehicleProvenanceLabel } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
-import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress, progressWithVehicle } from './save.js';
+import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress, progressWithVehicle, sanitizeDeviceProfiles, snapshotDeviceProfile, applyDeviceProfile, DEVICE_PROFILE_SLOTS } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeymap, rebindPrimary, keyLabel, KEYMAP_ACTIONS } from './input.js';
 import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
@@ -14,7 +14,7 @@ import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.j
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
 
-const BUILD = '0.2.15';
+const BUILD = '0.2.16';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -968,6 +968,7 @@ function syncSettingsUI() {
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
   renderBenchmarkProfiles();
   renderKeymap();
+  renderDeviceProfiles();
 }
 
 // Saved benchmark profiles (task 8.3.2.1): list + Apply/Delete. Built with
@@ -1023,6 +1024,48 @@ $('benchProfiles').addEventListener('click', (e) => {
 // Key remapping UI (task 7.3 v1): per-action primary binding, capture-next-key.
 const KEYMAP_LABELS = { throttle: 'Throttle', brake: 'Brake', steerLeft: 'Steer left', steerRight: 'Steer right', handbrake: 'Handbrake' };
 let capturingAction = null;
+// Per-device input profiles UI (task 7.3 remainder): manual save/apply.
+const DEVICE_SLOT_LABELS = { keyboard: 'Keyboard', gamepad: 'Gamepad / wheel' };
+function renderDeviceProfiles() {
+  const host = $('deviceProfiles');
+  if (!host) return;
+  host.textContent = '';
+  const profiles = sanitizeDeviceProfiles(settings.deviceProfiles);
+  for (const slot of DEVICE_PROFILE_SLOTS) {
+    const p = profiles[slot];
+    const row = document.createElement('div');
+    row.className = 'row';
+    const txt = document.createElement('span');
+    txt.className = 'mono';
+    txt.style.cssText = 'font-size:12.5px;color:var(--dim)';
+    txt.textContent = `${DEVICE_SLOT_LABELS[slot]}: steer dz ${p.calibration.steerDeadzone.toFixed(2)} · expo ${p.calibration.steerExpo.toFixed(1)} · throttle ${p.keymap.throttle.length ? keyLabel(p.keymap.throttle[0]) : '—'}`;
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'btn small'; saveBtn.textContent = 'Save current';
+    saveBtn.dataset.slot = slot; saveBtn.dataset.op = 'save';
+    const applyBtn = document.createElement('button');
+    applyBtn.className = 'btn small'; applyBtn.textContent = 'Apply';
+    applyBtn.dataset.slot = slot; applyBtn.dataset.op = 'apply';
+    row.append(txt, saveBtn, applyBtn);
+    host.appendChild(row);
+  }
+}
+$('deviceProfiles').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-op]');
+  if (!btn) return;
+  const slot = btn.dataset.slot;
+  if (btn.dataset.op === 'save') {
+    settings.deviceProfiles = snapshotDeviceProfile(settings, slot);
+    save(); renderDeviceProfiles();
+    toast(`${DEVICE_SLOT_LABELS[slot]} profile saved from current settings.`);
+  } else if (btn.dataset.op === 'apply') {
+    settings = applyDeviceProfile(settings, slot);
+    input.setCalibration(settings.inputCalibration);
+    input.setKeymap(settings.keymap);
+    save(); syncSettingsUI();
+    toast(`${DEVICE_SLOT_LABELS[slot]} profile applied.`);
+  }
+});
+
 function renderKeymap() {
   const host = $('keymapList');
   if (!host) return;

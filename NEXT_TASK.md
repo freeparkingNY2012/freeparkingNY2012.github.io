@@ -1,21 +1,20 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 7.3-remainder — Per-device input profiles (next leaf)
+## 5.5.2.1-probe / issue #12 — Post-processing capability probe (next leaf, probe-scoped)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
   were anti-spam-refused 2026-12-28 — spaced single mutations only.
-- **Objective:** named per-device snapshots of {calibration, keymap} in
-  the save: settings.deviceProfiles {keyboard:{...}, gamepad:{...}}
-  sanitized (reuse sanitizeCalibration/sanitizeKeymap); pure helpers
-  snapshotDeviceProfile(settings, slot) / applyDeviceProfile(settings,
-  slot) in src/save.js (or src/input.js — pick the non-circular home;
-  save.js already imports input.js helpers). Settings UI: two rows
-  (Keyboard / Gamepad) each with "Save current" + "Apply". Applying a
-  profile updates active calibration+keymap immediately (InputState
-  setters) and persists. NO automatic device switching (documented;
-  manual apply in v1).
-- **Acceptance:** unit tests (sanitize garbage per slot, snapshot/
-  apply round-trip, defaults sane, migration legacy-safe, applying
-  does not mutate stored profile); UI wired.
+  NOTE: check main for parallel-agent merges first (fetch + log).
+- **Objective:** honest capability probe (no fake post chain): pure
+  module src/postfxProbe.js with probePostFx(caps) deciding
+  viability of a future bloom/SMAA pass from injected capabilities
+  {webgl2, floatRT, halfFloatRT, maxTextureSize, dpr, mobile,
+  rendererInfo} -> {viable, tier:'none'|'smaa-only'|'bloom', reasons[]};
+  collectCaps(renderer) adapter in main.js reading real GL extensions;
+  result shown in the debug panel + boot log line. NO rendering change
+  in this leaf — the probe informs the later measured prototype.
+- **Acceptance:** unit tests (decision table incl. no-webgl2, no-float,
+  low-tier mobile caps, garbage caps safe); probe output visible in
+  debug overlay; docs mark VIS-008 as probed-not-implemented.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
 
 ## Done since this file was written
@@ -36,7 +35,7 @@
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after 7.3-remainder
+### Other ready leaves after #12 probe
 #12 post-processing probe · #25 WebGPU probe · #45 WebHID FFB research ·
 #38 manufacturer-spec validation · key remapping/per-device profiles
 (7.3 backlog) · bridges/tunnels rules (2.2.2.2).

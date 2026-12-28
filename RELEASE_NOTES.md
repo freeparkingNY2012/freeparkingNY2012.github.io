@@ -379,3 +379,17 @@ browser/device pass still owed. See CURRENT_STATE.md.
   (idempotent, garbage-id no-op), bankProgress preserves the list,
   migration round-trips legacy saves without the field.
 - Verification: `npm test` 116/116, build + standalone + verify pass.
+
+## v0.2.16 — Per-device input profiles (task 7.3 remainder)
+- settings.deviceProfiles {keyboard, gamepad} snapshots of
+  {calibration, keymap}, sanitized through the existing sanitizers
+  and persisted via save migration.
+- Pure helpers (tested): sanitizeDeviceProfiles,
+  snapshotDeviceProfile, applyDeviceProfile — deep-copied in both
+  directions (no aliasing between live settings and stored profiles),
+  invalid slots are safe no-ops.
+- Settings UI: per-slot summary with "Save current" / "Apply";
+  applying updates the live InputState calibration+keymap immediately.
+- Honest scope: manual apply only — no automatic switching when a
+  device connects (documented v1 limit). Device check owed under #4.
+- Verification: `npm test` 119/119, build + standalone + verify pass.

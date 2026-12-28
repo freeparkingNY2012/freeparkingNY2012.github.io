@@ -467,7 +467,7 @@ test('main.js imports every helper module it uses (missing-import regression gua
   for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -1314,4 +1314,69 @@ test('collection: bankProgress preserves the list; migration round-trips', async
   // legacy-shaped progress (no vehiclesDriven field) migrates cleanly
   const legacy = migrateSave({ progress: { distanceMi: 3, topSpeedMph: 60, drives: 1 } });
   assert.deepEqual(legacy.progress.vehiclesDriven, []);
+});
+
+// ---------- per-device input profiles (task 7.3 remainder) ----------
+test('device profiles: sanitize defaults and per-slot garbage handling', async () => {
+  const { sanitizeDeviceProfiles, DEVICE_PROFILE_SLOTS } = await import('../src/save.js');
+  assert.deepEqual(DEVICE_PROFILE_SLOTS, ['keyboard', 'gamepad']);
+  const d = sanitizeDeviceProfiles(null);
+  for (const slot of DEVICE_PROFILE_SLOTS) {
+    assert.equal(d[slot].calibration.steerDeadzone, 0.14);
+    assert.deepEqual(d[slot].keymap.throttle, ['KeyW', 'ArrowUp']);
+  }
+  const g = sanitizeDeviceProfiles({ keyboard: { calibration: { steerDeadzone: 99, steerExpo: NaN }, keymap: { throttle: ['bad code'] } }, gamepad: 'junk' });
+  assert.equal(g.keyboard.calibration.steerDeadzone, 0.4); // clamped by calibration sanitizer
+  assert.deepEqual(g.keyboard.keymap.throttle, ['KeyW', 'ArrowUp']); // invalid code -> default
+  assert.equal(g.gamepad.calibration.steerExpo, 1); // garbage slot -> defaults
+  assert.deepEqual(Object.keys(g).sort(), ['gamepad', 'keyboard']);
+});
+test('device profiles: snapshot/apply round-trip without aliasing', async () => {
+  const { snapshotDeviceProfile, applyDeviceProfile, sanitizeDeviceProfiles } = await import('../src/save.js');
+  const settings = {
+    inputCalibration: { steerDeadzone: 0.3, steerExpo: 1.6, pedalDeadzone: 0.1, pedalExpo: 1.2 },
+    keymap: { throttle: ['KeyI'], brake: ['KeyK'], steerLeft: ['KeyJ'], steerRight: ['KeyL'], handbrake: ['KeyH'] },
+    deviceProfiles: sanitizeDeviceProfiles(null),
+  };
+  const withKb = { ...settings, deviceProfiles: snapshotDeviceProfile(settings, 'keyboard') };
+  assert.equal(withKb.deviceProfiles.keyboard.calibration.steerDeadzone, 0.3);
+  assert.deepEqual(withKb.deviceProfiles.keyboard.keymap.throttle, ['KeyI']);
+  assert.equal(withKb.deviceProfiles.gamepad.calibration.steerDeadzone, 0.14, 'other slot untouched');
+  // mutate the live settings arrays: stored profile must not change (copies)
+  settings.keymap.throttle.push('KeyZ');
+  settings.inputCalibration.steerDeadzone = 0.01;
+  assert.deepEqual(withKb.deviceProfiles.keyboard.keymap.throttle, ['KeyI']);
+  assert.equal(withKb.deviceProfiles.keyboard.calibration.steerDeadzone, 0.3);
+  // apply restores the snapshot as active settings
+  const applied = applyDeviceProfile(withKb, 'keyboard');
+  assert.equal(applied.inputCalibration.steerDeadzone, 0.3);
+  assert.deepEqual(applied.keymap.throttle, ['KeyI']);
+  // mutating applied result must not corrupt the stored profile
+  applied.keymap.throttle.push('KeyQ');
+  assert.deepEqual(applied.deviceProfiles.keyboard.keymap.throttle, ['KeyI']);
+  // gamepad slot still defaults
+  const appliedPad = applyDeviceProfile(withKb, 'gamepad');
+  assert.equal(appliedPad.inputCalibration.steerDeadzone, 0.14);
+  assert.deepEqual(appliedPad.keymap.throttle, ['KeyW', 'ArrowUp']);
+});
+test('device profiles: invalid slot is a safe no-op; migration round-trips', async () => {
+  const { snapshotDeviceProfile, applyDeviceProfile, migrateSave, DEFAULT_SETTINGS } = await import('../src/save.js');
+  const settings = { inputCalibration: { steerDeadzone: 0.2, steerExpo: 1, pedalDeadzone: 0, pedalExpo: 1 }, keymap: null, deviceProfiles: null };
+  const snap = snapshotDeviceProfile(settings, 'steering-wheel');
+  assert.equal(snap.keyboard.calibration.steerDeadzone, 0.14, 'invalid slot leaves sanitized defaults');
+  const applied = applyDeviceProfile(settings, 'nope');
+  assert.equal(applied.inputCalibration.steerDeadzone, 0.2, 'invalid slot leaves active settings untouched');
+  const custom = {
+    keyboard: { calibration: { steerDeadzone: 0.22, steerExpo: 1.3, pedalDeadzone: 0, pedalExpo: 1 }, keymap: { throttle: ['KeyT'], brake: ['KeyG'], steerLeft: ['KeyF'], steerRight: ['KeyH'], handbrake: ['Space'] } },
+    gamepad: null,
+  };
+  const out = migrateSave({ ...DEFAULT_SETTINGS, deviceProfiles: custom });
+  assert.equal(out.deviceProfiles.keyboard.calibration.steerDeadzone, 0.22);
+  assert.deepEqual(out.deviceProfiles.keyboard.keymap.throttle, ['KeyT']);
+  assert.equal(out.deviceProfiles.gamepad.calibration.steerDeadzone, 0.14);
+  const legacy = migrateSave({ version: 2 });
+  assert.equal(legacy.deviceProfiles.keyboard.calibration.steerDeadzone, 0.14, 'legacy save gets default profiles');
+  const fresh = migrateSave(null);
+  fresh.deviceProfiles.keyboard.keymap.throttle.push('KeyZ');
+  assert.deepEqual(DEFAULT_SETTINGS.deviceProfiles.keyboard.keymap.throttle, ['KeyW', 'ArrowUp'], 'defaults not polluted');
 });
