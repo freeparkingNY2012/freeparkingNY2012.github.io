@@ -3,7 +3,7 @@
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm test` ✅ **59/59 pass** combined suites: 28 shipped-line core tests
+- `npm test` ✅ **61/61 pass** combined suites (incl. cockpit helper + fixed-step chunking soak from PRs #336/#159)
   (determinism, physics, load transfer, saves/progress, and traffic routing:
   adjacent-node shortest paths, right-hand lane offsets, sampled on-road
   routes, seeded goals, multi-turn follower completion, signal phases +
@@ -13,7 +13,7 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.1.7 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.1.8 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **graph-
@@ -37,7 +37,8 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 - In-browser boot/drive confirmation on the live Pages URL (#7 remainder).
 
 ## Known limitations
-WebGL2 required · no interiors · lane changes / full priority
+WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
+lane changes / full priority
 negotiation not modelled (signal compliance only) ·
 no post chain beyond ACES · suspension
 travel/damping model pending (#10 remainder) · vehicle figures are labelled
@@ -54,5 +55,5 @@ gameplay archetypes, not verified factory data.
   to the same leaves as #1–#16). Canonical: #1–#14 validation/features;
   #16 closed by v0.1.1; #33 completed by v0.1.4; #35 signal leaves by
   v0.1.5/v0.1.6 (lane changes/right-of-way remainder in 6.1.2.2 backlog);
-  #13 calibration by v0.1.7.
+  #13 calibration by v0.1.7; #9 cockpit visuals by v0.1.8 (helper via #336).
   Next: NEXT_TASK.md.

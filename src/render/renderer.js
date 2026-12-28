@@ -1,384 +1,161 @@
-// Zero-dependency WebGL2 3D forward renderer with Canvas2D fallback.
+/**
+ * Three.js WebGL2 renderer wrapper (ADR-002).
+ * Handles scene, lighting, fog, quality tiers, and chase/hood/cockpit cameras.
+ */
 
-import { mat4LookAt, mat4Multiply, mat4Perspective, mat4TRS } from '../core/math.js';
-import { getHighwayCenterX, getTerrainHeight } from '../world/road-network.js';
-import { getWeatherState } from '../world/weather.js';
+import * as THREE from 'three';
 
-const VERT_SRC = `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 aPos;
-layout(location = 1) in vec3 aNormal;
-uniform mat4 uVP;
-uniform mat4 uModel;
-out vec3 vNormal;
-out vec3 vWorldPos;
-void main() {
-  vec4 wp = uModel * vec4(aPos, 1.0);
-  vWorldPos = wp.xyz;
-  vNormal = normalize(mat3(uModel) * aNormal);
-  gl_Position = uVP * wp;
-}`;
+const QUALITY_TIERS = {
+  low: { pixelRatio: 0.85, shadows: false, fogFar: 260 },
+  medium: { pixelRatio: 1.0, shadows: true, fogFar: 380 },
+  high: { pixelRatio: Math.min(window?.devicePixelRatio || 1, 2), shadows: true, fogFar: 500 },
+};
 
-const FRAG_SRC = `#version 300 es
-precision highp float;
-in vec3 vNormal;
-in vec3 vWorldPos;
-uniform vec3 uColor;
-uniform vec3 uSunDir;
-uniform vec3 uFogColor;
-uniform vec3 uCamPos;
-uniform float uFogDist;
-uniform float uEmissive;
-out vec4 fragColor;
-void main() {
-  vec3 n = normalize(vNormal);
-  float diff = max(dot(n, normalize(uSunDir)), 0.0);
-  vec3 ambient = uColor * 0.42;
-  vec3 lit = ambient + uColor * diff * 0.72 + uColor * uEmissive;
-  float dist = length(vWorldPos - uCamPos);
-  float fog = clamp((dist - uFogDist * 0.35) / (uFogDist * 0.65), 0.0, 1.0);
-  vec3 outCol = mix(lit, uFogColor, fog * fog);
-  fragColor = vec4(outCol, 1.0);
-}`;
+export function createRenderer(container, initialQuality = 'medium') {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  container.appendChild(renderer.domElement);
 
-function createBoxGeometry() {
-  // Unit cube centered at origin (-0.5..0.5)
-  const p = [
-    // +Z front
-    -0.5,-0.5, 0.5,  0.5,-0.5, 0.5,  0.5, 0.5, 0.5, -0.5, 0.5, 0.5,
-    // -Z back
-     0.5,-0.5,-0.5, -0.5,-0.5,-0.5, -0.5, 0.5,-0.5,  0.5, 0.5,-0.5,
-    // +X right
-     0.5,-0.5, 0.5,  0.5,-0.5,-0.5,  0.5, 0.5,-0.5,  0.5, 0.5, 0.5,
-    // -X left
-    -0.5,-0.5,-0.5, -0.5,-0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5,-0.5,
-    // +Y top
-    -0.5, 0.5, 0.5,  0.5, 0.5, 0.5,  0.5, 0.5,-0.5, -0.5, 0.5,-0.5,
-    // -Y bottom
-    -0.5,-0.5,-0.5,  0.5,-0.5,-0.5,  0.5,-0.5, 0.5, -0.5,-0.5, 0.5,
-  ];
-  const n = [
-    0,0,1, 0,0,1, 0,0,1, 0,0,1,
-    0,0,-1, 0,0,-1, 0,0,-1, 0,0,-1,
-    1,0,0, 1,0,0, 1,0,0, 1,0,0,
-    -1,0,0, -1,0,0, -1,0,0, -1,0,0,
-    0,1,0, 0,1,0, 0,1,0, 0,1,0,
-    0,-1,0, 0,-1,0, 0,-1,0, 0,-1,0,
-  ];
-  const idx = [];
-  for (let i = 0; i < 6; i++) {
-    const o = i * 4;
-    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
-  }
-  return {
-    positions: new Float32Array(p),
-    normals: new Float32Array(n),
-    indices: new Uint16Array(idx),
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8bb8e8);
+  const fog = new THREE.Fog(0x9ec4ea, 60, 380);
+  scene.fog = fog;
+
+  const camera = new THREE.PerspectiveCamera(65, 16 / 9, 0.2, 650);
+
+  // Lighting: bright American afternoon sun + hemisphere fill
+  const hemi = new THREE.HemisphereLight(0xdceeff, 0x5c6e46, 0.9);
+  scene.add(hemi);
+
+  const sun = new THREE.DirectionalLight(0xfff4dc, 1.85);
+  sun.position.set(80, 120, 60);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.near = 10;
+  sun.shadow.camera.far = 320;
+  const s = 70;
+  sun.shadow.camera.left = -s;
+  sun.shadow.camera.right = s;
+  sun.shadow.camera.top = s;
+  sun.shadow.camera.bottom = -s;
+  scene.add(sun);
+  scene.add(sun.target);
+
+  const TIME_PRESETS = {
+    day: { sky: 0x8bb8e8, fog: 0x9ec4ea, fogNear: 60, fogFarScale: 1.0, hemiSky: 0xdceeff, hemiGround: 0x5c6e46, hemiInt: 0.9, sunColor: 0xfff4dc, sunInt: 1.85, exposure: 1.08 },
+    sunset: { sky: 0xf08c5b, fog: 0xd9825b, fogNear: 45, fogFarScale: 0.85, hemiSky: 0xffc799, hemiGround: 0x45352d, hemiInt: 0.72, sunColor: 0xffae66, sunInt: 1.55, exposure: 1.02 },
+    night: { sky: 0x0b132b, fog: 0x111a33, fogNear: 20, fogFarScale: 0.45, hemiSky: 0x3b4e7a, hemiGround: 0x111827, hemiInt: 0.35, sunColor: 0x9bb8ff, sunInt: 0.42, exposure: 0.88 },
+    fog: { sky: 0xb8c4cf, fog: 0xb8c4cf, fogNear: 18, fogFarScale: 0.32, hemiSky: 0xd1d5db, hemiGround: 0x6b7280, hemiInt: 0.85, sunColor: 0xe5e7eb, sunInt: 0.9, exposure: 0.95 },
   };
-}
+  let currentQuality = initialQuality;
+  let currentTime = 'day';
 
-function compileShader(gl, type, src) {
-  const s = gl.createShader(type);
-  gl.shaderSource(s, src);
-  gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-    throw new Error(gl.getShaderInfoLog(s) || 'Shader compile error');
+  function applyAtmosphere() {
+    const t = QUALITY_TIERS[currentQuality] || QUALITY_TIERS.medium;
+    const p = TIME_PRESETS[currentTime] || TIME_PRESETS.day;
+    scene.background.setHex(p.sky);
+    fog.color.setHex(p.fog);
+    fog.near = p.fogNear;
+    fog.far = Math.round(t.fogFar * p.fogFarScale);
+    hemi.color.setHex(p.hemiSky);
+    hemi.groundColor.setHex(p.hemiGround);
+    hemi.intensity = p.hemiInt;
+    sun.color.setHex(p.sunColor);
+    sun.intensity = p.sunInt;
+    renderer.toneMappingExposure = p.exposure;
   }
-  return s;
-}
 
-export function createRenderer(canvas) {
-  let gl = null;
-  let mode = 'canvas2d';
-  let program = null;
-  let boxVao = null;
-  let boxIndexCount = 0;
-  let locs = null;
-  let drawCalls = 0;
+  function setTimeOfDay(name) {
+    currentTime = name in TIME_PRESETS ? name : 'day';
+    applyAtmosphere();
+  }
 
-  try {
-    gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
-    if (gl) {
-      const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
-      const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-      program = gl.createProgram();
-      gl.attachShader(program, vs);
-      gl.attachShader(program, fs);
-      gl.linkProgram(program);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        throw new Error(gl.getProgramInfoLog(program) || 'Program link error');
-      }
-      locs = {
-        uVP: gl.getUniformLocation(program, 'uVP'),
-        uModel: gl.getUniformLocation(program, 'uModel'),
-        uColor: gl.getUniformLocation(program, 'uColor'),
-        uSunDir: gl.getUniformLocation(program, 'uSunDir'),
-        uFogColor: gl.getUniformLocation(program, 'uFogColor'),
-        uCamPos: gl.getUniformLocation(program, 'uCamPos'),
-        uFogDist: gl.getUniformLocation(program, 'uFogDist'),
-        uEmissive: gl.getUniformLocation(program, 'uEmissive'),
-      };
+  function setQuality(tierName) {
+    currentQuality = tierName in QUALITY_TIERS ? tierName : 'medium';
+    const t = QUALITY_TIERS[currentQuality];
+    renderer.setPixelRatio(t.pixelRatio);
+    renderer.shadowMap.enabled = t.shadows;
+    sun.castShadow = t.shadows;
+    applyAtmosphere();
+  }
 
-      const geo = createBoxGeometry();
-      boxIndexCount = geo.indices.length;
-      boxVao = gl.createVertexArray();
-      gl.bindVertexArray(boxVao);
+  function resize() {
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / Math.max(1, h);
+    camera.updateProjectionMatrix();
+  }
 
-      const pBuf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, pBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, geo.positions, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  setQuality(initialQuality);
+  resize();
 
-      const nBuf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, nBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, geo.normals, gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(1);
-      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  const camTarget = new THREE.Vector3();
+  const desiredPos = new THREE.Vector3();
 
-      const iBuf = gl.createBuffer();
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, iBuf);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.indices, gl.STATIC_DRAW);
+  function updateCamera(vehicleState, mode = 'chase', dt = 0.016) {
+    const sinY = Math.sin(vehicleState.yaw);
+    const cosY = Math.cos(vehicleState.yaw);
 
-      gl.bindVertexArray(null);
-      gl.enable(gl.DEPTH_TEST);
-      gl.enable(gl.CULL_FACE);
-      mode = 'webgl2';
+    if (mode === 'hood') {
+      camera.position.set(
+        vehicleState.x - sinY * 1.15,
+        vehicleState.y + 1.18,
+        vehicleState.z - cosY * 1.15
+      );
+      camTarget.set(
+        vehicleState.x - sinY * 25,
+        vehicleState.y + 1.0,
+        vehicleState.z - cosY * 25
+      );
+      camera.lookAt(camTarget);
+    } else if (mode === 'cockpit') {
+      camera.position.set(
+        vehicleState.x - sinY * 0.15,
+        vehicleState.y + 1.28,
+        vehicleState.z - cosY * 0.15
+      );
+      camTarget.set(
+        vehicleState.x - sinY * 30,
+        vehicleState.y + 1.15,
+        vehicleState.z - cosY * 30
+      );
+      camera.lookAt(camTarget);
+    } else {
+      // Smooth chase camera
+      const dist = 7.4 + Math.min(2.2, Math.abs(vehicleState.speed) * 0.04);
+      desiredPos.set(
+        vehicleState.x + sinY * dist,
+        vehicleState.y + 3.05,
+        vehicleState.z + cosY * dist
+      );
+      camera.position.lerp(desiredPos, Math.min(1, dt * 8));
+      camTarget.set(
+        vehicleState.x - sinY * 9,
+        vehicleState.y + 1.15,
+        vehicleState.z - cosY * 9
+      );
+      camera.lookAt(camTarget);
     }
-  } catch {
-    gl = null;
-    mode = 'canvas2d';
+
+    // Keep shadow frustum centered near vehicle
+    sun.position.set(vehicleState.x + 55, vehicleState.y + 85, vehicleState.z + 40);
+    sun.target.position.set(vehicleState.x, vehicleState.y, vehicleState.z - 15);
+    sun.target.updateMatrixWorld();
   }
 
-  function drawBox(tx, ty, tz, rx, ry, rz, sx, sy, sz, color, emissive = 0.0) {
-    const model = mat4TRS(tx, ty, tz, rx, ry, rz, sx, sy, sz);
-    gl.uniformMatrix4fv(locs.uModel, false, model);
-    gl.uniform3fv(locs.uColor, color);
-    gl.uniform1f(locs.uEmissive, emissive);
-    gl.drawElements(gl.TRIANGLES, boxIndexCount, gl.UNSIGNED_SHORT, 0);
-    drawCalls++;
+  function render() {
+    renderer.render(scene, camera);
   }
 
-  function getSkyColor(timeOfDay) {
-    const sunAngle = ((timeOfDay - 6) / 24) * Math.PI * 2;
-    const daylight = Math.max(0, Math.sin(sunAngle));
-    const dusk = Math.max(0, 1 - Math.abs(daylight - 0.18) * 3.5);
-    return [
-      0.06 + daylight * 0.42 + dusk * 0.28,
-      0.08 + daylight * 0.56 + dusk * 0.10,
-      0.16 + daylight * 0.72,
-    ];
+  function destroy() {
+    renderer.dispose();
+    if (renderer.domElement.parentNode === container) {
+      container.removeChild(renderer.domElement);
+    }
   }
 
-  return {
-    get mode() { return mode; },
-    get drawCalls() { return drawCalls; },
-    resize(width, height, renderScale = 1.0) {
-      const w = Math.max(320, Math.floor(width * renderScale));
-      const h = Math.max(180, Math.floor(height * renderScale));
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-      if (gl) gl.viewport(0, 0, w, h);
-    },
-    render(vehicle, chunks, traffic, options = {}) {
-      drawCalls = 0;
-      const seed = options.seed ?? 20261228;
-      const timeOfDay = options.timeOfDay ?? 14.5;
-      const weather = getWeatherState(options.weather || 'clear');
-      const drawDistance = (options.drawDistance ?? 320) * weather.fogScale;
-      const cameraMode = options.cameraMode ?? 0; // 0 chase, 1 close, 2 hood
-      const baseSky = getSkyColor(timeOfDay);
-      const sky = [
-        baseSky[0] * weather.brightness,
-        baseSky[1] * weather.brightness,
-        baseSky[2] * weather.brightness,
-      ];
-
-      if (mode === 'canvas2d') {
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        const w = canvas.width, h = canvas.height;
-        ctx.fillStyle = `rgb(${Math.round(sky[0]*255)},${Math.round(sky[1]*255)},${Math.round(sky[2]*255)})`;
-        ctx.fillRect(0, 0, w, h * 0.52);
-        ctx.fillStyle = '#2d442b';
-        ctx.fillRect(0, h * 0.52, w, h * 0.48);
-        ctx.fillStyle = '#33363c';
-        ctx.beginPath();
-        ctx.moveTo(w * 0.42, h * 0.52);
-        ctx.lineTo(w * 0.58, h * 0.52);
-        ctx.lineTo(w * 0.92, h);
-        ctx.lineTo(w * 0.08, h);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = '#e5c142';
-        ctx.lineWidth = 4;
-        ctx.setLineDash([24, 24]);
-        ctx.beginPath();
-        ctx.moveTo(w * 0.5, h * 0.52);
-        ctx.lineTo(w * 0.5, h);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        // Player car rectangle
-        ctx.fillStyle = '#c42424';
-        ctx.fillRect(w * 0.5 - 48, h * 0.72, 96, 48);
-        drawCalls = 4;
-        return;
-      }
-
-      gl.clearColor(sky[0], sky[1], sky[2], 1.0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.useProgram(program);
-      gl.bindVertexArray(boxVao);
-
-      const sinH = Math.sin(vehicle.heading);
-      const cosH = Math.cos(vehicle.heading);
-
-      let camDist = 8.2, camHeight = 3.2, lookAhead = 14.0;
-      if (cameraMode === 1) { camDist = 5.4; camHeight = 2.1; lookAhead = 12.0; }
-      else if (cameraMode === 2) { camDist = -0.5; camHeight = 1.15; lookAhead = 28.0; }
-
-      const camX = vehicle.x - sinH * camDist;
-      const camY = vehicle.y + camHeight;
-      const camZ = vehicle.z - cosH * camDist;
-
-      const targetX = vehicle.x + sinH * lookAhead;
-      const targetY = vehicle.y + (cameraMode === 2 ? 1.05 : 1.35);
-      const targetZ = vehicle.z + cosH * lookAhead;
-
-      const aspect = canvas.width / Math.max(1, canvas.height);
-      const proj = mat4Perspective(1.05, aspect, 0.3, drawDistance);
-      const view = mat4LookAt(camX, camY, camZ, targetX, targetY, targetZ, 0, 1, 0);
-      const vp = mat4Multiply(proj, view);
-
-      const sunAngle = ((timeOfDay - 6) / 24) * Math.PI * 2;
-      gl.uniformMatrix4fv(locs.uVP, false, vp);
-      gl.uniform3f(locs.uSunDir, Math.cos(sunAngle) * 0.7, Math.max(0.25, Math.sin(sunAngle)), 0.45);
-      gl.uniform3fv(locs.uFogColor, sky);
-      gl.uniform3f(locs.uCamPos, camX, camY, camZ);
-      gl.uniform1f(locs.uFogDist, drawDistance);
-
-      // Large ground plane following player.
-      drawBox(vehicle.x, vehicle.y - 0.85, vehicle.z, 0, 0, 0, drawDistance * 2.2, 0.6, drawDistance * 2.2, [0.22, 0.34, 0.20]);
-
-      // Procedural Interstate ribbon segments around player Z.
-      const segLen = 16;
-      const startZ = Math.floor((vehicle.z - 80) / segLen) * segLen;
-      const endZ = vehicle.z + drawDistance * 0.92;
-      for (let z = startZ; z <= endZ; z += segLen) {
-        const cx = getHighwayCenterX(z);
-        const cxNext = getHighwayCenterX(z + segLen);
-        const y = getTerrainHeight(cx, z, seed);
-        const yaw = Math.atan2(cxNext - cx, segLen);
-        const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
-        const rightX = cosY, rightZ = -sinY;
-        // Shoulders
-        drawBox(cx, y - 0.20, z + segLen * 0.5, 0, yaw, 0, 28, 0.25, segLen + 1.5, [0.36, 0.34, 0.30]);
-        // Asphalt deck (darker when wet)
-        const asphaltShade = weather.rainIntensity > 0 ? 0.10 : 0.16;
-        drawBox(cx, y - 0.08, z + segLen * 0.5, 0, yaw, 0, 22, 0.16, segLen + 1.5, [asphaltShade, asphaltShade + 0.01, asphaltShade + 0.03]);
-        // Double yellow center line
-        drawBox(cx, y + 0.02, z + segLen * 0.5, 0, yaw, 0, 0.32, 0.04, segLen + 1.0, [0.92, 0.72, 0.18], 0.08);
-        // White edge lines
-        drawBox(cx + rightX * 10.6, y + 0.02, z + segLen * 0.5 + rightZ * 10.6, 0, yaw, 0, 0.24, 0.04, segLen + 1.0, [0.88, 0.88, 0.90], 0.04);
-        drawBox(cx - rightX * 10.6, y + 0.02, z + segLen * 0.5 - rightZ * 10.6, 0, yaw, 0, 0.24, 0.04, segLen + 1.0, [0.88, 0.88, 0.90], 0.04);
-        // Dashed white lane dividers
-        if (Math.abs(Math.floor(z / segLen)) % 2 === 0) {
-          drawBox(cx + rightX * 5.2, y + 0.02, z + segLen * 0.5 + rightZ * 5.2, 0, yaw, 0, 0.22, 0.04, segLen * 0.45, [0.92, 0.92, 0.92], 0.05);
-          drawBox(cx - rightX * 5.2, y + 0.02, z + segLen * 0.5 - rightZ * 5.2, 0, yaw, 0, 0.22, 0.04, segLen * 0.45, [0.92, 0.92, 0.92], 0.05);
-        }
-        // Guardrails along both shoulders
-        drawBox(cx + rightX * 13.8, y + 0.55, z + segLen * 0.5 + rightZ * 13.8, 0, yaw, 0, 0.25, 0.45, segLen + 0.5, [0.58, 0.60, 0.64]);
-        drawBox(cx - rightX * 13.8, y + 0.55, z + segLen * 0.5 - rightZ * 13.8, 0, yaw, 0, 0.25, 0.45, segLen + 0.5, [0.58, 0.60, 0.64]);
-        // Highway streetlights every 4 segments
-        if (Math.abs(Math.floor(z / segLen)) % 4 === 0) {
-          const isDark = Math.sin(sunAngle) < 0.25;
-          const lampEmissive = isDark ? 1.0 : 0.15;
-          const side = Math.floor(z / segLen) % 8 === 0 ? 1 : -1;
-          const px = cx + rightX * (14.4 * side);
-          const pz = z + rightZ * (14.4 * side);
-          drawBox(px, y + 4.2, pz, 0, yaw, 0, 0.22, 8.4, 0.22, [0.35, 0.37, 0.40]);
-          drawBox(px - rightX * 1.4 * side, y + 8.3, pz - rightZ * 1.4 * side, 0, yaw, 0, 2.8, 0.18, 0.18, [0.35, 0.37, 0.40]);
-          drawBox(px - rightX * 2.4 * side, y + 8.15, pz - rightZ * 2.4 * side, 0, yaw, 0, 0.65, 0.16, 0.35, [1.0, 0.90, 0.68], lampEmissive);
-        }
-      }
-
-      // Roadside chunk props (trees & buildings).
-      for (const chunk of chunks) {
-        for (const p of chunk.props) {
-          if (Math.hypot(p.x - vehicle.x, p.z - vehicle.z) > drawDistance * 0.95) continue;
-          if (p.kind === 'building') {
-            drawBox(p.x, p.y + p.h * 0.5, p.z, 0, p.rotY, 0, p.w, p.h, p.d, p.color);
-          } else {
-            const s = p.scale;
-            drawBox(p.x, p.y + 1.6 * s, p.z, 0, 0, 0, 0.55 * s, 3.2 * s, 0.55 * s, [0.34, 0.22, 0.14]);
-            drawBox(p.x, p.y + 4.4 * s, p.z, 0, p.rotY, 0, 3.2 * s, 3.6 * s, 3.2 * s, [0.13 * p.colorTint, 0.30 * p.colorTint, 0.14 * p.colorTint]);
-          }
-        }
-      }
-
-      // Traffic & Police vehicles.
-      for (const t of traffic) {
-        if (Math.hypot(t.x - vehicle.x, t.z - vehicle.z) > drawDistance * 0.9) continue;
-        drawBox(t.x, t.y + 0.72, t.z, 0, t.heading, 0, 1.9, 0.85, 4.6, t.color);
-        drawBox(t.x, t.y + 1.32, t.z - 0.15, 0, t.heading, 0, 1.65, 0.65, 2.3, t.isPolice ? [0.92, 0.92, 0.95] : [0.14, 0.16, 0.20]);
-        if (t.isPolice) {
-          const flash = Math.sin(t.sirenPhase) > 0;
-          drawBox(t.x - 0.35, t.y + 1.72, t.z - 0.1, 0, t.heading, 0, 0.55, 0.18, 0.35, flash ? [1, 0.15, 0.15] : [0.2, 0.05, 0.05], flash ? 0.9 : 0);
-          drawBox(t.x + 0.35, t.y + 1.72, t.z - 0.1, 0, t.heading, 0, 0.55, 0.18, 0.35, !flash ? [0.15, 0.45, 1] : [0.05, 0.08, 0.2], !flash ? 0.9 : 0);
-        }
-      }
-
-      // Player vehicle (hidden in hood cam).
-      if (cameraMode !== 2) {
-        const spec = vehicle.spec;
-        const halfL = spec.lengthM * 0.5;
-        const halfW = spec.widthM * 0.5;
-        // Main chassis
-        drawBox(vehicle.x, vehicle.y + 0.68, vehicle.z, vehicle.pitch, vehicle.heading, vehicle.roll, spec.widthM, 0.62, spec.lengthM, spec.color);
-        // Cabin / glasshouse
-        drawBox(vehicle.x, vehicle.y + 1.18, vehicle.z - sinH * 0.25, vehicle.pitch, vehicle.heading, vehicle.roll, spec.widthM * 0.84, 0.54, spec.lengthM * 0.48, [0.10, 0.14, 0.20]);
-        // Four wheels
-        const wbHalf = spec.wheelbaseM * 0.5;
-        const twHalf = spec.trackWidthM * 0.5;
-        const wOff = [
-          [-twHalf, wbHalf, vehicle.steerAngle],
-          [ twHalf, wbHalf, vehicle.steerAngle],
-          [-twHalf, -wbHalf, 0],
-          [ twHalf, -wbHalf, 0],
-        ];
-        for (const [ox, oz, st] of wOff) {
-          const wx = vehicle.x + cosH * ox + sinH * oz;
-          const wz = vehicle.z - sinH * ox + cosH * oz;
-          drawBox(wx, vehicle.y + spec.wheelRadiusM, wz, vehicle.wheelSpinAngle, vehicle.heading + st, 0, 0.28, spec.wheelRadiusM * 2, spec.wheelRadiusM * 2, [0.10, 0.10, 0.12]);
-        }
-        // Headlights (brighter at dusk/night)
-        const hlEmissive = Math.sin(sunAngle) < 0.25 ? 1.0 : 0.45;
-        drawBox(vehicle.x - cosH * (halfW - 0.3) + sinH * halfL, vehicle.y + 0.70, vehicle.z + sinH * (halfW - 0.3) + cosH * halfL, 0, vehicle.heading, 0, 0.38, 0.14, 0.08, [1.0, 0.96, 0.82], hlEmissive);
-        drawBox(vehicle.x + cosH * (halfW - 0.3) + sinH * halfL, vehicle.y + 0.70, vehicle.z - sinH * (halfW - 0.3) + cosH * halfL, 0, vehicle.heading, 0, 0.38, 0.14, 0.08, [1.0, 0.96, 0.82], hlEmissive);
-        // Brake lights / taillights
-        const brakeGlow = vehicle.brake > 0.05 ? 1.0 : 0.25;
-        drawBox(vehicle.x - cosH * 0.68 - sinH * halfL, vehicle.y + 0.72, vehicle.z + sinH * 0.68 - cosH * halfL, 0, vehicle.heading, 0, 0.42, 0.16, 0.1, [0.95, 0.08, 0.08], brakeGlow);
-        drawBox(vehicle.x + cosH * 0.68 - sinH * halfL, vehicle.y + 0.72, vehicle.z - sinH * 0.68 - cosH * halfL, 0, vehicle.heading, 0, 0.42, 0.16, 0.1, [0.95, 0.08, 0.08], brakeGlow);
-        // Rear spoiler for performance cars
-        if (spec.downforceCoeff > 0.2) {
-          drawBox(vehicle.x - sinH * (halfL - 0.25), vehicle.y + 1.12, vehicle.z - cosH * (halfL - 0.25), 0, vehicle.heading, 0, spec.widthM * 0.92, 0.08, 0.35, spec.accentColor);
-        }
-      }
-
-      // Dynamic rain streak particles around camera when weather is rain.
-      if (weather.rainIntensity > 0) {
-        const now = (typeof performance !== 'undefined' ? performance.now() : 0) * 0.025;
-        for (let i = 0; i < 48; i++) {
-          const rx = Math.sin(i * 12.9898) * 18;
-          const rz = Math.cos(i * 78.233) * 24 + 10;
-          const ry = ((i * 2.7 - now) % 12 + 12) % 12;
-          drawBox(camX + rx, camY - 2 + ry, camZ + rz, 0, 0, 0.08, 0.03, 0.95, 0.03, [0.76, 0.84, 0.94], 0.45);
-        }
-      }
-
-      gl.bindVertexArray(null);
-    },
-  };
+  return { renderer, scene, camera, setQuality, setTimeOfDay, resize, updateCamera, render, destroy };
 }

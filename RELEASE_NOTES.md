@@ -1,5 +1,18 @@
 # Drive America — Release Notes
 
+## v0.1.8 — Cockpit interior + visual fixes (task 3.2.2.1, Issue #9)
+- Cockpit in hood camera: dash, twin gauge faces with live needles, steering
+  wheel with spokes that turns with steering, redline/brake warning lamps,
+  A-pillars and mirror — all driven per-frame by `mapCockpitInstruments`
+  (merged from PR #336) over real physics state. Hidden in chase/cinematic.
+- Exterior detail pass: bumpers, grille, mirrors, plate, exhaust, class
+  features (supercar/hatch wing, muscle hood scoop, SUV roof rails).
+- World fixes: tree trunk/canopy geometry now stands on the ground instead
+  of half-buried; building windows glow at night (emissive window map).
+- Also integrated PR #159 content (fixed-step soak test + `npm run verify`)
+  which conflicted on package.json after #336. Combined `npm test` 61/61,
+  build + standalone gate pass. Manual hood-cam/browser check owed #1.
+
 ## v0.1.7 — Input calibration (task 7.3.1.1, Issue #13)
 - Pure helpers in `src/input.js`: rescaled symmetric dead-zone, sign-preserving
   expo curve, bounded `sanitizeCalibration` (defaults = previous feel:
