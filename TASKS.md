@@ -123,6 +123,17 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 10.1.1.1 ⬜ Per-technique: benefit → compat → prototype → measure → decide (§18)
 - 10.1.1.2 ⬜ Texture/geometry streaming budgets evaluation [OPT-007]
 
+## In-flight on branch arena/f03ee632 (pending merge + browser pass)
+- 4.2.6.2 Slope gravity on grades [PHY-RDS] issue #103 (tests/grade.test.js) — grade flows via env.grade (main's env pattern adopted)
+- 4.2.6.1 Per-corner load transfer [PHY] issue #102 (tests/wheelLoads.test.js) — grip stays axle-level
+- 7.1.2.1 Manufacturer-source validation (2020 C8) [VEH-010] issue #38 — confidence 0.9, rest estimates
+- 3.2.3.2 Distinct elevation regimes per road type [WRL] issue #69
+- 1.2.1.3 WebGPU capability probe [VIS/OPT] issue #25 (probe/webgpu.html; ADR-009)
+- 12.1.1.1 WebHID torque FFB research [INP] issue #45 — no-go, documented
+- 7.4.2.1 / #43 interior audio — superseded by main v0.2.5; this branch's variant retired
+- 1.2.1.4 Three.js inline-bundle — closed on GitHub (ADR-002/003) · 3.6.1.1 chunk seam — closed (shipped 2.5.1.1)
+- 6.1.2.2 Signals — stop-on-red/proceed-on-green shipped; lane changes v1 merged (v0.2.10); priority right-of-way not found; issue stays open
+
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):
 WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ✅ integrated (fixed-step chunking soak in tests/physics.test.mjs) ·

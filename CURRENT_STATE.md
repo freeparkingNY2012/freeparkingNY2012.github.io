@@ -1,5 +1,21 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Branch note 2: v0.2.x reconciliation (this branch, arena/f03ee632)
+Reconciled to main post-merge of PR #341 (v0.1.8..v0.2.10): main's env-object
+stepVehicle signature + suspension travel/tyre-load-sensitivity kept; this
+branch's grade moved to env.grade; interior/exterior audio retired in favour
+of main's 7.4.2.1 v0.2.5; per-corner loads kept non-conflicting. See PR #342.
+
+## Branch note: reconciliation to main v0.1.8 (this branch, arena/f03ee632)
+This branch was bootstrapped from base 5a19739 as a parallel rebuild, then
+reconciled to main (merge 6702e29). An independent cockpit implementation
+built here for 3.2.2.1 was superseded by main's shipped v0.1.8 cockpit
+(PR #339, commit 88fdf57) and retired from the tree (commits remain in
+branch history); the tree now carries main's implementation, docs and tests
+unchanged. Earlier duplicate issues #302–#334 were closed as superseded by
+the canonical issue tree; duplicate parallel-session PR #341 remains open
+(flagged to the user — left untouched).
+
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)

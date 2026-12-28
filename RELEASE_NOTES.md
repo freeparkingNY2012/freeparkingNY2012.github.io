@@ -62,6 +62,81 @@
   build + standalone gate pass.
 
 
+## Unreleased (branch arena/f03ee632) — Slope gravity on grades (PHY-RDS, #103)
+
+- `stepVehicle` accepts an optional road grade (rise/run, + uphill, clamped
+  ±0.35, NaN treated as flat): slope force m·g·grade always acts downhill;
+  brake/handbrake hold from standstill; uphill slopes shift static load off
+  the front axle. Player car in main.js samples terrain 2.5 m ahead/behind
+  along heading to feed it (roads follow the terrain heightfield).
+- tests/grade.test.js: up/downhill acceleration asymmetry, creep vs hold,
+  load shift, clamp/NaN safety. Combined suites 68/68; build + gate pass.
+- **Browser pass still owed under #1.**
+
+## Unreleased (branch arena/f03ee632) — Interior/exterior acoustic switch (AUD-003, #43)
+
+- GameAudio routes the engine synth through a cabin lowpass: interior
+  (hood/cockpit camera) ≈ 750 Hz muffle with reduced load gain and trimmed
+  wind; exterior (chase/cinematic) opens to ≈ 5.2 kHz with a wind boost.
+  Camera-driven from main.js `audio.update({ interior })`.
+- No audio assets added; procedural WebAudio unchanged otherwise. Build +
+  standalone gate pass; 68/68 Node tests. **Listening verification owed
+  under #1 (no speakers/GPU in sandbox).**
+
+## Unreleased (branch arena/f03ee632) — Supercar roster entry → 2020 C8 manufacturer-sourced (VEH-004, #38)
+
+- 'supercar-rwd' is now the 2020 Chevrolet Corvette Stingray (C8): mass
+  1,527 kg (dry), weightFront 0.394 (60.6% rear), 369 kW/495 hp, 637 Nm,
+  redline 6,600 rpm, dims 4.63×1.93×1.23 m, wheelbase 2.72 m — sourced from
+  MotorTrend / Car and Driver / Road & Track (URLs in vehicles.js
+  `sources`). Aero/gearing/final-drive/brakes/grip remain labelled gameplay
+  estimates; entry confidence 0.9 (not 1.0) to reflect that honestly.
+- tests unchanged (68/68): core catalogue test still passes (<1 confidence).
+
+## Unreleased (branch arena/f03ee632) — Per-corner load transfer (PHY-TIR, #102)
+
+- `createVehicleState` exposes `wheelLoads {fl,fr,rl,rr}` (fractions of total
+  weight, sum 1). `stepVehicle` fills them per substep: static axle split
+  (shifted by longitudinal transfer and now road grade) plus lateral
+  transfer from yawRate·speed (track estimated from body width; clamped and
+  renormalized). Corner loads exposed for the renderer/tire model.
+- tests/wheelLoads.test.js: static split, sum-to-1 under sustained cornering,
+  outside>inside + turn-direction mirror, accel-rear/brake-front shift,
+  clamp/finiteness — 5 tests. Combined suites 73/73; build + gate pass.
+- **Grip still keyed to axle-level loads by design (conservative v1); feeding
+  per-wheel loads into the tire limit is future work.** Browser pass owed #1.
+
+## Unreleased (branch arena/f03ee632) — Distinct elevation regimes per road type (WRL, #69)
+
+- `roadCenterElevation()` in main.js: interstate lines (every 720 m) follow a
+  long-wavelength (scale 0.0045), lower-amplitude (x0.75) profile instead of
+  the raw rolling base noise; ordinary 180 m grid roads keep the base
+  terrain. Pure function of (line, coordinate, seed) — renderer and physics
+  agree. Origin flatten unchanged. Browser ride pass owed under #1.
+
+## Unreleased (branch arena/f03ee632) — WebGPU probe (dev-only) + ADR-009 (VIS, #25)
+
+- probe/webgpu.html: standalone diagnostic — feature-detects navigator.gpu,
+  acquires adapter/device, logs adapter info/features/limits, submits one
+  triangle, or cleanly reports unsupported with the reason. Not imported by
+  the game bundle; no network refs.
+- ADR-009 (DECISIONS.md): WebGL2 remains the baseline renderer; no runtime
+  WebGPU numbers claimed (no browser in sandbox); go/no-go explicitly gated
+  on a real-browser probe run (#25 / #1).
+- tests/webgpuProbe.test.js: static checks (probe guarded, self-contained,
+  ADR present). Combined suites 75/75.
+
+## Unreleased (branch arena/f03ee632) — WebHID FFB research note (task 12.1.1.1, #45)
+
+- RESEARCH_WEBHID_FFB.md: no-go for shipping torque FFB. WebHID is
+  Chrome/Edge-only, speaks vendor HID protocols (no platform FFB API), cannot
+  do USB control transfers (Thrustmaster start-up mode unreachable), Windows
+  Chrome scrambles array usages (needs dynamic descriptor parsing), and real
+  projects (LibreCorsa, Open Grid Racing) ship it only behind strict safety
+  invariants and with per-device gaps. Sources cited. ADR-008 stands (rumble
+  ≠ FFB); revisit criteria recorded. Real-wheel testing owed by whoever
+  attempts it (no hardware/browser in sandbox — nothing claimed).
+
 ## v0.1.3 — Parallel-branch reconciliation (PR #66)
 Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
 based on `5a19739`) into the v0.1.2 line. Shipped game unchanged
