@@ -429,3 +429,13 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Honest scope: budget numbers are starting points to calibrate
   against real browser/device measurements (issue #8), not truths.
 - Verification: `npm test` 125/125, build + standalone + verify pass.
+
+## v0.2.20 — Docs/code consistency sweep (no behaviour change)
+- TASKS.md: 10.1.1.2 marked done (v0.2.19); all v0.2.10–v0.2.19 leaf
+  markers verified against code + release notes.
+- CURRENT_STATE.md: fixed unbalanced bold in the shipped-features
+  paragraph; version refs audited (remaining v0.1.x/v0.2.x strings
+  are historical release references, not stale "current" claims).
+- No code, content, or save-format changes. NOTE: never run
+  tools/gen_traceability.py blindly — it would revert the curated
+  REQUIREMENT_TRACEABILITY.md.

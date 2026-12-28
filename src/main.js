@@ -17,7 +17,7 @@ import { probePostFx, summarizeCaps } from './postfxProbe.js';
 import { skyGradientStops, sunGlow } from './skyEnv.js';
 import { evaluateBudgets } from './streamBudgets.js';
 
-const BUILD = '0.2.19';
+const BUILD = '0.2.20';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;

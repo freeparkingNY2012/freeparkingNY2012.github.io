@@ -1,20 +1,21 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## docs-sync — Traceability/task/version consistency sweep (next leaf)
+## 5.5.2.2 — Volumetric fog-shafts evaluation probe (next leaf)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
   were anti-spam-refused 2026-12-28 — spaced single mutations only.
   NOTE: follow-up PR for v0.2.11+ still needs creating when the
   anti-spam limit lifts (branch pushed; main@120c002 merged back in).
-- **Objective:** sweep docs vs code truth: grep stale version strings
-  (BUILD/package.json/docs heads), completed-leaf markers (TASKS.md
-  checkboxes vs RELEASE_NOTES), and traceability claims vs shipped
-  code (e.g. SAV-002 flat chunk-count, PHY-007 traffic coupling,
-  VIS-005/006/010 rows). Fix drift; do NOT invent new features here.
-  **Special care:** `tools/gen_traceability.py` would REVERT curated
-  traceability — never run it without re-applying curation.
-- **Acceptance:** `grep -rn "0.2.1[0-8]"` shows only historical
-  version refs (release notes/changelog), no stale "current" claims;
-  tests still green; one commit `docs: ... (v0.2.20)`.
+- **Objective:** pure evaluator src/volumetricProbe.js:
+  evaluateShafts({hour, weather, quality, sunOccluded}) ->
+  {tier:'none'|'ambient'|'shafts', intensity} where shafts need
+  low sun elevation (reuse src/skyEnv.js duskFactor/daylightFactor),
+  fog/rain weather, and high/medium quality; storm suppresses.
+  main.js debug panel shows VOL line. PROBE/program-input only:
+  may gently modulate existing scene.fog density near dusk+fog,
+  no fake god-ray geometry.
+- **Acceptance:** unit tests (dusk+fog+high => shafts; noon => none;
+  storm => none; low quality caps at ambient; garbage-safe);
+  debug line wired; VIS-007 note updated.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
 
 ## Done since this file was written
