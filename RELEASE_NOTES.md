@@ -1,7 +1,7 @@
 # Drive America — Release Notes
 
 ## Unreleased — research and validation retained
-- **Merge checkpoint:** ordinary-merged `origin/main` at `6ea2b85` (PRs
+- **First merge checkpoint:** ordinary-merged `origin/main` at `6ea2b85` (PRs
   #342/#343), retaining upstream per-corner loads and v0.2.11-rc.1 changes
   alongside this branch's pure-world/data modules. Resolved grade physics to
   support finite `env.grade` with legacy `surface.grade` fallback and added a
@@ -9,6 +9,12 @@
   interchange record from upstream ADR-009 (WebGPU). Merged verification passes
   **173/173** tests and the standalone/artifact gate at **848 KiB**; browser and
   device validation remain owed.
+- **Second merge checkpoint (PR #344):** ordinary-merged upstream primary key
+  remapping v1 at `5f0761e`. Consolidated the duplicate remapping variants while
+  retaining the branch's capture UI, stale-key clearing, independent handbrake
+  sources, broader key validation, and upstream save tests/call compatibility.
+  Current verification passes **183/183** tests and the standalone/artifact gate
+  at **849 KiB**. PR #346 remains open; browser/device validation is still owed.
 - **2.2.3.1 / Issue #234 — Data-only interchanges, bridges, and tunnels:**
   added deterministic diamond/cloverleaf templates, sampled bridge/tunnel
   elevation and grade profiles, explicit grade-separated crossing records,
@@ -94,6 +100,24 @@
   the regenerated standalone artifact is approximately **841 KiB**. Manual
   listening, browser, visual, device, rendered-FPS, and spatial-audio acceptance
   remain open.
+
+## Upstream checkpoint (PR #344; merged during reconciliation) — Primary key remapping v1 (INP-006, 7.3)
+
+- src/input.js: DEFAULT_KEYMAP {throttle, brake, steerLeft, steerRight,
+  handbrake} (WASD/arrows/Space defaults reproduce current behaviour
+  exactly); sanitizeKeymap (valid codes only, dedupe, cap 3/action,
+  first-action-wins cross-action conflicts, empty action falls back to
+  default); rebindPrimary (moves a code from other actions, sets as first
+  binding); keyLabel; InputState.setKeymap + keymap consumed by snapshot/
+  attach (preventDefault + handbrake now keymap-aware).
+- Settings UI: per-action Rebind capture (next keydown binds, Esc cancels,
+  capture-phase so driving handler never sees it), Reset-to-defaults,
+  reverse/shift documented as fixed in v1, per-device profiles deferred.
+- persistence: settings.keymap with migrateSave sanitize; round-trip tested.
+- tests/keymap.test.js: defaults, validation, garbage/caps/conflicts,
+  rebind, labels, custom-keymap snapshot + handbrake, save round-trip —
+  9 tests. Combined suites 123/123; build + gate pass.
+- **Browser click-through owed under #4 (no browser here).**
 
 ## v0.2.11-rc.1 — PRE-RELEASE: consolidated public build of the v0.1.3→v0.2.10 line
 

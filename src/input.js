@@ -69,6 +69,8 @@ const NAMED_KEY_CODES = new Set([
   'BrowserBack', 'BrowserForward', 'BrowserRefresh', 'BrowserStop', 'BrowserSearch',
   'BrowserFavorites', 'BrowserHome', 'MediaPlayPause', 'MediaStop', 'MediaTrackNext',
   'MediaTrackPrevious', 'AudioVolumeMute', 'AudioVolumeDown', 'AudioVolumeUp',
+  'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'Quote',
+  'Comma', 'Period', 'Slash', 'Backquote',
 ]);
 export function isValidKeyCode(code) {
   if (typeof code !== 'string') return false;
@@ -80,6 +82,15 @@ export function isValidKeyCode(code) {
 }
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+// A save can claim several defaults before a later action is sanitized. Keep a
+// deterministic pool for that case; it is only a last-resort fallback.
+const KEY_CODE_POOL = [
+  ...Object.values(DEFAULT_KEYMAP).flat(),
+  ...Array.from({ length: 26 }, (_, i) => `Key${String.fromCharCode(65 + i)}`),
+  ...Array.from({ length: 10 }, (_, i) => `Digit${i}`),
+  ...Array.from({ length: 24 }, (_, i) => `F${i + 1}`),
+  ...NAMED_KEY_CODES,
+];
 
 function takeAvailable(candidates, claimed) {
   const result = [], seen = new Set();
@@ -102,15 +113,23 @@ export function sanitizeKeymap(raw) {
     const usable = supplied && supplied.some(isValidKeyCode) ? supplied : null;
     let accepted = usable ? takeAvailable(usable, claimed) : [];
     if (!accepted.length) accepted = takeAvailable(DEFAULT_KEYMAP[action], claimed);
+    if (!accepted.length) {
+      // Defaults may already have been claimed by an earlier action. Pick any
+      // remaining valid code rather than reintroducing a hidden conflict.
+      accepted = takeAvailable(KEY_CODE_POOL, claimed);
+    }
     out[action] = accepted;
   }
   return out;
 }
 
-// Make `code` the primary binding for `action`, retaining its other alternates
-// where possible. The code is removed from every other action so rebinding is
-// deterministic and never leaves a hidden duplicate conflict.
-export function rebindPrimary(raw, action, code) {
+// Supports both historical signatures:
+// rebindPrimary(map, action, code) and rebindPrimary(action, code, map).
+export function rebindPrimary(first, second, third) {
+  const legacyOrder = typeof first === 'string';
+  const action = legacyOrder ? first : second;
+  const code = legacyOrder ? second : third;
+  const raw = legacyOrder ? third : first;
   const current = sanitizeKeymap(raw);
   if (!KEYMAP_ACTIONS.includes(action) || !isValidKeyCode(code)) return current;
   const next = {};
@@ -121,10 +140,10 @@ export function rebindPrimary(raw, action, code) {
   const claimed = new Set(KEYMAP_ACTIONS.flatMap((name) => next[name]));
   for (const name of KEYMAP_ACTIONS) {
     if (next[name].length) continue;
-    const fallback = DEFAULT_KEYMAP[name].find((key) => key !== code && !claimed.has(key));
+    const fallback = KEY_CODE_POOL.find((key) => key !== code && !claimed.has(key));
     if (fallback) { next[name] = [fallback]; claimed.add(fallback); }
   }
-  return next;
+  return sanitizeKeymap(next);
 }
 
 const KEY_LABELS = {
@@ -135,6 +154,8 @@ const KEY_LABELS = {
   ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl',
   ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt',
   MetaLeft: 'Left Meta', MetaRight: 'Right Meta',
+  Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\',
+  Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backquote: '`',
 };
 export function keyLabel(code) {
   if (!isValidKeyCode(code)) return '—';
@@ -166,12 +187,15 @@ export class InputState {
     this.keymap = sanitizeKeymap(keymap);
     // Do not leave a key held from the old mapping after a settings change.
     this.keys.clear();
+    this.handbrake = false;
+    this.padHandbrake = false;
     return this.keymap;
   }
   keyHeld(action) {
     const bindings = this.keymap && this.keymap[action];
     return Array.isArray(bindings) && bindings.some((code) => this.keys.has(code));
   }
+  _actionHeld(action) { return this.keyHeld(action); }
   isBoundCode(code) {
     return !!this.keymap && KEYMAP_ACTIONS.some((action) => Array.isArray(this.keymap[action]) && this.keymap[action].includes(code));
   }
@@ -184,7 +208,7 @@ export class InputState {
       this.keys.add(e.code);
     });
     target.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
-    window.addEventListener('blur', () => { this.keys.clear(); });
+    window.addEventListener('blur', () => { this.keys.clear(); this.handbrake = false; this.padHandbrake = false; });
   }
   pollGamepad() {
     this.padSteer = 0; this.padThrottle = 0; this.padBrake = 0;

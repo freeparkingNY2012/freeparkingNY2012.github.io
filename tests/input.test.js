@@ -45,6 +45,16 @@ test('sanitizeKeymap resolves conflicts in first-action order without reusing co
   assert.deepEqual(cleaned.brake, ['KeyB']);
   const claimed = KEYMAP_ACTIONS.flatMap((action) => cleaned[action]);
   assert.equal(new Set(claimed).size, claimed.length);
+
+  const exhaustedDefaults = sanitizeKeymap({
+    throttle: ['KeyW', 'ArrowUp', 'KeyS'],
+    brake: ['ArrowDown', 'KeyA', 'ArrowLeft'],
+    steerLeft: ['KeyD', 'ArrowRight', 'Space'], steerRight: [], handbrake: [],
+  });
+  const fallbackClaims = KEYMAP_ACTIONS.flatMap((action) => exhaustedDefaults[action]);
+  assert.ok(KEYMAP_ACTIONS.every((action) => exhaustedDefaults[action].length > 0));
+  assert.equal(new Set(fallbackClaims).size, fallbackClaims.length,
+    'fallback bindings never reintroduce a conflict');
 });
 
 test('rebindPrimary promotes a key and removes its conflict from other actions', () => {

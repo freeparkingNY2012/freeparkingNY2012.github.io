@@ -1,5 +1,16 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Second upstream merge checkpoint (PR #344)
+- Ordinary-merged `origin/main` `5f0761e` (primary key remapping v1) after PR
+  #346 initially reported a conflict. The duplicate remapping implementations
+  were consolidated: the branch's capture UI, stale-key clearing, independent
+  handbrake sources, and broader validation are retained; upstream persistence
+  tests and its `rebindPrimary(action, code, map)` call form remain compatible.
+- Current merged gate: `npm test` **183/183**, `npm run verify` passed,
+  including build, standalone/no-WASM/no-network checks, and artifact match at
+  **849 KiB**. PR **#346** is open; no browser, device, manual-listening, or
+  real-drive validation is claimed.
+
 ## Current #32 architecture checkpoint
 - ADR-011 records the canonical-layout decision: the finite pure World's
   elliptical ring/arterial connectors will not be imported, replaced into, or
@@ -12,7 +23,7 @@
   `npm run verify` passed (build, standalone/no-WASM/no-network gate, and
   artifact match at **847 KiB**). No browser or manual ring↔arterial drive was run.
 
-## Merge checkpoint
+## First upstream merge checkpoint (PRs #342/#343)
 - Ordinary-merged `origin/main` at `6ea2b85` (PRs #342/#343) into this branch;
   no force-push or history rewrite was used. Upstream per-corner loads and
   v0.2.11-rc.1 changes are retained alongside this branch's pure-world/data
@@ -49,7 +60,7 @@ the canonical issue tree; duplicate parallel-session PR #341 remains open
   cockpit helper tests, fixed-step soak, retained pure-core tests, plus
   provenance, signed-grade, expanded-roster, and camera-acoustic coverage.
 - `npm run build` + `npm run check` ✅ standalone gate (~841 KiB single file).
-- Latest primary-keyboard-remapping checkpoint: `npm run verify` ✅ **115/115
+- Historical primary-keyboard-remapping checkpoint: `npm run verify` ✅ **115/115
   tests**, build, standalone/no-WASM/no-network gate, and artifact match;
   regenerated standalone artifact is approximately **847 KiB**. The seven
   focused remapping tests cover defaults, malformed data, conflicts/caps,

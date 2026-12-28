@@ -106,7 +106,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   12.1.1.1 ✅ WebHID torque-FFB research note / conditional exact-device gate
   (Issue #45, ADR-010; hardware/browser evidence still required);
   7.2.2.1 ⬜ wheel/pedal/shifter and any validated torque-FFB adapters [INP-004]
-- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; 7.3.2.1 ✅ primary keyboard remapping with sanitized lists, capture/cancel/reset UI, and save migration (tested; browser pass owed); per-device profiles ⬜ backlog
+- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; 7.3.2.1 ✅ primary keyboard remapping with sanitized lists, capture/cancel/reset UI, and save migration (17 focused tests + 183 full tests pass; browser pass owed); per-device profiles ⬜ backlog
 - 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
   7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 🔄 camera interior/exterior mix + smoothed transitions (v0.2.5/#43, tested; manual listen owed); spatial audio ⬜ [AUD-003]
 

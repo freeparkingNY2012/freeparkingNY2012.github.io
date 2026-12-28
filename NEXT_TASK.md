@@ -11,7 +11,8 @@
   click/pop, and console-error acceptance remains owed.
 - **7.3.2.1 — primary keyboard remapping:** implemented with sanitized key
   lists, conflict handling, capture/cancel/reset UI, and save migration. The
-  focused implementation checkpoint passed **115/115** tests; browser
+  combined input/keymap suites pass **17/17**, and the current full gate passes
+  **183/183** with the standalone artifact at **849 KiB**; browser
   capture/driving and device validation remain owed.
 - **#32 pure-world increment:** 20 deterministic curved ring/arterial connector
   roads and graph chains are implemented in the retained pure World. The full
@@ -146,16 +147,14 @@ browser; Node tests are not a browser pass.
 IDs against this file and GitHub labels before claiming.
 
 ## GitHub handoff
-- Ordinary upstream merge `0249ca0` (PR #341), keyboard remapping `478252e`,
-  and pure connector `7567957` commits are on this branch; no force-push was
-  used. The WebHID research documents are a docs-only follow-up. The merged
-  checkpoint passes **173/173** tests, build, standalone gate, and artifact
-  match at **848 KiB**; browser/device validation remains owed.
-- No open PR for this branch was present when checked. A PR-creation attempt
-  after `8d162ab` failed with `GraphQL: was submitted too quickly
-  (createPullRequest)`; no new PR was created. Earlier attempts also received
-  GitHub's temporary secondary content-creation rate limit. Do not blindly
-  retry; check `gh pr list --head` before any later attempt to avoid a duplicate.
+- Ordinary upstream merges `73bf69a` (PRs #342/#343) and the current PR #344
+  reconciliation are on this branch; no force-push was used. The WebHID research
+  documents are a docs-only follow-up. The current checkpoint passes **183/183**
+  tests, build, standalone gate, and artifact match at **849 KiB**; browser/device
+  validation remains owed.
+- **PR #346** is open for this branch. Upstream #344 was ordinary-merged after
+  the PR initially reported a conflict; check `gh pr list --head` before any
+  later handoff to avoid a duplicate.
 - Do not interpret the passing Node gate as browser, audible, visual, device,
   rendered-FPS, or torque-FFB validation.
 ### Merged upstream leaves (PR #342); browser passes remain owed
@@ -187,7 +186,7 @@ IDs against this file and GitHub labels before claiming.
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
 ### Other ready leaves after 7.3 key remapping
-#12 post-processing probe · key remapping/per-device profiles
-(7.3, primary-bindings v1 claimed in-flight above) · bridges/tunnels
+#12 post-processing probe · per-device profiles (7.3 primary-bindings v1 is
+implemented; browser capture/driving pass remains owed) · bridges/tunnels
 rules (2.2.2.2). (#25 probe, #45 WebHID research, #38 C8 provenance,
 #69 elevation regimes — merged through PR #342 into `origin/main`; browser evidence remains owed.)
