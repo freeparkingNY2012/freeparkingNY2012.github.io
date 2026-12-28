@@ -81,9 +81,9 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 5.6 Vegetation — 5.6.1.1 ✅ instanced flora density by tier [VIS-009]
 
 ## 6 Traffic & police
-- 6.1 Traffic — 6.1.1.1 ✅ lane following + intersection turns [WRL-010];
-  6.1.1.2 ✅ spawn/recycle by radius+density [WRL-013];
-  6.1.2.1 ⬜ graph routing + density by district [WRL-011];
+- 6.1 Traffic — 6.1.1.1 ✅ graph lane following (src/traffic.js) [WRL-010];
+  6.1.1.2 ✅ spawn/recycle by radius + district density gate [WRL-013];
+  6.1.2.1 ✅ grid-graph route planning + lane waypoints + follower (Issue #33, tested) [WRL-011];
   6.1.2.2 ⬜ signals/right-of-way/lane changes [WRL-011]
 - 6.2 Police — 6.2.1.1 ✅ speeding detection [WRL-012];
   6.2.1.2 ✅ pursuit steering + light bar [WRL-012];

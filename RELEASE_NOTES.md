@@ -1,5 +1,17 @@
 # Drive America — Release Notes
 
+## v0.1.3 — Graph-routed traffic (task 6.1.2.1, Issue #33)
+- Replaced random-turn lane following with deterministic grid-graph routing:
+  seeded district-crossing goals, Manhattan node paths, right-hand lane
+  waypoints (approach+exit points at intersections), and a pure waypoint
+  follower extracted to `src/traffic.js` with bend braking and an off-road
+  safety invariant.
+- Spawn/recycle now rolls against district traffic density (city busy,
+  desert sparse) with seeded retries; spawn RNG derives from world seed +
+  car id + spawn serial.
+- Verified: `npm test` 21/21 (adjacent-node paths, lane offsets, sampled
+  on-road routes, multi-turn follower completion), build + standalone gate.
+
 ## v0.1.2 — Longitudinal load transfer (task 4.2.2.1, Issue #10)
 - Dynamic axle loads from previous-substep acceleration (per-vehicle
   weightFront in catalogue): launch squats onto the rear axle, braking dives
