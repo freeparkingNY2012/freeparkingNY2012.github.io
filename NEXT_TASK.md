@@ -1,35 +1,39 @@
 # Drive America — Next Task (exact, claimable cold)
 
-Base: v0.1.10 (condition systems + clouds + spatial audio + wheel adapters).
+Base: v0.1.11 (condition + clouds + spatial audio + wheel adapters +
+saved benchmark profiles).
 
-## 8.3.2.1 — Saved benchmark profiles (PERF-002)
-- **Requirements:** PERF-002 · **Phase:** 8 UX, saves, performance
-- **Objective:** real-render benchmark results persist per quality tier in
-  the versioned save, so the settings screen can show measured history
-  and the recommendation logic is unit-tested pure code.
+## 7.3.2.1 — Remappable driving keys (INP-006 remainder)
+- **Requirements:** INP-006 · **Phase:** 7 input & audio
+- **Objective:** the driving keys (throttle/brake/left/right/handbrake/
+  reverse) are remappable in settings, persisted in the versioned save,
+  and the defaults reproduce today's WASD/arrows behaviour exactly.
 - **Exact scope:**
-  1. Pure helpers in a new `src/perf.js`: `sanitizeBenchmarkProfiles(raw)`
-     (bounded ms/fps/calls, valid tier keys only, null-safe),
-     `recordBenchmarkProfile(profiles, entry)` (immutable update, last
-     result per tier), `recommendQuality(entry, targetFps)` (extracted
-     from the current inline benchmark recommendation rule).
-  2. `src/save.js`: `benchmarkProfiles` setting sanitised through
-     migration (defaults = no profiles recorded).
-  3. `src/main.js`: `runBenchmark` records its real measurement into
-     settings + `save()`, and the benchmark output line appends the
-     saved per-tier history (tier: ms/fps) when present. No fabricated
-     numbers: profiles only ever contain measured entries.
-- **Non-goals:** cross-device sync, cloud leaderboards, auto-applying
-  profiles on other machines, changing quality tiers or the auto-FPS
-  stepper behaviour.
-- **Dependencies:** live-render benchmark (8.3.1.1, shipped), versioned
-  save migration (shipped).
-- **Expected files:** `src/perf.js`, `src/save.js`, `src/main.js`,
-  `tests/perf.test.mjs`, docs.
-- **Acceptance:** helper tests pass (sanitise bounds/nulls, immutable
-  recording per tier, recommendation thresholds incl. boundary fps);
-  combined `npm test` passes; build + standalone gate pass. On-device
-  FPS correlation remains owed under #6/#8 (9.1.1.7/9.1.1.8).
+  1. Pure helpers in `src/input.js`: `DEFAULT_KEY_BINDINGS`,
+     `sanitizeKeyBindings(raw)` (valid `KeyboardEvent.code` strings from
+     an allow-list of plausible keys, duplicate codes resolved by
+     falling back to defaults field-by-field, never throws).
+  2. `InputState` gains `bindings` + `setKeyBindings()`; `snapshot()`
+     throttle/brake/steer/handbrake/reverse read the bindings (both
+     WASD-cluster and arrow keys remain acceptable assignments);
+     blur/keyup bookkeeping uses `e.code` generically so remapped keys
+     release correctly. Camera/shift/pause keys handled directly in
+     `src/main.js` stay fixed — document that boundary.
+  3. `src/save.js`: `keyBindings` setting sanitised through migration.
+  4. Settings UI (`index.template.html` + `src/main.js` sync/read):
+     one `<select>` per remappable action offering the allow-listed
+     codes, wired into the existing settings save flow; reset-save
+     restores defaults.
+- **Non-goals:** per-device profiles, gamepad button remapping, mouse
+  bindings, chord/modifier bindings, remapping camera/shift/pause.
+- **Dependencies:** InputState + calibration (7.3.1.1 shipped), save
+  migration pattern (shipped).
+- **Expected files:** `src/input.js`, `src/save.js`, `src/main.js`,
+  `index.template.html`, `tests/input.test.mjs`, docs.
+- **Acceptance:** helper tests pass (defaults identity, allow-list
+  rejection, duplicate resolution, remapped snapshot behaviour,
+  migration); combined `npm test` passes; build + standalone gate
+  pass. Physical keyboard feel check owed under #4/#1.
 - **Claim:** comment on the GitHub issue for this leaf with this session
   branch before starting (AGENT_PROTOCOL §3); swap `status:ready` ->
   `status:claimed`. Do not duplicate the cockpit mesh work in flight
@@ -39,8 +43,8 @@ Base: v0.1.10 (condition systems + clouds + spatial audio + wheel adapters).
 #1 9.1.1.1 smoke → #2 chunk crossing → #14 feature sweep → #3 police loop →
 #5 save/pause → #6 low-tier → #7 Pages in-browser confirmation → #4 devices.
 
-### Other ready leaves after 8.3.2.1
+### Other ready leaves after 7.3.2.1
 #10 suspension travel remainder (4.2.2.1, claimed) · #11/#32 interchanges
 (claimed) · #12 post-processing probe · #25 WebGPU probe · #38
-manufacturer-spec validation · key remapping + per-device profiles
-(7.3 backlog) · 8.1.2.1 UI presets. Reconcile duplicates (#19-#95, #243+).
+manufacturer-spec validation · 8.1.2.1 UI presets · per-device profiles.
+Reconcile duplicates (#19-#95, #243+ generated).

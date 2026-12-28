@@ -1,5 +1,6 @@
 // Versioned browser persistence (SPEC §13). Pure helpers + localStorage adapter.
 import { sanitizeCalibration, DEFAULT_CALIBRATION, sanitizeWheelProfile, DEFAULT_WHEEL_PROFILE } from './input.js';
+import { sanitizeBenchmarkProfiles } from './perf.js';
 export const SAVE_KEY = 'drive-america-save';
 export const SAVE_VERSION = 2;
 
@@ -26,6 +27,7 @@ export const DEFAULT_SETTINGS = {
   progress: { distanceMi: 0, topSpeedMph: 0, drives: 0 },
   inputCalibration: { ...DEFAULT_CALIBRATION },
   wheelProfile: { ...DEFAULT_WHEEL_PROFILE },
+  benchmarkProfiles: { low: null, medium: null, high: null },
 };
 
 export function sanitizeProgress(p) {
@@ -54,7 +56,7 @@ export function bankProgress(progress, segmentMi, sessionTopSpeedMph) {
 }
 
 export function migrateSave(raw) {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: sanitizeProgress(null), inputCalibration: sanitizeCalibration(null), wheelProfile: sanitizeWheelProfile(null) };
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: sanitizeProgress(null), inputCalibration: sanitizeCalibration(null), wheelProfile: sanitizeWheelProfile(null), benchmarkProfiles: sanitizeBenchmarkProfiles(null) };
   const out = { ...DEFAULT_SETTINGS, ...raw, assists: { ...DEFAULT_SETTINGS.assists, ...(raw.assists || {}) } };
   // v1 -> v2: rename qualityPreset, add minimap/showPerf defaults.
   if (raw.version === 1 && raw.qualityPreset) out.quality = raw.qualityPreset;
@@ -70,6 +72,7 @@ export function migrateSave(raw) {
   out.progress = sanitizeProgress(raw.progress);
   out.inputCalibration = sanitizeCalibration(raw.inputCalibration);
   out.wheelProfile = sanitizeWheelProfile(raw.wheelProfile);
+  out.benchmarkProfiles = sanitizeBenchmarkProfiles(raw.benchmarkProfiles);
   return out;
 }
 

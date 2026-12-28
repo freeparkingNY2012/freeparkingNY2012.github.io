@@ -6,9 +6,10 @@ import { generateCloudPlacements, cloudCoverageForWeather, cloudWorldPosition, C
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
 import { GameAudio } from './audio.js';
+import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } from './perf.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.10';
+const BUILD = '0.1.11';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -922,7 +923,7 @@ $('btn-how').addEventListener('click', () => setMode('how'));
 $('btn-enter').addEventListener('click', () => { audio.start(settings.volume, settings.muted); setMode('main'); syncSettingsUI(); });
 $('btn-reset-save').addEventListener('click', () => {
   try { localStorage.removeItem('drive-america-save'); } catch {}
-  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, wheelProfile: { ...DEFAULT_SETTINGS.wheelProfile } };
+  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, wheelProfile: { ...DEFAULT_SETTINGS.wheelProfile }, benchmarkProfiles: { ...DEFAULT_SETTINGS.benchmarkProfiles } };
   input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile);
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
 });
@@ -946,10 +947,12 @@ function runBenchmark() {
     res({ q, ms, fps: 1000 / ms });
   });
   measure(prev).then(async (base) => {
-    let rec = base.q;
-    if (base.fps < settings.targetFps * 0.8) rec = base.q === 'high' ? 'medium' : 'low';
-    else if (base.fps > settings.targetFps * 1.5 && base.q === 'low') rec = 'medium';
-    out.textContent = `Measured ${base.q}: ${base.ms.toFixed(2)} ms/frame (${base.fps.toFixed(1)} FPS render-only, ${renderer.info.render.calls} calls last frame). Recommended: ${rec} for ${settings.targetFps} FPS target. ${settings.quality === 'auto' ? 'Auto mode is on — it applies this adaptively.' : 'Apply manually in Quality.'}`;
+    const entry = { q: base.q, ms: base.ms, fps: base.fps, calls: renderer.info.render.calls, targetFps: settings.targetFps, at: Date.now() };
+    settings.benchmarkProfiles = recordBenchmarkProfile(settings.benchmarkProfiles, entry);
+    save();
+    const rec = recommendQuality(entry, settings.targetFps);
+    const history = formatBenchmarkProfiles(settings.benchmarkProfiles);
+    out.textContent = `Measured ${base.q}: ${base.ms.toFixed(2)} ms/frame (${base.fps.toFixed(1)} FPS render-only, ${entry.calls} calls last frame). Recommended: ${rec} for ${settings.targetFps} FPS target. ${settings.quality === 'auto' ? 'Auto mode is on — it applies this adaptively.' : 'Apply manually in Quality.'}${history ? ` Saved profiles: ${history}.` : ''}`;
     if (settings.quality === prev) applyQuality(rec === base.q ? base.q : rec);
   });
 }

@@ -91,7 +91,7 @@ OPT-007 shader/texture streaming budgets — Deferred 10.x · profiling overlay 
 UX-001 Boot/main/garage/settings/pause/HUD/save-resume ✓ 8.1.x ·
 UX-002 Six UI presets — Deferred (profile+widgets now) 8.1.2.x ·
 UX-003 Minimap ✓ · PERF-001 target-FPS + real benchmark ✓ 8.3.1.1 ·
-PERF-002 manual overrides + tier independence ✓ · PERF-003 perf overlay measured ✓ ·
+PERF-002 manual overrides + tier independence ✓ · saved benchmark profiles ✓ (src/perf.js + save migration, 8.3.2.1 v0.1.11, tested) · PERF-003 perf overlay measured ✓ ·
 AUD-001 engine by RPM/load ✓ 7.4.1.1 · AUD-002 tyre/wind/rain/collision ✓ ·
 AUD-003 spatial/interior-exterior ✓ implemented (src/audio.js pure helpers + pooled StereoPanner voices, 7.4.2.1 v0.1.9, tested) ·
 SAV-001 versioned settings/vehicle/seed/profiles ✓ 8.2.1.1 (migration tested ✓) ·

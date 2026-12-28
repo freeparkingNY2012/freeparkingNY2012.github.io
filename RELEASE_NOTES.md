@@ -1,5 +1,19 @@
 # Drive America — Release Notes
 
+## v0.1.11 — Saved benchmark profiles (task 8.3.2.1, PERF-002)
+- New pure `src/perf.js`: `sanitizeBenchmarkProfiles/Entry` (tier-valid,
+  bounded, fps derived from ms when absent), immutable
+  `recordBenchmarkProfile` (last measured entry per tier),
+  `recommendQuality` (the previous inline step-down/up rule, extracted
+  verbatim), `formatBenchmarkProfiles`.
+- `runBenchmark` now records its real measurement (ms/FPS/calls at the
+  target FPS) into the versioned save and appends the saved per-tier
+  history to the benchmark line. No fabricated numbers — profiles only
+  ever contain measured entries.
+- Verified: combined `npm test` 88/88 (6 new perf tests incl. save
+  migration), build + standalone gate pass. On-device FPS correlation
+  remains owed under #6/#8 (9.1.1.7/9.1.1.8).
+
 ## v0.1.10 — Wheel/pedal/shifter adapters (task 7.2.2.1, INP-004)
 - `src/input.js`: `classifyGamepadId` (conservative wheel-id heuristic),
   `sanitizeWheelProfile` (clamped axis/button indices + invert flags),
