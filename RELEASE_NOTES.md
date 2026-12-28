@@ -1,6 +1,15 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/4c62d6b1) — Known-limitations registry (8.2.3.1, #335)
+
+- LIMITATIONS.md: honest registry of verification-owed (#1/#4/#7/#8/#14),
+  deferred (with issues/rows), platform-limited (#45 FFB, Pages hosting,
+  release-asset egress, WebGPU probe), rejected (Godot/WASM, custom engine,
+  multiplayer, fake FFB, claimed-spec cars), and debt (dual cores, legacy
+  traceability file, build-stamp caveat, PR #345 duplication flagged).
+- Traceability files now reference it; TASKS.md marks 8.2.3.1 ✅.
+
 ## Unreleased (branch arena/4c62d6b1) — GitHub Pages deployment check (8.1.2.1, #330)
 
 - DEPLOYMENT.md: artifact = root index.html on main; static host, no

@@ -124,6 +124,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 9.1.1.7 ⬜ Perf overlay vs benchmark correlation (Manual 8)
 - 9.1.1.8 ⬜ Low-tier + auto-step-down sanity (Manual 9)
 - 9.2.1.1 ⬜ GitHub Pages URL verification (root index.html live)
+  8.2.3.1 ✅ known-limitations registry — LIMITATIONS.md; traceability files reference it [SYS-0008]
   8.1.2.1 ✅ Pages deployment check — DEPLOYMENT.md + live markup fetch 2026-12-28
   (served; browser pass owed #1) [SYS-0004]
 - 9.2.1.2 ⬜ Record results honestly in RELEASE_NOTES/CURRENT_STATE; bump gates

@@ -3,6 +3,7 @@
 Scheme (SPEC §17): `SYS/WRL/VEH/PHY/VIS/OPT/INP/UX/PERF/AUD/SAV-NNN`.
 Statuses (SPEC §19): Proposed / Researched / Prototyped / Implemented /
 Validated / Deferred / Platform-limited / Rejected. "Implemented" here means
+Deferred/limited/rejected items aggregate in LIMITATIONS.md (8.2.3.1); this file keeps per-row evidence.
 real behaviour in v0.1.0 with the cited file; full *Validated* additionally
 needs the real-browser pass (TEST_PLAN.md) — only pure-core items are Validated
 by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
