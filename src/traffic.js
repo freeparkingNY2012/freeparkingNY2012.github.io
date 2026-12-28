@@ -190,6 +190,42 @@ export function upcomingSignal(agent, target, seed = 1, timeSec = 0) {
   const info = signalInfoAt(node, axis, timeSec, seed);
   return { ...info, dir, distanceToStopLine };
 }
+
+// ---------- signal head visuals (task 6.1.2.2.3) ----------
+// Pure placement/lamp mapping so the renderer only instances what is tested
+// here. Heads sit on the far-right corner for each approach, facing the
+// traffic they control; lamps are offset toward that facing direction.
+export const SIGNAL_CORNER_OFFSET = 7.6;
+export const SIGNAL_LAMP_HEIGHTS = { red: 5.25, amber: 4.7, green: 4.15 };
+export function signalLampStates(state) {
+  return { red: state === 'red', amber: state === 'amber', green: state === 'green' };
+}
+export function signalHeadPlacements(node) {
+  const { x: nx, z: nz } = nodeToWorld(node);
+  const o = SIGNAL_CORNER_OFFSET;
+  const at = (axis, dir, x, z, faceX, faceZ) => ({ node: { i: node.i, j: node.j }, axis, dir, x, z, faceX, faceZ });
+  return [
+    at('z', 1, nx - o, nz + o, 0, -1),  // travel +Z: far side, right is -X, face -Z
+    at('z', -1, nx + o, nz - o, 0, 1),  // travel -Z: far side, right is +X, face +Z
+    at('x', 1, nx + o, nz + o, -1, 0),  // travel +X: far side, right is +Z, face -X
+    at('x', -1, nx - o, nz - o, 1, 0),  // travel -X: far side, right is -Z, face +X
+  ];
+}
+export function signalLampPlacements(node) {
+  const lamps = [];
+  for (const head of signalHeadPlacements(node)) {
+    for (const color of ['red', 'amber', 'green']) {
+      lamps.push({
+        node: head.node, axis: head.axis, dir: head.dir, color,
+        x: head.x + head.faceX * 0.18,
+        z: head.z + head.faceZ * 0.18,
+        height: SIGNAL_LAMP_HEIGHTS[color],
+        faceX: head.faceX, faceZ: head.faceZ,
+      });
+    }
+  }
+  return lamps;
+}
 /**
  * Advance an agent along lane waypoints by one dt. Mutates
  * {x,z,heading,speed,targetSpeed,route,waypointIndex}. Returns:

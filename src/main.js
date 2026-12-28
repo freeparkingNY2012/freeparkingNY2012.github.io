@@ -5,9 +5,9 @@ import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from '.
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
 import { InputState, bindTouchButtons } from './input.js';
 import { GameAudio } from './audio.js';
-import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower } from './traffic.js';
+import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.5';
+const BUILD = '0.1.6';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -112,6 +112,8 @@ const MAT = {
   rock: new THREE.MeshStandardMaterial({ color: 0x7a7d80, roughness: 1, flatShading: true }),
   pole: new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.7, metalness: 0.4 }),
   lamp: new THREE.MeshStandardMaterial({ color: 0x555555, emissive: 0xffc46b, emissiveIntensity: 0.0 }),
+  signalHead: new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.6, metalness: 0.35 }),
+  signalLamp: new THREE.MeshBasicMaterial({ color: 0xffffff }),
   barrier: new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.6, metalness: 0.3 }),
   tyre: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.95 }),
   hub: new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.35, metalness: 0.8 }),
@@ -169,7 +171,9 @@ function distToRoad(x, z) {
 }
 
 // ---------- chunk streaming ----------
-const chunks = new Map(); // key -> {group, colliders, disposables}
+const chunks = new Map(); // key -> {group, colliders, disposables, signals?}
+const SIGNAL_BRIGHT = { red: new THREE.Color(0xff2a18), amber: new THREE.Color(0xffb020), green: new THREE.Color(0x2fe35f) };
+const SIGNAL_DIM = { red: new THREE.Color(0x2a0a08), amber: new THREE.Color(0x2a1c05), green: new THREE.Color(0x0a2412) };
 const qualityFactor = { veg: 1, bld: 1 };
 
 function makeInstanced(geo, mat, mats4, colors) {
@@ -313,6 +317,31 @@ function buildChunk(cx, cz) {
   }
   function lz2(v) { return oz + Math.round((v - oz) / ROAD_SPACING) * ROAD_SPACING; }
 
+  // Traffic-signal heads in urban districts (task 6.1.2.2.3). Intersection
+  // ownership: the 2x2 nodes with world coords in [ox,ox+CHUNK) x [oz,oz+CHUNK)
+  // belong to this chunk, so seams never duplicate heads.
+  const signalHeadMats = [];
+  const signalLampMats = { red: [], amber: [], green: [] };
+  const signalLampMeta = { red: [], amber: [], green: [] };
+  if (district === 'city' || district === 'suburban' || district === 'smalltown') {
+    const i0 = Math.round(ox / ROAD_SPACING), j0 = Math.round(oz / ROAD_SPACING);
+    for (let ii = i0; ii < i0 + 2; ii++) for (let jj = j0; jj < j0 + 2; jj++) {
+      const node = { i: ii, j: jj };
+      for (const head of signalHeadPlacements(node)) {
+        const gy = groundHeight(head.x, head.z);
+        const yaw = Math.atan2(head.faceX, head.faceZ);
+        poles.push(mat4(head.x, gy + 3.2, head.z, 0, 1, 1, 1));
+        signalHeadMats.push(mat4(head.x, gy + 4.7, head.z, yaw, 0.55, 1.5, 0.3));
+      }
+      for (const lamp of signalLampPlacements(node)) {
+        const gy = groundHeight(lamp.x, lamp.z);
+        const yaw = Math.atan2(lamp.faceX, lamp.faceZ);
+        signalLampMats[lamp.color].push(mat4(lamp.x, gy + lamp.height, lamp.z, yaw, 0.34, 0.34, 0.1));
+        signalLampMeta[lamp.color].push({ axis: lamp.axis, node: lamp.node });
+      }
+    }
+  }
+
   const addInst = (geo, mat, arr, colors) => { if (arr.length) { const m = makeInstanced(geo, mat, arr, colors); group.add(m); } };
   addInst(GEO.box, MAT.building, buildings, bColors.length ? bColors : null);
   addInst(GEO.box, MAT.house, houses);
@@ -323,9 +352,26 @@ function buildChunk(cx, cz) {
   addInst(GEO.box, MAT.lamp, lamps);
   addInst(GEO.rock, MAT.rock, rocks);
   addInst(GEO.box, MAT.barrier, barriers);
+  let signals = null;
+  if (signalHeadMats.length) {
+    addInst(GEO.box, MAT.signalHead, signalHeadMats);
+    signals = { byColor: {}, lamps: [] };
+    for (const color of ['red', 'amber', 'green']) {
+      const mats = signalLampMats[color];
+      if (!mats.length) continue;
+      const colors = signalLampMeta[color].map((m) => {
+        const active = signalLampStates(signalStateAt(m.node, m.axis, simTimeSec, settings.seed))[color];
+        return active ? SIGNAL_BRIGHT[color] : SIGNAL_DIM[color];
+      });
+      const mesh = makeInstanced(GEO.box, MAT.signalLamp, mats, colors);
+      group.add(mesh);
+      signals.byColor[color] = mesh;
+      signalLampMeta[color].forEach((m, index) => signals.lamps.push({ color, axis: m.axis, node: m.node, index }));
+    }
+  }
 
   scene.add(group);
-  return { group, colliders, disposables };
+  return { group, colliders, disposables, signals };
 }
 
 function disposeChunk(key) {
@@ -354,6 +400,23 @@ function nearbyColliders(px, pz) {
     if (c) out.push(...c.colliders);
   }
   return out;
+}
+
+const SIGNAL_TMP_COLOR = new THREE.Color();
+function updateSignalHeads() {
+  for (const c of chunks.values()) {
+    if (!c.signals) continue;
+    const dirty = new Set();
+    for (const lamp of c.signals.lamps) {
+      const mesh = c.signals.byColor[lamp.color];
+      if (!mesh) continue;
+      const active = signalLampStates(signalStateAt(lamp.node, lamp.axis, simTimeSec, settings.seed))[lamp.color];
+      SIGNAL_TMP_COLOR.copy(active ? SIGNAL_BRIGHT[lamp.color] : SIGNAL_DIM[lamp.color]);
+      mesh.setColorAt(lamp.index, SIGNAL_TMP_COLOR);
+      dirty.add(mesh);
+    }
+    for (const mesh of dirty) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
 }
 
 // Distant ground disc following the player (hides chunk edge).
@@ -921,7 +984,7 @@ function updateHUD(dt) {
 // ---------- main loop ----------
 let lastPad = null;
 let fps = 60, frameMs = 16;
-let autoTimer = 0, autoWindow = 0, autoFrames = 0, bankTimer = 0, simTimeSec = 0;
+let autoTimer = 0, autoWindow = 0, autoFrames = 0, bankTimer = 0, simTimeSec = 0, signalTimer = 0;
 const clock = new THREE.Clock();
 let menuOrbit = 0;
 const camPos = new THREE.Vector3(30, 16, 40);
@@ -930,6 +993,8 @@ function animate() {
   requestAnimationFrame(animate);
   const rawDt = Math.min(0.1, clock.getDelta());
   simTimeSec += rawDt; // world clock for signal phases (also runs in menus)
+  signalTimer += rawDt;
+  if (signalTimer > 0.25) { signalTimer = 0; updateSignalHeads(); }
   const t0 = performance.now();
   const driving = mode === 'driving';
   lastPad = input.pollGamepad();
