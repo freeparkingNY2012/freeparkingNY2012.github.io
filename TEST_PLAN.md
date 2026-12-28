@@ -34,6 +34,10 @@ with a browser must run and record honestly (never fabricate results):
    `/tools/webgpu-probe.html?run=1`; record adapter/limits/format/triangle
    or a clean unsupported/error result in ADR-009. This is not a game
    playability or renderer-migration validation.
+11. Dev-only WebHID research probe: open `/tools/webhid-probe.html?run=1`
+   and record only already-granted device metadata or a clean unsupported/
+   error result in ADR-011. Do not request devices or send torque/output
+   reports; any future FFB test needs a separate hardware-safety plan.
 
 ## Performance validation
 - In-game benchmark = real timed renders of live scene (no synthetic claims).

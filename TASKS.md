@@ -131,5 +131,5 @@ WebGPU probe #25 🔄 (dev probe + ADR-009; browser evidence pending) · three.j
 hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
-interior acoustic transition #43 🔄 (pure smoothing shipped v0.2.19; manual listen owed) · WebHID FFB research #45 · verify script #47.
+interior acoustic transition #43 🔄 (pure smoothing shipped v0.2.19; manual listen owed) · WebHID FFB research #45 🔄 (ADR-011 + read-only probe v0.2.22; shipped torque FFB no-go, hardware evidence pending) · verify script #47.
 Chunk streaming (their #29) is already implemented on this line — superseded.

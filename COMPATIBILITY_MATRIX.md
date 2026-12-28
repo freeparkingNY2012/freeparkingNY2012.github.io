@@ -12,6 +12,7 @@ real-browser validation is owed (see TEST_PLAN.md "Manual browser pass").
 | HTML file | Runs from `file://` or any static host / GitHub Pages | No modules/fetch of siblings ⇒ works from `file://`; localStorage may be in-memory-only there (handled) |
 | Audio | WebAudio (`AudioContext`) | Absent/blocked ⇒ silent game, no crash. Starts on user gesture (Enter/Drive) |
 | Gamepad | `navigator.getGamepads`, vibrationActuator optional | Absent ⇒ keyboard/touch. Rumble only — **not** torque FFB (ADR-008) |
+| WebHID / torque FFB | Research only; no shipped torque commands | Read-only `tools/webhid-probe.html?run=1` inspects already-granted metadata. No device picker/output reports; no-go without vendor protocol and hardware evidence (ADR-011) |
 | Touch | Pointer events + touch buttons | Buttons shown when touch detected; responsive HUD |
 | Storage | localStorage | Unavailable/private mode ⇒ defaults each load, try/catch guarded |
 | DPR/scale | `devicePixelRatio` clamped by quality tier (≤2) | Auto tier adapts from measured frame times |

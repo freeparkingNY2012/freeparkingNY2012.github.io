@@ -80,6 +80,31 @@
   set. Revisit only with a real custom-renderer prototype and comparable
   size/load/feature measurements; this task does not replace the renderer.
 
+## ADR-011 — WebHID torque FFB: research complete, no-go for shipped game
+- **Research date:** 2026-12-28. Primary sources consulted:
+  - [WHATWG WebHID](https://hid.spec.whatwg.org/): device access requires
+    explicit user grant; HID output/feature reports can be powerful and
+    device-specific, and invalid commands can damage hardware.
+  - [Chrome developer documentation](https://github.com/GoogleChrome/developer.chrome.com/blob/main/site/en/articles/hid/index.md):
+    WebHID exposes device-specific input/output/feature reports and uses
+    `requestDevice()` / `getDevices()`; it is not a generic torque API.
+  - [MDN WebHID API](https://developer.mozilla.org/en-US/docs/Web/API/WebHID_API):
+    experimental, limited-availability API; browser compatibility must be
+    checked rather than assumed.
+  - [W3C Gamepad](https://www.w3.org/TR/gamepad/): haptic actuators expose
+    vibration effects such as dual-rumble/trigger-rumble magnitudes, not a
+    steering-torque control contract.
+- **Decision:** **no-go for shipping torque FFB in the current game.** Keep
+  standard Gamepad vibration labelled rumble only (ADR-008). A future
+  prototype needs a secure context, explicit user consent, an exact
+  vendor/product protocol and report descriptor, bounded safe commands, a
+  defined physics torque signal, and real browser/OS/hardware validation.
+  No device was tested in this sandbox, so no hardware capability is claimed.
+- **Safe diagnostic added:** `tools/webhid-probe.html?run=1` only calls
+  `getDevices()` for devices already granted to the origin and summarizes
+  metadata/report IDs. It does not request a device, open one, or send an
+  output/feature report. The game bundle is unchanged.
+
 ## Parallel-branch reconciliation (v0.1.3)
 Two sessions built from `5a19739` concurrently. Decision: ship the
 chunk-streamed three.js line already on `main` (v0.1.2) as the game; keep the

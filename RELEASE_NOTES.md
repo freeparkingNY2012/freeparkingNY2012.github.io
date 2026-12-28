@@ -293,6 +293,20 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.22 — WebHID torque-FFB research + read-only probe (12.1.1.1, Issue #45)
+- Added primary-source research in ADR-011 (WHATWG WebHID, Chrome developer
+  documentation, MDN, and W3C Gamepad; accessed 2026-12-28). Decision:
+  **no-go for shipping torque FFB** without a vendor-specific protocol,
+  explicit consent, safe bounded commands, and real hardware/browser evidence.
+  Standard Gamepad vibration remains rumble only.
+- Added dev-only `tools/webhid-probe.html` + `tools/webhid-probe.js`: explicit
+  `?run=1`, read-only `getDevices()` metadata inspection for already-granted
+  devices, nested report-ID summaries, and clean unsupported/error reports.
+  It has no device picker and no output/feature-report calls. Added safety and
+  sanitization tests; suite **129/129**, game build + standalone gate pass.
+- No hardware test or torque-capability claim is made. The probe page is
+  served by the dev server (HTTP 200); the shipped game bundle is unchanged.
+
 ## v0.2.21 — Reproducible inline-bundle feasibility measurement (1.2.1.4, Issue #27)
 - Added `tools/measure-bundle.mjs` and `npm run measure:bundle`: builds the
   real artifact (or uses `--no-build`), extracts its inline script, and

@@ -1,7 +1,7 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- `npm test` ✅ **126/126 pass** across shipped-line core tests and the
+- `npm test` ✅ **129/129 pass** across shipped-line core tests and the
   retained pure-core suites (determinism, physics, saves/progress, traffic,
   cockpit helpers, and fixed-step soak coverage).
 - `npm run build` ✅ (~866 KiB single file; no WASM or external runtime refs)
@@ -13,7 +13,7 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.21 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.22 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 8 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, including
@@ -40,6 +40,9 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 - WebGPU adapter/limits/triangle/go-no-go evidence remains pending (#25);
   ADR-009 records the dev-only probe and WebGL2 fallback without inventing
   browser measurements.
+- WebHID torque FFB is a sourced no-go for the shipped game (#45); the
+  read-only probe and ADR-011 are included, but hardware evidence is pending.
+  Standard Gamepad vibration remains rumble only.
 
 ## Known limitations
 WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
