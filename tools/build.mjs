@@ -44,6 +44,7 @@ const MODULES = [
   'src/input/input.js',
   'src/ui/flow.js',
   'src/ui/hud.js',
+  'src/ui/presets.js',
   'src/game/persist.js',
   'src/game/config.js',
   'src/game/save.js',
