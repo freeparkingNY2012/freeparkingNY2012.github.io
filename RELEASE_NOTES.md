@@ -1,6 +1,19 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/4c62d6b1) — Traffic LOD policy (5.1.4.1, #294)
+
+- New `src/traffic/lod.js` (DOM-free policy): per-frame traffic LOD —
+  tier table (low/medium/high/ultra) with population budget, full- and
+  far-detail distances, reduced-fidelity update stagger (deterministic
+  per-id frame slots); `lodPlan` sorts by distance, keeps the nearest
+  `maxActive`, culls the rest; no input mutation. Call-site wiring into
+  the live spawn/step loop is a follow-up — nothing claims frame-time
+  numbers until measured in a browser (#1/#8).
+- tests/unit/traffic/lod.test.js: near=full fidelity, distant=reduced +
+  staggering, budget cap keeps nearest, deterministic output, edge cases —
+  6 tests. Combined suites 145/145.
+
 ## Unreleased (branch arena/4c62d6b1) — Roster expansion + unsignalized junction right-of-way
 
 - src/vehicles.js (shipped game): new 'pickup-rwd' American half-ton

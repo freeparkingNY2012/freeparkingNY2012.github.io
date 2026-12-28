@@ -4,6 +4,8 @@ Completed this session: 5.1.3.1 intersections and right-of-way (issue #293) — 
 
 Recommended next leaf: #294 `[5.1.4.1] Traffic performance LOD` (status:ready, normal priority), or #295-#296 police tasks once their dependencies are confirmed. Before starting any leaf that touches `src/world/traffic.js`, confirm open PR #345 has merged, because it modifies that file.
 
+Update (this branch): #294 implemented (src/traffic/lod.js + lod.test.js; 145/145) — call-site wiring (distance-scaled spawn/step, measured in browser #8) is the follow-up; #35 player-facing HUD indication remains open. PR #345 still open and untouched by this branch.
+
 ---
 
 # Drive America — Next Task (exact, claimable cold)
