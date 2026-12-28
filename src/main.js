@@ -18,6 +18,7 @@ import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, appl
 import { impactDamageStep, damageTint } from './damage.js';
 import { createPoliceInteraction, startPolicePursuit, updatePoliceInteraction, policeOutcomeMessage, sanitizePoliceProgress, POLICE_PHASES } from './policeOutcomes.js';
 import { trafficLodAt, trafficLodStep, trafficPopulationBudget } from './trafficLod.js';
+import { roadSignPlacements, roadSignVisibleEntries, roadBarrierPlacements, roadBarrierVisibleEntries, roadDetailLoadedEntries, roadHalfWidthForLine, roadMarkingSegments, rampMarkingSegments, roadMarkingLod, markingRibbonVertices, makeRibbonSampler, roadSampleDistances, ROAD_MARKING_Y_OFFSET } from './roadDetails.js';
 import { VIGNETTE_SHADER, sanitizePostFx, postFxPasses } from './postfx.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -25,7 +26,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 
-const BUILD = '0.2.26';
+const BUILD = '0.2.27';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -179,9 +180,7 @@ function speckle(ctx, s, n, colors, aMax = 0.25) {
 const roadTex = canvasTex(256, (ctx, s) => {
   ctx.fillStyle = '#33373c'; ctx.fillRect(0, 0, s, s);
   speckle(ctx, s, 2600, ['#454b51', '#2b2f34', '#565d63'], 0.35);
-  ctx.fillStyle = '#e8c832'; ctx.fillRect(4, 0, 5, s); ctx.fillRect(s - 9, 0, 5, s); // edge lines
-  ctx.fillStyle = '#e9edf1';
-  for (let y = 0; y < s; y += 64) ctx.fillRect(s / 2 - 3, y + 8, 6, 38); // centre dashes
+  // Lane markings are geometry (src/roadDetails.js), not texture pixels.
 }, 1, 1);
 const groundTex = canvasTex(256, (ctx, s) => {
   ctx.fillStyle = '#5d7a3c'; ctx.fillRect(0, 0, s, s);
@@ -212,8 +211,23 @@ const houseTex = canvasTex(256, (ctx, s) => {
   ctx.fillStyle = '#6b4a35'; ctx.fillRect(96, 84, 40, 76);
 }, 1, 1);
 
+const speedSignTex = canvasTex(256, (ctx, s) => {
+  ctx.clearRect(0, 0, s, s);
+  ctx.fillStyle = '#f7f7f2'; ctx.beginPath(); ctx.arc(s / 2, s / 2, 112, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#b62b2b'; ctx.lineWidth = 22; ctx.stroke();
+  ctx.fillStyle = '#171717'; ctx.font = 'bold 104px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('70', s / 2, s / 2 + 5);
+});
+const warningSignTex = canvasTex(256, (ctx, s) => {
+  ctx.clearRect(0, 0, s, s);
+  ctx.save(); ctx.translate(s / 2, s / 2); ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = '#f2c230'; ctx.fillRect(-78, -78, 156, 156);
+  ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 12; ctx.strokeRect(-78, -78, 156, 156); ctx.restore();
+  ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.moveTo(128, 58); ctx.lineTo(128, 174); ctx.lineTo(91, 137); ctx.moveTo(128, 174); ctx.lineTo(165, 137); ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 18; ctx.stroke();
+});
+
 const MAT = {
   road: new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.94, metalness: 0.0 }),
+  marking: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
   ground: new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 }),
   desert: new THREE.MeshStandardMaterial({ map: desertTex, roughness: 1 }),
   building: new THREE.MeshStandardMaterial({ map: buildingTex, emissiveMap: buildingGlowTex, emissive: 0xffc98a, emissiveIntensity: 0, roughness: 0.85 }),
@@ -230,6 +244,8 @@ const MAT = {
   barrier: new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.6, metalness: 0.3 }),
   tyre: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.95 }),
   hub: new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.35, metalness: 0.8 }),
+  signSpeed: new THREE.MeshStandardMaterial({ map: speedSignTex, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide, roughness: 0.8 }),
+  signWarning: new THREE.MeshStandardMaterial({ map: warningSignTex, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide, roughness: 0.8 }),
 };
 const GEO = {
   box: new THREE.BoxGeometry(1, 1, 1),
@@ -237,6 +253,8 @@ const GEO = {
   foliage: new THREE.ConeGeometry(1.9, 4.6, 7),
   pole: new THREE.CylinderGeometry(0.09, 0.12, 6.5, 6),
   rock: new THREE.DodecahedronGeometry(1.2, 0),
+  signBoard: new THREE.PlaneGeometry(1, 1),
+  signPole: new THREE.CylinderGeometry(0.09, 0.12, 1, 6),
 };
 // Tree parts are instanced with their origin at ground level: shift trunk to
 // stand on y=0 and lift the canopy so it sits above the trunk (previously
@@ -260,7 +278,6 @@ function groundHeight(x, z) {
   }
   return base;
 }
-function isHighwayLine(v) { return Math.abs(((v % 720) + 720) % 720) < 1; }
 // Bridge decks (task 2.2.2.2): deck elevation is axis-aware (see
 // src/bridges.js). Road ribbons use their own axis; vehicles blend the
 // two axes by heading so turning on a deck does not snap height.
@@ -281,7 +298,7 @@ function roadHalfWidthAt(x, z) {
   const onH = Math.abs(hz) < 9 && Math.abs(hz) < Math.abs(hw);
   if (!onV && !onH) return 0;
   const line = onV ? rx : rz;
-  return isHighwayLine(line) ? 10.5 : 5.6;
+  return roadHalfWidthForLine(line);
 }
 function surfaceAt(x, z) {
   const wet = settings.weather === 'rain' || settings.weather === 'storm';
@@ -325,22 +342,22 @@ function mat4(x, y, z, ry, sx, sy, sz, rx = 0, rz = 0) {
   return new THREE.Matrix4().compose(V.clone(), Q.clone(), S.clone());
 }
 
-function buildRoadStrip(group, vertical, line, from, to) {
-  const step = 15, hw = isHighwayLine(line) ? 10.5 : 5.6;
+function makeStraightRoadSampler(vertical, line, from, to) {
+  const points = roadSampleDistances(from, to).map(d => vertical ? [line, d] : [d, line]);
+  return makeRibbonSampler(points, roadHalfWidthForLine(line),
+    (x, z) => bridgedGroundHeight(x, z, vertical ? 'z' : 'x'));
+}
+
+function buildRoadStrip(group, vertical, line, from, to, sampler) {
+  sampler = sampler || makeStraightRoadSampler(vertical, line, from, to);
+  if (!sampler) return null;
   const verts = [], uvs = [], idx = [];
-  let vi = 0;
-  for (let d = from; d <= to + step; d += step) {
-    const c = Math.min(d, to);
-    const cx = vertical ? line : c, cz = vertical ? c : line;
-    const y = groundHeight(cx, cz) + 0.07;
-    const stripAxis = vertical ? 'z' : 'x';
-    if (vertical) { verts.push(cx - hw, bridgedGroundHeight(cx - hw, cz, stripAxis) + 0.07, cz, cx + hw, bridgedGroundHeight(cx + hw, cz, stripAxis) + 0.07, cz); }
-    else { verts.push(cx, bridgedGroundHeight(cx, cz - hw, stripAxis) + 0.07, cz - hw, cx, bridgedGroundHeight(cx, cz + hw, stripAxis) + 0.07, cz + hw); }
-    uvs.push(0, c / 14, 1, c / 14);
-    if (vi > 0) { const a = vi * 2 - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    vi++;
-    if (c >= to) break;
-  }
+  sampler.rows.forEach((row, i) => {
+    verts.push(row.a.x, row.a.y + 0.07, row.a.z, row.b.x, row.b.y + 0.07, row.b.z);
+    const along = vertical ? row.center[1] : row.center[0];
+    uvs.push(0, along / 14, 1, along / 14);
+    if (i > 0) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
@@ -351,23 +368,17 @@ function buildRoadStrip(group, vertical, line, from, to) {
   return g;
 }
 
-// Curved interchange ramp ribbon (task 2.2.3.1): terrain-conforming strip
-// along a ramp arc, same material/UV scheme as straight road strips.
-function buildRampStrip(group, arc) {
-  const pts = arc.points;
+// Curved interchange ramp ribbon (task 2.2.3.1): the same row sampler is
+// shared with its markings, so both conform to the terrain identically.
+function buildRampStrip(group, arc, sampler) {
+  sampler = sampler || makeRibbonSampler(arc.points, RAMP_HALF_WIDTH, (x, z) => groundHeight(x, z));
+  if (!sampler) return null;
   const verts = [], uvs = [], idx = [];
-  for (let i = 0; i < pts.length; i++) {
-    const [x, z] = pts[i];
-    const [nx, nz] = pts[Math.min(i + 1, pts.length - 1)];
-    const [px, pz] = pts[Math.max(i - 1, 0)];
-    let dx = nx - px, dz = nz - pz;
-    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-    const ox2 = -dz * RAMP_HALF_WIDTH, oz2 = dx * RAMP_HALF_WIDTH;
-    verts.push(x - ox2, groundHeight(x - ox2, z - oz2) + 0.07, z - oz2,
-               x + ox2, groundHeight(x + ox2, z + oz2) + 0.07, z + oz2);
+  sampler.rows.forEach((row, i) => {
+    verts.push(row.a.x, row.a.y + 0.07, row.a.z, row.b.x, row.b.y + 0.07, row.b.z);
     uvs.push(0, i * 0.5, 1, i * 0.5);
     if (i > 0) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  }
+  });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
@@ -376,6 +387,27 @@ function buildRampStrip(group, arc) {
   mesh.receiveShadow = true;
   group.add(mesh);
   return g;
+}
+
+const MARKING_COLORS = { edge: new THREE.Color(0xe8c832), center: new THREE.Color(0xe9edf1) };
+function appendMarkingRibbon(target, segment, sampler) {
+  if (!sampler) return;
+  const vertices = markingRibbonVertices(segment);
+  if (!vertices.length) return;
+  const positioned = vertices.map(pair => pair.map(([x, z]) => ({ x, z, y: sampler.heightAt(x, z) })));
+  if (positioned.some(pair => pair.some(vertex => !Number.isFinite(vertex.y)))) return;
+  const base = target.positions.length / 3;
+  const color = MARKING_COLORS[segment.kind] || MARKING_COLORS.center;
+  for (const pair of positioned) {
+    for (const vertex of pair) {
+      target.positions.push(vertex.x, vertex.y + ROAD_MARKING_Y_OFFSET, vertex.z);
+      target.colors.push(color.r, color.g, color.b);
+    }
+  }
+  for (let i = 0; i < positioned.length - 1; i++) {
+    const a = base + i * 2;
+    target.indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
 }
 
 function buildChunk(cx, cz) {
@@ -383,6 +415,16 @@ function buildChunk(cx, cz) {
   const group = new THREE.Group();
   const disposables = [];
   const colliders = [];
+  const markingGeometry = { positions: [], colors: [], indices: [] };
+  const addStraightRoad = (vertical, line, from, to) => {
+    const sampler = makeStraightRoadSampler(vertical, line, from, to);
+    const roadGeometry = buildRoadStrip(group, vertical, line, from, to, sampler);
+    if (roadGeometry) disposables.push(roadGeometry);
+    if (!sampler) return;
+    for (const segment of roadMarkingSegments({ vertical, line, from, to, halfWidth: roadHalfWidthForLine(line) })) {
+      appendMarkingRibbon(markingGeometry, segment, sampler);
+    }
+  };
   const centreX = ox + CHUNK_SIZE / 2, centreZ = oz + CHUNK_SIZE / 2;
   const district = districtAt(centreX, centreZ, settings.seed);
   const rng = mulberry32((settings.seed ^ (cx * 374761393) ^ (cz * 668265263)) >>> 0);
@@ -405,8 +447,8 @@ function buildChunk(cx, cz) {
 
   // Roads on chunk grid lines. Only origin edges are built per chunk (the
   // +360 edge belongs to the neighbour) to avoid duplicated z-fighting strips.
-  for (const lx of [ox, ox + ROAD_SPACING]) disposables.push(buildRoadStrip(group, true, lx, oz, oz + CHUNK_SIZE));
-  for (const lz of [oz, oz + ROAD_SPACING]) disposables.push(buildRoadStrip(group, false, lz, ox, ox + CHUNK_SIZE));
+  for (const lx of [ox, ox + ROAD_SPACING]) addStraightRoad(true, lx, oz, oz + CHUNK_SIZE);
+  for (const lz of [oz, oz + ROAD_SPACING]) addStraightRoad(false, lz, ox, ox + CHUNK_SIZE);
 
   // Interchange ramps (task 2.2.3.1): at highway x highway crossings
   // (720 m lattice). Each ramp is owned by the chunk containing its
@@ -419,13 +461,19 @@ function buildChunk(cx, cz) {
       for (const arc of rampArcs(ccx, ccz)) {
         const [mx, mz] = arc.centroid;
         if (mx >= ox && mx < ox + CHUNK_SIZE && mz >= oz && mz < oz + CHUNK_SIZE) {
-          disposables.push(buildRampStrip(group, arc));
+          const sampler = makeRibbonSampler(arc.points, RAMP_HALF_WIDTH, (x, z) => groundHeight(x, z));
+          const roadGeometry = buildRampStrip(group, arc, sampler);
+          if (roadGeometry) disposables.push(roadGeometry);
+          if (sampler) for (const segment of rampMarkingSegments(arc)) {
+            appendMarkingRibbon(markingGeometry, segment, sampler);
+          }
         }
       }
     }
   }
 
   const buildings = [], houses = [], roofs = [], trees = [], pines = [], poles = [], lamps = [], rocks = [], barriers = [], pillars = [];
+  const signBoards = { speed: [], warning: [] }, signPoles = [], signEntries = [], barrierEntries = [];
   const bColors = [];
   // Bridge piers (task 2.2.2.2): pairs under the deck at sampled offsets
   // along the span, owned by the chunk containing each pier. Skipped
@@ -510,12 +558,32 @@ function buildChunk(cx, cz) {
       const x = lx + 8.2, z = oz + d;
       poles.push(mat4(x, groundHeight(x, z) + 3.2, z, 0, 1, 1, 1));
       lamps.push(mat4(x - 1.1, groundHeight(x, z) + 6.2, z, 0, 0.55, 0.4, 0.9));
-      if (isHighwayLine(lx)) barriers.push(mat4(lx, groundHeight(lx, z) + 0.55, z, 0, 0.5, 1.0, 6));
       const z2 = oz + d, x2 = ox + d;
       poles.push(mat4(x2, groundHeight(x2, lz2(z2)) + 3.2, lz2(z2) + 8.2, 0, 1, 1, 1));
     }
   }
   function lz2(v) { return oz + Math.round((v - oz) / ROAD_SPACING) * ROAD_SPACING; }
+
+  // Deterministic road signs are owned by this chunk and use a separate RNG
+  // stream, so adding them does not reshuffle buildings, trees, or traffic.
+  for (const sign of roadSignPlacements({ ox, oz, chunkSize: CHUNK_SIZE, roadSpacing: ROAD_SPACING, seed: settings.seed })) {
+    const gy = bridgedGroundHeight(sign.x, sign.z, sign.axis);
+    const boardMatrix = mat4(sign.x, gy + sign.poleHeight + sign.height / 2, sign.z, sign.yaw, sign.width, sign.height, 1);
+    const poleMatrix = mat4(sign.x, gy + sign.poleHeight / 2, sign.z, 0, 1, sign.poleHeight, 1);
+    const boardIndex = signBoards[sign.kind].push(boardMatrix) - 1;
+    const poleIndex = signPoles.push(poleMatrix) - 1;
+    signEntries.push({ sign, kind: sign.kind, boardIndex, poleIndex });
+  }
+
+  // Deterministic highway guardrails use their own placements and a separate
+  // ownership stream; they never consume the world-building RNG.
+  for (const barrier of roadBarrierPlacements({ ox, oz, chunkSize: CHUNK_SIZE, roadSpacing: ROAD_SPACING, seed: settings.seed })) {
+    const gy = bridgedGroundHeight(barrier.x, barrier.z, barrier.axis);
+    const matrix = mat4(barrier.x, gy + barrier.height / 2, barrier.z, barrier.yaw,
+      barrier.width, barrier.height, barrier.length);
+    const matrixIndex = barriers.push(matrix) - 1;
+    barrierEntries.push({ barrier, matrixIndex });
+  }
 
   // Traffic-signal heads in urban districts (task 6.1.2.2.3). Intersection
   // ownership: the 2x2 nodes with world coords in [ox,ox+CHUNK) x [oz,oz+CHUNK)
@@ -542,7 +610,7 @@ function buildChunk(cx, cz) {
     }
   }
 
-  const addInst = (geo, mat, arr, colors) => { if (arr.length) { const m = makeInstanced(geo, mat, arr, colors); group.add(m); } };
+  const addInst = (geo, mat, arr, colors) => { if (!arr.length) return null; const m = makeInstanced(geo, mat, arr, colors); group.add(m); return m; };
   addInst(GEO.box, MAT.building, buildings, bColors.length ? bColors : null);
   addInst(GEO.box, MAT.house, houses);
   addInst(GEO.box, MAT.roof, roofs);
@@ -551,8 +619,22 @@ function buildChunk(cx, cz) {
   addInst(GEO.pole, MAT.pole, poles);
   addInst(GEO.box, MAT.lamp, lamps);
   addInst(GEO.rock, MAT.rock, rocks);
-  addInst(GEO.box, MAT.barrier, barriers);
+  const barrierMesh = addInst(GEO.box, MAT.barrier, barriers);
   addInst(GEO.box, MAT.barrier, pillars);
+  const signPoleMesh = addInst(GEO.signPole, MAT.pole, signPoles);
+  const signBoardMeshes = {
+    speed: addInst(GEO.signBoard, MAT.signSpeed, signBoards.speed),
+    warning: addInst(GEO.signBoard, MAT.signWarning, signBoards.warning),
+  };
+  const signDetails = signEntries.length ? {
+    entries: signEntries, poleMesh: signPoleMesh, poleMatrices: signPoles,
+    boards: Object.keys(signBoards).filter(kind => signBoards[kind].length).map(kind => ({
+      kind, mesh: signBoardMeshes[kind], matrices: signBoards[kind],
+    })),
+  } : null;
+  const barrierDetails = barrierEntries.length ? {
+    entries: barrierEntries, mesh: barrierMesh, matrices: barriers,
+  } : null;
   let signals = null;
   if (signalHeadMats.length) {
     addInst(GEO.box, MAT.signalHead, signalHeadMats);
@@ -571,8 +653,53 @@ function buildChunk(cx, cz) {
     }
   }
 
+  let markingMesh = null;
+  if (markingGeometry.positions.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(markingGeometry.positions, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(markingGeometry.colors, 3));
+    g.setIndex(markingGeometry.indices);
+    g.computeVertexNormals();
+    markingMesh = new THREE.Mesh(g, MAT.marking);
+    markingMesh.receiveShadow = true;
+    group.add(markingMesh); disposables.push(g);
+  }
+
   scene.add(group);
-  return { group, colliders, disposables, signals };
+  return { group, colliders, disposables, signals, signDetails, barrierDetails, markingMesh,
+    bounds: { minX: ox, maxX: ox + CHUNK_SIZE, minZ: oz, maxZ: oz + CHUNK_SIZE } };
+}
+
+function updateRoadSignLod() {
+  const observer = { x: player.x, z: player.z };
+  for (const chunk of chunks.values()) {
+    if (chunk.markingMesh) {
+      const b = chunk.bounds;
+      const nearestX = clamp(observer.x, b.minX, b.maxX), nearestZ = clamp(observer.z, b.minZ, b.maxZ);
+      chunk.markingMesh.visible = roadMarkingLod(nearestX, nearestZ, observer, appliedQuality).visible;
+    }
+    const barrierDetails = chunk.barrierDetails;
+    if (barrierDetails) {
+      const visible = roadBarrierVisibleEntries(
+        roadDetailLoadedEntries(barrierDetails.entries, chunks), observer, appliedQuality);
+      barrierDetails.mesh.count = visible.length;
+      visible.forEach((entry, index) => barrierDetails.mesh.setMatrixAt(index, barrierDetails.matrices[entry.matrixIndex]));
+      barrierDetails.mesh.instanceMatrix.needsUpdate = true;
+    }
+    const details = chunk.signDetails;
+    if (!details) continue;
+    const visible = roadSignVisibleEntries(
+      roadDetailLoadedEntries(details.entries, chunks), observer, appliedQuality);
+    details.poleMesh.count = visible.length;
+    visible.forEach((entry, index) => details.poleMesh.setMatrixAt(index, details.poleMatrices[entry.poleIndex]));
+    details.poleMesh.instanceMatrix.needsUpdate = true;
+    for (const board of details.boards) {
+      const items = visible.filter(entry => entry.kind === board.kind);
+      board.mesh.count = items.length;
+      items.forEach((entry, index) => board.mesh.setMatrixAt(index, board.matrices[entry.boardIndex]));
+      board.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
 }
 
 function disposeChunk(key) {
@@ -592,6 +719,7 @@ function ensureChunks(px, pz) {
     const key = `${pcx + dx},${pcz + dz}`;
     if (!chunks.has(key)) chunks.set(key, buildChunk(pcx + dx, pcz + dz));
   }
+  updateRoadSignLod();
 }
 function nearbyColliders(px, pz) {
   const out = [];
@@ -1716,7 +1844,7 @@ function animate() {
   const rawDt = Math.min(0.1, clock.getDelta());
   simTimeSec += rawDt; // world clock for signal phases (also runs in menus)
   signalTimer += rawDt;
-  if (signalTimer > 0.25) { signalTimer = 0; updateSignalHeads(); }
+  if (signalTimer > 0.25) { signalTimer = 0; updateSignalHeads(); updateRoadSignLod(); }
   const t0 = performance.now();
   const driving = mode === 'driving';
   lastPad = input.pollGamepad();

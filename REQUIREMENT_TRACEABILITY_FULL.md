@@ -64,10 +64,10 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | WRL-0024 | WRL | SPEC §3.2 Procedural generation | Elevation and grade generation. | Proposed | — | — |
 | WRL-0025 | WRL | SPEC §3.2 Procedural generation | Bridge and tunnel placement. | Proposed | — | — |
 | WRL-0026 | WRL | SPEC §3.2 Procedural generation | City and town layout generation. | Proposed | — | — |
-| WRL-0027 | WRL | SPEC §3.2 Procedural generation | Roadside object placement. | Proposed | — | — |
+| WRL-0027 | WRL | SPEC §3.2 Procedural generation | Roadside object placement. | Implemented | 2.4.x + 3.4.2.1 (#270, v0.2.27), `src/roadDetails.js` | deterministic placement/seam/LOD tests ✓; browser visual smoke owed |
 | WRL-0028 | WRL | SPEC §3.2 Procedural generation | Vegetation distribution. | Proposed | — | — |
 | WRL-0029 | WRL | SPEC §3.2 Procedural generation | Building and district variation. | Proposed | — | — |
-| WRL-0030 | WRL | SPEC §3.2 Procedural generation | Procedural road markings and signs. | Proposed | — | — |
+| WRL-0030 | WRL | SPEC §3.2 Procedural generation | Procedural road markings and signs. | Implemented | 3.4.2.1 (#270, v0.2.27), shipped chunk geometry | geometry/alignment/seam/LOD tests ✓; browser visual smoke owed |
 | WRL-0031 | WRL | SPEC §3.2 Procedural generation | Surface and material variation. | Proposed | — | — |
 | WRL-0032 | WRL | SPEC §3.2 Procedural generation | Chunk generation and streaming. | Proposed | — | — |
 | WRL-0033 | WRL | SPEC §3.2 Procedural generation | Predictive chunk loading. | Proposed | — | — |

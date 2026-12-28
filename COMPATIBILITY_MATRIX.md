@@ -18,6 +18,7 @@ real-browser validation is owed (see TEST_PLAN.md "Manual browser pass").
 | DPR/scale | `devicePixelRatio` clamped by quality tier (≤2) | Auto tier adapts from measured frame times |
 | Police outcomes | Deterministic interaction state + saved counters | Warning/ticket once per stop; drive-off/escape starts cooldown; R restart retained (ADR-013) |
 | Traffic LOD | Distance + quality/density policy | Near 60 Hz/full detail; far reduced cadence and transform sync; tier-capped reusable pool (ADR-014) |
+| Road details | Geometry markings, deterministic signs/barriers + distance culling | Straight/ramp marking geometry, seeded speed/warning boards/posts, and roadside highway barriers are chunk-owned; ownership, geometry, and quality ranges are tested in Node. Browser visual/culling/FPS smoke pass owed (#270) |
 | Network | **None required** | Explicitly zero: no CDN, fonts, fetch, analytics (gate-checked) |
 | WASM | **None** | Gate-checked (`\.wasm` absent from shipped file) |
 | Hardware tiers | high/medium/low/auto | Pixel ratio, shadows, fog far, vegetation/building density, traffic count |

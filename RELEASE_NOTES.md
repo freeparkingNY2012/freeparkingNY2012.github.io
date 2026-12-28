@@ -293,6 +293,25 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.27 — Geometry road details and distance culling (3.4.2.1, Issue #270)
+- Added DOM-free `src/roadDetails.js` for deterministic roadside sign and
+  highway-barrier placements, road-facing orientation, ramp/intersection
+  clearance, chunk/road ownership, and quality/distance LOD selection.
+- Replaced texture-only road lines with geometry markings for straight roads
+  and curved ramps. Markings use the shipped road half-widths and `LANE_OFFSET`,
+  retain dash phase across chunk seams, leave intersection clearance, and share
+  the road ribbon sampler for terrain/bridge-conforming heights.
+- Wired procedural speed/warning signs and roadside guardrails into the shipped
+  chunk renderer with instanced boards/posts/barriers, axis-aware heights,
+  chunk ownership, road-owner loaded-chunk checks, distance culling, and the
+  existing chunk disposal path. No routing or signal policy changes were made.
+- Added placement, seam, determinism, lane-alignment, dash-phase, winding,
+  shared-height, barrier, chunk-lifetime, LOD, invalid-input, and shipped-wiring tests. Suite
+  **161/161**; build and standalone gate pass. Measured output: HTML **906,289
+  bytes** (gzip **244,012**), inline JS **888,315 bytes** (gzip **238,526**).
+- Browser placement/orientation/seam/culling and FPS validation remain owed;
+  the unshipped `src/render/road_details.js` schema is not claimed as wired.
+
 ## v0.2.26 — Known-limitations registry (8.2.3.1, Issue #335)
 - Added `LIMITATIONS.md` covering deferred/platform-limited/partial/rejected
   requirements with rationale and revisit evidence, plus a separate

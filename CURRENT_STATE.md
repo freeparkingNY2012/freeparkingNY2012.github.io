@@ -1,26 +1,27 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- `npm test` ✅ **145/145 pass** across shipped-line core tests and the
+- `npm test` ✅ **161/161 pass** across shipped-line core tests and the
   retained pure-core suites (determinism, physics, saves/progress, traffic,
   cockpit helpers, and fixed-step soak coverage).
-- `npm run build` ✅ (~873 KiB single file; no WASM or external runtime refs)
+- `npm run build` ✅ (~885 KiB single file; no WASM or external runtime refs)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm run measure:bundle -- --json` ✅ HTML **894,211 bytes** (gzip
-  **239,597**), inline JS **876,237 bytes** (gzip **234,086**); `index.html`
+- `npm run measure:bundle -- --json` ✅ HTML **906,289 bytes** (gzip
+  **244,012**), inline JS **888,315 bytes** (gzip **238,526**); `index.html`
   matches `dist/drive-america.html` (ADR-010 measurement method).
 - GitHub Pages API reported `status: built` for main `/` before this merge
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.26 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.27 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 8 driveable entries (7 estimated archetypes + one field-scoped Ford Mustang GT record, #38), pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, including
 pickup, classic-muscle, and wagon body variants (v0.2.18, estimated), **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), **graph-routed traffic with district density gating and signal stop/go
 behaviour in urban districts **with synced visual signal heads**,
 police pursuit/bust,
-day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,
+geometry lane markings on straight roads and ramps, roadside highway barriers,
+and deterministic speed/warning signs with chunk/distance culling (#270), day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,
 keyboard/gamepad(rumble, calibrated)/touch input, procedural WebAudio with
 smoothed interior/exterior camera transitions (v0.2.19),
 versioned
@@ -55,6 +56,12 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 - Known limitations #335 now have a cross-checked `LIMITATIONS.md` registry
   linked from traceability; deferred features and validation-owed items are
   kept distinct.
+- Road details #270 are implemented in the shipped `src/roadDetails.js` line:
+  geometry markings for straight roads and ramps, deterministic speed/warning
+  signs, and roadside highway barriers use shared ribbon heights, chunk
+  ownership, and distance culling. Browser placement/orientation/seam/culling
+  and FPS validation remain owed; the unshipped `src/render/` schema is not
+  claimed as wired.
 
 ## Known limitations
 WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
@@ -78,7 +85,7 @@ for its documented fields, with adaptations and estimates explicitly labelled.
   #13 calibration by v0.1.7; #9 cockpit visuals by v0.1.8 (helper via #336).
   Next: NEXT_TASK.md.
 
-## Module inventory — shipped vs parallel (v0.2.18)
+## Module inventory — shipped vs parallel (v0.2.27)
 - **Shipped bundle** (transitive imports of `src/main.js`, what `index.html`
   actually runs; guarded by the module-boundary test in tests/core.test.js):
   - `src/audio.js`
@@ -93,11 +100,14 @@ for its documented fields, with adaptations and estimates explicitly labelled.
   - `src/interchanges.js`
   - `src/main.js`
   - `src/physics.js`
+  - `src/policeOutcomes.js`
   - `src/postfx.js`
   - `src/rng.js`
+  - `src/roadDetails.js`
   - `src/save.js`
   - `src/thermalVisuals.js`
   - `src/traffic.js`
+  - `src/trafficLod.js`
   - `src/unlocks.js`
   - `src/vehicles.js`
 - **Unshipped parallel line** (reference implementations from parallel
@@ -130,7 +140,7 @@ for its documented fields, with adaptations and estimates explicitly labelled.
   - `src/world/roadGraph.js`
   - `src/world/terrain.js`
   - `src/world/traffic.js`
-- Count: 19 shipped files including `src/main.js` (18 imported
+- Count: 22 shipped files including `src/main.js` (21 imported
   feature/helper modules plus the entrypoint). The parallel line remains
   unshipped; merging either physics model into the other is its own future
   leaf. Decision rule: new shipped features land in the shipped line only.

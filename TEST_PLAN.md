@@ -9,6 +9,9 @@ Automated Node suites in `tests/core.test.js` and `tests/webgpu-probe.test.js` c
   steering yaw integration, wet-vs-dry grip difference, torque/rpm sanity.
 - Save: v1→v2 migration, garbage clamping; sim-profile assist tables.
 - Vehicles: catalogue sanity + "unverified" labelling present.
+- Road details: deterministic sign/barrier ownership and seams, lane offsets,
+  dash phase, ramp/ribbon geometry, shared heights, LOD, and shipped wiring
+  (`tests/road-details.test.js`).
 
 One-command gate: `npm run verify` (tests + build + standalone + committed-artifact freshness, from PR #159).
 
@@ -37,11 +40,16 @@ with a browser must run and record honestly (never fabricate results):
 10. Traffic LOD: compare high/medium/low and density changes; confirm the
    pool stays within its budget and distant updates are reduced without
    unexpected geometry pop-in. Record actual browser FPS separately.
-11. Dev-only WebGPU probe: with the repo dev server running, open
+11. Road details #270: drive past generated speed/warning signs and highway
+    barriers; confirm lane/ramp marking alignment, road-facing orientation,
+    ground/bridge height, both sides of boundary roads, no duplicates at chunk
+    seams, and distance/chunk-lifetime culling at each quality tier. Record
+    actual browser FPS separately; do not infer visual results from Node tests.
+12. Dev-only WebGPU probe: with the repo dev server running, open
    `/tools/webgpu-probe.html?run=1`; record adapter/limits/format/triangle
    or a clean unsupported/error result in ADR-009. This is not a game
    playability or renderer-migration validation.
-12. Dev-only WebHID research probe: open `/tools/webhid-probe.html?run=1`
+13. Dev-only WebHID research probe: open `/tools/webhid-probe.html?run=1`
    and record only already-granted device metadata or a clean unsupported/
    error result in ADR-011. Do not request devices or send torque/output
    reports; any future FFB test needs a separate hardware-safety plan.

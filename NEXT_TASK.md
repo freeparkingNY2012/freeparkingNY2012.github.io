@@ -1,54 +1,54 @@
-# Drive America — Next Task (exact, claimable cold)
+# Drive America — Next Task / handoff
 
-## 3.4.2.1 — Road markings and signs rendering (Issue #270)
+## Next validation leaf — #270 manual road-details smoke
+
+The **shipped implementation is landed**, but this is not yet a fully validated
+issue. The next action is a real-browser pass, not another pseudo-implementation.
+
 - **Requirements:** WRL-0030, WRL-0027 / WRL-007 · **GitHub:** #270 ·
-  **Phase:** 3 road presentation
-- **Objective:** Complete the shipped road-details pass: preserve lane
-  markings and barriers, add signs at generated roadside placements, and cull
-  details with distance/chunk lifetime.
-- **Exact scope:**
-  1. Inspect the existing `buildChunk` road ribbon, pole/lamp/barrier instancing,
-     and chunk disposal first. Preserve the current markings alignment and do
-     not replace them with the unshipped `src/render/` schema.
-  2. Add a small DOM-free shipped helper (for example `src/roadDetails.js`) for
-     deterministic sign placement, orientation, and distance/LOD metadata.
-     Reuse existing roadside samples and seeded placement; do not invent a
-     second world or asset pipeline.
-  3. Render signs with procedural geometry/canvas materials already used by the
-     game, or a clearly documented procedural equivalent. Add them to the same
-     chunk-owned instancing/disposal path so they cull with distance and do not
-     leak GPU resources. No external images, fonts, or runtime requests.
-  4. Add focused tests for deterministic placements, correct roadside offset and
-     orientation, finite geometry metadata, chunk culling/disposal behavior,
-     and preservation of existing lane-marking alignment. Run the full suite
-     and standalone gate.
-  5. Record a manual smoke check for sign visibility, placement, and distance
-     culling as owed until actually observed in a browser.
-- **Non-goals:** traffic-control animation, external sign artwork, a new road
-  network, or modifying the retained unshipped `src/render/road_details.js`
-  schema and presenting it as shipped.
-- **Expected files:** a shipped road-details helper, `src/main.js`, focused
-  tests, and task/release/traceability/limitations documentation.
-- **Acceptance:** signs appear at deterministic generated placements, existing
-  markings remain aligned, details are chunk/distance culled, tests and build
-  gates pass; manual browser smoke validation remains explicitly owed.
-- **Validation:** `npm test && npm run build && npm run check`; after commit,
-  `npm run verify`.
-- **Risk & rollback:** incorrect offsets or unowned meshes can cause floating
-  signs, overdraw, or GPU leaks; keep placement pure and reuse chunk disposal.
-- **Claim:** comment on #270 with this session branch before starting.
+  **Implementation:** v0.2.27, shipped `src/roadDetails.js` + `src/main.js`.
+- **Implemented:** geometry lane markings for straight roads and curved ramps;
+  deterministic speed/warning signs; roadside highway barriers; shared
+  terrain/bridge-conforming ribbon heights; chunk ownership, road-owner loaded
+  checks, distance culling, and chunk disposal. Existing routing and signal
+  policy code was not changed.
+- **Automated evidence:** `npm test` **161/161**, `npm run build`, and
+  `npm run check` pass. The standalone artifact remains one self-contained HTML
+  file with inline three.js, no WASM, and no external runtime dependencies.
+- **Still owed:** browser confirmation of marking alignment, sign/barrier
+  placement and road-facing orientation, ground/bridge height, both sides of
+  boundary roads, no duplicates at chunk seams, distance/chunk-lifetime culling,
+  console errors, and actual FPS. Node/source-string wiring tests are not
+  browser evidence.
+
+### Manual smoke procedure
+
+1. Load the built `index.html` (or the static preview), boot, and enter Free
+   Drive without console errors.
+2. Drive along ordinary roads, highway lines, and curved ramps; inspect lane
+   offsets, edge lines, dash phase, and intersection clearance.
+3. Cross several chunk boundaries in each direction; inspect both sides of
+   boundary roads and confirm signs/barriers do not duplicate or float after
+   their supporting road chunk is disposed.
+4. Switch high/medium/low quality and observe detail distance culling. Record
+   actual browser FPS separately; do not infer it from bundle measurements.
 
 ### Recently completed
-#335 limitations registry shipped in v0.2.26 with cross-check tests.
-#294 traffic LOD, #36 police outcomes, and #38 manufacturer provenance are
-also shipped; their real-browser scenarios remain owed.
+
+#294 traffic LOD, #36 police outcomes, #38 manufacturer provenance, and #335
+limitations registry are shipped; their real-browser scenarios remain owed.
+#270 now has the shipped geometry/sign/barrier implementation described above.
 
 ### Browser/device evidence still owed
+
 #25 WebGPU probe · #1–#7 and #14 browser/device passes · #36 police scenario ·
-#294 LOD pop-in/FPS · #45 hardware evidence for any future torque-FFB prototype
-(shipped decision remains no-go).
+#294 LOD pop-in/FPS · #270 road-details visual/culling/FPS pass · #45 hardware
+evidence for any future torque-FFB prototype (the shipped decision remains
+standard-gamepad rumble only, not torque FFB).
 
 ### Reconciled / later leaves
+
 #32 nearest-node connectors belong to the retained unshipped world graph;
 shipped #11 curved ramps are not duplicated. Tunnels still require a
 ridge-crossing design. Texture/geometry streaming budgets remain a later leaf.
+The unshipped `src/render/road_details.js` schema is not claimed as wired.

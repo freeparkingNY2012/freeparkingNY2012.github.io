@@ -1,6 +1,6 @@
 # Drive America — Known Limitations and Deferred Work
 
-Registry for Issue #335 / task 8.2.3.1. Updated through v0.2.26 on
+Registry for Issue #335 / task 8.2.3.1. Updated through v0.2.27 on
 2026-12-28. This file records limitations honestly; it does not claim that a
 deferred feature or a manual validation has been completed. The canonical
 requirement inventory remains `REQUIREMENT_TRACEABILITY.md` and `SPEC.md`.
@@ -13,7 +13,7 @@ requirement inventory remains `REQUIREMENT_TRACEABILITY.md` and `SPEC.md`.
 | SYS-008 | Platform constraint | WebGL2 is required. WebGL1-only devices are unsupported; the explanatory no-WebGL screen is the fallback, not a WebGL1 renderer. | `COMPATIBILITY_MATRIX.md`; real-browser capability pass |
 | SAV-001 | Platform constraint | `localStorage` can be unavailable or memory-only for `file://`/private contexts. The save layer falls back safely, but persistence across reloads is not guaranteed there. | `COMPATIBILITY_MATRIX.md`; browser storage test |
 | WRL-003 | Deferred / reconciled | Tunnels are deferred until a ridge-crossing design exists. #32's nearest-node ring/arterial connectors belong to the retained unshipped `src/js/world.js` graph; shipped #11 already provides curved highway ramps. Do not present the parallel graph as shipped. | #32/#234; a separate migration/design decision and ridge-crossing plan |
-| WRL-007 | Partial | Procedural road markings are implemented, but the current signs are poles/lamps rather than a complete road-sign system. | `REQUIREMENT_TRACEABILITY.md`; visual sign inventory and browser pass |
+| WRL-007 | Implemented in shipped line; validation owed | Geometry lane markings for straight roads and ramps, roadside highway barriers, and deterministic procedural speed/warning signs are shipped in `src/roadDetails.js` + the shipped chunk renderer. The issue’s unshipped `src/render/road_details.js` schema is not claimed as wired. Browser placement/orientation/seam/culling and FPS validation remains owed. | #270; browser sign inventory and distance-culling pass |
 | WRL-011 | Implemented with approximation | Intersection turning-conflict priority uses a dominant-axis approximation inside the box, not a complete general right-of-way solver. | ADR/task #35 remainder; manual intersection observation #1/#14 |
 | VEH-001 | Partial provenance | Seven roster entries remain estimated archetypes. The single Mustang GT record is sourced only for its documented fields; unsupported handling values and other vehicles are not manufacturer-verified. | ADR-012; #38; per-field manufacturer sources for any future conversion |
 | VEH-003 | Partial presentation | The cockpit is one coherent shell, not a distinct interior for every vehicle model. | `CURRENT_STATE.md`; per-vehicle interior design and browser visual pass |
@@ -46,6 +46,7 @@ recorded in this sandbox:
   drive-off/cooldown/re-pursuit, and R restart scenario.
 - **WRL-013 / #294:** traffic LOD pool budget, distant update behavior, pop-in,
   and actual browser FPS under high/medium/low and density changes.
+- **WRL-007 / #270:** geometry marking alignment, sign/barrier placement and road-facing orientation, bridge-height placement, chunk-seam behavior, distance culling, and actual browser FPS in a real browser pass.
 - **WRL-003 / #1:** curved ramps and bridge decks in a real drive/visual pass.
 - **PERF-001–003 / #8 / #9 / #14:** benchmark/overlay correlation, auto-tier
   behavior, and low-end browser performance.

@@ -29,7 +29,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 2.1.2.1 ✅ Value-noise terrain, origin-flat, road-centreline flattening [WRL-004] (tests)
 - 2.2 Roads
   - 2.2.1.1 ✅ 180 m grid + 720 m interstate lines, terrain-following strips [WRL-002]
-  - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]
+  - 2.2.1.2 ✅ Procedural asphalt canvas + geometry lane markings [WRL-007]
   - 2.2.2.1 ✅ Interchange ramps at-grade prototype (v0.2.0, #11, tested) [WRL-003]
   - 2.2.2.2 🔄 Bridges ✅ grade-separated decks at highway crossings (v0.2.13, tested); tunnels ⬜ [WRL-003]
 - 2.3 Districts
@@ -37,6 +37,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 2.4 Roadside placement
   - 2.4.1.1 ✅ Instanced buildings/houses/trees/pines/rocks/poles/lamps/barriers [WRL-006]
   - 2.4.1.2 ✅ Per-chunk colliders from same placements [WRL-009]
+  - 3.4.2.1 🔄 Shipped geometry markings/barriers + deterministic speed/warning signs with distance culling (v0.2.27, Issue #270; implementation landed, browser smoke owed) [WRL-007/WRL-0030/WRL-0027]
 - 2.5 Streaming
   - 2.5.1.1 ✅ 3×3 chunk window build/dispose on crossing [WRL-008]
   - 2.5.1.2 ✅ Shared groundHeight/surfaceAt for render+physics [WRL-009]
