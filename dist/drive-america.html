@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Drive America — Open-World Driving Simulator</title>
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: #0b0e14; color: #f2f5f9;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  user-select: none; -webkit-user-select: none;
+}
+#game-canvas {
+  position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+}
+#ui-root {
+  position: fixed; inset: 0; pointer-events: none;
+}
+.panel-interactive { pointer-events: auto; }
+
+.overlay {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, rgba(9, 13, 22, 0.78), rgba(14, 21, 34, 0.56));
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+.menu-card {
+  width: min(560px, 92vw); max-height: 90vh; overflow-y: auto;
+  background: rgba(15, 20, 30, 0.90);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px; padding: 28px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+.brand-eyebrow {
+  font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+  color: #f59e0b; font-weight: 700; margin-bottom: 6px;
+}
+.brand-title {
+  font-size: 38px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px;
+}
+.brand-sub {
+  font-size: 14px; color: #b8c2d2; line-height: 1.5; margin-bottom: 22px;
+}
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.btn {
+  appearance: none; border: 1px solid rgba(255,255,255,0.18);
+  background: rgba(255,255,255,0.08); color: #f5f7fa;
+  padding: 11px 18px; border-radius: 8px; font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: transform 0.08s ease, background 0.15s ease;
+}
+.btn:hover { background: rgba(255,255,255,0.16); }
+.btn:active { transform: scale(0.98); }
+.btn-primary {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  border-color: transparent; color: #0c0e12; font-weight: 800;
+}
+.btn-primary:hover { filter: brightness(1.08); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field { margin-bottom: 12px; }
+.field label {
+  display: block; font-size: 11px; text-transform: uppercase;
+  letter-spacing: 0.08em; color: #9aa7bc; margin-bottom: 4px;
+}
+.field select, .field input[type="number"] {
+  width: 100%; padding: 8px 10px; border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.18); background: #0f141e; color: #f5f7fa; font-size: 14px;
+}
+.vehicle-card {
+  padding: 12px; border-radius: 8px; margin-bottom: 8px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04);
+}
+.vehicle-card.selected {
+  border-color: #f59e0b; background: rgba(245, 158, 11, 0.12);
+}
+.vehicle-name { font-weight: 700; font-size: 15px; }
+.vehicle-meta { font-size: 12px; color: #a7b3c6; margin-top: 2px; }
+
+.hud-corner-tl { position: fixed; top: 14px; left: 14px; display: flex; flex-direction: column; gap: 6px; }
+.hud-corner-tr { position: fixed; top: 14px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.hud-corner-br { position: fixed; bottom: 18px; right: 20px; text-align: right; }
+.hud-corner-bl { position: fixed; bottom: 18px; left: 20px; }
+
+.hud-pill {
+  background: rgba(11, 15, 24, 0.72); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 8px; padding: 6px 10px; font-size: 12px; backdrop-filter: blur(4px);
+}
+.speed-box {
+  background: rgba(11, 15, 24, 0.76); border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 12px; padding: 10px 16px; min-width: 140px;
+}
+.speed-val { font-size: 46px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.speed-unit { font-size: 12px; color: #9aa7bc; letter-spacing: 0.12em; text-transform: uppercase; }
+.gear-badge {
+  display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 6px;
+  background: #f59e0b; color: #0c0e12; font-weight: 800; font-size: 16px;
+}
+.rpm-bar {
+  margin-top: 8px; width: 100%; height: 6px; border-radius: 3px;
+  background: rgba(255,255,255,0.14); overflow: hidden;
+}
+.rpm-fill { height: 100%; background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444); transition: width 0.05s linear; }
+.assist-tags { display: flex; gap: 4px; margin-top: 6px; justify-content: flex-end; }
+.tag {
+  font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 4px;
+  background: rgba(255,255,255,0.1); color: #9aa7bc;
+}
+.tag.active { background: #ef4444; color: #fff; }
+.controls-hint { font-size: 11px; color: #b8c2d2; line-height: 1.5; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.45; }
+
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Drive America 3D viewport"></canvas>
+  <div id="ui-root"></div>
+  <script>
+(() => {
+  'use strict';
+
+/* === src/core/prng.js === */
+/**
+ * Deterministic seeded PRNG (Mulberry32) and coordinate hash helpers.
+ */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hash2D(seed, x, z) {
+  let h = (seed | 0) ^ Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function smoothNoise2D(seed, x, z) {
+  const xi = Math.floor(x);
+  const zi = Math.floor(z);
+  const xf = x - xi;
+  const zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf);
+  const v = zf * zf * (3 - 2 * zf);
+  const aa = hash2D(seed, xi, zi);
+  const ba = hash2D(seed, xi + 1, zi);
+  const ab = hash2D(seed, xi, zi + 1);
+  const bb = hash2D(seed, xi + 1, zi + 1);
+  const x1 = aa + (ba - aa) * u;
+  const x2 = ab + (bb - ab) * u;
+  return x1 + (x2 - x1) * v;
+}
+function fbm2D(seed, x, z, octaves = 3) {
+  let total = 0;
+  let amp = 0.5;
+  let freq = 1;
+  let norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    total += smoothNoise2D(seed + i * 1013, x * freq, z * freq) * amp;
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2;
+  }
+  return total / norm;
+}
+
+
+
+/* === src/core/math.js === */
+const DEG2RAD = Math.PI / 180;
+const RAD2DEG = 180 / Math.PI;
+const GRAVITY = 9.80665;
+function clamp(val, min, max) {
+  return val < min ? min : val > max ? max : val;
+}
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+function mat4Perspective(fovRad, aspect, near, far) {
+  const f = 1.0 / Math.tan(fovRad * 0.5);
+  const nf = 1 / (near - far);
+  const out = new Float32Array(16);
+  out[0] = f / aspect;
+  out[5] = f;
+  out[10] = (far + near) * nf;
+  out[11] = -1;
+  out[14] = 2 * far * near * nf;
+  return out;
+}
+function mat4LookAt(eye, target, up) {
+  let zx = eye[0] - target[0];
+  let zy = eye[1] - target[1];
+  let zz = eye[2] - target[2];
+  let zlen = Math.hypot(zx, zy, zz) || 1;
+  zx /= zlen; zy /= zlen; zz /= zlen;
+
+  let xx = up[1] * zz - up[2] * zy;
+  let xy = up[2] * zx - up[0] * zz;
+  let xz = up[0] * zy - up[1] * zx;
+  let xlen = Math.hypot(xx, xy, xz) || 1;
+  xx /= xlen; xy /= xlen; xz /= xlen;
+
+  const yx = zy * xz - zz * xy;
+  const yy = zz * xx - zx * xz;
+  const yz = zx * xy - zy * xx;
+
+  const out = new Float32Array(16);
+  out[0] = xx; out[4] = xy; out[8] = xz;
+  out[1] = yx; out[5] = yy; out[9] = yz;
+  out[2] = zx; out[6] = zy; out[10] = zz;
+  out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+  out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+  out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+  out[15] = 1;
+  return out;
+}
+function mat4Multiply(a, b) {
+  const out = new Float32Array(16);
+  for (let i = 0; i < 4; i++) {
+    const b0 = b[i * 4];
+    const b1 = b[i * 4 + 1];
+    const b2 = b[i * 4 + 2];
+    const b3 = b[i * 4 + 3];
+    out[i * 4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+    out[i * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+    out[i * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+    out[i * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+  }
+  return out;
+}
+
+
+
+/* === src/core/config.js === */
+const UI_PRESETS = [
+  { id: 'driving', label: 'Driving' },
+  { id: 'casual', label: 'Casual' },
+  { id: 'light-racing', label: 'Light Racing' },
+  { id: 'competitive', label: 'Competitive Racing' },
+  { id: 'performance', label: 'Performance Monitoring' },
+  { id: 'debug', label: 'Debugging' },
+];
+const SIM_PROFILES = {
+  arcade: {
+    label: 'Arcade',
+    abs: true,
+    tc: true,
+    esc: true,
+    autoShift: true,
+    gripMult: 1.22,
+    steeringAssist: 0.45,
+  },
+  assisted: {
+    label: 'Assisted',
+    abs: true,
+    tc: true,
+    esc: true,
+    autoShift: true,
+    gripMult: 1.05,
+    steeringAssist: 0.2,
+  },
+  simulation: {
+    label: 'Simulation',
+    abs: true,
+    tc: true,
+    esc: false,
+    autoShift: false,
+    gripMult: 1.0,
+    steeringAssist: 0.0,
+  },
+  hardcore: {
+    label: 'Hardcore',
+    abs: false,
+    tc: false,
+    esc: false,
+    autoShift: false,
+    gripMult: 0.96,
+    steeringAssist: 0.0,
+  },
+};
+const WEATHER_MODES = {
+  clear: { label: 'Clear', grip: 1.0, fogDensity: 0.0016, rain: 0.0, skyTop: [0.16, 0.39, 0.72], skyBot: [0.68, 0.8, 0.92] },
+  sunset: { label: 'Golden Hour', grip: 0.98, fogDensity: 0.0021, rain: 0.0, skyTop: [0.22, 0.26, 0.52], skyBot: [0.95, 0.56, 0.31] },
+  rain: { label: 'Rain', grip: 0.72, fogDensity: 0.0038, rain: 1.0, skyTop: [0.24, 0.29, 0.36], skyBot: [0.5, 0.55, 0.6] },
+  fog: { label: 'Fog', grip: 0.9, fogDensity: 0.0072, rain: 0.0, skyTop: [0.56, 0.61, 0.66], skyBot: [0.76, 0.79, 0.82] },
+  night: { label: 'Night', grip: 0.95, fogDensity: 0.0026, rain: 0.0, skyTop: [0.02, 0.04, 0.1], skyBot: [0.08, 0.11, 0.2] },
+};
+
+const STORAGE_KEY = 'drive-america-settings-v1';
+function createDefaultSettings() {
+  return {
+    seed: 1776,
+    vehicleId: 'muscle-v8',
+    uiPreset: 'casual',
+    simProfile: 'assisted',
+    weather: 'clear',
+    cameraMode: 'chase',
+    units: 'mph',
+    abs: true,
+    tc: true,
+    esc: true,
+    autoShift: true,
+    audioEnabled: true,
+    quality: 'high',
+    steerSensitivity: 1.0,
+    deadzone: 0.08,
+  };
+}
+function loadSettings() {
+  const defaults = createDefaultSettings();
+  try {
+    if (typeof localStorage === 'undefined') return defaults;
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return { ...defaults, ...parsed };
+  } catch {
+    return defaults;
+  }
+}
+function saveSettings(settings) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore storage quota or sandbox restrictions.
+  }
+}
+
+
+
+/* === src/world/road-types.js === */
+const ROAD_TYPES = {
+  interstate: {
+    id: 'interstate',
+    label: 'Interstate Highway',
+    width: 18.0,
+    shoulderWidth: 3.0,
+    lanes: 4,
+    speedLimitMph: 70,
+    grip: 1.0,
+  },
+  rural: {
+    id: 'rural',
+    label: 'Rural Highway',
+    width: 12.0,
+    shoulderWidth: 2.0,
+    lanes: 2,
+    speedLimitMph: 55,
+    grip: 0.96,
+  },
+  scenic: {
+    id: 'scenic',
+    label: 'Scenic Byway',
+    width: 10.5,
+    shoulderWidth: 1.5,
+    lanes: 2,
+    speedLimitMph: 45,
+    grip: 0.94,
+  },
+};
+
+
+
+/* === src/world/world-gen.js === */
+
+
+
+/**
+ * Deterministic procedural American open-world generator.
+ * Both rendering and vehicle physics query this exact single source of truth.
+ */
+class WorldGenerator {
+  constructor(seed = 1776) {
+    this.seed = seed | 0;
+    const rng = mulberry32(this.seed);
+    this.phaseA = rng() * Math.PI * 2;
+    this.phaseB = rng() * Math.PI * 2;
+    this.phaseC = rng() * Math.PI * 2;
+    this.roadType = ROAD_TYPES.interstate;
+  }
+
+  getRoadCenterX(z) {
+    return (
+      Math.sin(z * 0.0022 + this.phaseA) * 85 +
+      Math.sin(z * 0.0058 + this.phaseB) * 28 +
+      Math.cos(z * 0.0011 + this.phaseC) * 45
+    );
+  }
+
+  getRoadTangentX(z) {
+    const dz = 1.0;
+    return (this.getRoadCenterX(z + dz) - this.getRoadCenterX(z - dz)) / (2 * dz);
+  }
+
+  getRoadElevation(z) {
+    const base =
+      Math.sin(z * 0.0017 + this.phaseB) * 14 +
+      Math.sin(z * 0.0041 + this.phaseC) * 4.5 +
+      Math.cos(z * 0.0008 + this.phaseA) * 8;
+    return base;
+  }
+
+  getRoadGrade(z) {
+    const dz = 1.0;
+    return (this.getRoadElevation(z + dz) - this.getRoadElevation(z - dz)) / (2 * dz);
+  }
+
+  getBiomeAt(z) {
+    const v = Math.sin(z * 0.00045 + this.phaseA);
+    if (v > 0.35) return 'desert';
+    if (v < -0.35) return 'mountain';
+    return 'heartland';
+  }
+
+  getSurfaceAt(x, z) {
+    const cx = this.getRoadCenterX(z);
+    const dx = Math.abs(x - cx);
+    const halfRoad = this.roadType.width * 0.5;
+    const halfShoulder = halfRoad + this.roadType.shoulderWidth;
+    if (dx <= halfRoad) {
+      return { surface: 'asphalt', grip: 1.0, distFromCenter: dx, roadCenterX: cx };
+    }
+    if (dx <= halfShoulder) {
+      return { surface: 'shoulder', grip: 0.84, distFromCenter: dx, roadCenterX: cx };
+    }
+    const biome = this.getBiomeAt(z);
+    return {
+      surface: biome === 'desert' ? 'sand' : 'grass',
+      grip: biome === 'desert' ? 0.62 : 0.68,
+      distFromCenter: dx,
+      roadCenterX: cx,
+    };
+  }
+
+  getTerrainHeight(x, z) {
+    const roadX = this.getRoadCenterX(z);
+    const roadY = this.getRoadElevation(z);
+    const dist = Math.abs(x - roadX);
+    const halfRoad = this.roadType.width * 0.5 + this.roadType.shoulderWidth;
+
+    if (dist <= halfRoad) {
+      return roadY;
+    }
+
+    const noise = (fbm2D(this.seed, x * 0.006, z * 0.006, 3) - 0.45) * 42;
+    const biome = this.getBiomeAt(z);
+    const hillAmp = biome === 'mountain' ? 1.85 : biome === 'desert' ? 0.8 : 1.0;
+    const blend = smoothstep(halfRoad, halfRoad + 28, dist);
+    return lerp(roadY, roadY + noise * hillAmp, blend);
+  }
+
+  getRoadsidePropsForSegment(segIndex, segLength = 24) {
+    const zStart = segIndex * segLength;
+    const rng = mulberry32(this.seed ^ Math.imul(segIndex, 2654435761));
+    const props = [];
+    const halfRoad = this.roadType.width * 0.5 + this.roadType.shoulderWidth;
+    const biome = this.getBiomeAt(zStart);
+
+    // Light poles / mileposts
+    if (segIndex % 2 === 0) {
+      const side = segIndex % 4 === 0 ? -1 : 1;
+      const z = zStart + segLength * 0.5;
+      const cx = this.getRoadCenterX(z);
+      const x = cx + side * (halfRoad + 1.8);
+      props.push({
+        type: 'pole',
+        x,
+        y: this.getTerrainHeight(x, z),
+        z,
+        scale: 1,
+      });
+    }
+
+    // Trees, cacti, boulders, or distant buildings
+    const count = biome === 'desert' ? 2 : 4;
+    for (let i = 0; i < count; i++) {
+      const side = rng() < 0.5 ? -1 : 1;
+      const offset = halfRoad + 6 + rng() * 68;
+      const z = zStart + rng() * segLength;
+      const cx = this.getRoadCenterX(z);
+      const x = cx + side * offset;
+      const y = this.getTerrainHeight(x, z);
+      const roll = rng();
+      let type = 'tree';
+      if (biome === 'desert') {
+        type = roll < 0.55 ? 'cactus' : 'rock';
+      } else if (offset > 34 && roll < 0.22) {
+        type = 'building';
+      } else if (roll < 0.14) {
+        type = 'rock';
+      }
+      props.push({
+        type,
+        x,
+        y,
+        z,
+        scale: 0.75 + rng() * 0.9,
+        yaw: rng() * Math.PI * 2,
+      });
+    }
+
+    // Occasional highway sign
+    if (Math.abs(segIndex) % 14 === 5) {
+      const z = zStart + segLength * 0.5;
+      const cx = this.getRoadCenterX(z);
+      const x = cx + (halfRoad + 2.6);
+      props.push({ type: 'sign', x, y: this.getTerrainHeight(x, z), z, scale: 1 });
+    }
+
+    return props;
+  }
+
+  getDistanceToRoad(x, z) {
+    return clamp(Math.abs(x - this.getRoadCenterX(z)), 0, 10000);
+  }
+}
+
+
+
+/* === src/world/traffic.js === */
+
+const TRAFFIC_COLORS = [
+  [0.78, 0.8, 0.83],
+  [0.18, 0.22, 0.28],
+  [0.62, 0.14, 0.14],
+  [0.16, 0.34, 0.58],
+  [0.86, 0.84, 0.78],
+  [0.24, 0.42, 0.32],
+];
+class TrafficManager {
+  constructor(world, seed = 1776, count = 16) {
+    this.world = world;
+    this.rng = mulberry32(seed ^ 0x51a7c9);
+    this.vehicles = [];
+    for (let i = 0; i < count; i++) {
+      const isPolice = i === 0 || i === 8;
+      const laneIndex = i % 4; // 0,1 oncoming (-z), 2,3 forward (+z)
+      const dir = laneIndex < 2 ? -1 : 1;
+      const laneOffset = (laneIndex - 1.5) * 4.0;
+      const z = (i - count * 0.5) * 48 + this.rng() * 18;
+      const speed = isPolice ? 29 : 22 + this.rng() * 11;
+      this.vehicles.push({
+        id: `npc-${i}`,
+        isPolice,
+        dir,
+        laneOffset,
+        z,
+        x: world.getRoadCenterX(z) + laneOffset,
+        y: world.getRoadElevation(z),
+        yaw: dir > 0 ? 0 : Math.PI,
+        speed,
+        color: isPolice ? [0.1, 0.12, 0.16] : TRAFFIC_COLORS[i % TRAFFIC_COLORS.length],
+        length: 4.5,
+        width: 1.9,
+        height: 1.42,
+      });
+    }
+  }
+
+  update(dt, playerZ) {
+    for (const v of this.vehicles) {
+      v.z += v.dir * v.speed * dt;
+      // Recycle vehicles smoothly ahead/behind player
+      if (v.z - playerZ > 320) {
+        v.z = playerZ - 260 - this.rng() * 60;
+      } else if (v.z - playerZ < -260) {
+        v.z = playerZ + 320 + this.rng() * 60;
+      }
+      v.x = this.world.getRoadCenterX(v.z) + v.laneOffset;
+      v.y = this.world.getRoadElevation(v.z);
+      const tx = this.world.getRoadTangentX(v.z);
+      v.yaw = Math.atan2(tx, 1) + (v.dir < 0 ? Math.PI : 0);
+    }
+  }
+}
+
+
+
+/* === src/physics/vehicles.js === */
+/**
+ * Vehicle catalog with explicit provenance and confidence metadata.
+ * Values are representative estimates for simulation prototyping unless marked verified.
+ */
+const VEHICLES = [
+  {
+    id: 'muscle-v8',
+    name: 'Mustang GT-Style V8',
+    category: 'American Muscle',
+    provenance: 'Representative category estimate (not factory dyno verified)',
+    confidence: 'estimated',
+    color: [0.76, 0.11, 0.12],
+    massKg: 1710,
+    frontWeightRatio: 0.54,
+    wheelbaseM: 2.72,
+    trackWidthM: 1.59,
+    cgHeightM: 0.52,
+    lengthM: 4.78,
+    widthM: 1.92,
+    heightM: 1.38,
+    drivetrain: 'RWD',
+    peakTorqueNm: 560,
+    peakPowerRpm: 7000,
+    redlineRpm: 7500,
+    idleRpm: 800,
+    gearRatios: [3.24, 2.1, 1.42, 1.0, 0.81, 0.62],
+    finalDrive: 3.55,
+    wheelRadiusM: 0.34,
+    dragCoeff: 0.33,
+    frontalAreaM2: 2.24,
+    downforceCoeff: 0.12,
+    brakeForceN: 16500,
+    tireGrip: 1.06,
+    maxSteerRad: 0.52,
+  },
+  {
+    id: 'supercar-v10',
+    name: 'Apex V10 Coupe',
+    category: 'Supercar',
+    provenance: 'Representative category estimate (not factory dyno verified)',
+    confidence: 'estimated',
+    color: [0.95, 0.68, 0.08],
+    massKg: 1460,
+    frontWeightRatio: 0.42,
+    wheelbaseM: 2.65,
+    trackWidthM: 1.67,
+    cgHeightM: 0.41,
+    lengthM: 4.52,
+    widthM: 1.96,
+    heightM: 1.18,
+    drivetrain: 'AWD',
+    peakTorqueNm: 600,
+    peakPowerRpm: 8200,
+    redlineRpm: 8700,
+    idleRpm: 950,
+    gearRatios: [3.13, 2.19, 1.61, 1.24, 0.99, 0.81],
+    finalDrive: 4.06,
+    wheelRadiusM: 0.34,
+    dragCoeff: 0.31,
+    frontalAreaM2: 1.95,
+    downforceCoeff: 0.55,
+    brakeForceN: 20500,
+    tireGrip: 1.28,
+    maxSteerRad: 0.48,
+  },
+  {
+    id: 'daily-sedan',
+    name: 'Accord-Style Touring',
+    category: 'Daily Driver',
+    provenance: 'Representative category estimate (not factory dyno verified)',
+    confidence: 'estimated',
+    color: [0.22, 0.38, 0.58],
+    massKg: 1520,
+    frontWeightRatio: 0.60,
+    wheelbaseM: 2.83,
+    trackWidthM: 1.60,
+    cgHeightM: 0.55,
+    lengthM: 4.88,
+    widthM: 1.86,
+    heightM: 1.45,
+    drivetrain: 'FWD',
+    peakTorqueNm: 350,
+    peakPowerRpm: 5800,
+    redlineRpm: 6500,
+    idleRpm: 750,
+    gearRatios: [3.45, 2.02, 1.35, 0.98, 0.76, 0.61],
+    finalDrive: 3.42,
+    wheelRadiusM: 0.33,
+    dragCoeff: 0.28,
+    frontalAreaM2: 2.28,
+    downforceCoeff: 0.04,
+    brakeForceN: 13800,
+    tireGrip: 0.94,
+    maxSteerRad: 0.54,
+  },
+  {
+    id: 'german-gt',
+    name: 'Bavaria I6 Sport',
+    category: 'German Performance',
+    provenance: 'Representative category estimate (not factory dyno verified)',
+    confidence: 'estimated',
+    color: [0.16, 0.44, 0.32],
+    massKg: 1680,
+    frontWeightRatio: 0.52,
+    wheelbaseM: 2.86,
+    trackWidthM: 1.62,
+    cgHeightM: 0.49,
+    lengthM: 4.79,
+    widthM: 1.89,
+    heightM: 1.39,
+    drivetrain: 'RWD',
+    peakTorqueNm: 620,
+    peakPowerRpm: 6250,
+    redlineRpm: 7200,
+    idleRpm: 780,
+    gearRatios: [3.68, 2.32, 1.56, 1.15, 0.92, 0.72],
+    finalDrive: 3.15,
+    wheelRadiusM: 0.34,
+    dragCoeff: 0.30,
+    frontalAreaM2: 2.22,
+    downforceCoeff: 0.24,
+    brakeForceN: 18200,
+    tireGrip: 1.15,
+    maxSteerRad: 0.50,
+  },
+  {
+    id: 'jdm-coupe',
+    name: 'Kansai Turbo Coupe',
+    category: 'Japanese Sports',
+    provenance: 'Representative category estimate (not factory dyno verified)',
+    confidence: 'estimated',
+    color: [0.92, 0.93, 0.95],
+    massKg: 1490,
+    frontWeightRatio: 0.51,
+    wheelbaseM: 2.47,
+    trackWidthM: 1.59,
+    cgHeightM: 0.46,
+    lengthM: 4.38,
+    widthM: 1.85,
+    heightM: 1.29,
+    drivetrain: 'RWD',
+    peakTorqueNm: 495,
+    peakPowerRpm: 6400,
+    redlineRpm: 7100,
+    idleRpm: 800,
+    gearRatios: [3.55, 2.18, 1.48, 1.09, 0.86, 0.68],
+    finalDrive: 3.38,
+    wheelRadiusM: 0.33,
+    dragCoeff: 0.30,
+    frontalAreaM2: 2.08,
+    downforceCoeff: 0.28,
+    brakeForceN: 16800,
+    tireGrip: 1.14,
+    maxSteerRad: 0.52,
+  },
+];
+function getVehicleById(id) {
+  return VEHICLES.find((v) => v.id === id) || VEHICLES[0];
+}
+
+
+
+/* === src/physics/surface.js === */
+function computeSurfaceGrip(baseSurfaceGrip, weatherGrip, tireGrip, simGripMult = 1.0) {
+  return Math.max(0.25, baseSurfaceGrip * weatherGrip * tireGrip * simGripMult);
+}
+
+
+
+/* === src/physics/dynamics.js === */
+
+
+const AIR_DENSITY = 1.225;
+function computeStaticAxleLoads(spec) {
+  const totalWeightN = spec.massKg * GRAVITY;
+  const frontLoadN = totalWeightN * spec.frontWeightRatio;
+  const rearLoadN = totalWeightN * (1 - spec.frontWeightRatio);
+  return { totalWeightN, frontLoadN, rearLoadN };
+}
+function computeEngineTorque(spec, rpm) {
+  const ratio = clamp(rpm / spec.redlineRpm, 0.1, 1.0);
+  // Smooth bell-shaped torque curve peaking near mid-high RPM.
+  const curve = 0.62 + 0.38 * Math.sin(clamp((ratio - 0.12) / 0.88, 0, 1) * Math.PI * 0.86);
+  return spec.peakTorqueNm * curve;
+}
+class VehicleDynamics {
+  constructor(spec) {
+    this.setSpec(spec);
+    this.reset(0, 0, 0, 0);
+  }
+
+  setSpec(spec) {
+    this.spec = spec;
+    const { totalWeightN, frontLoadN, rearLoadN } = computeStaticAxleLoads(spec);
+    this.totalWeightN = totalWeightN;
+    this.staticFrontLoadN = frontLoadN;
+    this.staticRearLoadN = rearLoadN;
+  }
+
+  reset(x = 0, y = 0, z = 0, yaw = 0) {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.yaw = yaw;
+    this.vx = 0; // local lateral velocity (m/s)
+    this.vz = 0; // local forward velocity (m/s)
+    this.yawRate = 0;
+    this.gear = 1; // -1 = R, 0 = N, 1..N = forward
+    this.rpm = this.spec.idleRpm;
+    this.steerAngle = 0;
+    this.longAccel = 0;
+    this.latAccel = 0;
+    this.frontLoadN = this.staticFrontLoadN;
+    this.rearLoadN = this.staticRearLoadN;
+    this.wheelSpin = 0;
+    this.surface = 'asphalt';
+    this.slipRatio = 0;
+    this.absActive = false;
+    this.tcActive = false;
+    this.escActive = false;
+    this.bodyPitch = 0;
+    this.bodyRoll = 0;
+    this.braking = false;
+  }
+
+  shiftUp() {
+    if (this.gear < this.spec.gearRatios.length) {
+      this.gear = this.gear <= 0 ? 1 : this.gear + 1;
+    }
+  }
+
+  shiftDown() {
+    if (this.gear > -1) {
+      this.gear -= 1;
+    }
+  }
+
+  step(dt, controls, world, settings, weatherGrip = 1.0, simGripMult = 1.0) {
+    const spec = this.spec;
+    const speed = Math.hypot(this.vx, this.vz);
+    const speedKmh = speed * 3.6;
+
+    // Steering response with speed sensitivity
+    const speedFactor = clamp(1.0 - speedKmh / 340, 0.34, 1.0);
+    const targetSteer = controls.steer * spec.maxSteerRad * speedFactor * (settings.steerSensitivity || 1.0);
+    const steerRate = 4.2;
+    this.steerAngle += clamp(targetSteer - this.steerAngle, -steerRate * dt, steerRate * dt);
+
+    // Query road surface (single source of truth)
+    const surf = world.getSurfaceAt(this.x, this.z);
+    this.surface = surf.surface;
+    const mu = computeSurfaceGrip(surf.grip, weatherGrip, spec.tireGrip, simGripMult);
+
+    // Aerodynamic drag & downforce
+    const aeroDragN = 0.5 * AIR_DENSITY * spec.dragCoeff * spec.frontalAreaM2 * speed * speed;
+    const downforceN = 0.5 * AIR_DENSITY * spec.downforceCoeff * spec.frontalAreaM2 * speed * speed;
+
+    // Automatic transmission shifting
+    if (settings.autoShift) {
+      if (this.vz < -0.5 && controls.throttle > 0.1) {
+        this.gear = 1;
+      } else if (speed < 1.5 && controls.brake > 0.4 && controls.throttle < 0.1 && this.gear >= 0) {
+        this.gear = -1;
+      } else if (this.gear === -1 && controls.throttle > 0.1 && speed < 1.5) {
+        this.gear = 1;
+      } else if (this.gear >= 1) {
+        if (this.rpm > spec.redlineRpm * 0.90 && this.gear < spec.gearRatios.length) {
+          this.gear += 1;
+        } else if (this.rpm < spec.redlineRpm * 0.40 && this.gear > 1) {
+          this.gear -= 1;
+        }
+      }
+    }
+
+    // RPM from wheel speed
+    const activeRatio =
+      this.gear === -1
+        ? -spec.gearRatios[0] * spec.finalDrive
+        : this.gear === 0
+          ? 0
+          : spec.gearRatios[this.gear - 1] * spec.finalDrive;
+
+    const wheelRpm = (this.vz / (2 * Math.PI * spec.wheelRadiusM)) * 60;
+    const targetRpm = activeRatio === 0
+      ? spec.idleRpm + controls.throttle * (spec.redlineRpm - spec.idleRpm) * 0.75
+      : Math.max(spec.idleRpm, Math.abs(wheelRpm * activeRatio));
+    this.rpm += clamp(targetRpm - this.rpm, -5500 * dt, 6000 * dt);
+    this.rpm = clamp(this.rpm, spec.idleRpm, spec.redlineRpm * 1.03);
+
+    // Engine drive force
+    let throttle = clamp(controls.throttle, 0, 1);
+    let driveForceN = 0;
+    if (activeRatio !== 0) {
+      const engineTorque = computeEngineTorque(spec, this.rpm);
+      driveForceN = (engineTorque * throttle * activeRatio * 0.88) / spec.wheelRadiusM;
+      if (this.rpm >= spec.redlineRpm) driveForceN *= 0.2;
+    }
+
+    // Braking force
+    let brakeInput = clamp(controls.brake, 0, 1);
+    this.braking = brakeInput > 0.08 && this.vz > 0.5;
+    if (this.gear === -1 && brakeInput > 0.08 && this.vz <= 0.5) {
+      // Pressing brake while stopped in reverse engages throttle backwards smoothly
+      driveForceN = Math.min(driveForceN, -spec.peakTorqueNm * 2.5 * brakeInput / spec.wheelRadiusM);
+      brakeInput = 0;
+    }
+    let brakeForceN = brakeInput * spec.brakeForceN;
+    if (controls.handbrake) {
+      brakeForceN += spec.brakeForceN * 0.55;
+    }
+
+    // Longitudinal load transfer
+    const weightTransferN = (spec.massKg * this.longAccel * spec.cgHeightM) / spec.wheelbaseM;
+    this.frontLoadN = clamp(this.staticFrontLoadN - weightTransferN + downforceN * 0.45, 500, this.totalWeightN * 1.8);
+    this.rearLoadN = clamp(this.staticRearLoadN + weightTransferN + downforceN * 0.55, 500, this.totalWeightN * 1.8);
+
+    // Driven axle grip limit (TC)
+    const drivenLoadN =
+      spec.drivetrain === 'FWD'
+        ? this.frontLoadN
+        : spec.drivetrain === 'RWD'
+          ? this.rearLoadN
+          : this.frontLoadN + this.rearLoadN;
+    const maxDriveTractionN = mu * drivenLoadN;
+
+    this.tcActive = false;
+    if (Math.abs(driveForceN) > maxDriveTractionN) {
+      if (settings.tc) {
+        driveForceN = Math.sign(driveForceN) * maxDriveTractionN * 0.96;
+        this.tcActive = true;
+      } else {
+        driveForceN = Math.sign(driveForceN) * maxDriveTractionN * 1.02;
+      }
+    }
+
+    // Brake traction limit (ABS)
+    const maxBrakeTractionN = mu * (this.frontLoadN + this.rearLoadN);
+    this.absActive = false;
+    if (brakeForceN > maxBrakeTractionN) {
+      if (settings.abs) {
+        brakeForceN = maxBrakeTractionN * 0.95;
+        this.absActive = true;
+      } else {
+        brakeForceN = maxBrakeTractionN * 0.85;
+      }
+    }
+
+    // Road grade resistance
+    const grade = world.getRoadGrade(this.z);
+    const gradeForceN = spec.massKg * GRAVITY * Math.sin(Math.atan(grade)) * Math.cos(this.yaw);
+
+    // Rolling resistance
+    const rollingN = 0.015 * this.totalWeightN * Math.sign(this.vz);
+    const dragSign = this.vz >= 0 ? 1 : -1;
+    let netLongForceN = driveForceN - dragSign * (aeroDragN + rollingN) - gradeForceN;
+    if (Math.abs(this.vz) > 0.05) {
+      netLongForceN -= Math.sign(this.vz) * brakeForceN;
+    } else if (Math.abs(driveForceN) < brakeForceN) {
+      netLongForceN = 0;
+      this.vz = 0;
+    }
+
+    const ax = netLongForceN / spec.massKg;
+    this.longAccel = ax;
+    this.vz += ax * dt;
+    if (Math.abs(this.vz) < 0.02 && brakeInput > 0.1 && throttle < 0.05) {
+      this.vz = 0;
+    }
+
+    // Lateral bicycle-model handling
+    const forwardSpeed = Math.max(0.5, Math.abs(this.vz));
+    const angularVelTarget = (this.vz / spec.wheelbaseM) * Math.tan(this.steerAngle);
+    const maxLatAccel = mu * GRAVITY;
+    let desiredLatAccel = angularVelTarget * this.vz;
+    this.escActive = false;
+
+    if (Math.abs(desiredLatAccel) > maxLatAccel) {
+      if (settings.esc) {
+        desiredLatAccel = Math.sign(desiredLatAccel) * maxLatAccel * 0.92;
+        this.escActive = true;
+      } else {
+        desiredLatAccel = Math.sign(desiredLatAccel) * maxLatAccel;
+      }
+    }
+
+    this.latAccel += (desiredLatAccel - this.latAccel) * clamp(10 * dt, 0, 1);
+    const effectiveYawRate =
+      Math.abs(this.vz) > 0.2
+        ? clamp(this.latAccel / (this.vz >= 0 ? forwardSpeed : -forwardSpeed), -2.2, 2.2)
+        : 0;
+    this.yawRate = effectiveYawRate;
+    this.yaw += this.yawRate * dt;
+
+    // Slight lateral drift damping (higher slip on handbrake / low grip)
+    const driftFactor = controls.handbrake ? 0.94 : 0.86;
+    this.vx *= Math.pow(1 - driftFactor, dt * 10);
+    if (controls.handbrake && Math.abs(this.vz) > 5) {
+      this.vx += -Math.sign(this.steerAngle) * Math.abs(this.steerAngle) * 18 * dt;
+    }
+
+    this.slipRatio = clamp(Math.abs(this.vx) / (speed + 1.0) + (this.tcActive ? 0.2 : 0), 0, 1);
+
+    // Integrate world position
+    const sinY = Math.sin(this.yaw);
+    const cosY = Math.cos(this.yaw);
+    this.x += (sinY * this.vz + cosY * this.vx) * dt;
+    this.z += (cosY * this.vz - sinY * this.vx) * dt;
+    this.y = world.getTerrainHeight(this.x, this.z);
+
+    // Visual body pitch/roll & wheel spin
+    this.bodyPitch += (clamp(-this.longAccel * 0.004, -0.07, 0.07) - this.bodyPitch) * Math.min(1, dt * 10);
+    this.bodyRoll += (clamp(this.latAccel * 0.0055, -0.09, 0.09) - this.bodyRoll) * Math.min(1, dt * 10);
+    this.wheelSpin += (this.vz / spec.wheelRadiusM) * dt;
+  }
+}
+
+
+
+/* === src/input/input-manager.js === */
+class InputManager {
+  constructor() {
+    this.keys = new Set();
+    this.touch = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+    this.activeDevice = 'Keyboard';
+    this.onShiftUp = null;
+    this.onShiftDown = null;
+    this.onCamera = null;
+    this.onPause = null;
+    this.onReset = null;
+    this._bindEvents();
+  }
+
+  _bindEvents() {
+    if (typeof window === 'undefined') return;
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (!this.keys.has(e.code)) {
+        if (e.code === 'KeyE' && this.onShiftUp) this.onShiftUp();
+        if (e.code === 'KeyQ' && this.onShiftDown) this.onShiftDown();
+        if (e.code === 'KeyC' && this.onCamera) this.onCamera();
+        if (e.code === 'Escape' && this.onPause) this.onPause();
+        if (e.code === 'KeyR' && this.onReset) this.onReset();
+      }
+      this.keys.add(e.code);
+      this.activeDevice = 'Keyboard';
+    });
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+    });
+  }
+
+  poll(deadzone = 0.08) {
+    let throttle = 0;
+    let brake = 0;
+    let steer = 0;
+    let handbrake = false;
+
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) throttle = 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) brake = 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) steer -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) steer += 1;
+    if (this.keys.has('Space')) handbrake = true;
+
+    // Touch controls overlay
+    if (this.touch.throttle > throttle) { throttle = this.touch.throttle; this.activeDevice = 'Touch'; }
+    if (this.touch.brake > brake) { brake = this.touch.brake; this.activeDevice = 'Touch'; }
+    if (Math.abs(this.touch.steer) > Math.abs(steer)) { steer = this.touch.steer; this.activeDevice = 'Touch'; }
+    if (this.touch.handbrake) handbrake = true;
+
+    // Gamepad API
+    if (typeof navigator !== 'undefined' && navigator.getGamepads) {
+      const pads = navigator.getGamepads();
+      const pad = pads && (pads[0] || pads[1] || pads[2] || pads[3]);
+      if (pad) {
+        const rawSteer = pad.axes[0] || 0;
+        const padSteer = Math.abs(rawSteer) < deadzone ? 0 : (rawSteer - Math.sign(rawSteer) * deadzone) / (1 - deadzone);
+        const padThrottle = pad.buttons[7] ? pad.buttons[7].value : 0;
+        const padBrake = pad.buttons[6] ? pad.buttons[6].value : 0;
+        const padHb = pad.buttons[0] ? pad.buttons[0].pressed : false;
+        if (Math.abs(padSteer) > 0.01 || padThrottle > 0.05 || padBrake > 0.05 || padHb) {
+          this.activeDevice = `Gamepad (${pad.id.slice(0, 18)})`;
+        }
+        if (Math.abs(padSteer) > Math.abs(steer)) steer = padSteer;
+        if (padThrottle > throttle) throttle = padThrottle;
+        if (padBrake > brake) brake = padBrake;
+        if (padHb) handbrake = true;
+      }
+    }
+
+    return {
+      throttle: clamp(throttle, 0, 1),
+      brake: clamp(brake, 0, 1),
+      steer: clamp(steer, -1, 1),
+      handbrake,
+    };
+  }
+}
+
+
+
+/* === src/audio/engine-audio.js === */
+/**
+ * Zero-asset procedural Web Audio API engine note synthesizer.
+ */
+class EngineAudio {
+  constructor() {
+    this.ctx = null;
+    this.oscMain = null;
+    this.oscSub = null;
+    this.gain = null;
+    this.filter = null;
+    this.started = false;
+  }
+
+  unlock() {
+    if (this.started || typeof window === 'undefined') return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      this.ctx = new AudioCtx();
+      this.oscMain = this.ctx.createOscillator();
+      this.oscSub = this.ctx.createOscillator();
+      this.filter = this.ctx.createBiquadFilter();
+      this.gain = this.ctx.createGain();
+
+      this.oscMain.type = 'sawtooth';
+      this.oscSub.type = 'triangle';
+      this.filter.type = 'lowpass';
+      this.filter.frequency.value = 320;
+      this.gain.gain.value = 0.0;
+
+      this.oscMain.connect(this.filter);
+      this.oscSub.connect(this.filter);
+      this.filter.connect(this.gain);
+      this.gain.connect(this.ctx.destination);
+
+      this.oscMain.start();
+      this.oscSub.start();
+      this.started = true;
+    } catch {
+      this.started = false;
+    }
+  }
+
+  update(rpm, throttle, enabled) {
+    if (!this.started || !this.ctx) return;
+    if (!enabled) {
+      this.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+      return;
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    const now = this.ctx.currentTime;
+    const freq = Math.max(38, rpm * 0.022);
+    this.oscMain.frequency.setTargetAtTime(freq, now, 0.04);
+    this.oscSub.frequency.setTargetAtTime(freq * 0.5, now, 0.04);
+    this.filter.frequency.setTargetAtTime(220 + rpm * 0.09 + throttle * 420, now, 0.05);
+    this.gain.gain.setTargetAtTime(0.03 + throttle * 0.05, now, 0.05);
+  }
+}
+
+
+
+/* === src/render/shaders.js === */
+const WORLD_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec3 aColor;
+layout(location = 3) in float aMatId;
+
+uniform mat4 uViewProj;
+out vec3 vNormal;
+out vec3 vColor;
+out vec3 vWorldPos;
+out float vMatId;
+
+void main() {
+  vWorldPos = aPos;
+  vNormal = aNormal;
+  vColor = aColor;
+  vMatId = aMatId;
+  gl_Position = uViewProj * vec4(aPos, 1.0);
+}
+`;
+const WORLD_FS = `#version 300 es
+precision highp float;
+in vec3 vNormal;
+in vec3 vColor;
+in vec3 vWorldPos;
+in float vMatId;
+
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSkyTop;
+uniform vec3 uSkyBot;
+uniform float uFogDensity;
+uniform float uAmbient;
+uniform float uWetness;
+uniform float uIsNight;
+uniform vec3 uPlayerPos;
+uniform vec2 uPlayerFwd;
+
+out vec4 outColor;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float noise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 L = normalize(uSunDir);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec3 H = normalize(L + V);
+
+  vec3 baseCol = vColor;
+  float roughness = 0.72;
+  float emissive = 0.0;
+
+  // Material ID: 0=default/prop, 1=asphalt, 2=terrain, 3=car paint, 4=emissive/light, 5=building, 6=shadow
+  if (vMatId > 5.5) {
+    // Grounded contact shadow decal
+    outColor = vec4(vec3(0.04, 0.05, 0.06), 1.0);
+    return;
+  } else if (vMatId > 4.5) {
+    // Building facade with procedural lit/dark window grid
+    vec2 wuv = vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y) * 0.42;
+    vec2 cell = fract(wuv);
+    float winMask = step(0.22, cell.x) * step(cell.x, 0.78) * step(0.26, cell.y) * step(cell.y, 0.74) * (1.0 - step(0.8, abs(N.y)));
+    float litSeed = hash21(floor(wuv));
+    if (winMask > 0.5) {
+      if (uIsNight > 0.5 && litSeed > 0.48) {
+        baseCol = vec3(1.0, 0.86, 0.54);
+        emissive = 0.9;
+      } else {
+        baseCol = mix(uSkyTop, uSkyBot, 0.55) * 0.55;
+        roughness = 0.14;
+      }
+    }
+  } else if (vMatId > 3.5) {
+    emissive = 1.0;
+    roughness = 0.2;
+  } else if (vMatId > 2.5) {
+    // Car clearcoat paint
+    roughness = 0.16;
+  } else if (vMatId > 1.5) {
+    // Terrain macro + micro procedural variation
+    float n1 = noise2(vWorldPos.xz * 0.045);
+    float n2 = noise2(vWorldPos.xz * 0.35);
+    baseCol *= (0.82 + 0.28 * n1 + 0.10 * n2);
+    roughness = 0.92;
+  } else if (vMatId > 0.5) {
+    // Asphalt aggregate grain & subtle tire track wear
+    float grain = noise2(vWorldPos.xz * 2.8);
+    float patchN = noise2(vWorldPos.xz * 0.09);
+    baseCol *= (0.86 + 0.18 * grain + 0.10 * patchN);
+    roughness = mix(0.68, 0.18, uWetness);
+  }
+
+  float ndotl = max(dot(N, L), 0.0);
+  float hemi = N.y * 0.5 + 0.5;
+  vec3 ambient = mix(vec3(0.14, 0.16, 0.20), uSkyBot, hemi) * uAmbient;
+
+  float specPower = mix(128.0, 10.0, roughness);
+  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+  float spec = pow(max(dot(N, H), 0.0), specPower) * ndotl * mix(0.65, 0.08, roughness);
+  vec3 envRefl = mix(uSkyBot, uSkyTop, clamp(reflect(-V, N).y, 0.0, 1.0)) * fresnel * mix(0.48, 0.04, roughness);
+
+  // Player headlight illumination cone on road/terrain at night
+  vec3 headlightAdd = vec3(0.0);
+  if (uIsNight > 0.5 && vMatId < 3.5) {
+    vec2 toFrag = vWorldPos.xz - uPlayerPos.xz;
+    float d = length(toFrag);
+    if (d < 68.0 && d > 0.5) {
+      float fwdDot = dot(normalize(toFrag), normalize(uPlayerFwd));
+      float cone = smoothstep(0.76, 0.96, fwdDot);
+      float atten = 1.0 / (1.0 + d * d * 0.0022);
+      headlightAdd = vec3(1.0, 0.94, 0.78) * cone * atten * 0.95;
+    }
+  }
+
+  vec3 lit = baseCol * (ambient + uSunColor * ndotl * 0.92 + headlightAdd) + uSunColor * spec + envRefl;
+  lit = mix(lit, baseCol * 1.15, emissive);
+
+  // Wet road horizon reflection glint
+  if (uWetness > 0.05 && vMatId > 0.5 && vMatId < 1.5) {
+    lit += uSkyBot * fresnel * uWetness * 0.35;
+  }
+
+  float dist = length(uCamPos - vWorldPos);
+  float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 1.38));
+  fogFactor = clamp(fogFactor, 0.0, 1.0);
+  vec3 fogColor = mix(uSkyBot, uSkyTop, 0.18);
+
+  outColor = vec4(mix(lit, fogColor, fogFactor), 1.0);
+}
+`;
+
+
+
+/* === src/render/webgl.js === */
+
+
+const FLOATS_PER_VERT = 10; // pos(3), normal(3), color(3), matId(1)
+
+function compileShader(gl, type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(s) || 'Shader compile error');
+  }
+  return s;
+}
+
+function createProgram(gl, vsSrc, fsSrc) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compileShader(gl, gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(p, compileShader(gl, gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(p) || 'Program link error');
+  }
+  return p;
+}
+
+class MeshBatch {
+  constructor(initialFloats = FLOATS_PER_VERT * 16384) {
+    this.data = new Float32Array(initialFloats);
+    this.count = 0;
+  }
+
+  reset() {
+    this.count = 0;
+  }
+
+  ensure(extraFloats) {
+    const needed = this.count * FLOATS_PER_VERT + extraFloats;
+    if (needed <= this.data.length) return;
+    let nextLen = this.data.length * 2;
+    while (nextLen < needed) nextLen *= 2;
+    const grown = new Float32Array(nextLen);
+    grown.set(this.data);
+    this.data = grown;
+  }
+
+  vertex(x, y, z, nx, ny, nz, r, g, b, matId = 0) {
+    const i = this.count * FLOATS_PER_VERT;
+    this.data[i] = x;
+    this.data[i + 1] = y;
+    this.data[i + 2] = z;
+    this.data[i + 3] = nx;
+    this.data[i + 4] = ny;
+    this.data[i + 5] = nz;
+    this.data[i + 6] = r;
+    this.data[i + 7] = g;
+    this.data[i + 8] = b;
+    this.data[i + 9] = matId;
+    this.count++;
+  }
+
+  quad(p0, p1, p2, p3, n, c, matId = 0) {
+    this.ensure(6 * FLOATS_PER_VERT);
+    this.vertex(p0[0], p0[1], p0[2], n[0], n[1], n[2], c[0], c[1], c[2], matId);
+    this.vertex(p1[0], p1[1], p1[2], n[0], n[1], n[2], c[0], c[1], c[2], matId);
+    this.vertex(p2[0], p2[1], p2[2], n[0], n[1], n[2], c[0], c[1], c[2], matId);
+    this.vertex(p0[0], p0[1], p0[2], n[0], n[1], n[2], c[0], c[1], c[2], matId);
+    this.vertex(p2[0], p2[1], p2[2], n[0], n[1], n[2], c[0], c[1], c[2], matId);
+    this.vertex(p3[0], p3[1], p3[2], n[0], n[1], n[2], c[0], c[1], c[2], matId);
+  }
+
+  box(cx, cy, cz, sx, sy, sz, yaw, color, pitch = 0, roll = 0, matId = 0) {
+    const hx = sx * 0.5;
+    const hy = sy * 0.5;
+    const hz = sz * 0.5;
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+
+    const xform = (lx, ly, lz) => {
+      const x1 = lx * cr - ly * sr;
+      const y1 = lx * sr + ly * cr;
+      const z1 = lz;
+      const y2 = y1 * cp - z1 * sp;
+      const z2 = y1 * sp + z1 * cp;
+      return [cx + x1 * cyaw + z2 * syaw, cy + y2, cz - x1 * syaw + z2 * cyaw];
+    };
+    const nform = (nx, ny, nz) => {
+      const x1 = nx * cr - ny * sr;
+      const y1 = nx * sr + ny * cr;
+      const y2 = y1 * cp - nz * sp;
+      const z2 = y1 * sp + nz * cp;
+      return [x1 * cyaw + z2 * syaw, y2, -x1 * syaw + z2 * cyaw];
+    };
+
+    const p = [
+      xform(-hx, -hy, -hz), xform(hx, -hy, -hz), xform(hx, hy, -hz), xform(-hx, hy, -hz),
+      xform(-hx, -hy, hz), xform(hx, -hy, hz), xform(hx, hy, hz), xform(-hx, hy, hz),
+    ];
+    this.quad(p[3], p[2], p[6], p[7], nform(0, 1, 0), color, matId);
+    this.quad(p[0], p[4], p[5], p[1], nform(0, -1, 0), color, matId);
+    this.quad(p[4], p[7], p[6], p[5], nform(0, 0, 1), color, matId);
+    this.quad(p[0], p[1], p[2], p[3], nform(0, 0, -1), color, matId);
+    this.quad(p[1], p[5], p[6], p[2], nform(1, 0, 0), color, matId);
+    this.quad(p[0], p[3], p[7], p[4], nform(-1, 0, 0), color, matId);
+  }
+}
+class WebGLRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+    this.supported = !!this.gl;
+    this.webgpuDetected = typeof navigator !== 'undefined' && !!navigator.gpu;
+    this.lastDrawCalls = 0;
+    this.lastTriangles = 0;
+
+    if (!this.supported) return;
+
+    const gl = this.gl;
+    this.program = createProgram(gl, WORLD_VS, WORLD_FS);
+    this.uViewProj = gl.getUniformLocation(this.program, 'uViewProj');
+    this.uCamPos = gl.getUniformLocation(this.program, 'uCamPos');
+    this.uSunDir = gl.getUniformLocation(this.program, 'uSunDir');
+    this.uSunColor = gl.getUniformLocation(this.program, 'uSunColor');
+    this.uSkyTop = gl.getUniformLocation(this.program, 'uSkyTop');
+    this.uSkyBot = gl.getUniformLocation(this.program, 'uSkyBot');
+    this.uFogDensity = gl.getUniformLocation(this.program, 'uFogDensity');
+    this.uAmbient = gl.getUniformLocation(this.program, 'uAmbient');
+    this.uWetness = gl.getUniformLocation(this.program, 'uWetness');
+    this.uIsNight = gl.getUniformLocation(this.program, 'uIsNight');
+    this.uPlayerPos = gl.getUniformLocation(this.program, 'uPlayerPos');
+    this.uPlayerFwd = gl.getUniformLocation(this.program, 'uPlayerFwd');
+
+    this.vao = gl.createVertexArray();
+    this.vbo = gl.createBuffer();
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+    const stride = FLOATS_PER_VERT * 4;
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 3 * 4);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 6 * 4);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 9 * 4);
+    gl.bindVertexArray(null);
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+
+    this.batch = new MeshBatch(FLOATS_PER_VERT * 48000);
+    this.camPos = [0, 5, -10];
+  }
+
+  resize() {
+    if (!this.supported) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(this.canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.floor(this.canvas.clientHeight * dpr));
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+    }
+    this.gl.viewport(0, 0, w, h);
+  }
+
+  _drawVehicle(x, y, z, yaw, spec, color, options = {}) {
+    const b = this.batch;
+    const { pitch = 0, roll = 0, braking = false, isPolice = false, timeSec = 0, steerAngle = 0 } = options;
+    const w = spec.widthM || spec.width || 1.9;
+    const l = spec.lengthM || spec.length || 4.6;
+    const h = spec.heightM || spec.height || 1.38;
+
+    // Grounded contact shadow decal
+    b.box(x, y + 0.04, z, w * 1.12, 0.02, l * 1.08, yaw, [0, 0, 0], 0, 0, 6);
+
+    // Lower body (clearcoat car paint matId = 3)
+    b.box(x, y + 0.56, z, w, h * 0.44, l, yaw, color, pitch, roll, 3);
+    // Hood / front splitter accent
+    b.box(x + Math.sin(yaw) * (l * 0.47), y + 0.34, z + Math.cos(yaw) * (l * 0.47), w * 0.96, 0.14, 0.35, yaw, [0.09, 0.1, 0.12], pitch, roll, 0);
+    // Cabin
+    const cabinColor = [color[0] * 0.88, color[1] * 0.88, color[2] * 0.88];
+    b.box(x - Math.sin(yaw) * 0.25, y + 0.56 + h * 0.36, z - Math.cos(yaw) * 0.25, w * 0.84, h * 0.38, l * 0.52, yaw, cabinColor, pitch, roll, 3);
+    // Windshield / glass band
+    b.box(x - Math.sin(yaw) * 0.25, y + 0.56 + h * 0.37, z - Math.cos(yaw) * 0.25, w * 0.86, h * 0.21, l * 0.54, yaw, [0.10, 0.15, 0.22], pitch, roll, 3);
+
+    // Wheels (front wheels visually turn with steerAngle)
+    const wheelOffsets = [
+      [-w * 0.48, l * 0.31, steerAngle],
+      [w * 0.48, l * 0.31, steerAngle],
+      [-w * 0.48, -l * 0.31, 0],
+      [w * 0.48, -l * 0.31, 0],
+    ];
+    for (const [ox, oz, ws] of wheelOffsets) {
+      const wx = x + ox * Math.cos(yaw) + oz * Math.sin(yaw);
+      const wz = z - ox * Math.sin(yaw) + oz * Math.cos(yaw);
+      b.box(wx, y + 0.34, wz, 0.31, 0.66, 0.66, yaw + ws, [0.08, 0.08, 0.09], 0, 0, 0);
+      // Alloy rim cap
+      b.box(wx, y + 0.34, wz, 0.34, 0.36, 0.36, yaw + ws, [0.68, 0.70, 0.74], 0, 0, 3);
+    }
+
+    // Headlights & Taillights (emissive matId = 4)
+    const hlColor = [1.0, 0.96, 0.80];
+    const tlColor = braking ? [1.0, 0.08, 0.06] : [0.58, 0.07, 0.06];
+    for (const side of [-1, 1]) {
+      const hx = x + side * (w * 0.34) * Math.cos(yaw) + (l * 0.505) * Math.sin(yaw);
+      const hz = z - side * (w * 0.34) * Math.sin(yaw) + (l * 0.505) * Math.cos(yaw);
+      b.box(hx, y + 0.60, hz, 0.38, 0.16, 0.08, yaw, hlColor, pitch, roll, 4);
+
+      const tx = x + side * (w * 0.34) * Math.cos(yaw) - (l * 0.505) * Math.sin(yaw);
+      const tz = z - side * (w * 0.34) * Math.sin(yaw) - (l * 0.505) * Math.cos(yaw);
+      b.box(tx, y + 0.62, tz, 0.42, 0.16, 0.08, yaw, tlColor, pitch, roll, braking ? 4 : 0);
+    }
+
+    // Police lightbar
+    if (isPolice) {
+      const flash = Math.sin(timeSec * 14) > 0;
+      b.box(x - Math.sin(yaw) * 0.15, y + 0.56 + h * 0.60, z - Math.cos(yaw) * 0.15, w * 0.56, 0.14, 0.24, yaw, [0.15, 0.15, 0.18], 0, 0, 0);
+      b.box(x - Math.cos(yaw) * 0.26 - Math.sin(yaw) * 0.15, y + 0.56 + h * 0.63, z + Math.sin(yaw) * 0.26 - Math.cos(yaw) * 0.15, 0.28, 0.14, 0.22, yaw, flash ? [1.0, 0.1, 0.1] : [0.3, 0.05, 0.05], 0, 0, flash ? 4 : 0);
+      b.box(x + Math.cos(yaw) * 0.26 - Math.sin(yaw) * 0.15, y + 0.56 + h * 0.63, z - Math.sin(yaw) * 0.26 - Math.cos(yaw) * 0.15, 0.28, 0.14, 0.22, yaw, !flash ? [0.12, 0.42, 1.0] : [0.05, 0.1, 0.3], 0, 0, !flash ? 4 : 0);
+    }
+  }
+
+  render(world, player, traffic, weatherCfg, cameraMode, timeSec, quality = 'high') {
+    if (!this.supported) return;
+    this.resize();
+    const gl = this.gl;
+    const b = this.batch;
+    b.reset();
+
+    const segLength = 20;
+    const segBack = 6;
+    const segAhead = quality === 'low' ? 16 : quality === 'medium' ? 22 : 28;
+    const playerSeg = Math.floor(player.z / segLength);
+    const halfRoad = world.roadType.width * 0.5;
+    const halfShoulder = halfRoad + world.roadType.shoulderWidth;
+    const terrainExtent = 140;
+    const isNight = weatherCfg.label === 'Night';
+
+    for (let s = playerSeg - segBack; s <= playerSeg + segAhead; s++) {
+      const z0 = s * segLength;
+      const z1 = z0 + segLength;
+      const x0 = world.getRoadCenterX(z0);
+      const x1 = world.getRoadCenterX(z1);
+      const y0 = world.getRoadElevation(z0);
+      const y1 = world.getRoadElevation(z1);
+      const yawSeg = Math.atan2(x1 - x0, segLength);
+
+      const biome = world.getBiomeAt(z0);
+      const groundCol =
+        biome === 'desert' ? [0.74, 0.61, 0.42] :
+        biome === 'mountain' ? [0.30, 0.39, 0.28] :
+        [0.27, 0.46, 0.22];
+
+      const alt = Math.abs(s) % 2 === 0 ? 0.0 : 0.02;
+      const asphalt = [0.20 + alt, 0.21 + alt, 0.23 + alt];
+      const shoulder = [0.36, 0.34, 0.30];
+
+      // Asphalt surface (matId = 1)
+      b.quad(
+        [x0 - halfRoad, y0, z0], [x0 + halfRoad, y0, z0],
+        [x1 + halfRoad, y1, z1], [x1 - halfRoad, y1, z1],
+        [0, 1, 0], asphalt, 1
+      );
+
+      // Shoulders (matId = 1)
+      b.quad(
+        [x0 - halfShoulder, y0 - 0.01, z0], [x0 - halfRoad, y0, z0],
+        [x1 - halfRoad, y1, z1], [x1 - halfShoulder, y1 - 0.01, z1],
+        [0, 1, 0], shoulder, 1
+      );
+      b.quad(
+        [x0 + halfRoad, y0, z0], [x0 + halfShoulder, y0 - 0.01, z0],
+        [x1 + halfShoulder, y1 - 0.01, z1], [x1 + halfRoad, y1, z1],
+        [0, 1, 0], shoulder, 1
+      );
+
+      // Double yellow centerline
+      b.quad(
+        [x0 - 0.28, y0 + 0.03, z0], [x0 - 0.08, y0 + 0.03, z0],
+        [x1 - 0.08, y1 + 0.03, z1], [x1 - 0.28, y1 + 0.03, z1],
+        [0, 1, 0], [0.95, 0.76, 0.12], 0
+      );
+      b.quad(
+        [x0 + 0.08, y0 + 0.03, z0], [x0 + 0.28, y0 + 0.03, z0],
+        [x1 + 0.28, y1 + 0.03, z1], [x1 + 0.08, y1 + 0.03, z1],
+        [0, 1, 0], [0.95, 0.76, 0.12], 0
+      );
+
+      // White solid edge lines
+      for (const side of [-1, 1]) {
+        const edge = side * (halfRoad - 0.35);
+        b.quad(
+          [x0 + edge - 0.11, y0 + 0.03, z0], [x0 + edge + 0.11, y0 + 0.03, z0],
+          [x1 + edge + 0.11, y1 + 0.03, z1], [x1 + edge - 0.11, y1 + 0.03, z1],
+          [0, 1, 0], [0.92, 0.92, 0.92], 0
+        );
+      }
+
+      // Dashed white lane dividers
+      if (Math.abs(s) % 2 === 0) {
+        for (const laneX of [-4.5, 4.5]) {
+          b.quad(
+            [x0 + laneX - 0.11, y0 + 0.03, z0 + 2], [x0 + laneX + 0.11, y0 + 0.03, z0 + 2],
+            [x1 + laneX + 0.11, y1 + 0.03, z1 - 4], [x1 + laneX - 0.11, y1 + 0.03, z1 - 4],
+            [0, 1, 0], [0.92, 0.92, 0.92], 0
+          );
+        }
+      }
+
+      // Metal highway guardrails along outer shoulders
+      if (Math.abs(s) % 1 === 0) {
+        const midX = (x0 + x1) * 0.5;
+        const midY = (y0 + y1) * 0.5;
+        const midZ = (z0 + z1) * 0.5;
+        for (const side of [-1, 1]) {
+          const gx = midX + side * (halfShoulder + 0.35);
+          b.box(gx, midY + 0.68, midZ, 0.14, 0.30, segLength + 0.4, yawSeg, [0.64, 0.67, 0.72], 0, 0, 0);
+          b.box(gx, midY + 0.38, z0, 0.18, 0.76, 0.18, yawSeg, [0.36, 0.38, 0.42], 0, 0, 0);
+        }
+      }
+
+      // Overhead highway gantry sign every ~360m
+      if (Math.abs(s) % 18 === 10) {
+        const gx = x0;
+        const gy = y0;
+        b.box(gx - halfShoulder - 1.2, gy + 4.4, z0, 0.45, 8.8, 0.45, 0, [0.45, 0.48, 0.52], 0, 0, 0);
+        b.box(gx + halfShoulder + 1.2, gy + 4.4, z0, 0.45, 8.8, 0.45, 0, [0.45, 0.48, 0.52], 0, 0, 0);
+        b.box(gx, gy + 8.3, z0, (halfShoulder + 1.5) * 2, 0.42, 0.42, yawSeg, [0.45, 0.48, 0.52], 0, 0, 0);
+        b.box(gx + 3.2, gy + 7.4, z0, 6.2, 1.9, 0.18, yawSeg, [0.05, 0.42, 0.24], 0, 0, 0);
+      }
+
+      // Flanking terrain strips (matId = 2)
+      const lx0 = x0 - terrainExtent;
+      const lx1 = x1 - terrainExtent;
+      const rx0 = x0 + terrainExtent;
+      const rx1 = x1 + terrainExtent;
+      b.quad(
+        [lx0, world.getTerrainHeight(lx0, z0), z0], [x0 - halfShoulder, y0 - 0.02, z0],
+        [x1 - halfShoulder, y1 - 0.02, z1], [lx1, world.getTerrainHeight(lx1, z1), z1],
+        [0, 1, 0], groundCol, 2
+      );
+      b.quad(
+        [x0 + halfShoulder, y0 - 0.02, z0], [rx0, world.getTerrainHeight(rx0, z0), z0],
+        [rx1, world.getTerrainHeight(rx1, z1), z1], [x1 + halfShoulder, y1 - 0.02, z1],
+        [0, 1, 0], groundCol, 2
+      );
+
+      // Roadside props
+      const props = world.getRoadsidePropsForSegment(s, segLength);
+      for (const p of props) {
+        if (p.type === 'pole') {
+          b.box(p.x, p.y + 3.5, p.z, 0.18, 7.0, 0.18, 0, [0.42, 0.44, 0.48], 0, 0, 0);
+          b.box(p.x, p.y + 7.0, p.z, 1.1, 0.18, 0.36, 0, [1.0, 0.92, 0.68], 0, 0, isNight ? 4 : 0);
+        } else if (p.type === 'tree') {
+          b.box(p.x, p.y + 1.6 * p.scale, p.z, 0.55 * p.scale, 3.2 * p.scale, 0.55 * p.scale, p.yaw || 0, [0.34, 0.23, 0.14], 0, 0, 0);
+          b.box(p.x, p.y + 4.4 * p.scale, p.z, 2.8 * p.scale, 3.6 * p.scale, 2.8 * p.scale, p.yaw || 0, [0.15, 0.37, 0.14], 0, 0, 2);
+        } else if (p.type === 'cactus') {
+          b.box(p.x, p.y + 1.8 * p.scale, p.z, 0.5 * p.scale, 3.6 * p.scale, 0.5 * p.scale, p.yaw || 0, [0.22, 0.48, 0.24], 0, 0, 0);
+          b.box(p.x + 0.55 * p.scale, p.y + 2.0 * p.scale, p.z, 0.8 * p.scale, 0.4 * p.scale, 0.4 * p.scale, p.yaw || 0, [0.22, 0.48, 0.24], 0, 0, 0);
+        } else if (p.type === 'building') {
+          const bh = 9 + p.scale * 14;
+          b.box(p.x, p.y + bh * 0.5, p.z, 9.5 * p.scale, bh, 9.5 * p.scale, 0, [0.52, 0.51, 0.50], 0, 0, 5);
+        } else if (p.type === 'rock') {
+          b.box(p.x, p.y + 0.7 * p.scale, p.z, 2.2 * p.scale, 1.4 * p.scale, 1.9 * p.scale, p.yaw || 0, [0.46, 0.44, 0.41], 0, 0, 2);
+        } else if (p.type === 'sign') {
+          b.box(p.x, p.y + 1.8, p.z, 0.16, 3.6, 0.16, 0, [0.52, 0.52, 0.55], 0, 0, 0);
+          b.box(p.x, p.y + 3.2, p.z, 2.9, 1.3, 0.14, 0, [0.06, 0.44, 0.24], 0, 0, 0);
+        }
+      }
+    }
+
+    // Traffic vehicles
+    for (const v of traffic.vehicles) {
+      if (Math.abs(v.z - player.z) < segAhead * segLength) {
+        this._drawVehicle(v.x, v.y, v.z, v.yaw, v, v.color, { isPolice: v.isPolice, timeSec });
+      }
+    }
+
+    // Player vehicle
+    if (cameraMode !== 'hood') {
+      this._drawVehicle(player.x, player.y, player.z, player.yaw, player.spec, player.spec.color, {
+        pitch: player.bodyPitch,
+        roll: player.bodyRoll,
+        braking: player.braking,
+        steerAngle: player.steerAngle,
+        timeSec,
+      });
+    }
+
+    // Camera with speed-sensitive FOV kick
+    const sinY = Math.sin(player.yaw);
+    const cosY = Math.cos(player.yaw);
+    const speedMph = Math.abs(player.vz) * 2.23694;
+    const fovDeg = Math.min(78, 60 + speedMph * 0.12);
+
+    let targetEye;
+    let lookTarget;
+    if (cameraMode === 'hood') {
+      targetEye = [player.x + sinY * 0.9, player.y + 1.35, player.z + cosY * 0.9];
+      lookTarget = [player.x + sinY * 24, player.y + 1.15, player.z + cosY * 24];
+    } else if (cameraMode === 'far') {
+      targetEye = [player.x - sinY * 12.2, player.y + 4.7, player.z - cosY * 12.2];
+      lookTarget = [player.x + sinY * 12, player.y + 1.4, player.z + cosY * 12];
+    } else {
+      targetEye = [player.x - sinY * 7.8, player.y + 3.0, player.z - cosY * 7.8];
+      lookTarget = [player.x + sinY * 12, player.y + 1.2, player.z + cosY * 12];
+    }
+
+    this.camPos[0] += (targetEye[0] - this.camPos[0]) * 0.24;
+    this.camPos[1] += (targetEye[1] - this.camPos[1]) * 0.24;
+    this.camPos[2] += (targetEye[2] - this.camPos[2]) * 0.24;
+
+    const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+    const proj = mat4Perspective((fovDeg * Math.PI) / 180, aspect, 0.25, 620);
+    const view = mat4LookAt(this.camPos, lookTarget, [0, 1, 0]);
+    const viewProj = mat4Multiply(proj, view);
+
+    gl.clearColor(weatherCfg.skyBot[0], weatherCfg.skyBot[1], weatherCfg.skyBot[2], 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    gl.useProgram(this.program);
+    gl.uniformMatrix4fv(this.uViewProj, false, viewProj);
+    gl.uniform3fv(this.uCamPos, this.camPos);
+    gl.uniform3f(this.uSunDir, 0.45, 0.72, 0.52);
+    gl.uniform3f(this.uSunColor, isNight ? 0.20 : 1.0, isNight ? 0.26 : 0.96, isNight ? 0.42 : 0.88);
+    gl.uniform3fv(this.uSkyTop, weatherCfg.skyTop);
+    gl.uniform3fv(this.uSkyBot, weatherCfg.skyBot);
+    gl.uniform1f(this.uFogDensity, weatherCfg.fogDensity);
+    gl.uniform1f(this.uAmbient, isNight ? 0.34 : 0.62);
+    gl.uniform1f(this.uWetness, weatherCfg.rain > 0 ? 0.92 : 0.0);
+    gl.uniform1f(this.uIsNight, isNight ? 1.0 : 0.0);
+    gl.uniform3f(this.uPlayerPos, player.x, player.y, player.z);
+    gl.uniform2f(this.uPlayerFwd, sinY, cosY);
+
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, b.data.subarray(0, b.count * FLOATS_PER_VERT), gl.DYNAMIC_DRAW);
+    gl.drawArrays(gl.TRIANGLES, 0, b.count);
+    gl.bindVertexArray(null);
+
+    this.lastDrawCalls = 1;
+    this.lastTriangles = Math.floor(b.count / 3);
+  }
+}
+
+
+
+/* === src/ui/hud.js === */
+class UIController {
+  constructor(root, callbacks) {
+    this.root = root;
+    this.cb = callbacks;
+    this.hudEl = null;
+  }
+
+  renderScreen(screen, settings, state) {
+    if (screen === 'menu') {
+      this.hudEl = null;
+      this.root.innerHTML = `
+        <div class="overlay">
+          <div class="menu-card">
+            <div class="brand-eyebrow">Procedural American Open-World Simulator</div>
+            <div class="brand-title">Drive America</div>
+            <div class="brand-sub">
+              Standalone zero-WASM WebGL2 vertical slice with deterministic procedural highways,
+              fixed-timestep vehicle dynamics, traffic, and configurable simulation depth.
+            </div>
+            <div class="field">
+              <label for="seed-input">World Seed (Deterministic)</label>
+              <input id="seed-input" type="number" value="${settings.seed}" />
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" data-action="play">Drive Now</button>
+              <button class="btn" data-action="garage">Garage (${VEHICLES.length} Vehicles)</button>
+              <button class="btn" data-action="settings">Settings</button>
+            </div>
+          </div>
+        </div>
+      `;
+      this._bindCommon();
+      const seedEl = this.root.querySelector('#seed-input');
+      if (seedEl) {
+        seedEl.addEventListener('change', () => {
+          const v = parseInt(seedEl.value, 10);
+          if (!Number.isNaN(v)) this.cb.onSeedChange(v);
+        });
+      }
+      return;
+    }
+
+    if (screen === 'garage') {
+      this.hudEl = null;
+      const cards = VEHICLES.map((v) => `
+        <div class="vehicle-card ${v.id === settings.vehicleId ? 'selected' : ''}" data-vehicle="${v.id}">
+          <div class="vehicle-name">${v.name} <span style="color:#f59e0b;font-size:12px;">(${v.category})</span></div>
+          <div class="vehicle-meta">${v.drivetrain} · ${v.massKg} kg · ${v.peakTorqueNm} Nm · Redline ${v.redlineRpm} RPM</div>
+          <div class="vehicle-meta" style="font-size:11px;opacity:0.75;">Provenance: ${v.provenance}</div>
+        </div>
+      `).join('');
+      this.root.innerHTML = `
+        <div class="overlay">
+          <div class="menu-card">
+            <div class="brand-eyebrow">Vehicle Selection</div>
+            <div class="brand-title" style="font-size:28px;">Garage</div>
+            ${cards}
+            <div class="btn-row">
+              <button class="btn btn-primary" data-action="play">Drive Selected</button>
+              <button class="btn" data-action="menu">Back</button>
+            </div>
+          </div>
+        </div>
+      `;
+      this._bindCommon();
+      this.root.querySelectorAll('[data-vehicle]').forEach((el) => {
+        el.addEventListener('click', () => {
+          this.cb.onSelectVehicle(el.getAttribute('data-vehicle'));
+        });
+      });
+      return;
+    }
+
+    if (screen === 'pause' || screen === 'settings') {
+      this.hudEl = null;
+      const presetOpts = UI_PRESETS.map((p) => `<option value="${p.id}" ${p.id === settings.uiPreset ? 'selected' : ''}>${p.label}</option>`).join('');
+      const simOpts = Object.entries(SIM_PROFILES).map(([k, v]) => `<option value="${k}" ${k === settings.simProfile ? 'selected' : ''}>${v.label}</option>`).join('');
+      const weatherOpts = Object.entries(WEATHER_MODES).map(([k, v]) => `<option value="${k}" ${k === settings.weather ? 'selected' : ''}>${v.label}</option>`).join('');
+      this.root.innerHTML = `
+        <div class="overlay">
+          <div class="menu-card">
+            <div class="brand-eyebrow">${screen === 'pause' ? 'Paused' : 'Configuration'}</div>
+            <div class="brand-title" style="font-size:28px;">${screen === 'pause' ? 'Drive America' : 'Settings'}</div>
+            <div class="grid-2">
+              <div class="field">
+                <label>HUD Preset</label>
+                <select id="opt-preset">${presetOpts}</select>
+              </div>
+              <div class="field">
+                <label>Simulation Profile</label>
+                <select id="opt-sim">${simOpts}</select>
+              </div>
+              <div class="field">
+                <label>Weather / Time</label>
+                <select id="opt-weather">${weatherOpts}</select>
+              </div>
+              <div class="field">
+                <label>Graphics Quality</label>
+                <select id="opt-quality">
+                  <option value="low" ${settings.quality === 'low' ? 'selected' : ''}>Low</option>
+                  <option value="medium" ${settings.quality === 'medium' ? 'selected' : ''}>Medium</option>
+                  <option value="high" ${settings.quality === 'high' ? 'selected' : ''}>High</option>
+                </select>
+              </div>
+            </div>
+            <div class="btn-row" style="font-size:13px;align-items:center;">
+              <label><input type="checkbox" id="opt-abs" ${settings.abs ? 'checked' : ''} /> ABS</label>
+              <label><input type="checkbox" id="opt-tc" ${settings.tc ? 'checked' : ''} /> TC</label>
+              <label><input type="checkbox" id="opt-esc" ${settings.esc ? 'checked' : ''} /> ESC</label>
+              <label><input type="checkbox" id="opt-auto" ${settings.autoShift ? 'checked' : ''} /> Auto Shift</label>
+              <label><input type="checkbox" id="opt-audio" ${settings.audioEnabled ? 'checked' : ''} /> Audio</label>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" data-action="${screen === 'pause' ? 'resume' : 'play'}">${screen === 'pause' ? 'Resume' : 'Drive'}</button>
+              <button class="btn" data-action="garage">Garage</button>
+              <button class="btn" data-action="menu">Main Menu</button>
+            </div>
+          </div>
+        </div>
+      `;
+      this._bindCommon();
+      const bind = (id, fn) => {
+        const el = this.root.querySelector(id);
+        if (el) el.addEventListener('change', () => fn(el));
+      };
+      bind('#opt-preset', (el) => this.cb.onSettingChange('uiPreset', el.value));
+      bind('#opt-sim', (el) => this.cb.onSimProfile(el.value));
+      bind('#opt-weather', (el) => this.cb.onSettingChange('weather', el.value));
+      bind('#opt-quality', (el) => this.cb.onSettingChange('quality', el.value));
+      bind('#opt-abs', (el) => this.cb.onSettingChange('abs', el.checked));
+      bind('#opt-tc', (el) => this.cb.onSettingChange('tc', el.checked));
+      bind('#opt-esc', (el) => this.cb.onSettingChange('esc', el.checked));
+      bind('#opt-auto', (el) => this.cb.onSettingChange('autoShift', el.checked));
+      bind('#opt-audio', (el) => this.cb.onSettingChange('audioEnabled', el.checked));
+      return;
+    }
+
+    // Driving HUD shell
+    this.root.innerHTML = `
+      <div class="hud-corner-tl" id="hud-tl"></div>
+      <div class="hud-corner-tr panel-interactive">
+        <div class="btn-row" style="margin-top:0;gap:6px;">
+          <button class="btn" style="padding:5px 10px;font-size:12px;" data-action="camera">Cam (C)</button>
+          <button class="btn" style="padding:5px 10px;font-size:12px;" data-action="reset">Reset (R)</button>
+          <button class="btn" style="padding:5px 10px;font-size:12px;" data-action="pause">Menu (Esc)</button>
+        </div>
+        <div id="hud-tr"></div>
+      </div>
+      <div class="hud-corner-bl" id="hud-bl"></div>
+      <div class="hud-corner-br" id="hud-br"></div>
+    `;
+    this._bindCommon();
+    this.hudEl = {
+      tl: this.root.querySelector('#hud-tl'),
+      tr: this.root.querySelector('#hud-tr'),
+      bl: this.root.querySelector('#hud-bl'),
+      br: this.root.querySelector('#hud-br'),
+    };
+    this.updateHUD(state, settings);
+  }
+
+  _bindCommon() {
+    this.root.querySelectorAll('[data-action]').forEach((el) => {
+      el.addEventListener('click', () => {
+        this.cb.onAction(el.getAttribute('data-action'));
+      });
+    });
+  }
+
+  updateHUD(state, settings) {
+    if (!this.hudEl) return;
+    const p = state.player;
+    const speedMph = Math.round(Math.abs(p.vz) * 2.23694);
+    const gearText = p.gear === -1 ? 'R' : p.gear === 0 ? 'N' : String(p.gear);
+    const rpmPct = Math.min(100, Math.max(0, (p.rpm / p.spec.redlineRpm) * 100));
+    const preset = settings.uiPreset;
+
+    // Speedometer (shown in all presets)
+    this.hudEl.br.innerHTML = `
+      <div class="speed-box">
+        <div class="speed-val">${speedMph}</div>
+        <div class="speed-unit">MPH · ${p.spec.category}</div>
+        <div class="gear-badge">${gearText}</div>
+        <div class="rpm-bar"><div class="rpm-fill" style="width:${rpmPct.toFixed(1)}%"></div></div>
+        ${preset !== 'driving' ? `
+          <div class="assist-tags">
+            <span class="tag ${p.absActive ? 'active' : ''}">ABS</span>
+            <span class="tag ${p.tcActive ? 'active' : ''}">TC</span>
+            <span class="tag ${p.escActive ? 'active' : ''}">ESC</span>
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    // Left bottom hints / telemetry
+    if (preset === 'driving') {
+      this.hudEl.bl.innerHTML = '';
+    } else if (preset === 'casual') {
+      this.hudEl.bl.innerHTML = `
+        <div class="hud-pill controls-hint">
+          <b>WASD / Arrows</b> Drive · <b>Space</b> Handbrake · <b>Q/E</b> Shift · <b>C</b> Camera · <b>R</b> Reset
+        </div>
+      `;
+    } else if (preset === 'light-racing' || preset === 'competitive') {
+      this.hudEl.bl.innerHTML = `
+        <div class="hud-pill mono">
+          RPM: ${Math.round(p.rpm)} | G-Lat: ${(p.latAccel / 9.81).toFixed(2)}g | G-Long: ${(p.longAccel / 9.81).toFixed(2)}g<br/>
+          Front Load: ${Math.round(p.frontLoadN)} N | Rear Load: ${Math.round(p.rearLoadN)} N<br/>
+          Surface: ${p.surface} | Slip: ${(p.slipRatio * 100).toFixed(0)}%
+        </div>
+      `;
+    } else if (preset === 'performance') {
+      this.hudEl.bl.innerHTML = `
+        <div class="hud-pill mono">
+          FPS: ${state.fps} | Frame: ${state.frameMs.toFixed(1)} ms<br/>
+          Draws: ${state.drawCalls} | Tris: ${state.triangles}<br/>
+          WebGPU: ${state.webgpuDetected ? 'Detected' : 'No'} | Input: ${state.inputDevice}
+        </div>
+      `;
+    } else {
+      // debug
+      this.hudEl.bl.innerHTML = `
+        <div class="hud-pill mono">
+          Seed: ${settings.seed} | Biome: ${state.biome}<br/>
+          Pos: (${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)})<br/>
+          Yaw: ${((p.yaw * 180) / Math.PI).toFixed(1)}° | Steer: ${((p.steerAngle * 180) / Math.PI).toFixed(1)}°<br/>
+          FPS: ${state.fps} | Tris: ${state.triangles} | Surface: ${p.surface}
+        </div>
+      `;
+    }
+
+    // Top-left status badge
+    if (preset === 'driving') {
+      this.hudEl.tl.innerHTML = '';
+    } else {
+      this.hudEl.tl.innerHTML = `
+        <div class="hud-pill"><b>${state.biome.toUpperCase()}</b> · ${WEATHER_MODES[settings.weather].label} · ${preset}</div>
+      `;
+    }
+  }
+}
+
+
+
+/* === src/main.js === */
+
+
+
+
+
+
+
+
+
+const FIXED_DT = 1 / 120;
+const CAMERA_MODES = ['chase', 'far', 'hood'];
+
+const canvas = document.getElementById('game-canvas');
+const uiRoot = document.getElementById('ui-root');
+const settings = loadSettings();
+
+let world = new WorldGenerator(settings.seed);
+let player = new VehicleDynamics(getVehicleById(settings.vehicleId));
+let traffic = new TrafficManager(world, settings.seed, 16);
+const input = new InputManager();
+const audio = new EngineAudio();
+const renderer = new WebGLRenderer(canvas);
+
+function resetPlayerOnRoad() {
+  const z = 0;
+  const x = world.getRoadCenterX(z) + 2.2;
+  const y = world.getRoadElevation(z);
+  const yaw = Math.atan2(world.getRoadTangentX(z), 1);
+  player.reset(x, y, z, yaw);
+}
+
+resetPlayerOnRoad();
+
+let screen = 'menu';
+let accumulator = 0;
+let lastTime = performance.now();
+let fpsSmooth = 60;
+let frameMsSmooth = 16.6;
+let hudTimer = 0;
+
+const state = {
+  player,
+  fps: 60,
+  frameMs: 16.6,
+  drawCalls: 0,
+  triangles: 0,
+  biome: world.getBiomeAt(player.z),
+  webgpuDetected: renderer.webgpuDetected,
+  inputDevice: 'Keyboard',
+};
+
+const ui = new UIController(uiRoot, {
+  onAction(action) {
+    audio.unlock();
+    if (action === 'play' || action === 'resume') {
+      screen = 'playing';
+      ui.renderScreen(screen, settings, state);
+    } else if (action === 'garage') {
+      screen = 'garage';
+      ui.renderScreen(screen, settings, state);
+    } else if (action === 'settings') {
+      screen = 'settings';
+      ui.renderScreen(screen, settings, state);
+    } else if (action === 'pause') {
+      screen = 'pause';
+      ui.renderScreen(screen, settings, state);
+    } else if (action === 'menu') {
+      screen = 'menu';
+      ui.renderScreen(screen, settings, state);
+    } else if (action === 'camera') {
+      const idx = (CAMERA_MODES.indexOf(settings.cameraMode) + 1) % CAMERA_MODES.length;
+      settings.cameraMode = CAMERA_MODES[idx];
+      saveSettings(settings);
+    } else if (action === 'reset') {
+      resetPlayerOnRoad();
+    }
+  },
+  onSeedChange(newSeed) {
+    settings.seed = newSeed;
+    saveSettings(settings);
+    world = new WorldGenerator(settings.seed);
+    traffic = new TrafficManager(world, settings.seed, 16);
+    resetPlayerOnRoad();
+  },
+  onSelectVehicle(id) {
+    settings.vehicleId = id;
+    saveSettings(settings);
+    player.setSpec(getVehicleById(id));
+    ui.renderScreen(screen, settings, state);
+  },
+  onSettingChange(key, value) {
+    settings[key] = value;
+    saveSettings(settings);
+    if (screen === 'playing') ui.updateHUD(state, settings);
+  },
+  onSimProfile(profileKey) {
+    const profile = SIM_PROFILES[profileKey];
+    if (!profile) return;
+    settings.simProfile = profileKey;
+    settings.abs = profile.abs;
+    settings.tc = profile.tc;
+    settings.esc = profile.esc;
+    settings.autoShift = profile.autoShift;
+    saveSettings(settings);
+    ui.renderScreen(screen, settings, state);
+  },
+});
+
+input.onShiftUp = () => { if (screen === 'playing') player.shiftUp(); };
+input.onShiftDown = () => { if (screen === 'playing') player.shiftDown(); };
+input.onCamera = () => {
+  if (screen !== 'playing') return;
+  const idx = (CAMERA_MODES.indexOf(settings.cameraMode) + 1) % CAMERA_MODES.length;
+  settings.cameraMode = CAMERA_MODES[idx];
+  saveSettings(settings);
+};
+input.onPause = () => {
+  if (screen === 'playing') {
+    screen = 'pause';
+    ui.renderScreen(screen, settings, state);
+  } else if (screen === 'pause' || screen === 'settings') {
+    screen = 'playing';
+    ui.renderScreen(screen, settings, state);
+  }
+};
+input.onReset = () => { if (screen === 'playing') resetPlayerOnRoad(); };
+
+if (!renderer.supported) {
+  uiRoot.innerHTML = `<div class="overlay"><div class="menu-card"><div class="brand-title">WebGL2 Required</div><p class="brand-sub">Drive America requires WebGL2 for its zero-WASM 3D renderer.</p></div></div>`;
+} else {
+  ui.renderScreen(screen, settings, state);
+
+  function frame(now) {
+    const rawDt = Math.min(0.05, Math.max(0.0001, (now - lastTime) / 1000));
+    lastTime = now;
+
+    const frameMs = rawDt * 1000;
+    frameMsSmooth = frameMsSmooth * 0.9 + frameMs * 0.1;
+    fpsSmooth = fpsSmooth * 0.9 + (1 / rawDt) * 0.1;
+
+    const weatherCfg = WEATHER_MODES[settings.weather] || WEATHER_MODES.clear;
+    const simProfile = SIM_PROFILES[settings.simProfile] || SIM_PROFILES.assisted;
+    const controls = screen === 'playing' ? input.poll(settings.deadzone) : { throttle: 0, brake: 0, steer: 0, handbrake: false };
+
+    if (screen === 'playing') {
+      accumulator += rawDt;
+      while (accumulator >= FIXED_DT) {
+        player.step(FIXED_DT, controls, world, settings, weatherCfg.grip, simProfile.gripMult);
+        traffic.update(FIXED_DT, player.z);
+        accumulator -= FIXED_DT;
+      }
+      audio.update(player.rpm, controls.throttle, settings.audioEnabled);
+    } else {
+      // Gentle idle traffic cruise on background menu canvas
+      traffic.update(rawDt * 0.6, player.z);
+      audio.update(player.rpm, 0, false);
+    }
+
+    renderer.render(world, player, traffic, weatherCfg, settings.cameraMode, now * 0.001, settings.quality);
+
+    state.fps = Math.round(fpsSmooth);
+    state.frameMs = frameMsSmooth;
+    state.drawCalls = renderer.lastDrawCalls;
+    state.triangles = renderer.lastTriangles;
+    state.biome = world.getBiomeAt(player.z);
+    state.inputDevice = input.activeDevice;
+
+    hudTimer += rawDt;
+    if (screen === 'playing' && hudTimer >= 0.06) {
+      hudTimer = 0;
+      ui.updateHUD(state, settings);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+
+})();
+  </script>
+</body>
+</html>

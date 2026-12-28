@@ -1,0 +1,11 @@
+{
+  "name": "drive-america",
+  "version": "0.1.0-alpha",
+  "private": true,
+  "type": "module",
+  "description": "Drive America — standalone, non-WASM procedural American open-world driving simulator",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node tests/run-tests.mjs"
+  }
+}
