@@ -22,6 +22,15 @@ export const VEHICLES = [
     drivetrain: 'AWD', engineSoundBase: 45,
   },
   {
+    id: 'pickup-rwd', name: 'American Half-Ton Pickup (RWD)', category: 'American pickup',
+    confidence: 0.35, note: 'Stylised archetype — not verified factory data.',
+    mass: 2150, weightFront: 0.56, powerKw: 290, torqueNm: 540, redlineRpm: 6400, idleRpm: 700,
+    gears: [3.4, 2.0, 1.4, 1.0, 0.78, 0.62], finalDrive: 3.31, wheelRadius: 0.40,
+    brakeForce: 11500, grip: 0.98, dragCd: 0.41, frontalArea: 2.7,
+    length: 5.3, width: 2.0, height: 1.92, color: 0x5a4632, accent: 0x141414,
+    drivetrain: 'RWD', engineSoundBase: 50,
+  },
+  {
     // Manufacturer-sourced (task 7.1.2.1, #38). Headline figures verified against
     // cited press/manufacturers sources below; gearing/aero/brakes remain
     // gameplay estimates (labelled — aeroCd, finalDrive, brakeForce, grip, idleRpm).

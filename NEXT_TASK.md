@@ -11,7 +11,7 @@ Recommended next leaf: #294 `[5.1.4.1] Traffic performance LOD` (status:ready, n
 ## 7.3 key remapping (primary bindings v1) — DONE in this branch, pending merge
 Shipped: sanitizeKeymap/rebindPrimary/keyLabel + settings capture UI +
 save round-trip (tests/keymap.test.js, 123/123). Browser click-through
-owed under #4. Next leaf: #35 priority right-of-way or #12 bloom probe.
+owed under #4. #35 agent-side right-of-way shipped in this branch (heading-axis yield + in-box blocking + scenario test) — issue stays open for player-facing HUD indication; #12 bloom probe remains.
 ## 7.3 key remapping (primary bindings v1) (next leaf) [archived]
 - **Status:** superseded by the entry above.
 - **Objective:** remappable primary keyboard bindings in src/input.js:

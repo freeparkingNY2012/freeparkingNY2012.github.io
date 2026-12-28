@@ -7,6 +7,7 @@ import { ROAD_SPACING, districtAt, hash2 } from './rng.js';
 export const LANE_OFFSET = 3.1; // metres from road centreline to travel lane
 export const SIGNAL_CYCLE_SEC = 28;
 export const STOP_LINE_OFFSET = 7; // metres before intersection centreline
+export const JUNCTION_BOX_HALF = 6; // half-extent of the intersection box, metres (< STOP_LINE_OFFSET so a correctly held vehicle never occupies it)
 const MAX_ROUTE_NODES = 24;
 const MAX_GOAL_DELTA_NODES = 10;
 
@@ -169,7 +170,7 @@ export function signalStateAt(node, approachAxis, timeSec = 0, seed = 1) {
  * line sits STOP_LINE_OFFSET before the centreline; distances go negative
  * once inside the intersection box (committed, signal no longer applies).
  */
-export function upcomingSignal(agent, target, seed = 1, timeSec = 0) {
+export function nextJunctionAhead(agent, target) {
   if (!target) return null;
   const dx = target.x - agent.x;
   const dz = target.z - agent.z;
@@ -186,9 +187,53 @@ export function upcomingSignal(agent, target, seed = 1, timeSec = 0) {
     node = { i, j: Math.round(agent.z / ROAD_SPACING) };
     distanceToStopLine = (i * ROAD_SPACING - dir * STOP_LINE_OFFSET - agent.x) * dir;
   }
-  if (distanceToStopLine < -STOP_LINE_OFFSET) return null; // already crossed
-  const info = signalInfoAt(node, axis, timeSec, seed);
-  return { ...info, dir, distanceToStopLine };
+  return { axis, dir, node, distanceToStopLine, crossed: distanceToStopLine < -STOP_LINE_OFFSET };
+}
+export function upcomingSignal(agent, target, seed = 1, timeSec = 0) {
+  const junc = nextJunctionAhead(agent, target);
+  if (!junc || junc.crossed) return null; // already crossed
+  const info = signalInfoAt(junc.node, junc.axis, timeSec, seed);
+  return { ...info, dir: junc.dir, distanceToStopLine: junc.distanceToStopLine };
+}
+
+// ---------- unsignalized junction right-of-way (task 6.1.2.2, #35) ----------
+// Where no signal controls an intersection, an approach must not enter the
+// box while a perpendicular approach is using it (or is committed ahead of
+// it). Deterministic v1: perpendicular competitor wins on the nearer stop
+// line; exact-distance ties break on the lower agent id. Agents already
+// inside the box always block — parallel-flow and crossed competitors do
+// not, so the two rules cannot deadlock: a stopped agent never wins a
+// competitor contest (speed > 0.5 required), while a blocked-in agent
+// inside the box is evacuated first.
+// Heading-derived travel axis (x-comp is sin(h), z-comp is cos(h)) — robust
+// even when a route target sits behind the agent (e.g. inside the box).
+function travelAxisOf(a) {
+  if (!a || !Number.isFinite(a.heading)) return null;
+  return Math.abs(Math.cos(a.heading)) >= Math.abs(Math.sin(a.heading)) ? 'z' : 'x';
+}
+export function junctionYieldAgent(agent, agents, target) {
+  if (!Array.isArray(agents)) return null;
+  const junc = nextJunctionAhead(agent, target);
+  if (!junc || junc.crossed) return null;
+  const { node, axis } = junc;
+  const myAxis = travelAxisOf(agent) ?? axis;
+  const nx = node.i * ROAD_SPACING, nz = node.j * ROAD_SPACING;
+  for (const o of agents) {
+    if (!o || o === agent) continue;
+    const inside = Math.hypot(o.x - nx, o.z - nz) < JUNCTION_BOX_HALF;
+    const ot = o.route && o.route.length ? o.route[o.waypointIndex] : null;
+    const ojunc = ot ? nextJunctionAhead(o, ot) : null;
+    const oAxis = travelAxisOf(o) ?? (ojunc ? ojunc.axis : null);
+    if (oAxis && oAxis === myAxis) continue; // parallel flow never crosses — no conflict
+    if (inside) return o; // perpendicular (or unknown approach) and already in the box — stay out
+    if (!ojunc) continue;
+    if (ojunc.node.i !== node.i || ojunc.node.j !== node.j) continue; // other junction
+    if (ojunc.crossed) continue; // past this box, clearing
+    const delta = ojunc.distanceToStopLine - junc.distanceToStopLine;
+    const oWins = delta < -1e-6 || (Math.abs(delta) <= 1e-6 && o.id < agent.id);
+    if (oWins && o.speed > 0.5) return o;
+  }
+  return null;
 }
 
 // ---------- signal head visuals (task 6.1.2.2.3) ----------
@@ -425,6 +470,22 @@ export function advanceRouteFollower(agent, dt, options = {}) {
         desiredSpeed = Math.min(desiredSpeed, cap);
         if (cap === 0) agent.speed = 0; // held at the line until green
       }
+    }
+  }
+  // Unsignalized junction right-of-way (task 6.1.2.2, #35): when a
+  // perpendicular competitor holds priority, brake to the stop line and
+  // hold (same profile as a red). signalState stays null to signal this is
+  // not a phase stop; yieldingTo records the competitor for debugging.
+  agent.yieldingTo = null;
+  if (options.yieldUnsignalized && !agent.signalState) {
+    const yieldTo = junctionYieldAgent(agent, options.agents, target);
+    if (yieldTo) {
+      agent.yieldingTo = yieldTo.id ?? null;
+      const junc = nextJunctionAhead(agent, target);
+      const dist = junc ? junc.distanceToStopLine : Infinity;
+      const cap = dist <= 0.5 ? 0 : Math.sqrt(2 * 3.0 * Math.max(0, dist - 0.4));
+      desiredSpeed = Math.min(desiredSpeed, cap);
+      if (cap === 0) agent.speed = 0;
     }
   }
   const speedRate = desiredSpeed < agent.speed ? 5 : 0.8;

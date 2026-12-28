@@ -62,8 +62,7 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 
 ## Known limitations
 WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
-lane changes / full priority
-negotiation not modelled (signal compliance only) ·
+lane changes / unsignalized priority modelled v1 (competitor yield + in-box blocking, agent-side) — player HUD indication not yet surfaced; signal compliance elsewhere ·
 no post chain beyond ACES · vehicle figures are labelled
 gameplay archetypes, not verified factory data.
 
