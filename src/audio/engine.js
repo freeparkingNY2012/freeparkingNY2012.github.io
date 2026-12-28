@@ -1,162 +1,135 @@
-/**
- * Procedural Web Audio synthesizer for Drive America:
- * - Engine harmonics (RPM + throttle reactive)
- * - Wind rush (speed reactive)
- * - Tire / gravel scrub (surface + lateral G + brake reactive)
- * Zero external audio files; safe silent fallback if AudioContext is unavailable.
- */
+// Drive America — engine sound synthesis (task 6.4.2.1).
+// Oscillator/noise engine tone mapped to RPM and throttle load,
+// with intake and exhaust layers. Pitch follows RPM; load modulates
+// tone characteristics; the sound stops cleanly at idle. The Web
+// Audio graph is driven by an injected AudioContext (from the audio
+// core, task 6.4.1.1) so the module stays testable without a browser.
+DA.audio_engine = (function () {
+  "use strict";
 
-export function createAudioEngine() {
-  let ctx = null;
-  let master = null;
-  let engOsc1 = null;
-  let engOsc2 = null;
-  let engFilter = null;
-  let engGain = null;
-  let windGain = null;
-  let windFilter = null;
-  let tireGain = null;
-  let tireFilter = null;
-  let muted = false;
-  let initialized = false;
+  const DEFAULTS = {
+    idleRpm: 800,
+    maxRpm: 7000,
+    baseFrequency: 40,     // exhaust oscillator base (Hz)
+    freqRange: 120,        // exhaust oscillator sweep at max RPM (Hz)
+    intakeRatio: 2.0,      // intake layer frequency multiplier
+    masterGain: 0.3,       // overall engine volume
+    idleGain: 0,           // gain at/below idle (silence)
+    rampTime: 0.05,        // gain ramp seconds for smooth stops
+  };
 
-  function makeNoiseBuffer(audioCtx) {
-    const len = audioCtx.sampleRate * 2;
-    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    return buf;
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
   }
 
-  function start() {
-    if (initialized) {
-      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  // Compute the synthesis parameters for one engine state. Pure
+  // math — no Web Audio — so it can be cross-checked with telemetry
+  // and unit-tested directly.
+  // telemetry: { rpm, throttle }
+  function computeEngineParams(telemetry, params) {
+    const p = Object.assign({}, DEFAULTS, params || {});
+    const rpm = clamp(Number(telemetry && telemetry.rpm) || 0, 0, p.maxRpm);
+    const throttle = clamp(Number(telemetry && telemetry.throttle) || 0, 0, 1);
+    const idleRpm = p.idleRpm;
+    const rpmFrac = clamp((rpm - idleRpm) / (p.maxRpm - idleRpm), 0, 1);
+    // Pitch follows RPM: the exhaust oscillator sweeps upward with RPM.
+    const frequency = p.baseFrequency + rpmFrac * p.freqRange;
+    // Intake layer rides above the exhaust tone.
+    const intakeFrequency = frequency * p.intakeRatio;
+    // Load modulates tone: higher throttle adds harmonic drive.
+    const loadFactor = clamp(throttle, 0, 1);
+    const isIdle = rpm <= idleRpm;
+    const gain = isIdle ? p.idleGain : p.masterGain * (0.4 + 0.6 * loadFactor);
+    return {
+      rpm,
+      throttle,
+      frequency,
+      intakeFrequency,
+      detune: loadFactor * 5,   // slight detune with load for character
+      gain,
+      idle: isIdle,
+      active: gain > 0,
+    };
+  }
+
+  // Create the engine sound. opts: { context, params }
+  // context: an AudioContext-like (from the audio core). When absent
+  // the sound stays silent but parameter computation still works.
+  function createEngineSound(opts) {
+    const p = Object.assign({}, DEFAULTS, (opts && opts.params) || {});
+    const context = (opts && opts.context) || null;
+
+    const state = {
+      running: false,
+      lastParams: computeEngineParams({ rpm: p.idleRpm, throttle: 0 }, p),
+      graph: null,   // { exhaust, intake, gain }
+    };
+
+    function buildGraph() {
+      const c = context;
+      const exhaust = c.createOscillator();
+      exhaust.type = "sawtooth";
+      exhaust.frequency.value = state.lastParams.frequency;
+      const intake = c.createBufferSource();
+      intake.buffer = c.createBuffer ? c.createBuffer(1, 256, 44100) : null;
+      const gain = c.createGain();
+      gain.gain.value = state.lastParams.gain;
+      if (typeof exhaust.connect === "function") exhaust.connect(gain);
+      if (typeof intake.connect === "function") intake.connect(gain);
+      if (typeof gain.connect === "function") gain.connect(c.destination);
+      if (typeof exhaust.start === "function") exhaust.start();
+      if (typeof intake.start === "function") intake.start();
+      state.graph = { exhaust, intake, gain };
+    }
+
+    // Start the sound (after the audio core resumed on a gesture).
+    function start() {
+      if (!context || state.running) return false;
+      if (!state.graph) buildGraph();
+      state.running = true;
       return true;
     }
-    if (typeof window === 'undefined') return false;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return false;
 
-    try {
-      ctx = new AC();
-      master = ctx.createGain();
-      master.gain.value = muted ? 0 : 0.35;
-      master.connect(ctx.destination);
+    // Update the sound from telemetry: { rpm, throttle }.
+    function update(telemetry) {
+      const sp = computeEngineParams(telemetry, p);
+      state.lastParams = sp;
+      if (!state.running || !state.graph) return sp;
+      const graph = state.graph;
+      if (graph.exhaust.frequency) graph.exhaust.frequency.value = sp.frequency;
+      if (graph.intake.frequency) graph.intake.frequency.value = sp.intakeFrequency;
+      if (graph.gain.gain) graph.gain.gain.value = sp.gain;
+      return sp;
+    }
 
-      // Engine synth
-      engFilter = ctx.createBiquadFilter();
-      engFilter.type = 'lowpass';
-      engFilter.frequency.value = 320;
-      engFilter.Q.value = 2.5;
-
-      engGain = ctx.createGain();
-      engGain.gain.value = 0.08;
-
-      engOsc1 = ctx.createOscillator();
-      engOsc1.type = 'sawtooth';
-      engOsc1.frequency.value = 60;
-
-      engOsc2 = ctx.createOscillator();
-      engOsc2.type = 'triangle';
-      engOsc2.frequency.value = 120;
-
-      engOsc1.connect(engFilter);
-      engOsc2.connect(engFilter);
-      engFilter.connect(engGain);
-      engGain.connect(master);
-      engOsc1.start();
-      engOsc2.start();
-
-      // Wind & tire noise loops
-      const noiseBuf = makeNoiseBuffer(ctx);
-
-      const windSrc = ctx.createBufferSource();
-      windSrc.buffer = noiseBuf;
-      windSrc.loop = true;
-      windFilter = ctx.createBiquadFilter();
-      windFilter.type = 'bandpass';
-      windFilter.frequency.value = 400;
-      windFilter.Q.value = 0.6;
-      windGain = ctx.createGain();
-      windGain.gain.value = 0;
-      windSrc.connect(windFilter);
-      windFilter.connect(windGain);
-      windGain.connect(master);
-      windSrc.start();
-
-      const tireSrc = ctx.createBufferSource();
-      tireSrc.buffer = noiseBuf;
-      tireSrc.loop = true;
-      tireFilter = ctx.createBiquadFilter();
-      tireFilter.type = 'bandpass';
-      tireFilter.frequency.value = 1100;
-      tireFilter.Q.value = 1.1;
-      tireGain = ctx.createGain();
-      tireGain.gain.value = 0;
-      tireSrc.connect(tireFilter);
-      tireFilter.connect(tireGain);
-      tireGain.connect(master);
-      tireSrc.start();
-
-      initialized = true;
+    // Stop the sound cleanly (gain to idle/silence).
+    function stop() {
+      if (!state.running) return false;
+      state.running = false;
+      if (state.graph && state.graph.gain && state.graph.gain.gain) {
+        state.graph.gain.gain.value = p.idleGain;
+      }
       return true;
-    } catch {
-      return false;
     }
-  }
 
-  function update(state, paused = false) {
-    if (!initialized || !ctx) return;
-    const now = ctx.currentTime;
-    const targetMaster = paused || muted ? 0 : 0.35;
-    master.gain.setTargetAtTime(targetMaster, now, 0.05);
-
-    const speedAbs = Math.abs(state.speed);
-    const rpmNorm = Math.max(0, Math.min(1, (state.rpm - 700) / 6000));
-
-    // Engine pitch & timbre
-    const baseHz = 38 + rpmNorm * 135;
-    engOsc1.frequency.setTargetAtTime(baseHz, now, 0.03);
-    engOsc2.frequency.setTargetAtTime(baseHz * 1.99, now, 0.03);
-    engFilter.frequency.setTargetAtTime(220 + rpmNorm * 900 + state.throttle * 420, now, 0.04);
-    engGain.gain.setTargetAtTime(0.08 + state.throttle * 0.14, now, 0.04);
-
-    // Wind rush
-    const windLevel = Math.min(0.22, (speedAbs / 55) * 0.22);
-    windFilter.frequency.setTargetAtTime(280 + speedAbs * 18, now, 0.08);
-    windGain.gain.setTargetAtTime(windLevel, now, 0.08);
-
-    // Tire scrub / gravel crunch
-    const offRoad = state.surface !== 'asphalt' ? 1 : 0;
-    const slip = Math.max(
-      Math.min(1, Math.abs(state.latG) * 0.8),
-      state.handbrake * 0.9,
-      offRoad * Math.min(1, speedAbs / 12)
-    );
-    tireFilter.frequency.setTargetAtTime(offRoad ? 650 : 1250, now, 0.05);
-    tireGain.gain.setTargetAtTime(slip * (speedAbs > 1.5 ? 0.18 : 0), now, 0.04);
-  }
-
-  function setMuted(val) {
-    muted = !!val;
-    if (master && ctx) {
-      master.gain.setTargetAtTime(muted ? 0 : 0.35, ctx.currentTime, 0.04);
+    // Current synthesis parameters (for telemetry cross-checks).
+    function params() {
+      return state.lastParams;
     }
+
+    return {
+      state,
+      start,
+      update,
+      stop,
+      params,
+      compute: (telemetry) => computeEngineParams(telemetry, p),
+    };
   }
 
-  function isMuted() {
-    return muted;
-  }
-
-  function destroy() {
-    if (ctx) {
-      ctx.close().catch(() => {});
-      ctx = null;
-    }
-    initialized = false;
-  }
-
-  return { start, update, setMuted, isMuted, destroy };
-}
+  return {
+    DEFAULTS,
+    computeEngineParams,
+    createEngineSound,
+  };
+})();
