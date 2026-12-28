@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { mulberry32 } from '../src/core/prng.js';
 import { createDefaultSettings } from '../src/core/config.js';
 import { WorldGenerator } from '../src/world/world-gen.js';
+import { TrafficManager } from '../src/world/traffic.js';
 import { VEHICLES, getVehicleById } from '../src/physics/vehicles.js';
 import { computeSurfaceGrip } from '../src/physics/surface.js';
 import { computeStaticAxleLoads, VehicleDynamics } from '../src/physics/dynamics.js';
@@ -83,6 +84,29 @@ test('Surface grip reduces in rain and off-road', () => {
   const dryGrass = computeSurfaceGrip(0.68, 1.0, 1.0, 1.0);
   assert.ok(wetAsphalt < dryAsphalt);
   assert.ok(dryGrass < dryAsphalt);
+});
+
+test('TrafficManager resolves collisions and triggers/clears police pursuit', () => {
+  const world = new WorldGenerator(1776);
+  const traffic = new TrafficManager(world, 1776, 8);
+  const police = traffic.vehicles.find((v) => v.isPolice);
+  assert.ok(police, 'Traffic should include at least one police vehicle');
+
+  // Test speeding past police triggers pursuit
+  traffic.update(0.016, police.z - 20, 105, police.x);
+  assert.equal(traffic.pursuitActive, true, 'Speeding near police should trigger pursuit');
+
+  // Slowing down clears pursuit
+  traffic.update(0.016, police.z - 20, 45, police.x);
+  assert.equal(traffic.pursuitActive, false, 'Slowing below limit should clear pursuit');
+
+  // Test collision bounce & velocity damping
+  const v = new VehicleDynamics(getVehicleById('muscle-v8'));
+  v.reset(police.x + 0.5, police.y, police.z, 0);
+  v.vz = 30;
+  const hit = traffic.resolvePlayerCollisions(v);
+  assert.equal(hit, true, 'Overlapping vehicle should register collision');
+  assert.ok(v.vz < 30, 'Collision should damp forward velocity');
 });
 
 test('Standalone HTML artifact has zero WASM and zero external runtime deps', () => {

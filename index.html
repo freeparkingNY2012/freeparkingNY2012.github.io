@@ -541,6 +541,9 @@ class TrafficManager {
     this.world = world;
     this.rng = mulberry32(seed ^ 0x51a7c9);
     this.vehicles = [];
+    this.pursuitActive = false;
+    this.nearestPoliceDist = Infinity;
+
     for (let i = 0; i < count; i++) {
       const isPolice = i === 0 || i === 8;
       const laneIndex = i % 4; // 0,1 oncoming (-z), 2,3 forward (+z)
@@ -566,10 +569,20 @@ class TrafficManager {
     }
   }
 
-  update(dt, playerZ) {
+  update(dt, playerZ, playerSpeedMph = 0, playerX = 0) {
+    const speedLimitMph = this.world.roadType.speedLimitMph || 70;
+    let nearestPolice = Infinity;
+    let spottedSpeeding = false;
+
     for (const v of this.vehicles) {
+      if (v.isPolice && this.pursuitActive && v.dir > 0) {
+        // Police slightly pace the player during pursuit
+        const targetZ = playerZ - 16;
+        const deltaZ = targetZ - v.z;
+        v.speed = Math.max(18, Math.min(58, (playerSpeedMph / 2.23694) + deltaZ * 0.45));
+      }
+
       v.z += v.dir * v.speed * dt;
-      // Recycle vehicles smoothly ahead/behind player
       if (v.z - playerZ > 320) {
         v.z = playerZ - 260 - this.rng() * 60;
       } else if (v.z - playerZ < -260) {
@@ -579,7 +592,49 @@ class TrafficManager {
       v.y = this.world.getRoadElevation(v.z);
       const tx = this.world.getRoadTangentX(v.z);
       v.yaw = Math.atan2(tx, 1) + (v.dir < 0 ? Math.PI : 0);
+
+      if (v.isPolice) {
+        const dist = Math.hypot(v.x - playerX, v.z - playerZ);
+        if (dist < nearestPolice) nearestPolice = dist;
+        if (dist < 65 && playerSpeedMph > speedLimitMph + 15) {
+          spottedSpeeding = true;
+        }
+      }
     }
+
+    this.nearestPoliceDist = nearestPolice;
+    if (spottedSpeeding) {
+      this.pursuitActive = true;
+    } else if (this.pursuitActive && (playerSpeedMph < speedLimitMph - 10 || nearestPolice > 210)) {
+      this.pursuitActive = false;
+    }
+  }
+
+  /**
+   * Resolves physical collision between the player vehicle and traffic vehicles.
+   * Returns true if a collision occurred this step.
+   */
+  resolvePlayerCollisions(player) {
+    let collided = false;
+    const playerRadius = 1.55;
+    for (const v of this.vehicles) {
+      const dx = player.x - v.x;
+      const dz = player.z - v.z;
+      const minDist = playerRadius + 1.45;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.001 && dist < minDist) {
+        const nx = dx / dist;
+        const nz = dz / dist;
+        const overlap = minDist - dist;
+        player.x += nx * overlap * 0.9;
+        player.z += nz * overlap * 0.9;
+        // Damp forward/lateral velocity gently on contact
+        player.vz *= 0.62;
+        player.vx += nx * 4.5;
+        collided = true;
+      }
+    }
+    return collided;
   }
 }
 
@@ -1987,12 +2042,19 @@ class UIController {
       `;
     }
 
-    // Top-left status badge
+    // Top-left status badge + speed limit + pursuit alert
     if (preset === 'driving') {
-      this.hudEl.tl.innerHTML = '';
+      this.hudEl.tl.innerHTML = state.pursuitActive
+        ? `<div class="hud-pill" style="background:rgba(185,28,28,0.88);border-color:#fca5a5;font-weight:800;">🚨 POLICE PURSUIT</div>`
+        : '';
     } else {
+      const headingDeg = (((p.yaw * 180) / Math.PI) % 360 + 360) % 360;
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      const compass = dirs[Math.round(headingDeg / 45) % 8];
       this.hudEl.tl.innerHTML = `
-        <div class="hud-pill"><b>${state.biome.toUpperCase()}</b> · ${WEATHER_MODES[settings.weather].label} · ${preset}</div>
+        <div class="hud-pill"><b>${state.biome.toUpperCase()}</b> · ${WEATHER_MODES[settings.weather].label} · ${compass} · ${preset}</div>
+        <div class="hud-pill mono">LIMIT <b>${state.speedLimitMph}</b> MPH · ODO ${state.odometerMiles.toFixed(2)} mi · TOP ${state.topSpeedMph} MPH</div>
+        ${state.pursuitActive ? `<div class="hud-pill" style="background:rgba(185,28,28,0.88);border-color:#fca5a5;font-weight:800;">🚨 POLICE PURSUIT — ${Math.round(state.nearestPoliceDist)}m</div>` : ''}
       `;
     }
   }
@@ -2040,6 +2102,8 @@ let lastTime = performance.now();
 let fpsSmooth = 60;
 let frameMsSmooth = 16.6;
 let hudTimer = 0;
+let odometerMeters = 0;
+let topSpeedMph = 0;
 
 const state = {
   player,
@@ -2050,6 +2114,11 @@ const state = {
   biome: world.getBiomeAt(player.z),
   webgpuDetected: renderer.webgpuDetected,
   inputDevice: 'Keyboard',
+  odometerMiles: 0,
+  topSpeedMph: 0,
+  speedLimitMph: world.roadType.speedLimitMph,
+  pursuitActive: false,
+  nearestPoliceDist: Infinity,
 };
 
 const ui = new UIController(uiRoot, {
@@ -2148,14 +2217,20 @@ if (!renderer.supported) {
     if (screen === 'playing') {
       accumulator += rawDt;
       while (accumulator >= FIXED_DT) {
+        const prevX = player.x;
+        const prevZ = player.z;
         player.step(FIXED_DT, controls, world, settings, weatherCfg.grip, simProfile.gripMult);
-        traffic.update(FIXED_DT, player.z);
+        odometerMeters += Math.hypot(player.x - prevX, player.z - prevZ);
+        const speedMph = Math.abs(player.vz) * 2.23694;
+        if (speedMph > topSpeedMph) topSpeedMph = speedMph;
+        traffic.update(FIXED_DT, player.z, speedMph, player.x);
+        traffic.resolvePlayerCollisions(player);
         accumulator -= FIXED_DT;
       }
       audio.update(player.rpm, controls.throttle, settings.audioEnabled);
     } else {
       // Gentle idle traffic cruise on background menu canvas
-      traffic.update(rawDt * 0.6, player.z);
+      traffic.update(rawDt * 0.6, player.z, 0, player.x);
       audio.update(player.rpm, 0, false);
     }
 
@@ -2167,6 +2242,11 @@ if (!renderer.supported) {
     state.triangles = renderer.lastTriangles;
     state.biome = world.getBiomeAt(player.z);
     state.inputDevice = input.activeDevice;
+    state.odometerMiles = odometerMeters / 1609.344;
+    state.topSpeedMph = Math.round(topSpeedMph);
+    state.speedLimitMph = world.roadType.speedLimitMph;
+    state.pursuitActive = traffic.pursuitActive;
+    state.nearestPoliceDist = traffic.nearestPoliceDist;
 
     hudTimer += rawDt;
     if (screen === 'playing' && hudTimer >= 0.06) {

@@ -38,6 +38,8 @@ let lastTime = performance.now();
 let fpsSmooth = 60;
 let frameMsSmooth = 16.6;
 let hudTimer = 0;
+let odometerMeters = 0;
+let topSpeedMph = 0;
 
 const state = {
   player,
@@ -48,6 +50,11 @@ const state = {
   biome: world.getBiomeAt(player.z),
   webgpuDetected: renderer.webgpuDetected,
   inputDevice: 'Keyboard',
+  odometerMiles: 0,
+  topSpeedMph: 0,
+  speedLimitMph: world.roadType.speedLimitMph,
+  pursuitActive: false,
+  nearestPoliceDist: Infinity,
 };
 
 const ui = new UIController(uiRoot, {
@@ -146,14 +153,20 @@ if (!renderer.supported) {
     if (screen === 'playing') {
       accumulator += rawDt;
       while (accumulator >= FIXED_DT) {
+        const prevX = player.x;
+        const prevZ = player.z;
         player.step(FIXED_DT, controls, world, settings, weatherCfg.grip, simProfile.gripMult);
-        traffic.update(FIXED_DT, player.z);
+        odometerMeters += Math.hypot(player.x - prevX, player.z - prevZ);
+        const speedMph = Math.abs(player.vz) * 2.23694;
+        if (speedMph > topSpeedMph) topSpeedMph = speedMph;
+        traffic.update(FIXED_DT, player.z, speedMph, player.x);
+        traffic.resolvePlayerCollisions(player);
         accumulator -= FIXED_DT;
       }
       audio.update(player.rpm, controls.throttle, settings.audioEnabled);
     } else {
       // Gentle idle traffic cruise on background menu canvas
-      traffic.update(rawDt * 0.6, player.z);
+      traffic.update(rawDt * 0.6, player.z, 0, player.x);
       audio.update(player.rpm, 0, false);
     }
 
@@ -165,6 +178,11 @@ if (!renderer.supported) {
     state.triangles = renderer.lastTriangles;
     state.biome = world.getBiomeAt(player.z);
     state.inputDevice = input.activeDevice;
+    state.odometerMiles = odometerMeters / 1609.344;
+    state.topSpeedMph = Math.round(topSpeedMph);
+    state.speedLimitMph = world.roadType.speedLimitMph;
+    state.pursuitActive = traffic.pursuitActive;
+    state.nearestPoliceDist = traffic.nearestPoliceDist;
 
     hudTimer += rawDt;
     if (screen === 'playing' && hudTimer >= 0.06) {

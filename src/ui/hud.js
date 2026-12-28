@@ -232,12 +232,19 @@ export class UIController {
       `;
     }
 
-    // Top-left status badge
+    // Top-left status badge + speed limit + pursuit alert
     if (preset === 'driving') {
-      this.hudEl.tl.innerHTML = '';
+      this.hudEl.tl.innerHTML = state.pursuitActive
+        ? `<div class="hud-pill" style="background:rgba(185,28,28,0.88);border-color:#fca5a5;font-weight:800;">🚨 POLICE PURSUIT</div>`
+        : '';
     } else {
+      const headingDeg = (((p.yaw * 180) / Math.PI) % 360 + 360) % 360;
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      const compass = dirs[Math.round(headingDeg / 45) % 8];
       this.hudEl.tl.innerHTML = `
-        <div class="hud-pill"><b>${state.biome.toUpperCase()}</b> · ${WEATHER_MODES[settings.weather].label} · ${preset}</div>
+        <div class="hud-pill"><b>${state.biome.toUpperCase()}</b> · ${WEATHER_MODES[settings.weather].label} · ${compass} · ${preset}</div>
+        <div class="hud-pill mono">LIMIT <b>${state.speedLimitMph}</b> MPH · ODO ${state.odometerMiles.toFixed(2)} mi · TOP ${state.topSpeedMph} MPH</div>
+        ${state.pursuitActive ? `<div class="hud-pill" style="background:rgba(185,28,28,0.88);border-color:#fca5a5;font-weight:800;">🚨 POLICE PURSUIT — ${Math.round(state.nearestPoliceDist)}m</div>` : ''}
       `;
     }
   }

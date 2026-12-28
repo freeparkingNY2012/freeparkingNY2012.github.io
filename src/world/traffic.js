@@ -14,6 +14,9 @@ export class TrafficManager {
     this.world = world;
     this.rng = mulberry32(seed ^ 0x51a7c9);
     this.vehicles = [];
+    this.pursuitActive = false;
+    this.nearestPoliceDist = Infinity;
+
     for (let i = 0; i < count; i++) {
       const isPolice = i === 0 || i === 8;
       const laneIndex = i % 4; // 0,1 oncoming (-z), 2,3 forward (+z)
@@ -39,10 +42,20 @@ export class TrafficManager {
     }
   }
 
-  update(dt, playerZ) {
+  update(dt, playerZ, playerSpeedMph = 0, playerX = 0) {
+    const speedLimitMph = this.world.roadType.speedLimitMph || 70;
+    let nearestPolice = Infinity;
+    let spottedSpeeding = false;
+
     for (const v of this.vehicles) {
+      if (v.isPolice && this.pursuitActive && v.dir > 0) {
+        // Police slightly pace the player during pursuit
+        const targetZ = playerZ - 16;
+        const deltaZ = targetZ - v.z;
+        v.speed = Math.max(18, Math.min(58, (playerSpeedMph / 2.23694) + deltaZ * 0.45));
+      }
+
       v.z += v.dir * v.speed * dt;
-      // Recycle vehicles smoothly ahead/behind player
       if (v.z - playerZ > 320) {
         v.z = playerZ - 260 - this.rng() * 60;
       } else if (v.z - playerZ < -260) {
@@ -52,6 +65,48 @@ export class TrafficManager {
       v.y = this.world.getRoadElevation(v.z);
       const tx = this.world.getRoadTangentX(v.z);
       v.yaw = Math.atan2(tx, 1) + (v.dir < 0 ? Math.PI : 0);
+
+      if (v.isPolice) {
+        const dist = Math.hypot(v.x - playerX, v.z - playerZ);
+        if (dist < nearestPolice) nearestPolice = dist;
+        if (dist < 65 && playerSpeedMph > speedLimitMph + 15) {
+          spottedSpeeding = true;
+        }
+      }
     }
+
+    this.nearestPoliceDist = nearestPolice;
+    if (spottedSpeeding) {
+      this.pursuitActive = true;
+    } else if (this.pursuitActive && (playerSpeedMph < speedLimitMph - 10 || nearestPolice > 210)) {
+      this.pursuitActive = false;
+    }
+  }
+
+  /**
+   * Resolves physical collision between the player vehicle and traffic vehicles.
+   * Returns true if a collision occurred this step.
+   */
+  resolvePlayerCollisions(player) {
+    let collided = false;
+    const playerRadius = 1.55;
+    for (const v of this.vehicles) {
+      const dx = player.x - v.x;
+      const dz = player.z - v.z;
+      const minDist = playerRadius + 1.45;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.001 && dist < minDist) {
+        const nx = dx / dist;
+        const nz = dz / dist;
+        const overlap = minDist - dist;
+        player.x += nx * overlap * 0.9;
+        player.z += nz * overlap * 0.9;
+        // Damp forward/lateral velocity gently on contact
+        player.vz *= 0.62;
+        player.vx += nx * 4.5;
+        collided = true;
+      }
+    }
+    return collided;
   }
 }
