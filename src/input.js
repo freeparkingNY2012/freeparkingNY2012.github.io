@@ -1,6 +1,45 @@
 // Unified input: keyboard + gamepad + touch buttons (SPEC §8).
 // True torque force-feedback is NOT claimed: browser Gamepad API vibration
 // is rumble only; we expose an adapter hook (setRumble) and document that.
+
+// ---------- calibration helpers (task 7.3.1.1) ----------
+// Defaults reproduce the pre-calibration feel exactly: steer dead-zone 0.14
+// (the old hard threshold, now rescaled), pedal dead-zone 0, expo 1.
+export const DEFAULT_CALIBRATION = { steerDeadzone: 0.14, steerExpo: 1.0, pedalDeadzone: 0.0, pedalExpo: 1.0 };
+const clampNum = (v, lo, hi, dflt) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt);
+export function sanitizeCalibration(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    steerDeadzone: clampNum(src.steerDeadzone, 0, 0.4, DEFAULT_CALIBRATION.steerDeadzone),
+    steerExpo: clampNum(src.steerExpo, 0.5, 2.5, DEFAULT_CALIBRATION.steerExpo),
+    pedalDeadzone: clampNum(src.pedalDeadzone, 0, 0.3, DEFAULT_CALIBRATION.pedalDeadzone),
+    pedalExpo: clampNum(src.pedalExpo, 0.5, 2.5, DEFAULT_CALIBRATION.pedalExpo),
+  };
+}
+// Symmetric dead-zone with rescaling: |v|<=dz -> 0, full deflection -> ±1.
+export function applyDeadzone(v, dz) {
+  const d = clampNum(dz, 0, 0.95, 0);
+  const x = Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
+  const a = Math.abs(x);
+  if (a <= d) return 0;
+  return Math.sign(x) * (a - d) / (1 - d);
+}
+// Sign-preserving response curve: expo>1 softens the middle, <1 sharpens it.
+export function applyCurve(v, expo) {
+  const e = clampNum(expo, 0.1, 4, 1);
+  const x = Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
+  return Math.sign(x) * Math.pow(Math.abs(x), e);
+}
+export function calibrateSteer(v, cal) {
+  const c = sanitizeCalibration(cal);
+  return applyCurve(applyDeadzone(v, c.steerDeadzone), c.steerExpo);
+}
+export function calibratePedal(v, cal) {
+  const c = sanitizeCalibration(cal);
+  const x = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+  return applyCurve(applyDeadzone(x, c.pedalDeadzone), c.pedalExpo);
+}
+
 export class InputState {
   constructor() {
     this.keys = new Set();
@@ -10,7 +49,9 @@ export class InputState {
     this._lastShiftUp = false; this._lastShiftDown = false;
     this.handbrake = false;
     this._attached = false;
+    this.calibration = sanitizeCalibration(null);
   }
+  setCalibration(cal) { this.calibration = sanitizeCalibration(cal); return this.calibration; }
   attach(el) {
     if (this._attached || typeof window === 'undefined') return;
     this._attached = true;
@@ -35,7 +76,7 @@ export class InputState {
     for (const p of pads) if (p && p.connected) { pad = p; break; }
     if (!pad) return null;
     const ax = pad.axes && pad.axes[0] ? pad.axes[0] : 0;
-    this.padSteer = Math.abs(ax) > 0.14 ? ax : 0;
+    this.padSteer = Math.max(-1, Math.min(1, Number.isFinite(ax) ? ax : 0)); // raw; snapshot calibrates
     this.padThrottle = pad.buttons[7] ? pad.buttons[7].value : 0;
     this.padBrake = pad.buttons[6] ? pad.buttons[6].value : 0;
     const up = !!(pad.buttons[5] && pad.buttons[5].pressed);
@@ -59,16 +100,20 @@ export class InputState {
   }
   snapshot() {
     const k = this.keys;
+    const cal = this.calibration || DEFAULT_CALIBRATION;
     const throttle = Math.max(
       (k.has('KeyW') || k.has('ArrowUp')) ? 1 : 0,
-      this.padThrottle, this.touch.throttle);
+      calibratePedal(this.padThrottle, cal), this.touch.throttle);
     const brake = Math.max(
       (k.has('KeyS') || k.has('ArrowDown')) ? 1 : 0,
-      this.padBrake, this.touch.brake);
+      calibratePedal(this.padBrake, cal), this.touch.brake);
     let steer = 0;
     if (k.has('KeyA') || k.has('ArrowLeft')) steer -= 1;
     if (k.has('KeyD') || k.has('ArrowRight')) steer += 1;
-    if (steer === 0) steer = this.padSteer !== 0 ? this.padSteer : this.touch.steer;
+    if (steer === 0) {
+      const padSteer = calibrateSteer(this.padSteer, cal);
+      steer = padSteer !== 0 ? padSteer : this.touch.steer;
+    }
     // Keyboard shift edges tracked in consumeShift()
     return { throttle, brake, steer, handbrake: this.handbrake || k.has('Space'),
       shiftUp: this.shiftUpPressed || this._keyShiftUpEdge, shiftDown: this.shiftDownPressed || this._keyShiftDownEdge,

@@ -67,7 +67,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 4.10 Collision/damage — 4.10.1.1 ✅ circle push-out + speed shed [PHY-011];
   4.10.2.1 ⬜ damage/failures [PHY-012]
 - 4.11 Numerics — 4.11.1.1 ✅ 120 Hz substep tests [PHY-013];
-  2.3.1.2 ✅ fixed-step frame-chunk soak (Issue #28; 57/57 combined tests)
+  2.3.1.2 ✅ fixed-step frame-chunk soak (Issue #28; 60/60 combined tests)
 
 ## 5 Rendering & environment
 - 5.1 Renderer — 5.1.1.1 ✅ three WebGL2, ACES, MSAA [VIS-006]; 5.1.1.2 🔄 benchmark = live-render timing [SYS-007]
@@ -95,7 +95,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   7.1.3.1 ✅ touch buttons [INP-003]
 - 7.2 Peripherals — 7.2.1.1 ✅ rumble adapter, labelled not-FFB [INP-005];
   7.2.2.1 ⬜ wheel/pedal/shifter adapters where APIs allow [INP-004]
-- 7.3 Calibration — 7.3.1.1 ⬜ dead-zones/curves/remap UI [INP-006]
+- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; key remapping/per-device profiles ⬜ backlog
 - 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
   7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 ⬜ spatial/interior mix [AUD-003]
 

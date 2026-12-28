@@ -4,6 +4,7 @@ import { mulberry32, hash2, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE,
 import { VEHICLES, getVehicle } from '../src/vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
+import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION } from '../src/input.js';
 import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
@@ -213,6 +214,50 @@ test('traffic signals: head placements face each approach from its far-right cor
   }
   // Deterministic: same node -> identical placements.
   assert.deepEqual(signalLampPlacements({ i: 1, j: 2 }), lamps);
+});
+test('input calibration: dead-zone rescaling and expo curve invariants', () => {
+  // Dead-zone: below -> 0, at full deflection -> ±1, monotonic, sign kept.
+  assert.equal(applyDeadzone(0.1, 0.14), 0);
+  assert.equal(applyDeadzone(-0.14, 0.14), 0);
+  assert.equal(applyDeadzone(1, 0.14), 1);
+  assert.equal(applyDeadzone(-1, 0.14), -1);
+  assert.ok(Math.abs(applyDeadzone(0.57, 0.14) - 0.5) < 1e-9); // (0.57-0.14)/0.86
+  let prev = -1;
+  for (let v = -1; v <= 1.0001; v += 0.05) { const o = applyDeadzone(v, 0.2); assert.ok(o >= prev - 1e-12); prev = o; }
+  // Curve: endpoints fixed, expo>1 softens mid, expo<1 sharpens mid.
+  assert.equal(applyCurve(0, 2), 0); assert.equal(applyCurve(1, 2), 1); assert.equal(applyCurve(-1, 0.5), -1);
+  assert.ok(applyCurve(0.5, 2) < 0.5 && applyCurve(0.5, 0.5) > 0.5);
+  assert.equal(applyCurve(0.37, 1), 0.37);
+  // Combined helpers.
+  const cal = { steerDeadzone: 0.14, steerExpo: 1, pedalDeadzone: 0.1, pedalExpo: 1 };
+  assert.equal(calibrateSteer(0.1, cal), 0);
+  assert.equal(calibrateSteer(1, cal), 1);
+  assert.ok(calibratePedal(0.05, cal) === 0);
+  assert.ok(Math.abs(calibratePedal(0.55, cal) - 0.5) < 1e-9);
+});
+test('input calibration: sanitisation bounds and garbage safety', () => {
+  assert.deepEqual(sanitizeCalibration(null), DEFAULT_CALIBRATION);
+  assert.deepEqual(sanitizeCalibration('junk'), DEFAULT_CALIBRATION);
+  const c = sanitizeCalibration({ steerDeadzone: 9, steerExpo: 0.1, pedalDeadzone: -2, pedalExpo: NaN });
+  assert.equal(c.steerDeadzone, 0.4); assert.equal(c.steerExpo, 0.5);
+  assert.equal(c.pedalDeadzone, 0); assert.equal(c.pedalExpo, 1);
+});
+test('input calibration: snapshot applies pad calibration, keyboard stays exact', () => {
+  const input = new InputState();
+  input.setCalibration({ steerDeadzone: 0.2, steerExpo: 1, pedalDeadzone: 0.25, pedalExpo: 1 });
+  input.padSteer = 0.1; input.padThrottle = 0.1; input.padBrake = 0;
+  let snap = input.snapshot();
+  assert.equal(snap.steer, 0); assert.equal(snap.throttle, 0);
+  input.padSteer = 1; input.padThrottle = 1;
+  snap = input.snapshot();
+  assert.equal(snap.steer, 1); assert.equal(snap.throttle, 1);
+  input.keys.add('KeyD'); input.keys.add('KeyW');
+  snap = input.snapshot();
+  assert.equal(snap.steer, 1); assert.equal(snap.throttle, 1); // keyboard exact regardless
+  // Migration: valid calibration preserved, garbage reset to defaults.
+  assert.equal(migrateSave({ version: 2, inputCalibration: { steerDeadzone: 0.3, steerExpo: 2, pedalDeadzone: 0.1, pedalExpo: 1.5 } }).inputCalibration.steerExpo, 2);
+  assert.deepEqual(migrateSave({ version: 2, inputCalibration: { steerDeadzone: 5 } }).inputCalibration.steerDeadzone, 0.4);
+  assert.deepEqual(migrateSave(null).inputCalibration, DEFAULT_CALIBRATION);
 });
 test('vehicle catalogue: 5 archetypes, all labelled unverified, sane', () => {
   assert.equal(VEHICLES.length, 5);

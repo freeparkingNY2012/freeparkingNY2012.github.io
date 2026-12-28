@@ -1,13 +1,23 @@
 # Drive America — Release Notes
 
 ## Unreleased — validation hardening
-- **2.3.1.2 / Issue #28:** added a scripted fixed-step soak test covering several
-  render-frame chunk patterns. Final `x/z/u/v/heading` match within `1e-9`; the
-  merged combined `npm test` is 57/57. No physics model change was required.
-- **11.1.1.2 / Issue #47:** added `npm run verify`, which runs the unit suite,
-  fresh build, standalone gate, stale-artifact comparison, and committed-artifact
-  match check. A deliberate stale-artifact probe failed as required; the normal
-  verification command passed 57/57 plus build/check.
+- **2.3.1.2 / Issue #28:** fixed-step frame-chunk soak compares final
+  `x/z/u/v/heading` within `1e-9`; no physics model change was required.
+- **11.1.1.2 / Issue #47:** `npm run verify` adds tests, build, standalone,
+  stale-artifact, and committed-artifact checks. The normal command passes;
+  a deliberate stale-artifact probe fails loudly and restores original files.
+
+## v0.1.7 — Input calibration (task 7.3.1.1, Issue #13)
+- Pure helpers in `src/input.js`: rescaled symmetric dead-zone, sign-preserving
+  expo curve, bounded `sanitizeCalibration` (defaults = previous feel:
+  steer DZ 0.14, pedal DZ 0, expo 1).
+- Applied to gamepad steer/triggers in `InputState.snapshot` (keyboard and
+  touch stay exact); persisted as `inputCalibration` in the versioned save
+  with migration/clamping; four settings sliders with live values.
+- Verified at v0.1.7: combined `npm test` 59/59 (dead-zone/curve invariants,
+  sanitisation, snapshot behaviour, save migration), build + gate pass. After
+  merging the independent #28 suite, the combined suite is 60/60.
+  Physical-gamepad confirmation still owed under #4.
 
 ## v0.1.6 — Visual traffic-signal heads (task 6.1.2.2.3, Issue #35)
 - Pure placement/lamp helpers in `src/traffic.js` (`signalHeadPlacements`,
