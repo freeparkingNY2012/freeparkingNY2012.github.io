@@ -68,7 +68,7 @@ lifetime progress, quality tiers + measured-FPS auto mode + benchmark.
 - **#35** stays open for the player-facing HUD right-of-way indication;
   **#36** police outcome depth; **#12/#42** post-fx probe awaits measured
   go/no-go; **OPT-007** streaming budgets unmeasured (#8).
-- **#345 dependency:** both the LOD call-site wiring and wiring the
+- **#345 dependency:** LOD call-site wiring, police patrol + pursuit adoption, and wiring the
   5.1.3.1 intersection resolver into the live traffic loop should wait
   until #345's blast radius is known; `src/traffic.js` itself is untouched
   by #345.
@@ -79,6 +79,8 @@ Merged: #342 (traceability + issues), #343 (v0.2.11-rc.1), #344 (key remap
 v1), #354 (intersections resolver, another session), #355 (junction
 yield + roster expansion), #356 (LOD policy), #357 (DEPLOYMENT.md),
 #358 (full-traceability sync), #359 (LIMITATIONS.md),
-#360 (QUALITY_GATES.md). Issues closed this period: #330, #332,
-#335 (plus earlier #25/#38/#69/#102/#103 under #342). Duplicate parallel
+#360 (QUALITY_GATES.md), #361 (state docs), #362 (police patrol policy),
+#363 (pursuit policy). Issues closed this period: #330, #332, #335,
+#294, #291, #292 (plus earlier #25/#38/#69/#102/#103 under #342).
+#295/#296 stay open for game-loop wiring (blocked on #345's src/main.js). Duplicate parallel
 work is tracked in LIMITATIONS.md ("debt").
