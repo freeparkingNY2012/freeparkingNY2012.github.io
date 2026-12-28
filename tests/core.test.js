@@ -5,7 +5,7 @@ import { VEHICLES, getVehicle } from '../src/vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
 import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION } from '../src/input.js';
-import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
+import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, nextJunctionAhead, junctionYieldAgent, JUNCTION_BOX_HALF, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
   const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
@@ -259,8 +259,8 @@ test('input calibration: snapshot applies pad calibration, keyboard stays exact'
   assert.deepEqual(migrateSave({ version: 2, inputCalibration: { steerDeadzone: 5 } }).inputCalibration.steerDeadzone, 0.4);
   assert.deepEqual(migrateSave(null).inputCalibration, DEFAULT_CALIBRATION);
 });
-test('vehicle catalogue: 5 archetypes, all labelled unverified, sane', () => {
-  assert.equal(VEHICLES.length, 5);
+test('vehicle catalogue: 6 archetypes, all labelled unverified, sane', () => {
+  assert.equal(VEHICLES.length, 6);
   for (const v of VEHICLES) {
     assert.ok(v.confidence < 1, v.id);
     assert.ok(v.mass > 900 && v.mass < 3000);
@@ -974,4 +974,56 @@ test('laneChange legacy: without options.agents behaviour is unchanged', async (
   assert.equal(a.x, b.x); assert.equal(a.z, b.z); assert.equal(a.heading, b.heading); assert.equal(a.speed, b.speed);
   assert.equal(lateralOffsetFor(a), 0);
   assert.equal(a.lane, undefined, 'no lane state created without agents option');
+});
+
+test('traffic right-of-way: junction yield picks perpendicular competitor, never parallel flow', () => {
+  const seedRoute = (nodes) => buildLaneRoute(nodes, 0);
+  const mk = (id, nodes) => {
+    const route = seedRoute(nodes);
+    return {
+      id, x: route[0].x, z: route[0].z, heading: headingBetween(route[0], route[1]),
+      speed: 12, targetSpeed: 12, route, waypointIndex: 1,
+    };
+  };
+  const ns = mk(1, [{ i: 0, j: 0 }, { i: 0, j: 1 }, { i: 0, j: 2 }]);
+  const ew = mk(2, [{ i: -1, j: 1 }, { i: 0, j: 1 }, { i: 1, j: 1 }]);
+  // ns is nearer its stop line (starts first in the block); both visible to each other.
+  const junc = nextJunctionAhead(ns, ns.route[ns.waypointIndex]);
+  assert.equal(junc.axis, 'z');
+  assert.equal(junc.node.j, 1);
+  // The nearer agent sees no yield (it is the priority); the further one yields to the nearer.
+  const yieldForNs = junctionYieldAgent(ns, [ns, ew], ns.route[ns.waypointIndex]);
+  const yieldForEw = junctionYieldAgent(ew, [ns, ew], ew.route[ew.waypointIndex]);
+  assert.equal(yieldForNs, null);
+  assert.equal(yieldForEw, ns);
+  // Same-axis (parallel) flow never conflicts.
+  const ns2 = mk(3, [{ i: 0, j: 0 }, { i: 0, j: 1 }, { i: 0, j: 2 }]);
+  assert.equal(junctionYieldAgent(ns, [ns, ns2], ns.route[ns.waypointIndex]), null);
+  // A competitor already inside the box blocks regardless of priority.
+  ns.x = 0; ns.z = 180; // centre of node (0,1)
+  const inside = junctionYieldAgent(ew, [ns, ew], ew.route[ew.waypointIndex]);
+  assert.equal(inside, ns);
+});
+
+test('traffic right-of-way: conflicting agents never occupy the junction box simultaneously', () => {
+  const mk = (id, nodes) => {
+    const route = buildLaneRoute(nodes, 0);
+    return {
+      id, x: route[0].x, z: route[0].z, heading: headingBetween(route[0], route[1]),
+      speed: 12, targetSpeed: 12, route, waypointIndex: 1,
+    };
+  };
+  const a = mk(1, [{ i: 0, j: 0 }, { i: 0, j: 1 }, { i: 0, j: 2 }]);
+  const b = mk(2, [{ i: -1, j: 1 }, { i: 0, j: 1 }, { i: 1, j: 1 }]);
+  const nx = 0, nz = 180;
+  const box = (t) => Math.abs(t.x - nx) < JUNCTION_BOX_HALF && Math.abs(t.z - nz) < JUNCTION_BOX_HALF;
+  let aBox = 0, bBox = 0;
+  for (let step = 0; step < 60 * 60; step++) {
+    advanceRouteFollower(a, 1 / 60, { agents: [a, b], yieldUnsignalized: true });
+    advanceRouteFollower(b, 1 / 60, { agents: [a, b], yieldUnsignalized: true });
+    if (box(a)) aBox++;
+    if (box(b)) bBox++;
+    assert.ok(!(box(a) && box(b)), `both agents inside junction box at step ${step}`);
+  }
+  assert.ok(aBox > 0 && bBox > 0, `both agents should have used the box eventually: a=${aBox} b=${bBox}`);
 });

@@ -1,6 +1,24 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/4c62d6b1) — Roster expansion + unsignalized junction right-of-way
+
+- src/vehicles.js (shipped game): new 'pickup-rwd' American half-ton
+  pickup archetype — confidence 0.35, labelled unverified; appears in the
+  garage automatically. VEHICLES.length 6.
+- src/js/vehicles.js (ADR-005 roster): + Ranger (mid-size truck), Charger
+  1969 (classic muscle), Outback-class AWD wagon — all `confidence:
+  "estimated"`; roster now 9; schema/physics test suite green.
+- Procedural body variants and spec-confidence upgrades NOT done (7.1.2.1
+  owns those) — noted in TASKS.md.
+- [WRL-011]: unsignalized junction right-of-way for agents —
+  heading-axis competitor detection (`junctionYieldAgent`), in-box
+  blocking (JUNCTION_BOX_HALF 6 m < stop line 7 m), first-to-line /
+  lower-id tie-break, blocked-inside evacuation; applied only when not
+  stopped on a signal phase. Scenario test: two conflicting agents never
+  occupy the box simultaneously. Player-facing HUD indication NOT yet
+  surfaced — #35 stays open for that half. Browser observation owed #1.
+
 ## Unreleased (branch arena/4c62d6b1) — Primary key remapping v1 (INP-006, 7.3)
 
 - src/input.js: DEFAULT_KEYMAP {throttle, brake, steerLeft, steerRight,

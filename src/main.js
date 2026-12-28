@@ -815,7 +815,7 @@ function stepTraffic(t, dt, px, pz) {
   const obstacleSlow = Math.hypot(player.x - t.x, player.z - t.z) < 16;
   const signalDistrict = districtAt(t.x, t.z, settings.seed);
   const signalsEnabled = signalDistrict === 'city' || signalDistrict === 'suburban' || signalDistrict === 'smalltown';
-  if (advanceRouteFollower(t, dt, { obstacleSlow, signalsEnabled, signalSeed: settings.seed, signalTimeSec: simTimeSec, agents: traffic }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
+  if (advanceRouteFollower(t, dt, { obstacleSlow, signalsEnabled, signalSeed: settings.seed, signalTimeSec: simTimeSec, agents: traffic, yieldUnsignalized: true }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
 
   t.wheelSpin += (t.speed / t.spec.wheelRadius) * dt;
   const st = { x: t.x, z: t.z, heading: t.heading, wheelSpin: t.wheelSpin, speed: t.speed, throttle: 0.3, brake: 0, yawRate: 0 };
