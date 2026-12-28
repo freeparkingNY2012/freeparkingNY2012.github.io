@@ -293,6 +293,19 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.16 — Per-device input profiles (task 7.3 remainder, Issue #254)
+- Named input profiles (max 6), each bundling its own calibration +
+  keyboard bindings: pure `src/inputProfiles.js` (sanitize/upsert/
+  setActive/remove with last-profile and cap rules), persisted as
+  `settings.inputProfiles`.
+- Migration is lossless: legacy inputCalibration/keymap seed the Default
+  profile; the active profile re-syncs the legacy fields, so existing
+  saves and consumers behave identically.
+- Settings UI: profile selector + New (copies active) + Delete (last
+  profile protected); sliders/Rebind edit the active profile; switching
+  applies instantly. Tests: sanitize/caps/dedupe, upsert/remove edges,
+  immutability, legacy-seed + idempotent round-trip. Suite 116/116.
+
 ## v0.2.15 — Module-line reconciliation (Phase 10 integrity, no behaviour change)
 - Inventory in CURRENT_STATE.md: 17 shipped modules (transitive imports of
   src/main.js) vs 26 unshipped parallel-line files, each now carrying an

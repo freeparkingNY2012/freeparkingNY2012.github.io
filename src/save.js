@@ -2,6 +2,7 @@
 import { sanitizeCalibration, DEFAULT_CALIBRATION, sanitizeKeymap } from './input.js';
 import { sanitizeHudConfig } from './hudPresets.js';
 import { sanitizeBenchmarkProfiles } from './benchmarkProfiles.js';
+import { sanitizeProfiles, defaultProfiles, activeProfile } from './inputProfiles.js';
 export const SAVE_KEY = 'drive-america-save';
 export const SAVE_VERSION = 2;
 
@@ -33,6 +34,9 @@ export const DEFAULT_SETTINGS = {
   inputCalibration: { ...DEFAULT_CALIBRATION },
   // Remappable primary keyboard bindings (task 7.3.2.1): see src/input.js.
   keymap: sanitizeKeymap(null),
+  // Named input profiles (task 7.3 remainder): active profile mirrors
+  // inputCalibration/keymap above; see src/inputProfiles.js.
+  inputProfiles: defaultProfiles(null),
 };
 
 export function sanitizeProgress(p) {
@@ -61,7 +65,7 @@ export function bankProgress(progress, segmentMi, sessionTopSpeedMph) {
 }
 
 export function migrateSave(raw) {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: sanitizeProgress(null), inputCalibration: sanitizeCalibration(null), keymap: sanitizeKeymap(null), hud: sanitizeHudConfig(null), benchmarkProfiles: [] };
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: sanitizeProgress(null), inputCalibration: sanitizeCalibration(null), keymap: sanitizeKeymap(null), inputProfiles: sanitizeProfiles(null, null), hud: sanitizeHudConfig(null), benchmarkProfiles: [] };
   const out = { ...DEFAULT_SETTINGS, ...raw, assists: { ...DEFAULT_SETTINGS.assists, ...(raw.assists || {}) } };
   // v1 -> v2: rename qualityPreset, add minimap/showPerf defaults.
   if (raw.version === 1 && raw.qualityPreset) out.quality = raw.qualityPreset;
@@ -77,6 +81,13 @@ export function migrateSave(raw) {
   out.progress = sanitizeProgress(raw.progress);
   out.inputCalibration = sanitizeCalibration(raw.inputCalibration);
   out.keymap = sanitizeKeymap(raw.keymap);
+  // Profiles are the source of truth once present; legacy single-set
+  // fields above seed the default profile when absent (lossless), and
+  // are then re-synced FROM the active profile.
+  out.inputProfiles = sanitizeProfiles(raw.inputProfiles, raw);
+  const actP = activeProfile(out.inputProfiles);
+  out.inputCalibration = sanitizeCalibration(actP.calibration);
+  out.keymap = sanitizeKeymap(actP.keymap);
   out.hud = sanitizeHudConfig(raw.hud);
   out.benchmarkProfiles = sanitizeBenchmarkProfiles(raw.benchmarkProfiles);
   return out;

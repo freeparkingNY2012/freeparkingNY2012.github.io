@@ -1,47 +1,40 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 7.3-remainder — Per-device input profiles (calibration + keymap slots)
-- **Requirements:** INP-006 (remainder) · **GitHub:** #254 (remainder) · **Phase:** 7 input
-- **Objective:** Multiple named input profiles so different devices/players
-  can keep separate calibration + keybinding sets; the active profile is
-  applied to InputState and persisted.
+## 5.5.2.1 — Post-processing prototype (measured)
+- **Requirements:** VIS-008 · **GitHub:** #12 · **Phase:** 5.5 advanced visuals
+- **Objective:** Prototype a post chain (vignette + optional FXAA) behind a
+  settings toggle (default OFF), with honest measurement guidance.
 - **Exact scope:**
-  1. Pure helpers in `src/input.js` (or a small `src/inputProfiles.js`
-     importing the shipped sanitizers): `sanitizeProfiles(raw)` ->
-     { activeId, profiles: [{ id, name, calibration, keymap }] } with
-     bounds (max ~6 profiles, id/name sanitized, unknown device kinds
-     dropped), `defaultProfiles()` (one "Default" profile seeded from
-     current settings), `profileById`, `upsertProfile`, `removeProfile`
-     (never remove the last / the default fallback rules explicit).
-  2. Persistence in `src/save.js`: `settings.inputProfiles` sanitized in
-     migrateSave; backward compatible (missing -> default profile built
-     from legacy inputCalibration/keymap so existing users keep settings).
-  3. Settings UI: profile selector + rename/new/duplicate/delete (keep
-     minimal: select + New + Delete), applying a profile immediately
-     re-runs InputState.setCalibration/setKeymap and persists. Legacy
-     calibration sliders/keymap rows edit the ACTIVE profile.
-- **Non-goals:** per-device auto-detection switching mid-drive, cloud
-  profiles, gamepad button remapping (axes/triggers stay), more than the
-  bounded profile count.
-- **Dependencies:** calibration (v0.1.7), key remapping v1 (v0.2.11).
-- **Expected files:** `src/input.js` and/or `src/inputProfiles.js`,
-  `src/save.js`, `src/main.js`, `index.template.html`, tests, docs.
-- **Acceptance:** pure tests: sanitize garbage/bounds, legacy-settings
-  migration into default profile, upsert/remove edge cases (last profile,
-  active removal fallback), snapshot reflects active profile after
-  switch; combined `npm test` + build + gate + verify. Physical-device
-  check owed #4.
+  1. Use three/addons EffectComposer + RenderPass + ShaderPass with a
+     small custom final shader (vignette + subtle grain); FXAA pass
+     optional behind the same toggle. All post imports must stay inside
+     the shipped line (module-boundary guard test must stay green).
+  2. Composer creation is fail-safe: any construction/render exception
+     falls back to the plain renderer path permanently for the session.
+  3. Settings toggle `postFx` (persisted, sanitized in migrateSave);
+     resize handling for composer.setSize; pixel-ratio capped for the
+     post chain. HUD/overlay DOM unaffected (canvas-only effect).
+  4. Record honestly in docs: bundle builds + gate passes here; actual
+     visual quality and FPS cost are measured only in a real browser
+     (#1/#6) — do not claim numbers from this sandbox.
+- **Non-goals:** bloom/SMAA (separate leaves if wanted), volumetrics,
+  reflections/probes (5.5.1.1/5.5.3.1), changing default look.
+- **Expected files:** `src/main.js` (render loop + settings), maybe
+  `src/postfx.js` (pure toggle/sanitize helpers + shader strings),
+  `src/save.js`, `index.template.html`, tests for the pure helpers, docs.
+- **Acceptance:** pure-helper tests (sanitize/toggle defaults); build +
+  gate + verify green; with toggle off the render path is byte-identical
+  behaviour to v0.2.16. Browser visual/FPS measurement owed #1/#6.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
-- **Risk & rollback:** migration must be lossless for current saves;
-  reverting restores single-profile v0.2.15 behaviour.
-- **Claim:** comment on #254 with this session branch before starting.
+- **Risk & rollback:** addon imports increase bundle size — report the
+  delta honestly; removing the toggle/composer restores v0.2.16 path.
+- **Claim:** comment on #12 with this session branch before starting.
 
 ### Blocked-on-browser queue (do not fake; run when a real browser exists)
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after 7.3-remainder
-#12 post-processing probe · #25 WebGPU probe · #45 WebHID FFB research ·
-#38 manufacturer-spec validation · merging the two physics models
-(own leaf, high risk) · tunnels only if a ridge-crossing design is
-specified (terrain conforms to roads today).
+### Other ready leaves after 5.5.2.1
+#25 WebGPU probe · #45 WebHID FFB research · #38 manufacturer-spec
+validation · merging the two physics models (own leaf, high risk) ·
+garage tuning unlocks · tunnels only with a ridge-crossing design.

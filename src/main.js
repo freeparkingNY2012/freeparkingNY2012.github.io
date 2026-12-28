@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkOrigin, hash2 } from './rng.js';
 import { VEHICLES, getVehicle } from './vehicles.js';
 import { isVehicleUnlocked, unlockStatus, unlockLabel, firstUnlockedVehicleId } from './unlocks.js';
+import { sanitizeProfiles, profileById, activeProfile, upsertProfile, setActiveProfile, removeProfile, MAX_INPUT_PROFILES } from './inputProfiles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeymap, rebindPrimary, keyLabel, KEYMAP_ACTIONS } from './input.js';
@@ -16,7 +17,7 @@ import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.j
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
 
-const BUILD = '0.2.15';
+const BUILD = '0.2.16';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -1005,6 +1006,38 @@ function syncSettingsUI() {
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
   renderBenchmarkProfiles();
   renderKeymapRows();
+  renderProfileSlot();
+}
+
+// ---------- input profiles (task 7.3 remainder) ----------
+// settings.inputCalibration/keymap always mirror the ACTIVE profile;
+// every edit path (sliders, rebind, reset) syncs back into it.
+function syncSettingsToActiveProfile() {
+  const st = sanitizeProfiles(settings.inputProfiles);
+  const cur = activeProfile(st);
+  settings.inputProfiles = upsertProfile(st, {
+    id: st.activeId, name: cur.name,
+    calibration: settings.inputCalibration, keymap: settings.keymap,
+  });
+}
+function applyActiveProfile() {
+  const act = activeProfile(settings.inputProfiles);
+  settings.inputProfiles = sanitizeProfiles(settings.inputProfiles);
+  settings.inputCalibration = { ...act.calibration };
+  settings.keymap = JSON.parse(JSON.stringify(act.keymap));
+  input.setCalibration(settings.inputCalibration);
+  input.setKeymap(settings.keymap);
+}
+function renderProfileSlot() {
+  const sel = $('set-inputprofile'); if (!sel) return;
+  const st = sanitizeProfiles(settings.inputProfiles);
+  sel.textContent = '';
+  for (const prof of st.profiles) {
+    const o = document.createElement('option');
+    o.value = prof.id; o.textContent = prof.name;
+    sel.append(o);
+  }
+  sel.value = st.activeId;
 }
 
 // ---------- key remapping UI (task 7.3.2.1) ----------
@@ -1038,6 +1071,7 @@ function captureKeybind(action, btn) {
     if (e.code === 'Escape') { btn.textContent = prev; return; }
     settings.keymap = rebindPrimary(settings.keymap, action, e.code);
     input.setKeymap(settings.keymap);
+    syncSettingsToActiveProfile();
     save(); renderKeymapRows();
     toast(`${KEYMAP_LABELS[action] || action} bound to ${keyLabel(e.code)}.`);
   };
@@ -1111,6 +1145,7 @@ function readSettingsUI() {
     pedalExpo: parseFloat($('set-cal-pedal-expo').value),
   });
   input.setCalibration(settings.inputCalibration);
+  syncSettingsToActiveProfile();
   audio.setMuted(settings.muted); audio.setVolume(settings.volume);
   $('trafficVal').textContent = Math.round(settings.trafficDensity * 100) + '%';
   $('timeVal').textContent = fmtClock(settings.timeOfDay);
@@ -1168,14 +1203,42 @@ $('btn-how').addEventListener('click', () => setMode('how'));
 $('btn-enter').addEventListener('click', () => { audio.start(settings.volume, settings.muted); setMode('main'); syncSettingsUI(); });
 $('btn-reset-save').addEventListener('click', () => {
   try { localStorage.removeItem('drive-america-save'); } catch {}
-  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, keymap: sanitizeKeymap(null) };
-  input.setCalibration(settings.inputCalibration); input.setKeymap(settings.keymap);
+  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, keymap: sanitizeKeymap(null), inputProfiles: sanitizeProfiles(null) };
+  input.setCalibration(settings.inputCalibration); input.setKeymap(settings.keymap); syncSettingsToActiveProfile();
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
 });
 $('btn-keymap-reset').addEventListener('click', () => {
   settings.keymap = sanitizeKeymap(null);
   input.setKeymap(settings.keymap);
+  syncSettingsToActiveProfile();
   save(); renderKeymapRows(); toast('Keyboard bindings reset to defaults.');
+});
+$('set-inputprofile').addEventListener('change', () => {
+  settings.inputProfiles = setActiveProfile(settings.inputProfiles, $('set-inputprofile').value);
+  applyActiveProfile(); save(); syncSettingsUI();
+  toast(`Input profile: ${activeProfile(settings.inputProfiles).name}`);
+});
+$('btn-profile-new').addEventListener('click', () => {
+  const st = sanitizeProfiles(settings.inputProfiles);
+  if (st.profiles.length >= MAX_INPUT_PROFILES) { toast(`Profile limit reached (${MAX_INPUT_PROFILES}). Delete one first.`); return; }
+  const act = activeProfile(st);
+  let id = `p${Date.now().toString(36)}`;
+  while (profileById(st, id)) id += 'x';
+  settings.inputProfiles = upsertProfile(st, {
+    id, name: `Profile ${st.profiles.length + 1}`,
+    calibration: act.calibration, keymap: act.keymap,
+  });
+  settings.inputProfiles = setActiveProfile(settings.inputProfiles, id);
+  applyActiveProfile(); save(); syncSettingsUI();
+  toast(`Input profile created: ${activeProfile(settings.inputProfiles).name}`);
+});
+$('btn-profile-delete').addEventListener('click', () => {
+  const before = sanitizeProfiles(settings.inputProfiles);
+  const after = removeProfile(before, before.activeId);
+  if (after.profiles.length === before.profiles.length) { toast('The last input profile cannot be deleted.'); return; }
+  settings.inputProfiles = after;
+  applyActiveProfile(); save(); syncSettingsUI();
+  toast(`Input profile deleted. Active: ${activeProfile(settings.inputProfiles).name}`);
 });
 $('btn-resume').addEventListener('click', () => setMode('driving'));
 $('btn-pause-settings').addEventListener('click', () => { pausedFrom = 'paused'; syncSettingsUI(); setMode('settings-paused'); show('scr-settings'); });

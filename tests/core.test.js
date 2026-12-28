@@ -1216,3 +1216,77 @@ test('unlocks: status fraction clamps, garbage progress sanitizes, unknown ids f
   assert.equal(firstUnlockedVehicleId({ distanceMi: 0, topSpeedMph: 0, drives: 0 }, ['muscle-rwd', 'daily-awn']), 'daily-awn');
   assert.equal(firstUnlockedVehicleId(null, []), null);
 });
+
+// ---------- input profiles (task 7.3 remainder, #254) ----------
+test('profiles: sanitize defaults, legacy seeding, garbage and caps', async () => {
+  const { sanitizeProfiles, MAX_INPUT_PROFILES } = await import('../src/inputProfiles.js');
+  const d = sanitizeProfiles(null);
+  assert.equal(d.profiles.length, 1);
+  assert.equal(d.activeId, 'default');
+  assert.deepEqual(d.profiles[0].calibration, DEFAULT_CALIBRATION);
+  assert.deepEqual(d.profiles[0].keymap, DEFAULT_KEYMAP);
+  const legacy = { inputCalibration: { steerDeadzone: 0.3, steerExpo: 2, pedalDeadzone: 0.1, pedalExpo: 1.5 }, keymap: { throttle: ['KeyT'] } };
+  const seeded = sanitizeProfiles(undefined, legacy);
+  assert.equal(seeded.profiles[0].calibration.steerDeadzone, 0.3);
+  assert.deepEqual(seeded.profiles[0].keymap.throttle, ['KeyT']);
+  const many = { activeId: 'nope', profiles: [
+    { id: 'a', name: 'A' }, { id: 'a', name: 'dup' }, { id: 'bad id!', name: 'bad' },
+    { id: 'b' }, { id: 'c', name: 'x'.repeat(60) },
+    ...Array.from({ length: 9 }, (_, i) => ({ id: `p${i}` })),
+  ] };
+  const clean = sanitizeProfiles(many);
+  assert.equal(clean.profiles.length, MAX_INPUT_PROFILES);
+  assert.equal(clean.activeId, 'a', 'unknown activeId falls back to first profile');
+  assert.equal(clean.profiles[2].name, 'x'.repeat(32), 'names truncated to 32');
+  assert.ok(clean.profiles.every(p => p.id && p.name));
+});
+test('profiles: upsert/setActive/remove edge cases, inputs never mutated', async () => {
+  const { sanitizeProfiles, upsertProfile, setActiveProfile, removeProfile, activeProfile } = await import('../src/inputProfiles.js');
+  let st = sanitizeProfiles(null);
+  const snapshot = JSON.stringify(st);
+  st = upsertProfile(st, { id: 'b', name: 'Second', calibration: { steerDeadzone: 0.05 } });
+  assert.equal(st.profiles.length, 2);
+  assert.equal(st.activeId, 'default', 'upsert does not auto-activate');
+  st = upsertProfile(st, { id: 'b', name: 'Renamed', calibration: { steerDeadzone: 0.09 } });
+  assert.equal(st.profiles.length, 2, 'replace by id, no growth');
+  assert.equal(st.profiles[1].name, 'Renamed');
+  assert.equal(st.profiles[1].calibration.steerDeadzone, 0.09);
+  const before = JSON.stringify(st);
+  setActiveProfile(st, 'b'); removeProfile(st, 'b'); upsertProfile(st, { id: 'c' });
+  assert.equal(JSON.stringify(st), before, 'helpers never mutate their input');
+  assert.ok(snapshot.length > 0);
+  st = setActiveProfile(st, 'missing');
+  assert.equal(st.activeId, 'default', 'unknown activate is a no-op');
+  st = setActiveProfile(st, 'b');
+  assert.equal(activeProfile(st).id, 'b');
+  st = removeProfile(st, 'b');
+  assert.equal(st.activeId, 'default', 'removing active falls back to first remaining');
+  const last = removeProfile(st, 'default');
+  assert.equal(last.profiles.length, 1, 'last profile cannot be removed');
+  // Cap: a 7th new profile is rejected, existing ones intact.
+  let full = sanitizeProfiles(null);
+  for (let i = 0; i < 5; i++) full = upsertProfile(full, { id: `x${i}`, name: `X${i}` });
+  assert.equal(full.profiles.length, 6);
+  const rejected = upsertProfile(full, { id: 'overflow', name: 'Nope' });
+  assert.equal(rejected.profiles.length, 6);
+  assert.ok(!rejected.profiles.some(p => p.id === 'overflow'));
+});
+test('profiles: save migration seeds from legacy losslessly and round-trips', async () => {
+  const legacySave = { version: 2, inputCalibration: { steerDeadzone: 0.3, steerExpo: 2, pedalDeadzone: 0.1, pedalExpo: 1.5 }, keymap: { throttle: ['KeyT'] } };
+  const m = migrateSave(legacySave);
+  assert.equal(m.inputProfiles.profiles.length, 1);
+  assert.equal(m.inputProfiles.activeId, 'default');
+  assert.equal(m.inputCalibration.steerDeadzone, 0.3, 'legacy fields preserved');
+  assert.deepEqual(m.keymap.throttle, ['KeyT']);
+  assert.equal(m.inputProfiles.profiles[0].calibration.steerExpo, 2, 'profile seeded from legacy');
+  const two = migrateSave({ version: 2, inputProfiles: { activeId: 'b', profiles: [
+    { id: 'a', name: 'A', calibration: { steerDeadzone: 0.1 } },
+    { id: 'b', name: 'B', calibration: { steerDeadzone: 0.3 }, keymap: { throttle: ['KeyT'] } },
+  ] } });
+  assert.equal(two.inputCalibration.steerDeadzone, 0.3, 'legacy fields re-synced from active profile');
+  assert.deepEqual(two.keymap.throttle, ['KeyT']);
+  const again = migrateSave(two);
+  assert.deepEqual(again.inputProfiles, two.inputProfiles, 'migration is stable (idempotent)');
+  assert.equal(again.inputCalibration.steerDeadzone, 0.3);
+  assert.deepEqual(migrateSave(null).inputProfiles.profiles[0].calibration, DEFAULT_CALIBRATION);
+});

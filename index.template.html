@@ -143,6 +143,10 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
         <div id="keymapRows"></div>
         <div class="row"><button class="btn" type="button" id="btn-keymap-reset">Reset bindings</button></div>
         <small class="dim">Click Rebind, then press a key (Esc cancels). Binding a key removes it from other actions. Reverse (R) and gear keys stay fixed in this version; gamepad/touch unaffected.</small></label>
+      <label class="f">Input profile
+        <select id="set-inputprofile"></select>
+        <div class="row"><button class="btn" type="button" id="btn-profile-new">New profile</button><button class="btn" type="button" id="btn-profile-delete">Delete profile</button></div>
+        <small class="dim">Profiles keep separate calibration + keyboard bindings. Switching applies instantly; the sliders and Rebind controls above edit the active profile.</small></label>
     </div>
     <div class="col">
       <label class="f">Quality (Auto = measured FPS adaptation)<select id="set-quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
