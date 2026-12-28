@@ -4346,8 +4346,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     { id: 'telemetry', label: 'Telemetry / performance', defaultVisible: false },
   ];
 
-  // Built-in preset contents (SPEC §6.2.2.1). Driving is a minimal HUD showing
-  // only essential information; Casual adds approachable aids and information.
+  // Built-in preset contents (SPEC §6.2.2.1 / §6.2.3.1). Driving is a minimal
+  // HUD showing only essential information; Casual adds approachable aids and
+  // information. Light Racing shows speed/gear/route/timing/basic telemetry;
+  // Competitive Racing adds detailed telemetry and tire/vehicle info.
   const PRESET_DEFINITIONS = {
     driving: {
       name: 'Driving',
@@ -4357,13 +4359,43 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       name: 'Casual',
       widgets: { speedo: true, hud: true, map: true, compass: true, assists: true, telemetry: false },
     },
+    lightRacing: {
+      name: 'Light Racing',
+      widgets: { speedo: true, hud: false, map: false, compass: false, assists: false, telemetry: true, gear: true, timing: true, route: true, tire: false },
+    },
+    competitiveRacing: {
+      name: 'Competitive Racing',
+      widgets: { speedo: true, hud: false, map: true, compass: false, assists: false, telemetry: true, gear: true, timing: true, route: true, tire: true },
+    },
   };
+
+  // Racing-specific widgets (SPEC §6.2.3.1). Widget configuration only — no
+  // new telemetry data sources. These complement the standard widget set.
+  const RACING_WIDGETS = [
+    { id: 'gear', label: 'Gear indicator', defaultVisible: false },
+    { id: 'timing', label: 'Timing', defaultVisible: false },
+    { id: 'route', label: 'Route / next checkpoint', defaultVisible: false },
+    { id: 'tire', label: 'Tire / vehicle info', defaultVisible: false },
+  ];
 
   // Register the standard widgets and the Driving/Casual presets on a system.
   // Returns the system for convenience.
   function registerStandardPresets(system) {
     for (const w of STANDARD_WIDGETS) system.registerWidget(w.id, w);
-    for (const id of Object.keys(PRESET_DEFINITIONS)) {
+    for (const id of ['driving', 'casual']) {
+      system.registerPreset(id, PRESET_DEFINITIONS[id]);
+    }
+    return system;
+  }
+
+  // Register the racing widgets and the Light/Competitive Racing presets.
+  // Assumes the standard widgets are already registered (call
+  // registerStandardPresets first) so the racing presets can reference them.
+  function registerRacingPresets(system) {
+    for (const w of RACING_WIDGETS) {
+      if (!system.widgets.find((x) => x.id === w.id)) system.registerWidget(w.id, w);
+    }
+    for (const id of ['lightRacing', 'competitiveRacing']) {
       system.registerPreset(id, PRESET_DEFINITIONS[id]);
     }
     return system;
@@ -4372,9 +4404,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
   return {
     PERSIST_KEY: PERSIST_KEY,
     STANDARD_WIDGETS: STANDARD_WIDGETS,
+    RACING_WIDGETS: RACING_WIDGETS,
     PRESET_DEFINITIONS: PRESET_DEFINITIONS,
     createPresetSystem: createPresetSystem,
     registerStandardPresets: registerStandardPresets,
+    registerRacingPresets: registerRacingPresets,
   };
 });
 
