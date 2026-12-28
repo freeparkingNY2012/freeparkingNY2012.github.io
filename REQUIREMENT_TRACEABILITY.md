@@ -1683,8 +1683,8 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | ID | Requirement | Status | Task | Validation | Notes |
 | --- | --- | --- | --- | --- | --- |
 | AUD-0001 | Engine sound by RPM and load. | Implemented | 6.4.1.1 | unit test tests/unit/audio/core.test.js (14); full suite 698/698 | Web Audio core: injected AudioContext factory, master/music/sfx gain chain, volume/mute controls with validation, persistence, and graceful degradation without Web Audio |  |
-| AUD-0002 | Intake and exhaust. | Proposed | — | — | — |
-| AUD-0003 | Transmission and drivetrain. | Proposed | — | — | — |
+| AUD-0002 | Intake and exhaust. | Implemented | 6.4.2.1 | unit test tests/unit/audio/engine.test.js (12); full suite 710/710 | Engine sound synthesis: sawtooth oscillator mapped to RPM with throttle-modulated gain/detune, intake noise layer, clean idle stop |  |
+| AUD-0003 | Transmission and drivetrain. | Implemented | 6.4.2.1 | unit test tests/unit/audio/engine.test.js (12); full suite 710/710 | Engine sound synthesis: sawtooth oscillator mapped to RPM with throttle-modulated gain/detune, intake noise layer, clean idle stop |  |
 | AUD-0004 | Tire and road noise. | Proposed | — | — | — |
 | AUD-0005 | Wind and aerodynamic noise. | Proposed | — | — | — |
 | AUD-0006 | Suspension and impact sounds. | Proposed | — | — | — |
