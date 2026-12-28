@@ -1,6 +1,14 @@
 # Drive America — Release Notes
 
 ## Unreleased — research and validation retained
+- **Merge checkpoint:** ordinary-merged `origin/main` at `6ea2b85` (PRs
+  #342/#343), retaining upstream per-corner loads and v0.2.11-rc.1 changes
+  alongside this branch's pure-world/data modules. Resolved grade physics to
+  support finite `env.grade` with legacy `surface.grade` fallback and added a
+  compatibility regression test. ADR-012 now disambiguates the branch's older
+  interchange record from upstream ADR-009 (WebGPU). Merged verification passes
+  **173/173** tests and the standalone/artifact gate at **848 KiB**; browser and
+  device validation remain owed.
 - **2.2.3.1 / Issue #234 — Data-only interchanges, bridges, and tunnels:**
   added deterministic diamond/cloverleaf templates, sampled bridge/tunnel
   elevation and grade profiles, explicit grade-separated crossing records,
@@ -86,6 +94,59 @@
   the regenerated standalone artifact is approximately **841 KiB**. Manual
   listening, browser, visual, device, rendered-FPS, and spatial-audio acceptance
   remain open.
+
+## v0.2.11-rc.1 — PRE-RELEASE: consolidated public build of the v0.1.3→v0.2.10 line
+
+First published artifact since v0.1.3. This pre-release consolidates every
+verified increment merged to `main` (PRs #159–#342), ships as the standalone
+non-WASM `drive-america.html`, and exists precisely because in-browser
+verification has never been performed in CI/sandbox — treat as provisional
+until the Phase-9 browser queue passes (#1, #2, #14, #3, #5, #6, #7, #4).
+
+**What's inside (since v0.1.3), by area:**
+- World/roads: interchange ramps at-grade (#11, WRL-003); lane changes /
+  overtake manoeuvre v1 (v0.2.10, 6.1.2.2.3); distinct elevation regimes per
+  road type (#69); traffic signals with lamp heads (v0.1.5–v0.1.6); graph-routed
+  traffic; chunk streaming (3x3, shared surface/height samplers); tree/night
+  building visual fixes; soak test + verify gate (PRs #159/#338).
+- Dynamics: suspension travel/damping v1 + tyre load-sensitivity grip (#10,
+  v0.2.1–v0.2.2); tyre temperature/wear + engine cooling proxies (v0.2.3);
+  slope gravity on grades, PHY-RDS (#103); per-corner load transfer, wheelLoads
+  fl/fr/rl/rr (#102); impact damage + derates (v0.2.8, 4.10.2.1); physics
+  tests incl. fixed-step chunking soak.
+- Vehicles: cockpit (hood-camera dash, live needles via mapCockpitInstruments,
+  wheel tracking input, warning lamps, driver-eye camera) v0.1.8; parking/HUD
+  presets — six SPEC §9 presets + per-widget toggles (#261, v0.1.9); brake
+  glow + tyre deformation visuals (v0.2.4); dirt layering (v0.2.6).
+- Roster/provenance: 'supercar-rwd' is the 2020 Corvette Stingray (C8) with
+  factory figures + cited sources (#38); aero/gearing/brakes remain labelled
+  estimates (confidence 0.9); ADR-005 discipline unchanged.
+- Audio: interior/exterior acoustic switch (7.4.2.1 v0.2.5; earlier branch
+  variant retired); procedural WebAudio throughout.
+- Ops: 6 HUD presets · saved benchmark profiles (v0.2.7) · reset-save/196;
+  input calibration v0.1.7 · lifetime progress persistence.
+- Research/docs: WebGPU capability probe + ADR-009 (#25; probe run owed in a
+  real browser); WebHID torque FFB research — no-go, ADR-008 stands (#45);
+  ADR-001..009; traceability VEH-010/PHY-008b/PHY-014/AUD-003 rows updated.
+
+**Known limitations / owed verification (nothing fabricated):**
+- No browser/GPU in the build environment — ALL in-browser passes are owed
+  (#1, #2, #14, #3, #5, #6, #7, #4; WebGPU probe run). Rendering paths,
+  audio mix, hood-camera view and HUD are implemented but not human-verified.
+- Per-wheel loads are computed but NOT yet fed into the tire grip limit
+  (axle-level grip remains by design).
+- Grade sampling is heading-only (no cross-slope); police/NPCs remain flat-plane.
+- Interchange ramps are at-grade v1 (no bridges/tunnels — 2.2.2.2 open).
+- Pages deployment is configured (root index.html) but NOT verified in-browser.
+
+**Test evidence (Node, this tag):** `npm test` — 113/113 · `npm run build` —
+OK (~836 KiB single file) · `npm run check` — standalone gate OK (no WASM, no
+external refs) · `npm run verify` — PASSED (committed artifact matches build).
+
+**Branch reconciliation:** this line carries v0.1.4–v0.2.10 work (two parallel
+session lines merged via PRs #159/#336/#338/#339/#341/#342). Parallel-session
+duplicates were reconciled in v0.2.9; this pre-release exists to publish the
+merged state.
 
 ## v0.1.8 — Cockpit interior + visual fixes (task 3.2.2.1, Issue #9)
 - Cockpit in hood camera: dash, twin gauge faces with live needles, steering

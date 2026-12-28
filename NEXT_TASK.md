@@ -148,8 +148,9 @@ IDs against this file and GitHub labels before claiming.
 ## GitHub handoff
 - Ordinary upstream merge `0249ca0` (PR #341), keyboard remapping `478252e`,
   and pure connector `7567957` commits are on this branch; no force-push was
-  used. The WebHID research documents are a docs-only follow-up. The latest
-  gate passes **158/158** tests, build, standalone gate, and artifact match.
+  used. The WebHID research documents are a docs-only follow-up. The merged
+  checkpoint passes **173/173** tests, build, standalone gate, and artifact
+  match at **848 KiB**; browser/device validation remains owed.
 - No open PR for this branch was present when checked. A PR-creation attempt
   after `8d162ab` failed with `GraphQL: was submitted too quickly
   (createPullRequest)`; no new PR was created. Earlier attempts also received
@@ -157,3 +158,36 @@ IDs against this file and GitHub labels before claiming.
   retry; check `gh pr list --head` before any later attempt to avoid a duplicate.
 - Do not interpret the passing Node gate as browser, audible, visual, device,
   rendered-FPS, or torque-FFB validation.
+### Merged upstream leaves (PR #342); browser passes remain owed
+- 4.2.6.2 Slope gravity on grades [PHY-RDS] (#103): upstream introduced
+  `env.grade` with brake/handbrake hold and climb load transfer. The merged
+  implementation also accepts legacy `surface.grade`; finite `env.grade` takes
+  precedence, and the shared rise/run slope force is NaN-safe. Player feeds
+  heading-referenced terrain grade. `tests/grade.test.js` covers both paths.
+- 4.2.6.1 Per-corner load transfer (#102): state.wheelLoads{fl,fr,rl,rr}
+  (sum 1, renormalized); grip stays axle-level by design. tests/wheelLoads.test.js.
+- 7.1.2.1 One manufacturer-sourced vehicle (#38): supercar-rwd → 2020
+  Corvette Stingray (C8), factory figures with cited sources in vehicles.js
+  (MotorTrend/C&D/R&T); aero/gearing/brakes remain labelled estimates;
+  confidence 0.9.
+- 3.2.3.2 Distinct elevation regimes per road type (#69): interstates use
+  long-wavelength 0.75x amplitude (roadCenterElevation, scale 0.0045);
+  grid roads keep base terrain.
+- 1.2.1.3 WebGPU capability probe (#25): probe/webgpu.html dev-only;
+  ADR-009 committed (WebGL2 stays baseline; no runtime numbers claimed).
+- 12.1.1.1 WebHID torque FFB research (#45): no-go, documented in
+  RESEARCH_WEBHID_FFB.md; ADR-008 stands.
+- 7.4.2.1 / #43: interior/exterior acoustic switch — SUPERSEDED on this
+  branch by main's v0.2.5 (interiorForCamera/audioMix pure helpers,
+  tested). This branch's earlier cabin-filter variant was removed in the
+  v0.2.x reconciliation.
+
+### Blocked-on-browser queue (do not fake; run when a real browser exists)
+#1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
+#6 low-tier → #7 Pages in-browser → #4 devices.
+
+### Other ready leaves after 7.3 key remapping
+#12 post-processing probe · key remapping/per-device profiles
+(7.3, primary-bindings v1 claimed in-flight above) · bridges/tunnels
+rules (2.2.2.2). (#25 probe, #45 WebHID research, #38 C8 provenance,
+#69 elevation regimes — merged through PR #342 into `origin/main`; browser evidence remains owed.)

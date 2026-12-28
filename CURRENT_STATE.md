@@ -8,9 +8,38 @@
   still open: shipped ring/arterial rendering, connected curved routing, and a
   real-browser ring↔arterial drive are not claimed. The retained pure-World
   geometry, graph BFS connectivity, and shared `surfaceAt` tests remain valid.
-  This documentation checkpoint passes `npm test` **158/158** and
-  `npm run verify` (build, standalone/no-WASM/no-network gate, and artifact
-  match at **847 KiB**). No browser or manual ring↔arterial drive was run.
+  At the pre-merge documentation checkpoint, `npm test` passed **158/158** and
+  `npm run verify` passed (build, standalone/no-WASM/no-network gate, and
+  artifact match at **847 KiB**). No browser or manual ring↔arterial drive was run.
+
+## Merge checkpoint
+- Ordinary-merged `origin/main` at `6ea2b85` (PRs #342/#343) into this branch;
+  no force-push or history rewrite was used. Upstream per-corner loads and
+  v0.2.11-rc.1 changes are retained alongside this branch's pure-world/data
+  modules and ADR-011.
+- Resolved the grade merge by supporting both `env.grade` (current caller API)
+  and legacy `surface.grade`, with `env.grade` taking precedence when finite.
+  Added a regression test for that compatibility path.
+- Merged verification: `npm test` **173/173** and `npm run verify` passed
+  (build, standalone/no-WASM/no-network gate, and artifact match at **848 KiB**).
+  No browser or manual driving pass is claimed from these Node results.
+
+## Branch note 2: v0.2.x reconciliation (this branch, arena/f03ee632)
+Reconciled to main post-merge of PR #341 (v0.1.8..v0.2.10): main's env-object
+stepVehicle signature + suspension travel/tyre-load-sensitivity kept; upstream
+`env.grade` is retained alongside the legacy `surface.grade` fallback;
+interior/exterior audio uses main's 7.4.2.1 v0.2.5; per-corner loads are kept.
+See PR #342 and the current merge checkpoint above.
+
+## Branch note: reconciliation to main v0.1.8 (this branch, arena/f03ee632)
+This branch was bootstrapped from base 5a19739 as a parallel rebuild, then
+reconciled to main (merge 6702e29). An independent cockpit implementation
+built here for 3.2.2.1 was superseded by main's shipped v0.1.8 cockpit
+(PR #339, commit 88fdf57) and retired from the tree (commits remain in
+branch history); the tree now carries main's implementation, docs and tests
+unchanged. Earlier duplicate issues #302–#334 were closed as superseded by
+the canonical issue tree; duplicate parallel-session PR #341 remains open
+(flagged to the user — left untouched).
 
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~822 KiB single file)

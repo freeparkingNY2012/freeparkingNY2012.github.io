@@ -23,13 +23,24 @@ export const VEHICLES = [
     drivetrain: 'AWD', engineSoundBase: 45,
   },
   {
-    id: 'supercar-rwd', name: 'Mid-Engine Supercar (RWD)', category: 'Supercar',
-    confidence: 0.35, note: 'Stylised archetype — not verified factory data.',
-    mass: 1390, weightFront: 0.42, powerKw: 470, torqueNm: 600, redlineRpm: 8500, idleRpm: 950,
-    gears: [3.4, 2.4, 1.8, 1.35, 1.05, 0.82, 0.65], finalDrive: 3.2, wheelRadius: 0.34,
+    // Manufacturer-sourced (task 7.1.2.1, #38). Headline figures verified against
+    // cited press/manufacturers sources below; gearing/aero/brakes remain
+    // gameplay estimates (labelled — aeroCd, finalDrive, brakeForce, grip, idleRpm).
+    id: 'supercar-rwd', name: 'Chevrolet Corvette Stingray (2020 C8)', category: 'American supercar',
+    confidence: 0.9,
+    note: 'Factory headline specs (mass, power, torque, redline, weight split, dims, wheelbase) sourced; aero/gearing/brakes not verified against factory data.',
+    mass: 1527, weightFront: 0.394, powerKw: 369, torqueNm: 637, redlineRpm: 6600, idleRpm: 950,
+    gears: [3.4, 2.4, 1.8, 1.35, 1.05, 0.82, 0.65], finalDrive: 3.2, wheelRadius: 0.346,
     brakeForce: 11500, grip: 1.12, dragCd: 0.33, frontalArea: 2.0,
-    length: 4.55, width: 1.98, height: 1.15, color: 0xf2a007, accent: 0x141414,
+    length: 4.63, width: 1.93, height: 1.23, color: 0xf2a007, accent: 0x141414,
     drivetrain: 'RWD', engineSoundBase: 80,
+    wheelbase: 2.72,
+    sources: [
+      'https://www.motortrend.com/news/2020-chevrolet-corvette-c8-specs-horsepower-dimensions-torque',
+      'https://www.caranddriver.com/reviews/a29462701/2020-chevy-corvette-by-the-numbers/',
+      'https://www.roadandtrack.com/new-cars/future-cars/a28437032/c8-mid-engine-corvette-stingray-2020-photos-specs/',
+    ],
+    verifiedFields: ['mass(dry 1,527 kg / 3,366 lb)', 'weightFront=0.394 (60.6% rear, MotorTrend)', 'powerKw=369 (495 hp @6450)', 'torqueNm=637 (470 lb-ft @5150)', 'redlineRpm=6600 (R&T rev limiter)', 'length=4.63 m width=1.93 m height=1.23 m (182.3/76.1/48.6 in)', 'wheelbase=2.72 m (107.2 in)', 'drivetrain=RWD, DCT 8-speed'],
   },
   {
     id: 'hot-hatch', name: 'Sport Compact Hatchback (FWD)', category: 'Japanese / EU sport compact',

@@ -57,7 +57,7 @@
   path, not a universal browser torque API. No WebHID adapter is shipped until
   exact-device protocol and hardware evidence exists.
 
-## ADR-009 — Interchange ramps prototyped, renderer integration deferred
+## ADR-012 — Interchange ramps prototyped, renderer integration deferred
 - **Task / requirement:** Issue #11, 2.2.2.1, WRL-003 (SPEC §18).
 - **Benefit:** curved, connected ramp geometry at one interstate/arterial
   crossing; the pure samples can later feed rendering, collision, and routing.
@@ -128,3 +128,24 @@ custom-WebGL2 shell. Rationale: streaming world + districts shipped > finite
 world duplicate; nothing tested was deleted (both test suites run in CI).
 Consolidation/migration of `src/js` core into the shipped modules is future
 work, tracked in TASKS.md (parallel backlog section).
+
+## ADR-009 — WebGPU: probe only, WebGL2 remains baseline (task 1.2.1.3, issue #25)
+- Status: Proposed (no browser/GPU in the build sandbox — no runtime numbers
+  are claimed here).
+- Evidence (code): `probe/webgpu.html` — feature-detects `navigator.gpu`,
+  requests a high-performance adapter + device, dumps adapter info, features
+  and limits, and renders one triangle. Cleanly reports `navigator.gpu`
+  missing, null adapter, or device/render failure with the reason logged.
+- Evidence (runtime): NONE yet — running the probe in a real browser is
+  owed (tracked under #25 / #1). Until then there is no measured go/no-go;
+  any claim of WebGPU readiness would be fabrication.
+- Decision (current): WebGL2 (three.js inline, ADR-002) remains THE shipped
+  renderer. WebGPU is a probe, not a baseline. No game code depends on GPU
+  API availability beyond WebGL2 capability detection (ADR-006 lineage).
+- Fallback statement: if WebGPU is absent/denied/refused by the driver, the
+  game behaves exactly as today; the probe page is a standalone diagnostic
+  artifact and is NOT imported by index.html.
+- Revisit criteria for a go/no-go: run the probe on Chrome/Edge + Firefox
+  (where WebGPU is available behind/without flags) and Safari; record adapter
+  limits, one-triangle success, and a measured instancing/shadow sanity
+  benchmark before considering any renderer work.

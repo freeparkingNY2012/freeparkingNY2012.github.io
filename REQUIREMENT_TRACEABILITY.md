@@ -26,6 +26,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-002 | Road hierarchy/connected network | Implemented | 180 m grid + 720 m interstate → 2.2.1.1 | connectivity by construction; minimap |
 | WRL-003 | Interchanges/bridges/tunnels | Shipped at-grade ramps Implemented; pure #32 connectors Prototyped; #234 data-only interchange/bridge/tunnel topology Implemented; finite-to-shipped canonical layout gated by ADR-011; rendered ring/arterial connectors Deferred | upstream `src/interchanges.js` ramps; pure #11 `src/interchange.js`; #32 `src/js/connectors.js` + `src/js/world.js`; #234 `src/world/interchanges.js` → 2.2.3.1 | ramp/connector tests ✓; #234 deterministic topology, elevation, clearance, and malformed-input tests ✓ (5 focused); shipped three.js ring/arterial rendering and real browser drive owed; do not substitute at-grade ramps for #32 |
 | WRL-004 | Terrain/elevation/grade | Implemented | value-noise + road flattening → 2.1.2.1 | tests (origin flat) ✓ |
+| WRL-004b | Elevation regimes per road class | Implemented | highways: scale 0.0045 x amplitude 0.75; grid roads: base 0.012 → 3.2.3.2 (#69) | build ✓; browser ride pass owed #1 |
 | WRL-005 | City/town/district variation | Implemented | districtAt rings → 2.3.1.1 | tests ✓; visual pass owed |
 | WRL-006 | Roadside objects/vegetation placement | Implemented | instanced per chunk → 2.4.x | visual pass owed |
 | WRL-007 | Procedural markings/signs | Implemented (markings; signs=poles/lamps) | road canvas tex → 2.2.1.2 | visual pass owed |
@@ -37,7 +38,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-013 | Traffic spawning/despawn/LOD | Implemented (radius recycle + district density gate) | respawnTraffic + districtTrafficWeightAt → 6.1.1.2/6.1.2.1 | weights test ✓; manual density pass owed |
 
 ## Vehicles & presentation (SPEC §4)
-| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js: 8 estimated archetypes + Ford-backed 2026 Mustang GT record with per-field provenance (#38/#40) → 3.1.1.1 | catalogue/provenance/physics-smoke tests ✓; unsourced fields remain estimated |
+| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js: 9 entries, including the 2020 C8 Corvette and Ford-backed 2026 Mustang GT records with per-field provenance (#38/#40) → 3.1.1.1 / 7.1.2.1 | catalogue/provenance/physics-smoke tests ✓; unsourced fields remain estimated |
 | VEH-002 | Exterior models | Implemented | buildCarMesh → 3.2.1.1 | visual pass owed |
 | VEH-003 | Interior/cockpit/dashboard | Implemented | mapCockpitInstruments (src/cockpit.js, PR #336) + buildCockpit/syncCockpit in src/main.js → 3.2.2.1 (#9, v0.1.8) | cockpit mapping tests ✓; manual hood-cam observation owed #1; duplicate instruments.js implementation removed in v0.2.9 reconciliation |
 | VEH-004 | Functional lights | Implemented | emissive + spot headlight → 3.2.1.2 | night pass owed |
@@ -55,12 +56,15 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | PHY-005 | Engine torque curve | Implemented | torqueFactor → 4.5.1.1 | bounded test ✓ |
 | PHY-006 | Gearbox/drivetrain (auto/manual/reverse) | Implemented | → 4.6.1.1 | shift test ✓ |
 | PHY-007 | Braking + ABS | Implemented | ABS cap → 4.7.1.1 | stop test ✓ |
-| PHY-008 | Aerodynamics + rolling resistance + grade | Implemented | dragCd/frontalArea + signed terrain grade → 4.2.6.2/4.8.1.1 (#103) | uphill/downhill, brake holding, coasting, and bounded-speed tests ✓ |
+| PHY-008 | Aerodynamics + rolling resistance | Implemented | dragCd/frontalArea → 4.8.1.1 | 60 s bounded test ✓ |
+| PHY-008b | Slope/grade physics (road grade force + axle shift on climbs) | Implemented | exact rise/run grade force in stepVehicle; env.grade with legacy surface.grade fallback, gradeLoad shifts axleLoadF uphill → 4.2.6.2 (#103) | tests/grade.test.js + branch grade/coasting tests ✓ |
+| PHY-014 | Per-corner (per-wheel) load transfer | Implemented (computed + exposed) | wheelLoads fl/fr/rl/rr from axle split + lateral transfer; renormalized to sum 1 → 4.2.6.1 (#102) | tests/wheelLoads.test.js ✓; limitation: grip still axle-level, loads not yet fed to tire model |
 | PHY-009 | Brake fade/thermal proxy | Implemented (proxy) | brakeTemp fade + tyreTemp/wear + coolant derate → 4.9.2.1 (v0.2.3) | thermal tests ✓; proxy model, not FEA |
 | PHY-010 | Road surfaces affect dynamics | Implemented | SURFACES → 4.4.1.2 | wet test ✓ |
 | PHY-011 | Collision response | Implemented (circle colliders) | main loop → 4.10.1.1 | manual pass owed |
 | PHY-012 | Damage/failures/reliability | Implemented (impact damage) | src/damage.js + env.damage derates → 4.10.2.1 (v0.2.8) | damage tests ✓; mechanical failures not modelled (documented) |
 | PHY-013 | Fixed-substep stability | Implemented | 120 Hz tests, 4×/frame runtime → 4.11.1.1 | tests ✓ |
+| VEH-010 | Vehicle spec provenance (track manufacturer/model/source/confidence) | Partial | 2 of 9 roster entries have sourced records (2020 C8 Corvette and Ford-backed 2026 Mustang GT); other entries remain estimated archetypes | per-field sources/confidence in vehicles.js; #38/#40 |
 
 ## Rendering (SPEC §5) — catalog preserved in SPEC.md; per-technique:
 | VIS-001 | PBR-style standard materials + procedural canvas maps | Implemented | MeshStandardMaterial+canvasTex → 5.2.1.1 | visual pass owed |
