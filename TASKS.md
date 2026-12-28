@@ -28,7 +28,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 2.2 Roads
   - 2.2.1.1 ✅ 180 m grid + 720 m interstate lines, terrain-following strips [WRL-002]
   - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]
-  - 2.2.2.1 ⬜ Interchange ramps (prototype, measure) [WRL-003]
+  - 2.2.2.1 ⬜ Interchange ramps (prototype, measure) [WRL-003] — claimed by PR #341 (other session); #32 parallel-branch leaf also open
   - 2.2.2.2 ⬜ Bridges/tunnels placement rules [WRL-003]
 - 2.3 Districts
   - 2.3.1.1 ✅ city/suburban/smalltown/rural/desert/forest/mountain [WRL-005] (tests)
@@ -122,6 +122,18 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 ## 10 Advanced technique research (SPEC §§5/7 catalog)
 - 10.1.1.1 ⬜ Per-technique: benefit → compat → prototype → measure → decide (§18)
 - 10.1.1.2 ⬜ Texture/geometry streaming budgets evaluation [OPT-007]
+
+## In-flight on branch arena/f03ee632 (pending merge + browser pass)
+- 4.2.6.2 Slope gravity on grades [PHY-RDS] issue #103 (tests/grade.test.js)
+- 4.2.6.1 Per-corner load transfer [PHY] issue #102 (tests/wheelLoads.test.js)
+- 10.1.1.3 Interior/exterior acoustic switch [AUD-003] issue #43
+- 7.1.2.1 Manufacturer-source validation (2020 C8) [VEH] issue #38
+- 3.2.3.2 Distinct elevation regimes per road type [WRL] issue #69
+- 1.2.1.3 WebGPU capability probe [VIS/OPT] issue #25 (probe/webgpu.html; ADR-009)
+- 12.1.1.1 WebHID torque FFB research [INP] issue #45 — no-go, documented
+- 1.2.1.4 Three.js inline-bundle — evidenced by ADR-002/ADR-003; issue #27 ready to close
+- 3.6.1.1 Chunk-streaming seam — superseded: chunk streaming shipped (2.5.1.1 ✅); issue #29 ready to close
+- 6.1.2.2 Signals — stop-on-red/proceed-on-green + heads shipped (v0.1.5/v0.1.6, tested); priority right-of-way not found; issue #35 stays open
 
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):
