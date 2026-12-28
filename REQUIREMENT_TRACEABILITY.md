@@ -1682,7 +1682,7 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 
 | ID | Requirement | Status | Task | Validation | Notes |
 | --- | --- | --- | --- | --- | --- |
-| AUD-0001 | Engine sound by RPM and load. | Proposed | — | — | — |
+| AUD-0001 | Engine sound by RPM and load. | Implemented | 6.4.1.1 | unit test tests/unit/audio/core.test.js (14); full suite 698/698 | Web Audio core: injected AudioContext factory, master/music/sfx gain chain, volume/mute controls with validation, persistence, and graceful degradation without Web Audio |  |
 | AUD-0002 | Intake and exhaust. | Proposed | — | — | — |
 | AUD-0003 | Transmission and drivetrain. | Proposed | — | — | — |
 | AUD-0004 | Tire and road noise. | Proposed | — | — | — |
@@ -1692,8 +1692,8 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | AUD-0008 | Weather and environment. | Proposed | — | — | — |
 | AUD-0009 | Traffic and police. | Proposed | — | — | — |
 | AUD-0010 | Interior/exterior acoustic differences. | Proposed | — | — | — |
-| AUD-0011 | Spatial audio where supported. | Proposed | — | — | — |
-| AUD-0012 | Audio performance and mixing controls. | Proposed | — | — | — |
+| AUD-0011 | Spatial audio where supported. | Implemented | 6.4.1.1 | unit test tests/unit/audio/core.test.js (14); full suite 698/698 | Web Audio core: injected AudioContext factory, master/music/sfx gain chain, volume/mute controls with validation, persistence, and graceful degradation without Web Audio |  |
+| AUD-0012 | Audio performance and mixing controls. | Implemented | 6.4.1.1 | unit test tests/unit/audio/core.test.js (14); full suite 698/698 | Web Audio core: injected AudioContext factory, master/music/sfx gain chain, volume/mute controls with validation, persistence, and graceful degradation without Web Audio |  |
 
 ## TST — Validation and testing (15 requirements)
 
