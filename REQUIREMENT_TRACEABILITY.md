@@ -1636,7 +1636,7 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | UX-0005 | World entry. | Implemented | 6.1.4.1 | unit test tests/unit/ui/world_entry.test.js (11); full suite 570/570 | Session creation from a seed, deterministic road-class spawn node, chunk streaming warm-up around spawn, repeatable entry |  |
 | UX-0006 | Driving HUD. | Implemented | 6.1.5.1 | unit test tests/unit/ui/hud.test.js (13); full suite 583/583 | UI HUD controller: telemetry-to-widget conversion, changed-widget detection, frame-budget draw policy, DOM overlay updates |  |  |
 | UX-0007 | Pause menu. | Implemented | 6.1.6.1 | unit test tests/unit/ui/pause.test.js (18); full suite 601/601 | Pause controller with running/paused/quitting states, sim pause/resume sync, quit confirmation, keyboard/controller/touch input |  |
-| UX-0008 | Settings. | Proposed | — | — | — |
+| UX-0008 | Settings. | Implemented | 6.1.7.1 | unit test tests/unit/ui/settings.test.js (16); full suite 617/617 | Settings controller with schema validation (bool/number/enum bounds), profile/tier application, persist/restore via save system, keyboard cycling |  |
 | UX-0009 | Input configuration. | Proposed | — | — | — |
 | UX-0010 | Performance setup. | Proposed | — | — | — |
 | UX-0011 | Simulation-depth setup. | Proposed | — | — | — |
