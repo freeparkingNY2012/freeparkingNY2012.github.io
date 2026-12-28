@@ -10,7 +10,7 @@ import { instrumentState } from './instruments.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 
-const BUILD = '0.2.0';
+const BUILD = '0.2.1';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -660,14 +660,19 @@ function buildCarMesh(spec, opts = {}) {
 function syncCarMesh(mesh, spec, state, steerVis) {
   mesh.position.set(state.x, groundHeight(state.x, state.z) + 0.02, state.z);
   mesh.rotation.set(0, state.heading, 0);
-  // Body lean/pitch visuals (suspension proxy)
-  const pitch = clamp(-state.throttle * 0.012 + state.brake * 0.02 + ((state.axleLoadR ?? 0.5) - (state.axleLoadF ?? 0.5)) * 0.05, -0.05, 0.07);
+  // Body pitch/roll: suspension travel state when present (player/police
+  // physics), falling back to the older lean proxy for traffic followers.
+  const hasSusp = Array.isArray(state.suspTravel);
+  const pitchSquat = -((state.throttle || 0) * 0.012) + (state.brake || 0) * 0.02;
+  const pitch = clamp(pitchSquat + (hasSusp ? (state.suspPitch || 0) * 0.7 : ((state.axleLoadR ?? 0.5) - (state.axleLoadF ?? 0.5)) * 0.05), -0.08, 0.10);
   mesh.rotation.x = pitch;
-  mesh.rotation.z = clamp((state.yawRate || 0) * -state.speed * 0.0016, -0.05, 0.05);
-  for (const w of mesh.userData.wheels || []) {
+  const rollLean = clamp((state.yawRate || 0) * -state.speed * 0.0016, -0.05, 0.05);
+  mesh.rotation.z = clamp(rollLean + (hasSusp ? (state.suspRoll || 0) * 0.7 : 0), -0.09, 0.09);
+  (mesh.userData.wheels || []).forEach((w, wi) => {
     w.spin.rotation.x = state.wheelSpin || 0;
     if (w.front) w.steerG.rotation.y = (steerVis || 0) * 0.5;
-  }
+    if (hasSusp) w.steerG.position.y = spec.wheelRadius + ((state.suspTravel[wi] ?? 0.07) - 0.07) * 0.7;
+  });
 }
 
 // ---------- player ----------
@@ -1261,10 +1266,18 @@ function animate() {
       if (snap.throttle > 0.3 && player.gear === -1) inp.reverse = false;
     }
     const surf = surfaceAt(player.x, player.z);
+    // Per-wheel ground heights for the suspension model (task 4.2.2.1):
+    // relative to chassis-centre ground so bumps compress individual wheels.
+    const wbP = Math.max(2.2, playerSpec.length * 0.58), trP = playerSpec.width * 0.5;
+    const fxP = Math.sin(player.heading), fzP = Math.cos(player.heading);
+    const rxP = Math.cos(player.heading), rzP = -Math.sin(player.heading);
+    const gCentre = groundHeight(player.x, player.z);
+    const wheelGround = [[wbP / 2, -trP], [wbP / 2, trP], [-wbP / 2, -trP], [-wbP / 2, trP]].map(([ax, lat]) =>
+      groundHeight(player.x + fxP * ax + rxP * lat, player.z + fzP * ax + rzP * lat) - gCentre);
     // stability assist: damp yawRate influence by trimming steering at speed
     const sub = 4;
     for (let i = 0; i < sub; i++) {
-      stepVehicle(player, playerSpec, inp, rawDt / sub, surf, assists);
+      stepVehicle(player, playerSpec, inp, rawDt / sub, surf, assists, { ground: wheelGround });
       if (prof.stability && settings.assists) { /* modelled via steer smoothing in physics */ }
     }
     // Collisions (buildings/trees)

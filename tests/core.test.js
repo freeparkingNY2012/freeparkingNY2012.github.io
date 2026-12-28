@@ -531,3 +531,49 @@ test('main.js imports every helper module it uses (missing-import regression gua
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
+
+// ---------- suspension travel/damping (task 4.2.2.1 remainder, issue #10) ----------
+test('suspension: settles at static deflection, symmetric at rest', async () => {
+  const { SUSP_REST } = await import('../src/physics.js');
+  const spec = getVehicle('daily-awn');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 240; i++) stepVehicle(s, spec, { throttle: 0, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+  for (const t of s.suspTravel) assert.ok(Math.abs(t - SUSP_REST) < 0.015, `travel ${t}`);
+  assert.ok(Math.abs(s.suspPitch) < 0.01 && Math.abs(s.suspRoll) < 0.01);
+});
+test('suspension: bump compresses one wheel, then decays back', async () => {
+  const { SUSP_REST, SUSP_MAX } = await import('../src/physics.js');
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, {}, 1 / 120, SURFACES.asphalt, {});
+  const baseFL = s.suspTravel[0];
+  for (let i = 0; i < 24; i++) stepVehicle(s, spec, {}, 1 / 120, SURFACES.asphalt, {}, { ground: [0.06, 0, 0, 0] });
+  assert.ok(s.suspTravel[0] > baseFL + 0.02, `FL travel should rise under bump, ${s.suspTravel[0]} vs ${baseFL}`);
+  assert.ok(s.suspTravel.every(t => t >= 0 && t <= SUSP_MAX));
+  for (let i = 0; i < 240; i++) stepVehicle(s, spec, {}, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(Math.abs(s.suspTravel[0] - baseFL) < 0.02, 'travel should settle back after bump');
+});
+test('suspension: acceleration squats rear, braking dives front', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, {});
+  const rearA = (s.suspTravel[2] + s.suspTravel[3]) / 2, frontA = (s.suspTravel[0] + s.suspTravel[1]) / 2;
+  assert.ok(rearA > frontA, `rear ${rearA} should exceed front ${frontA} under acceleration`);
+  assert.ok(s.suspPitch > 0.003, `pitch should squat nose-up, got ${s.suspPitch}`);
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { brake: 1 }, 1 / 120, SURFACES.asphalt, {});
+  const rearB = (s.suspTravel[2] + s.suspTravel[3]) / 2, frontB = (s.suspTravel[0] + s.suspTravel[1]) / 2;
+  assert.ok(frontB > rearB, `front ${frontB} should exceed rear ${rearB} under braking`);
+});
+test('suspension: targets respect bump-stop clamp and old states initialise safely', async () => {
+  const { suspensionTargets, SUSP_MAX } = await import('../src/physics.js');
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  const t = suspensionTargets(s, spec, [9, -9, 0, 0]);
+  assert.equal(t[0], SUSP_MAX);
+  assert.equal(t[1], 0);
+  // legacy state without suspension fields must not crash stepVehicle
+  const legacy = createVehicleState(spec);
+  delete legacy.suspTravel; delete legacy.suspVel;
+  stepVehicle(legacy, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(Array.isArray(legacy.suspTravel) && legacy.suspTravel.length === 4);
+});

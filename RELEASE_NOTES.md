@@ -159,3 +159,17 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Honest limit: at-grade connectors v1 — grade-separated bridges and
   tunnels remain deferred (WRL-003 = Prototyped, not Implemented).
 - Verification: `npm test` 72/72, build + standalone gate pass.
+
+## v0.2.1 — Suspension travel/damping model (task 4.2.2.1 remainder, issue #10)
+- Pure physics now carries per-wheel spring-damper state (compression +
+  velocity) driven by dynamic axle loads and optional per-wheel ground
+  heights (`env.ground`); derived body pitch/roll replace the old lean
+  proxy in part (renderer blends both; traffic followers keep the proxy).
+- Player loop feeds real relative ground heights at each wheel; renderer
+  moves wheels by travel and pitches/rolls the body from the state.
+- Honest scope: travel/damping now simulated; tyre load-sensitivity
+  feedback into the grip model (the #10 remainder's second half) is NOT
+  yet wired — grip still uses axle-load factors only. Documented in the
+  traceability note so the leaf does not overclaim.
+- Verification: `npm test` 76/76 (settle/bump/decay/squat/dive/bounds/
+  legacy-state tests), build + standalone gate pass.

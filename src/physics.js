@@ -26,6 +26,9 @@ export function createVehicleState(spec) {
     brakeTemp: 0.25,     // 0 cold .. 1 overheated (fades brakes)
     prevAccel: 0,        // m/s^2 from previous substep (load transfer)
     axleLoadF: 0.5, axleLoadR: 0.5, // dynamic axle load fractions (sum 1)
+    suspTravel: [0.07, 0.07, 0.07, 0.07], // per-wheel compression m (FL FR RL RR)
+    suspVel: [0, 0, 0, 0],               // compression velocity m/s
+    suspPitch: 0, suspRoll: 0,           // derived body angles (rad) for renderer
     distance: 0,
     topSpeedSeen: 0,
   };
@@ -52,7 +55,30 @@ export function rpmForSpeed(spec, gearIdx, speedAbs) {
  * assists: {abs, tcs, autoShift}
  * surface: SURFACES entry. dt seconds (caller substeps at 120 Hz).
  */
-export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
+// Suspension targets (task 4.2.2.1 remainder, issue #10): per-wheel
+// compression targets from dynamic axle loads plus optional per-wheel
+// ground-height offsets (env.ground = [FL,FR,RL,RR] metres relative to
+// the chassis centre plane; higher ground = more compression).
+export const SUSP_REST = 0.07;   // m, static deflection at nominal load
+export const SUSP_MAX = 0.24;    // m, bump-stop limit
+export function suspensionTargets(state, spec, ground = null) {
+  const staticF = spec.weightFront ?? (spec.drivetrain === 'FWD' ? 0.58 : spec.drivetrain === 'RWD' ? 0.50 : 0.54);
+  const loadFrac = [state.axleLoadF / 2, state.axleLoadF / 2, state.axleLoadR / 2, state.axleLoadR / 2];
+  const nominal = [staticF / 2, staticF / 2, (1 - staticF) / 2, (1 - staticF) / 2];
+  return loadFrac.map((f, i) => {
+    const bump = ground && Number.isFinite(ground[i]) ? ground[i] : 0;
+    return Math.max(0, Math.min(SUSP_MAX, SUSP_REST * (f / Math.max(0.05, nominal[i])) + bump));
+  });
+}
+
+/**
+ * Step one vehicle. input: {throttle 0..1, brake 0..1, steer -1..1,
+ * handbrake bool, shiftUp bool, shiftDown bool, manual bool, reverse bool}
+ * assists: {abs, tcs, autoShift}
+ * surface: SURFACES entry. dt seconds (caller substeps at 120 Hz).
+ * env (optional): {ground: [FL,FR,RL,RR] relative wheel ground heights m}
+ */
+export function stepVehicle(state, spec, input, dt, surface, assists = {}, env = null) {
   const abs = assists.abs !== false, tcs = assists.tcs !== false, auto = assists.autoShift !== false;
   state.throttle = input.throttle || 0;
   state.brake = input.brake || 0;
@@ -95,6 +121,27 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
   state.axleLoadR = 1 - state.axleLoadF;
   const drivenFactor = spec.drivetrain === 'FWD' ? state.axleLoadF * 2
     : spec.drivetrain === 'RWD' ? state.axleLoadR * 2 : 1.0;
+
+  // Suspension travel/damping (task 4.2.2.1 remainder): spring-damper
+  // toward load+bump targets; derived body pitch/roll feed the renderer
+  // (replacing part of the old lean proxy in syncCarMesh).
+  if (!Array.isArray(state.suspTravel)) { state.suspTravel = [SUSP_REST, SUSP_REST, SUSP_REST, SUSP_REST]; state.suspVel = [0, 0, 0, 0]; }
+  {
+    const targets = suspensionTargets(state, spec, env && env.ground);
+    const K = 140, C = 18; // spring / damper rates (near-critical at 120 Hz)
+    for (let i = 0; i < 4; i++) {
+      const acc = (targets[i] - state.suspTravel[i]) * K - state.suspVel[i] * C;
+      state.suspVel[i] = Math.max(-2, Math.min(2, state.suspVel[i] + acc * dt));
+      state.suspTravel[i] = Math.max(0, Math.min(SUSP_MAX, state.suspTravel[i] + state.suspVel[i] * dt));
+    }
+    const wb2 = Math.max(2.2, spec.length * 0.58);
+    const frontAvg = (state.suspTravel[0] + state.suspTravel[1]) / 2;
+    const rearAvg = (state.suspTravel[2] + state.suspTravel[3]) / 2;
+    const leftAvg = (state.suspTravel[0] + state.suspTravel[2]) / 2;
+    const rightAvg = (state.suspTravel[1] + state.suspTravel[3]) / 2;
+    state.suspPitch = Math.atan2(rearAvg - frontAvg, wb2);
+    state.suspRoll = Math.atan2(leftAvg - rightAvg, Math.max(1.2, spec.width * 0.8));
+  }
 
   // Drivetrain force
   let driveForce = 0;
