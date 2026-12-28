@@ -293,6 +293,16 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.14 — Garage unlocks (task 8.2.2.1 remainder, Issue #16)
+- Vehicle collection gated on lifetime progress: muscle after 1 drive,
+  hot hatch at 5 lifetime miles, supercar at 110 mph lifetime top speed,
+  patrol SUV at 25 lifetime miles. Daily sedan always available.
+- Pure `src/unlocks.js` (status/fraction/label/fallback); garage shows
+  🔒 requirement + progress and refuses locked selections; boot and
+  setVehicle fall back to the first unlocked vehicle. No save change.
+- Tests: thresholds at/below/above, fraction clamp, garbage progress,
+  unknown-id fail-open. Suite 112/112; build + gate pass.
+
 ## v0.2.13 — Highway bridges v1 (task 2.2.2.2 bridges half, Issue #32)
 - Grade separation at 720 m highway crossings: one through-highway (axis
   chosen deterministically per crossing+seed) passes over the other on a

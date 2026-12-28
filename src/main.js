@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkOrigin, hash2 } from './rng.js';
 import { VEHICLES, getVehicle } from './vehicles.js';
+import { isVehicleUnlocked, unlockStatus, unlockLabel, firstUnlockedVehicleId } from './unlocks.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeymap, rebindPrimary, keyLabel, KEYMAP_ACTIONS } from './input.js';
@@ -15,7 +16,7 @@ import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.j
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
 
-const BUILD = '0.2.13';
+const BUILD = '0.2.14';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -731,6 +732,9 @@ function syncCarMesh(mesh, spec, state, steerVis) {
 // ---------- player ----------
 let playerDirt = 0; // surface dirt level 0..1 (task 3.2.2.3, dirt part only)
 let playerDamage = 0; // impact damage 0..1 (task 4.10.2.1; garage repairs)
+if (!isVehicleUnlocked(settings.vehicleId, settings.progress)) {
+  settings.vehicleId = firstUnlockedVehicleId(settings.progress, VEHICLES.map(v => v.id)) || settings.vehicleId;
+}
 let playerSpec = getVehicle(settings.vehicleId);
 let player = createVehicleState(playerSpec);
 let playerMesh = buildCarMesh(playerSpec, { player: true });
@@ -759,6 +763,10 @@ function resetPlayer() {
 }
 function setVehicle(id) {
   bankProgressNow(); // fold current session stats before the state resets
+  if (!isVehicleUnlocked(id, settings.progress)) {
+    toast(`Locked: ${unlockLabel(id, settings.progress)}`);
+    id = firstUnlockedVehicleId(settings.progress, VEHICLES.map(v => v.id)) || id;
+  }
   settings.vehicleId = id; playerSpec = getVehicle(id);
   scene.remove(playerMesh);
   playerMesh.traverse(o => { if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); });
@@ -1214,12 +1222,22 @@ function renderGarage() {
   const list = $('vehicleList'); list.innerHTML = '';
   for (const v of VEHICLES) {
     const div = document.createElement('div');
-    div.className = 'vehicle' + (v.id === settings.vehicleId ? ' sel' : '');
+    const vst = unlockStatus(v.id, settings.progress);
+    div.className = 'vehicle' + (v.id === settings.vehicleId ? ' sel' : '') + (vst.unlocked ? '' : ' locked');
     const hex = '#' + v.color.toString(16).padStart(6, '0');
     div.innerHTML = `<h3><span class="swatch" style="background:${hex}"></span>${v.name}</h3>
       <p>${v.category} · ${v.drivetrain} · ${v.mass} kg · ~${v.powerKw} kW (gameplay) · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
       <p>${v.note} Confidence ${v.confidence}.</p>`;
-    div.addEventListener('click', () => { setVehicle(v.id); renderGarage(); syncSettingsUI(); });
+    if (!vst.unlocked) {
+      const lockP = document.createElement('p');
+      lockP.className = 'unlock-line';
+      lockP.textContent = `🔒 ${unlockLabel(v.id, settings.progress)}`;
+      div.appendChild(lockP);
+    }
+    div.addEventListener('click', () => {
+      if (!isVehicleUnlocked(v.id, settings.progress)) { toast(`Locked: ${unlockLabel(v.id, settings.progress)}`); return; }
+      setVehicle(v.id); renderGarage(); syncSettingsUI();
+    });
     list.appendChild(div);
   }
 }

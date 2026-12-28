@@ -1150,3 +1150,37 @@ test('priority fail-open: frozen rival in box blocks only until timeout', async 
   assert.ok(enteredAt < 15, `fail-open after ~12 s hold (enteredAt=${enteredAt})`);
   assert.ok(me.z > 0, 'proceeds through after timeout');
 });
+
+// ---------- garage unlocks (task 8.2.2.1 remainder, #16) ----------
+test('unlocks: default vehicle always open; others gated by lifetime progress', async () => {
+  const { isVehicleUnlocked, unlockStatus } = await import('../src/unlocks.js');
+  const zero = { distanceMi: 0, topSpeedMph: 0, drives: 0 };
+  assert.equal(isVehicleUnlocked('daily-awn', zero), true);
+  for (const id of ['muscle-rwd', 'hot-hatch', 'supercar-rwd', 'patrol-suv']) {
+    assert.equal(isVehicleUnlocked(id, zero), false, `${id} locked at zero progress`);
+    assert.equal(unlockStatus(id, zero).fraction, 0);
+  }
+  assert.equal(isVehicleUnlocked('muscle-rwd', { ...zero, drives: 1 }), true);
+  assert.equal(isVehicleUnlocked('hot-hatch', { ...zero, distanceMi: 4.9 }), false);
+  assert.equal(isVehicleUnlocked('hot-hatch', { ...zero, distanceMi: 5 }), true);
+  assert.equal(isVehicleUnlocked('supercar-rwd', { ...zero, topSpeedMph: 109 }), false);
+  assert.equal(isVehicleUnlocked('supercar-rwd', { ...zero, topSpeedMph: 110 }), true);
+  assert.equal(isVehicleUnlocked('patrol-suv', { ...zero, distanceMi: 24.9 }), false);
+  assert.equal(isVehicleUnlocked('patrol-suv', { ...zero, distanceMi: 25 }), true);
+});
+test('unlocks: status fraction clamps, garbage progress sanitizes, unknown ids fail open', async () => {
+  const { unlockStatus, unlockLabel, firstUnlockedVehicleId } = await import('../src/unlocks.js');
+  const st = unlockStatus('hot-hatch', { distanceMi: 2.5, topSpeedMph: 0, drives: 0 });
+  assert.equal(st.metric, 'distanceMi'); assert.equal(st.required, 5);
+  assert.ok(Math.abs(st.fraction - 0.5) < 1e-9);
+  assert.equal(unlockStatus('hot-hatch', { distanceMi: 50, topSpeedMph: 0, drives: 0 }).fraction, 1);
+  const g = unlockStatus('patrol-suv', null);
+  assert.equal(g.unlocked, false); assert.equal(g.current, 0);
+  assert.equal(unlockStatus('patrol-suv', { distanceMi: 'x', topSpeedMph: -3, drives: NaN }).current, 0);
+  assert.equal(unlockStatus('future-car', null).unlocked, true, 'unknown ids fail open');
+  assert.equal(unlockLabel('daily-awn', null), '');
+  assert.match(unlockLabel('hot-hatch', { distanceMi: 2.5, topSpeedMph: 0, drives: 0 }), /2\.5 \/ 5\.0/);
+  assert.match(unlockLabel('muscle-rwd', { distanceMi: 0, topSpeedMph: 0, drives: 0 }), /0 \/ 1/);
+  assert.equal(firstUnlockedVehicleId({ distanceMi: 0, topSpeedMph: 0, drives: 0 }, ['muscle-rwd', 'daily-awn']), 'daily-awn');
+  assert.equal(firstUnlockedVehicleId(null, []), null);
+});
