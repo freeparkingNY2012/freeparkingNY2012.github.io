@@ -404,3 +404,17 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Honest scope: PROBE ONLY — no post pass renders, no pixels change.
   The measured bloom/SMAA prototype remains a browser-gated leaf.
 - Verification: `npm test` 121/121, build + standalone + verify pass.
+
+## v0.2.18 — Environment reflections prototype (task 5.5.1.1)
+- Procedural equirect sky canvas (512x256) from the pure model in
+  `src/skyEnv.js` (tested): vertical gradient stops + sun glow by
+  hour of day, warm dusk horizons, dark night sky.
+- Wired as `scene.environment` (three core equirect support, no
+  examples modules) with environmentIntensity 0.5, so PBR paint/
+  glass/hub materials gain sky reflections. Repainted only when the
+  30-minute time-of-day bucket changes (no per-frame cost).
+- Honest limits: stylised gradient only (no clouds/stars/reflection
+  probes of actual geometry); the visible sky background remains the
+  existing colour sky. SSAO/GI/volumetrics stay deferred.
+- Verification: `npm test` 123/123, build + standalone + verify pass.
+  Visual check in a real browser still owed under #1.

@@ -14,8 +14,9 @@ import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.j
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
 import { probePostFx, summarizeCaps } from './postfxProbe.js';
+import { skyGradientStops, sunGlow } from './skyEnv.js';
 
-const BUILD = '0.2.17';
+const BUILD = '0.2.18';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -67,6 +68,42 @@ const postFxProbe = (() => {
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87b5d9);
 scene.fog = new THREE.Fog(0xa8c4dd, 120, 900);
+
+// Environment reflections prototype (task 5.5.1.1): procedural equirect
+// sky canvas as scene.environment for PBR paint/glass/hub reflections.
+// Repainted per 30-minute time-of-day bucket from src/skyEnv.js stops
+// (stylised gradient only; background colour sky unchanged).
+const skyEnvCanvas = document.createElement('canvas');
+skyEnvCanvas.width = 512; skyEnvCanvas.height = 256;
+const skyEnvCtx = skyEnvCanvas.getContext('2d');
+const skyEnvTex = new THREE.CanvasTexture(skyEnvCanvas);
+skyEnvTex.mapping = THREE.EquirectangularReflectionMapping;
+skyEnvTex.colorSpace = THREE.SRGBColorSpace;
+scene.environment = skyEnvTex;
+if ('environmentIntensity' in scene) scene.environmentIntensity = 0.5;
+let skyEnvBucket = -1;
+function paintSkyEnv(hour) {
+  const W = skyEnvCanvas.width, H = skyEnvCanvas.height;
+  const grad = skyEnvCtx.createLinearGradient(0, 0, 0, H);
+  for (const stop of skyGradientStops(hour)) {
+    const [r, g, b] = stop.color;
+    grad.addColorStop(stop.at, `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`);
+  }
+  skyEnvCtx.fillStyle = grad;
+  skyEnvCtx.fillRect(0, 0, W, H);
+  const glow = sunGlow(hour);
+  if (glow.intensity > 0.02) {
+    const gx = glow.u * W, gy = glow.v * H, rad = 70;
+    const rg = skyEnvCtx.createRadialGradient(gx, gy, 0, gx, gy, rad);
+    rg.addColorStop(0, `rgba(255,240,200,${(glow.intensity * 0.85).toFixed(3)})`);
+    rg.addColorStop(1, 'rgba(255,240,200,0)');
+    skyEnvCtx.fillStyle = rg;
+    skyEnvCtx.beginPath(); skyEnvCtx.arc(gx, gy, rad, 0, Math.PI * 2); skyEnvCtx.fill();
+  }
+  skyEnvTex.needsUpdate = true;
+}
+paintSkyEnv(settings.timeOfDay);
+skyEnvBucket = Math.floor(settings.timeOfDay * 2);
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 6000);
 camera.position.set(30, 18, 40);
@@ -1319,6 +1356,9 @@ const fogDay = new THREE.Color(0xa8c4dd), fogNight = new THREE.Color(0x101824);
 function updateEnvironment(dt) {
   settings.timeOfDay = (settings.timeOfDay + dt / 600) % 24; // 10 min real = 1 game hour... 600s per hour
   const h = settings.timeOfDay;
+  // Repaint reflection sky per 30-min bucket (task 5.5.1.1).
+  const bucket = Math.floor(h * 2);
+  if (bucket !== skyEnvBucket) { skyEnvBucket = bucket; paintSkyEnv(h); }
   const dayT = clamp(1 - Math.abs(h - 12.5) / 6.5, 0, 1); // 1 midday, 0 midnight
   const sunAngle = ((h - 6) / 12) * Math.PI; // sunrise 6, sunset 18
   const elev = Math.sin(sunAngle);

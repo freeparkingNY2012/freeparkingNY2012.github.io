@@ -464,10 +464,10 @@ test('interchanges: distance queries find ramps and reject far points', async ()
 test('main.js imports every helper module it uses (missing-import regression guard)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js', './postfxProbe.js']) {
+  for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js', './postfxProbe.js', './skyEnv.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles', 'probePostFx']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles', 'probePostFx', 'skyGradientStops']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -1413,4 +1413,42 @@ test('postfx probe: garbage caps degrade safely, summary formats', async () => {
   const s = summarizeCaps({ webgl2: true, floatRT: true, halfFloatRT: false, maxTextureSize: 8192, dpr: 1.5, mobile: true });
   assert.ok(s.includes('webgl2 yes') && s.includes('floatRT yes') && s.includes('halfFloat no') && s.includes('8192') && s.includes('1.50') && s.includes('mobile'));
   assert.ok(summarizeCaps(null).includes('webgl2 no'));
+});
+
+// ---------- sky environment reflections model (task 5.5.1.1) ----------
+test('skyEnv: gradient stops are ordered, in-range, and day beats night', async () => {
+  const { skyGradientStops, daylightFactor, duskFactor } = await import('../src/skyEnv.js');
+  const lum = (c) => c[0] + c[1] + c[2];
+  for (const h of [0, 4, 6.5, 9, 12.5, 16, 18.5, 21, 24, -3, NaN, undefined]) {
+    const stops = skyGradientStops(h);
+    assert.equal(stops.length, 4);
+    assert.equal(stops[0].at, 0);
+    assert.equal(stops[3].at, 1);
+    for (let i = 1; i < stops.length; i++) assert.ok(stops[i].at > stops[i - 1].at, `stops ordered at h=${h}`);
+    for (const s of stops) for (const c of s.color) assert.ok(Number.isFinite(c) && c >= 0 && c <= 1, `color in range at h=${h}`);
+  }
+  const noonHor = skyGradientStops(12.5)[2].color;
+  const nightHor = skyGradientStops(0.5)[2].color;
+  assert.ok(lum(noonHor) > lum(nightHor) * 2, `noon horizon brighter: ${noonHor} vs ${nightHor}`);
+  assert.ok(lum(skyGradientStops(12.5)[0].color) > lum(skyGradientStops(0.5)[0].color), 'noon zenith brighter');
+  assert.equal(daylightFactor(12.5), 1);
+  assert.equal(daylightFactor(0.5), 0);
+  assert.ok(daylightFactor(9) > 0.3 && daylightFactor(9) < 0.8);
+  assert.ok(duskFactor(18.5) > duskFactor(12.5), 'dusk peaks at sunset');
+  assert.ok(duskFactor(6.2) > 0.7);
+});
+test('skyEnv: dusk horizon is warm, sun glow tracks the day arc', async () => {
+  const { skyGradientStops, sunGlow } = await import('../src/skyEnv.js');
+  const dusk = skyGradientStops(18.4)[2].color;
+  assert.ok(dusk[0] > dusk[1] && dusk[1] > dusk[2], `dusk horizon warm r>g>b: ${dusk}`);
+  const noon = skyGradientStops(12.5)[2].color;
+  assert.ok(noon[2] >= noon[0], `noon horizon cool: ${noon}`);
+  assert.equal(sunGlow(12).intensity, 1);
+  assert.equal(sunGlow(0).intensity, 0);
+  assert.ok(sunGlow(9).u < sunGlow(15).u, 'sun travels east to west across the canvas');
+  assert.ok(sunGlow(7).u >= 0 && sunGlow(7).u <= 1);
+  for (const h of [NaN, -5, 99]) {
+    const g = sunGlow(h);
+    assert.ok(Number.isFinite(g.u) && Number.isFinite(g.v) && Number.isFinite(g.intensity), `garbage hour ${h} safe`);
+  }
 });

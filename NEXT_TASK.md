@@ -1,23 +1,19 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 5.5.1.1 — Environment reflections prototype (next leaf)
+## 10.1.1.2 — Texture/geometry streaming budgets (next leaf)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
-  were anti-spam-refused 2026-12-28 (incl. PR creation) — spaced
-  single mutations only. NOTE: follow-up PR for v0.2.11+ still needs
-  creating when the anti-spam limit lifts (branch pushed, main@120c002
-  merged back in at 2429c33).
-- **Objective:** procedural equirect sky canvas (gradient horizon +
-  sun glow blob, generated in code like other canvas textures) wired
-  as scene.environment for PBR reflections on paint/glass/hub
-  materials (three core supports equirect env maps directly; no
-  examples modules). environment intensity kept modest; day/night
-  handled by regenerating/tinting on time-of-day bucket change ONLY
-  if cheap, else static daytime env documented as v1 limit.
-- **Acceptance:** texture builder pure-ish tested where separable
-  (gradient stops builder in a small module src/skyEnv.js:
-  skyGradientStops(hour) -> color stops, tested day/night/monotone);
-  main.js applies scene.environment + envMapIntensity on car
-  materials; no per-frame allocation; browser look check owed #1.
+  were anti-spam-refused 2026-12-28 — spaced single mutations only.
+  NOTE: follow-up PR for v0.2.11+ still needs creating when the
+  anti-spam limit lifts (branch pushed; main@120c002 merged back in).
+- **Objective:** pure budget evaluator src/streamBudgets.js:
+  BUDGETS per quality tier {triangles, calls, chunks} + 
+  evaluateBudgets({triangles, calls, chunks}, quality) ->
+  {ok, warnings[], utilization{...}} garbage-safe, unknown quality
+  falls back to medium. main.js debug panel appends a BUDGET line
+  (measured renderer.info + loaded chunk count vs tier budget).
+- **Acceptance:** unit tests (under/over per tier, boundary, garbage,
+  fallback); debug line wired; docs state budgets are starting
+  points to calibrate in-browser under #8, not measured truths.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
 
 ## Done since this file was written
@@ -38,7 +34,7 @@
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after #12 probe
+### Other ready leaves after 10.1.1.2
 #12 post-processing probe · #25 WebGPU probe · #45 WebHID FFB research ·
 #38 manufacturer-spec validation · key remapping/per-device profiles
 (7.3 backlog) · bridges/tunnels rules (2.2.2.2).
