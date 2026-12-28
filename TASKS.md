@@ -172,6 +172,27 @@ schedules are used anywhere in this project.
 - **GitHub Issue:** (created from tools/issues.json)
 - **Branch:** session branch per ADR-0006; commits carry the task ID
 
+#### Task 1.1.10.1 — Release notes and project-state documents
+
+- **Task ID:** 1.1.10.1
+- **Requirement IDs:** SYS-0001
+- **Objective:** Create the release history and the verified project-state documents.
+- **Exact scope:** Write RELEASE_NOTES.md (release history template), CURRENT_STATE.md (verified project state), and NEXT_TASK.md (exact next actionable task).
+- **Explicit non-goals:** No releases yet; documents only.
+- **Dependencies:** 1.1.9.1
+- **Expected files or modules:** RELEASE_NOTES.md, CURRENT_STATE.md, NEXT_TASK.md
+- **Acceptance criteria:**
+  - RELEASE_NOTES.md has the release entry structure
+  - CURRENT_STATE.md reconciles repository and GitHub state
+  - NEXT_TASK.md names the exact next atomic task with validation
+- **Validation:** Manual review against actual Git/GitHub state
+- **Risk and rollback:** Risk: stale state documents. Rollback: revert; documents are regenerated from live state.
+- **Status:** ready
+- **Task type:** documentation
+- **Priority:** high
+- **GitHub Issue:** (created from tools/issues.json)
+- **Branch:** session branch per ADR-0006; commits carry the task ID
+
 #### Task 1.1.9.1 — GitHub backlog: labels, issues, and task claims
 
 - **Task ID:** 1.1.9.1

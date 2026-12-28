@@ -80,6 +80,16 @@
     ]
   },
   {
+    "task_id": "1.1.10.1",
+    "title": "[1.1.10.1] Release notes and project-state documents",
+    "body": "## Task 1.1.10.1 — Release notes and project-state documents\n\n- **Task ID:** 1.1.10.1\n- **Title:** Release notes and project-state documents\n- **Requirement IDs:** SYS-0001\n- **Objective:** Create the release history and the verified project-state documents.\n\n**Exact scope:** Write RELEASE_NOTES.md (release history template), CURRENT_STATE.md (verified project state), and NEXT_TASK.md (exact next actionable task).\n\n**Explicit non-goals:** No releases yet; documents only.\n\n**Dependencies:** 1.1.9.1\n\n**Expected files or modules:** RELEASE_NOTES.md, CURRENT_STATE.md, NEXT_TASK.md\n\n**Acceptance criteria:**\n\n1. RELEASE_NOTES.md has the release entry structure\n2. CURRENT_STATE.md reconciles repository and GitHub state\n3. NEXT_TASK.md names the exact next atomic task with validation\n\n**Validation:** Manual review against actual Git/GitHub state\n\n**Risk and rollback:** Risk: stale state documents. Rollback: revert; documents are regenerated from live state.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** high\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
+    "labels": [
+      "type:documentation",
+      "priority:high",
+      "status:ready"
+    ]
+  },
+  {
     "task_id": "1.1.9.1",
     "title": "[1.1.9.1] GitHub backlog: labels, issues, and task claims",
     "body": "## Task 1.1.9.1 — GitHub backlog: labels, issues, and task claims\n\n- **Task ID:** 1.1.9.1\n- **Title:** GitHub backlog: labels, issues, and task claims\n- **Requirement IDs:** SYS-0001\n- **Objective:** Convert the hierarchical task tree into GitHub Issues as the live task record.\n\n**Exact scope:** Create protocol labels if absent; create one GitHub Issue per leaf task with full fields from TASK_TEMPLATE.md; maintain the index in TASKS.md.\n\n**Explicit non-goals:** No implementation; backlog bookkeeping only.\n\n**Dependencies:** 1.1.1.1, 1.1.7.1\n\n**Expected files or modules:** TASKS.md, GitHub Issues\n\n**Acceptance criteria:**\n\n1. Every leaf task has an Issue with full fields and correct labels\n2. TASKS.md index matches the Issues\n\n**Validation:** gh issue list count equals leaf task count; spot-check Issue bodies\n\n**Risk and rollback:** Risk: duplicate or missing issues. Rollback: close duplicates, recreate.\n\n**Status:** ready\n\n**Task type:** documentation\n**Priority:** critical\n\n**Branch:** session branch per ADR-0006 (`arena/eb5cc00c-freeparkingny2012-github-io`); commits carry the task ID in the message.\n\n_Field template: TASK_TEMPLATE.md. No time estimates, durations, deadlines, or schedules._",
