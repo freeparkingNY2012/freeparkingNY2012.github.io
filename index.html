@@ -1,0 +1,3506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b0e14">
+<title>Drive America — Open-Road Driving Simulator</title>
+<meta name="description" content="Drive America: a procedurally generated American open-world driving simulator. One self-contained HTML file. No downloads, no servers, no WASM — just the open road.">
+<style>
+/* Drive America — embedded UI styles. No external fonts/images. */
+:root {
+  --bg: #0b0e14;
+  --panel: rgba(15, 19, 27, 0.78);
+  --panel-solid: #141924;
+  --panel-border: rgba(255, 255, 255, 0.09);
+  --text: #e9ebf0;
+  --muted: #9aa3b2;
+  --accent: #ffb454;
+  --accent-hot: #ff8c3b;
+  --good: #7bd88f;
+  --danger: #ff5f4e;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden; background: var(--bg);
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--text);
+  -webkit-user-select: none; user-select: none;
+}
+#game-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+
+.hidden { display: none !important; }
+
+.screen {
+  position: fixed; inset: 0; z-index: 20;
+  display: flex; align-items: stretch;
+}
+
+/* ============ MENU ============ */
+#menu-screen {
+  background:
+    radial-gradient(ellipse 90% 55% at 68% 88%, rgba(255, 140, 59, 0.34), rgba(255, 140, 59, 0) 62%),
+    radial-gradient(ellipse 120% 80% at 50% 125%, rgba(10, 13, 20, 0.95), rgba(10, 13, 20, 0) 55%),
+    linear-gradient(180deg, #070b16 0%, #101a30 34%, #2c2740 58%, #59382e 76%, #8a4a2c 88%, #b45a28 100%);
+  overflow: hidden;
+}
+#menu-screen::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320' preserveAspectRatio='none'><path fill='%230b0e14' fill-opacity='0.88' d='M0,224 L96,208 L180,232 L262,168 L350,224 L438,190 L520,236 L640,176 L760,224 L830,196 L905,232 L1010,182 L1130,224 L1230,205 L1340,232 L1440,214 L1440,320 L0,320 Z'/></svg>");
+  background-repeat: no-repeat; background-position: bottom center; background-size: 100% 36vh;
+}
+.menu-inner { position: relative; display: flex; width: 100%; height: 100%; z-index: 1; }
+.menu-left {
+  display: flex; flex-direction: column; justify-content: center; gap: 28px;
+  padding: 6vh 6vw; max-width: 620px;
+}
+.game-title {
+  font-size: clamp(64px, 11vw, 128px); font-weight: 800; line-height: 0.92;
+  letter-spacing: 0.02em; color: var(--text);
+  text-shadow: 0 6px 40px rgba(0,0,0,0.55);
+}
+.game-title .accent {
+  background: linear-gradient(180deg, #ffd9a0 0%, #ffb454 42%, #ff8c3b 78%, #c2571d 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.tagline { color: rgba(233,235,240,0.85); font-size: 15px; max-width: 40ch; line-height: 1.5; text-shadow: 0 2px 12px rgba(0,0,0,0.6); }
+.menu-buttons { display: flex; flex-direction: column; gap: 14px; max-width: 340px; }
+.menu-btn {
+  font: 600 15px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: 0.18em;
+  color: var(--text); background: rgba(12, 15, 22, 0.42); border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 10px; padding: 17px 26px; cursor: pointer; text-align: left;
+  backdrop-filter: blur(6px); transition: all 0.18s ease;
+}
+.menu-btn:hover { border-color: var(--accent); color: #ffe1b0; transform: translateX(6px); box-shadow: 0 0 34px rgba(255,180,84,0.18); }
+.menu-btn.primary {
+  background: linear-gradient(180deg, rgba(255,180,84,0.22), rgba(255,140,59,0.10));
+  border-color: rgba(255,180,84,0.55); color: #ffd9a0; font-size: 17px;
+}
+.menu-btn.primary:hover { box-shadow: 0 0 44px rgba(255,180,84,0.32); color: #fff2dd; }
+.menu-foot { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 12px; }
+.link-btn { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 12px; letter-spacing: 0.08em; text-decoration: underline; text-underline-offset: 3px; }
+
+.menu-right {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 5vh 4vw;
+}
+.panel {
+  width: min(560px, 100%); max-height: 78vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px;
+  backdrop-filter: blur(14px); padding: 26px; box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+}
+.panel h2 { font-size: 13px; letter-spacing: 0.3em; color: var(--muted); font-weight: 700; margin-bottom: 14px; }
+
+/* Info panel (selected vehicle) */
+.info-paint { width: 100%; height: 88px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); margin-bottom: 16px; box-shadow: inset 0 0 30px rgba(0,0,0,0.35); }
+.info-name { font-size: 30px; font-weight: 800; letter-spacing: 0.01em; }
+.info-class { color: var(--accent); font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; margin: 6px 0 14px; }
+.info-blurb { color: var(--muted); font-size: 13px; line-height: 1.55; margin-bottom: 18px; }
+.spec-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.spec-cell { background: rgba(255,255,255,0.04); border-radius: 10px; padding: 10px 12px; }
+.spec-cell .k { display: block; font-size: 10px; color: var(--muted); letter-spacing: 0.16em; margin-bottom: 6px; }
+.spec-cell .v { font-size: 15px; font-weight: 700; }
+.info-note { margin-top: 16px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+/* Garage */
+.garage-list { display: flex; flex-direction: column; gap: 12px; }
+.garage-card {
+  text-align: left; cursor: pointer; border: 1px solid var(--panel-border); border-radius: 12px;
+  background: rgba(255,255,255,0.035); color: var(--text); padding: 14px 16px; font-family: inherit;
+  transition: border-color .15s, transform .15s;
+}
+.garage-card:hover { border-color: rgba(255,180,84,0.5); transform: translateX(4px); }
+.garage-card.selected { border-color: var(--accent); background: rgba(255,180,84,0.10); box-shadow: 0 0 0 1px var(--accent) inset; }
+.gc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.gc-name { font-weight: 800; font-size: 16px; }
+.gc-class { color: var(--muted); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; }
+.gc-blurb { color: var(--muted); font-size: 12px; margin: 6px 0 10px; line-height: 1.45; }
+.gc-specs { display: flex; flex-wrap: wrap; gap: 6px; }
+.gc-chip { font-size: 11px; background: rgba(255,255,255,0.06); border-radius: 6px; padding: 4px 8px; color: #ffd9a0; }
+.gc-conf { margin-top: 8px; font-size: 10px; color: #6b7280; }
+
+/* Settings */
+.setting { margin-bottom: 18px; }
+.setting label { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-size: 13px; color: #d5d9e0; }
+.setting .hint { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
+select.field, input[type="range"].field {
+  background: var(--panel-solid); color: var(--text); border: 1px solid var(--panel-border);
+  border-radius: 8px; padding: 10px 12px; font-size: 13px; outline: none;
+}
+select.field:focus, input.field:focus { border-color: var(--accent); }
+select.field { min-width: 180px; }
+input[type="range"].field { width: 220px; accent-color: var(--accent); }
+input[type="checkbox"].field { width: 18px; height: 18px; accent-color: var(--accent); }
+.danger-zone { border-top: 1px solid rgba(255,255,255,0.08); padding-top: 16px; margin-top: 4px; }
+.ghost-btn {
+  background: none; border: 1px solid rgba(255,95,78,0.5); color: #ffb0a3; border-radius: 8px;
+  padding: 10px 16px; cursor: pointer; font-size: 12px; letter-spacing: 0.12em;
+}
+.ghost-btn:hover { background: rgba(255,95,78,0.12); }
+
+/* ============ HUD ============ */
+#hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+.hud-cluster {
+  position: absolute; bottom: 4vh; right: 3.4vw; display: flex; flex-direction: column;
+  align-items: center; gap: 2px;
+}
+.rpm-wrap { position: relative; width: 190px; height: 118px; }
+#rpm-arc { width: 190px; height: 118px; }
+.speed-read {
+  position: absolute; left: 0; right: 0; bottom: 6px; text-align: center;
+}
+.speed-num { font-size: 46px; font-weight: 800; line-height: 1; text-shadow: 0 2px 18px rgba(0,0,0,0.65); font-variant-numeric: tabular-nums; }
+.speed-unit { font-size: 10px; color: rgba(233,235,240,0.75); letter-spacing: 0.4em; text-indent: 0.4em; }
+.gear-badge {
+  font-size: 15px; font-weight: 800; color: #0b0e14; background: var(--accent);
+  border-radius: 8px; padding: 3px 14px; letter-spacing: 0.1em; box-shadow: 0 2px 14px rgba(0,0,0,0.5);
+}
+.hud-preset {
+  position: absolute; top: 3vh; left: 50%; transform: translateX(-50%);
+  font-size: 10px; letter-spacing: 0.42em; text-indent: 0.42em; color: rgba(233,235,240,0.65);
+  background: rgba(10,13,18,0.45); padding: 8px 18px; border-radius: 999px; backdrop-filter: blur(4px);
+}
+.offroad-badge {
+  position: absolute; top: 9vh; left: 50%; transform: translateX(-50%);
+  color: #ffd2c7; background: rgba(160, 42, 20, 0.62); border: 1px solid rgba(255,120,90,0.6);
+  padding: 8px 22px; border-radius: 8px; font-size: 12px; letter-spacing: 0.34em; text-indent: 0.34em;
+  backdrop-filter: blur(4px); animation: pulse 1.1s infinite;
+}
+@keyframes pulse { 50% { opacity: 0.55; } }
+
+.damage-wrap { position: absolute; top: 4vh; right: 3.2vw; width: 150px; }
+.damage-label { font-size: 9px; letter-spacing: 0.3em; color: rgba(233,235,240,0.6); margin-bottom: 5px; }
+.damage-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.14); overflow: hidden; }
+.damage-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #ffb454, #ff5f4e); transition: width 0.25s; }
+
+.debug-overlay {
+  position: absolute; top: 3vh; left: 2.4vw; font-family: "SF Mono", Consolas, monospace;
+  font-size: 11px; line-height: 1.65; color: #a8e6a3; white-space: pre;
+  background: rgba(6, 10, 8, 0.55); border: 1px solid rgba(123, 216, 143, 0.25);
+  border-radius: 10px; padding: 12px 16px; backdrop-filter: blur(3px);
+}
+
+#toast {
+  position: fixed; bottom: 13vh; left: 50%; transform: translate(-50%, 12px); z-index: 30;
+  background: rgba(12, 15, 22, 0.85); border: 1px solid var(--panel-border); color: #ffe1b0;
+  font-size: 12px; letter-spacing: 0.06em; border-radius: 999px; padding: 10px 22px;
+  opacity: 0; transition: all .25s ease; pointer-events: none;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* HUD density presets */
+.hud-compact .hud-cluster { transform: scale(0.82); transform-origin: bottom right; opacity: 0.92; }
+.hud-compact .hud-preset { opacity: 0.6; }
+.hud-racing .speed-num { font-size: 54px; }
+.hud-racing .gear-badge { background: #ffd34d; }
+.hud-normal .hud-cluster { transform: none; }
+
+/* ============ PAUSE ============ */
+#pause-screen { z-index: 25; align-items: center; justify-content: center; background: rgba(5, 7, 11, 0.55); backdrop-filter: blur(6px); }
+.pause-card {
+  width: min(420px, 88vw); background: var(--panel); border: 1px solid var(--panel-border);
+  border-radius: 18px; padding: 34px; text-align: center; box-shadow: 0 30px 90px rgba(0,0,0,0.6);
+}
+.pause-card h2 { font-size: 28px; letter-spacing: 0.28em; text-indent: 0.28em; color: var(--accent); margin-bottom: 22px; }
+.pause-buttons { display: flex; flex-direction: column; gap: 12px; }
+.pause-btn {
+  font: 600 13px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: 0.22em; text-indent: 0.22em;
+  background: rgba(255,255,255,0.05); color: var(--text); border: 1px solid var(--panel-border);
+  border-radius: 10px; padding: 15px; cursor: pointer; transition: all .15s;
+}
+.pause-btn:hover { border-color: var(--accent); color: #ffe1b0; }
+.pause-btn.primary { background: linear-gradient(180deg, rgba(255,180,84,0.25), rgba(255,140,59,0.12)); border-color: rgba(255,180,84,0.5); color: #ffd9a0; }
+#pause-settings { margin-top: 18px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 18px; text-align: left; }
+#pause-settings .setting label { font-size: 12px; }
+#pause-settings select.field, #pause-settings input[type="range"].field { padding: 8px; font-size: 12px; }
+.pause-hint { margin-top: 16px; font-size: 11px; color: var(--muted); letter-spacing: 0.14em; }
+
+/* ============ Touch controls ============ */
+#touch-controls { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+.touch-zone { position: absolute; pointer-events: auto; }
+#touch-steer { left: 0; top: 25%; width: 44vw; height: 62%; }
+#touch-gas { right: 4vw; bottom: 17vh; width: 84px; height: 84px; border-radius: 50%; }
+#touch-brake { right: 22vw; bottom: 30vh; width: 64px; height: 64px; border-radius: 50%; }
+.touch-btn {
+  background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.25);
+  color: rgba(255,255,255,0.85); font: 700 11px/1.3 "Segoe UI", system-ui, sans-serif;
+  letter-spacing: 0.1em; display: flex; align-items: center; justify-content: center; text-align: center;
+}
+.touch-btn:active { background: rgba(255,180,84,0.35); border-color: var(--accent); }
+#touch-gas { background: rgba(123, 216, 143, 0.16); }
+#touch-brake { background: rgba(255, 95, 78, 0.16); }
+
+/* fatal error banner */
+#fatal-error {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 50; background: #5c130f; color: #ffd9d0;
+  font-size: 13px; padding: 14px 18px; border-bottom: 1px solid #ff5f4e;
+}
+
+@media (max-width: 900px) {
+  .menu-inner { flex-direction: column; overflow-y: auto; }
+  .menu-left { max-width: none; padding: 6vh 6vw 0; }
+  .menu-right { padding: 4vh 6vw 6vh; }
+  .spec-grid { grid-template-columns: repeat(2, 1fr); }
+  .game-title { font-size: clamp(56px, 17vw, 84px); }
+}
+
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+<div id="fatal-error" class="hidden"></div>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="hidden hud-normal">
+  <div class="hud-preset" id="hud-preset">DRIVING</div>
+
+  <div class="offroad-badge hidden" id="offroad-badge">OFF ROAD</div>
+
+  <div class="damage-wrap hidden" id="damage-wrap">
+    <div class="damage-label">DAMAGE</div>
+    <div class="damage-track"><div class="damage-bar" id="damage-bar"></div></div>
+  </div>
+
+  <pre class="debug-overlay hidden" id="debug-overlay"></pre>
+
+  <div class="hud-cluster">
+    <div class="rpm-wrap">
+      <canvas id="rpm-arc" width="190" height="118"></canvas>
+      <div class="speed-read">
+        <div class="speed-num" id="hud-speed">0</div>
+        <div class="speed-unit">KM/H</div>
+      </div>
+    </div>
+    <div class="gear-badge" id="hud-gear">1</div>
+  </div>
+</div>
+
+<!-- ============ MAIN MENU ============ -->
+<div id="menu-screen" class="screen">
+  <div class="menu-inner">
+    <div class="menu-left">
+      <h1 class="game-title">DRIVE<br><span class="accent">AMERICA</span></h1>
+      <p class="tagline">One nation, one endless open road. Procedurally generated highways, back roads and towns — from seed to horizon. No downloads. No servers. No WASM. Just drive.</p>
+      <div class="menu-buttons">
+        <button class="menu-btn primary" id="btn-drive">DRIVE</button>
+        <button class="menu-btn" id="btn-garage">GARAGE</button>
+        <button class="menu-btn" id="btn-settings">SETTINGS</button>
+      </div>
+      <div class="menu-foot">
+        <span id="world-seed-label">World seed: —</span>
+        <button class="link-btn" id="btn-new-world">Generate new world</button>
+      </div>
+    </div>
+
+    <div class="menu-right">
+      <!-- Info: selected vehicle -->
+      <div class="panel" id="panel-info">
+        <h2>CURRENT VEHICLE</h2>
+        <div class="info-paint" id="info-paint"></div>
+        <div class="info-name" id="info-name">—</div>
+        <div class="info-class" id="info-class">—</div>
+        <p class="info-blurb" id="info-blurb">—</p>
+        <div class="spec-grid">
+          <div class="spec-cell"><span class="k">POWER</span><span class="v" id="info-power">—</span></div>
+          <div class="spec-cell"><span class="k">TORQUE</span><span class="v" id="info-torque">—</span></div>
+          <div class="spec-cell"><span class="k">WEIGHT</span><span class="v" id="info-weight">—</span></div>
+          <div class="spec-cell"><span class="k">DRIVE</span><span class="v" id="info-drive">—</span></div>
+        </div>
+        <div class="spec-grid" style="margin-top:12px; grid-template-columns: repeat(1, 1fr);">
+          <div class="spec-cell"><span class="k">GEARBOX</span><span class="v" id="info-gears">—</span></div>
+        </div>
+        <p class="info-note">Vehicle figures are estimates derived from public references, not verified manufacturer data. Handling responds to Assists and Simulation Depth (Settings).</p>
+      </div>
+
+      <!-- Garage: vehicle select -->
+      <div class="panel hidden" id="panel-garage">
+        <h2>GARAGE — CHOOSE YOUR MACHINE</h2>
+        <div class="garage-list" id="garage-list"></div>
+      </div>
+
+      <!-- Settings -->
+      <div class="panel hidden" id="panel-settings">
+        <h2>SETTINGS</h2>
+
+        <div class="setting">
+          <label for="set-quality">Graphics quality
+            <select class="field" id="set-quality">
+              <option value="auto">Auto (measures your frame rate)</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="ultra">Ultra</option>
+            </select>
+          </label>
+          <div class="hint">Auto starts at Medium and lowers a tier automatically if your GPU can't keep up — a real measurement of frame time, shown in the Debugging preset.</div>
+        </div>
+
+        <div class="setting">
+          <label for="set-assists">Simulation depth
+            <select class="field" id="set-assists">
+              <option value="arcade">Arcade</option>
+              <option value="assisted">Assisted</option>
+              <option value="simulation">Simulation</option>
+              <option value="hardcore">Hardcore</option>
+            </select>
+          </label>
+          <div class="hint">Changes driver aids only — never the underlying vehicle model. Arcade helps you drift less; Simulation gives you nothing for free.</div>
+        </div>
+
+        <div class="setting">
+          <label for="set-preset">Experience preset
+            <select class="field" id="set-preset">
+              <option value="driving">Driving</option>
+              <option value="casual">Casual</option>
+              <option value="light-racing">Light Racing</option>
+              <option value="competitive">Competitive Racing</option>
+              <option value="performance">Performance Monitoring</option>
+              <option value="debugging">Debugging</option>
+            </select>
+          </label>
+          <div class="hint">Presets reconfigure assists, HUD layout and telemetry overlay together. Mix and match freely afterwards.</div>
+        </div>
+
+        <div class="setting">
+          <label for="set-volume">Volume
+            <input type="range" class="field" id="set-volume" min="0" max="100" value="60">
+          </label>
+        </div>
+
+        <div class="setting">
+          <label for="set-mute">Mute all audio
+            <input type="checkbox" class="field" id="set-mute">
+          </label>
+        </div>
+
+        <div class="setting">
+          <label for="set-invert">Invert steering
+            <input type="checkbox" class="field" id="set-invert">
+          </label>
+        </div>
+
+        <div class="danger-zone">
+          <button class="ghost-btn" id="btn-reset-save">RESET ALL SAVED DATA</button>
+          <div class="hint" style="margin-top:8px;">Clears selected vehicle, quality, preset, assists and world seed. Cannot be undone.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PAUSE ============ -->
+<div id="pause-screen" class="screen hidden">
+  <div class="pause-card">
+    <h2>PAUSED</h2>
+    <div class="pause-buttons">
+      <button class="pause-btn primary" id="btn-resume">RESUME</button>
+      <button class="pause-btn" id="btn-pause-settings">QUICK SETTINGS</button>
+      <button class="pause-btn" id="btn-restart">RESTART FROM SPAWN</button>
+      <button class="pause-btn" id="btn-quit-to-menu">QUIT TO MAIN MENU</button>
+    </div>
+    <div id="pause-settings" class="hidden">
+      <div class="setting">
+        <label for="pause-quality">Quality
+          <select class="field" id="pause-quality">
+            <option value="auto">Auto</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="ultra">Ultra</option>
+          </select>
+        </label>
+      </div>
+      <div class="setting">
+        <label for="pause-volume">Volume
+          <input type="range" class="field" id="pause-volume" min="0" max="100" value="60">
+        </label>
+      </div>
+      <div class="setting">
+        <label for="pause-mute">Mute
+          <input type="checkbox" class="field" id="pause-mute">
+        </label>
+      </div>
+    </div>
+    <div class="pause-hint">ESC TO RESUME &nbsp;·&nbsp; C CAMERA &nbsp;·&nbsp; R RESPAWN</div>
+  </div>
+</div>
+
+<!-- ============ TOUCH CONTROLS ============ -->
+<div id="touch-controls" class="hidden">
+  <div class="touch-zone" id="touch-steer"></div>
+  <div class="touch-zone touch-btn" id="touch-gas">GAS</div>
+  <div class="touch-zone touch-btn" id="touch-brake">BRAKE</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+
+/* ==== src/core/namespace.js ==== */
+/*
+ * Drive America — namespace bootstrap.
+ * Self-creates a global `DA` object usable in browser (window/self) and Node
+ * (globalThis) so the same source modules run headless under `tests/`.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window
+           : globalThis;
+  var DA = root.DA || (root.DA = {});
+  DA.VERSION = '0.1.0';
+  DA.NAMESPACE_OK = true;
+})();
+
+
+/* ==== src/core/prng.js ==== */
+/*
+ * Drive America — deterministic PRNG & noise (Task 2.1).
+ * Pure (no browser APIs) so it is Node-loadable for determinism tests.
+ * Requirement IDs: WRL-3.2.01, WRL-3.2.18, SYS-16.01, PHY-6.15.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  // mulberry32: fast, deterministic, good enough for procedural world.
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // FNV-1a string hash -> uint32 seed.
+  function hashStr(str) {
+    var h = 2166136261 >>> 0;
+    str = String(str);
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  // Deterministic integer-lattice hash -> [0,1).
+  function hash2(ix, iy, seed) {
+    var h = (Math.imul(ix | 0, 374761393) +
+             Math.imul(iy | 0, 668265263) +
+             Math.imul(seed | 0, 362437)) | 0;
+    h = (h ^ (h >>> 13)) | 0;
+    h = Math.imul(h, 1274126177) | 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function smooth(t) { return t * t * (3 - 2 * t); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  // Value noise in [-1,1].
+  function valueNoise2D(x, y, seed) {
+    var ix = Math.floor(x), iy = Math.floor(y);
+    var fx = x - ix, fy = y - iy;
+    var v00 = hash2(ix, iy, seed) * 2 - 1;
+    var v10 = hash2(ix + 1, iy, seed) * 2 - 1;
+    var v01 = hash2(ix, iy + 1, seed) * 2 - 1;
+    var v11 = hash2(ix + 1, iy + 1, seed) * 2 - 1;
+    var ux = smooth(fx), uy = smooth(fy);
+    return lerp(lerp(v00, v10, ux), lerp(v01, v11, ux), uy);
+  }
+
+  // Fractal Brownian motion in [-1,1].
+  function fbm2D(x, y, seed, octaves) {
+    octaves = octaves || 4;
+    var amp = 1, freq = 1, sum = 0, norm = 0;
+    for (var o = 0; o < octaves; o++) {
+      sum += amp * valueNoise2D(x * freq, y * freq, (seed + o * 1013) | 0);
+      norm += amp; amp *= 0.5; freq *= 2;
+    }
+    return sum / norm;
+  }
+
+  DA.PRNG = {
+    mulberry32: mulberry32,
+    hashStr: hashStr,
+    hash2: hash2,
+    valueNoise2D: valueNoise2D,
+    fbm2D: fbm2D,
+    rngFromSeed: function (seed) {
+      var s = (typeof seed === 'string') ? hashStr(seed) : (seed >>> 0);
+      return mulberry32(s);
+    },
+    randRange: function (rng, a, b) { return a + (b - a) * rng(); },
+    randInt: function (rng, a, b) { return Math.floor(a + (b - a + 1) * rng()); }
+  };
+})();
+
+
+/* ==== src/core/math.js ==== */
+/*
+ * Drive America — minimal math library (Task 2.2).
+ * Column-major mat4 (Float32Array(16)) compatible with WebGL. No dependencies.
+ * Requirement IDs: SYS-02.07, PHY-6.15.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  var M = {};
+
+  // ---- vec3 ----
+  var V = {
+    create: function (x, y, z) { return [x || 0, y || 0, z || 0]; },
+    add: function (a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; },
+    sub: function (a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; },
+    scale: function (a, s) { return [a[0] * s, a[1] * s, a[2] * s]; },
+    dot: function (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; },
+    cross: function (a, b) {
+      return [a[1] * b[2] - a[2] * b[1],
+              a[2] * b[0] - a[0] * b[2],
+              a[0] * b[1] - a[1] * b[0]];
+    },
+    len: function (a) { return Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); },
+    norm: function (a) {
+      var l = V.len(a); return l > 1e-9 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 0, 0];
+    },
+    lerp: function (a, b, t) {
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    }
+  };
+
+  // ---- mat4 (column-major) ----
+  M.identity = function (out) {
+    out = out || new Float32Array(16);
+    out[0] = 1; out[1] = 0; out[2] = 0; out[3] = 0;
+    out[4] = 0; out[5] = 1; out[6] = 0; out[7] = 0;
+    out[8] = 0; out[9] = 0; out[10] = 1; out[11] = 0;
+    out[12] = 0; out[13] = 0; out[14] = 0; out[15] = 1;
+    return out;
+  };
+
+  M.create = function () { return M.identity(new Float32Array(16)); };
+
+  M.multiply = function (out, a, b) {
+    var a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
+    var a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
+    var a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
+    var a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
+    var b0 = b[0], b1 = b[1], b2 = b[2], b3 = b[3];
+    out[0] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+    out[1] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+    out[2] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+    out[3] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+    b0 = b[4]; b1 = b[5]; b2 = b[6]; b3 = b[7];
+    out[4] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+    out[5] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+    out[6] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+    out[7] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+    b0 = b[8]; b1 = b[9]; b2 = b[10]; b3 = b[11];
+    out[8] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+    out[9] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+    out[10] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+    out[11] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+    b0 = b[12]; b1 = b[13]; b2 = b[14]; b3 = b[15];
+    out[12] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+    out[13] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+    out[14] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+    out[15] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+    return out;
+  };
+
+  M.perspective = function (out, fovy, aspect, near, far) {
+    var f = 1.0 / Math.tan(fovy / 2);
+    out[0] = f / aspect; out[1] = 0; out[2] = 0; out[3] = 0;
+    out[4] = 0; out[5] = f; out[6] = 0; out[7] = 0;
+    out[8] = 0; out[9] = 0; out[10] = (far + near) / (near - far); out[11] = -1;
+    out[12] = 0; out[13] = 0; out[14] = (2 * far * near) / (near - far); out[15] = 0;
+    return out;
+  };
+
+  M.ortho = function (out, left, right, bottom, top, near, far) {
+    var lr = 1 / (left - right), tb = 1 / (bottom - top), nf = 1 / (near - far);
+    out[0] = -2 * lr; out[1] = 0; out[2] = 0; out[3] = 0;
+    out[4] = 0; out[5] = -2 * tb; out[6] = 0; out[7] = 0;
+    out[8] = 0; out[9] = 0; out[10] = 2 * nf; out[11] = 0;
+    out[12] = (left + right) * lr; out[13] = (top + bottom) * tb; out[14] = (far + near) * nf; out[15] = 1;
+    return out;
+  };
+
+  M.lookAt = function (out, eye, center, up) {
+    var z = V.norm(V.sub(eye, center));
+    var x = V.norm(V.cross(up, z));
+    var y = V.cross(z, x);
+    out[0] = x[0]; out[1] = y[0]; out[2] = z[0]; out[3] = 0;
+    out[4] = x[1]; out[5] = y[1]; out[6] = z[1]; out[7] = 0;
+    out[8] = x[2]; out[9] = y[2]; out[10] = z[2]; out[11] = 0;
+    out[12] = -V.dot(x, eye); out[13] = -V.dot(y, eye); out[14] = -V.dot(z, eye); out[15] = 1;
+    return out;
+  };
+
+  M.translate = function (out, a, v) {
+    var x = v[0], y = v[1], z = v[2];
+    if (out !== a) out.set(a);
+    out[12] = a[0] * x + a[4] * y + a[8] * z + a[12];
+    out[13] = a[1] * x + a[5] * y + a[9] * z + a[13];
+    out[14] = a[2] * x + a[6] * y + a[10] * z + a[14];
+    out[15] = a[3] * x + a[7] * y + a[11] * z + a[15];
+    return out;
+  };
+
+  M.scale = function (out, a, v) {
+    out[0] = a[0] * v[0]; out[1] = a[1] * v[0]; out[2] = a[2] * v[0]; out[3] = a[3] * v[0];
+    out[4] = a[4] * v[1]; out[5] = a[5] * v[1]; out[6] = a[6] * v[1]; out[7] = a[7] * v[1];
+    out[8] = a[8] * v[2]; out[9] = a[9] * v[2]; out[10] = a[10] * v[2]; out[11] = a[11] * v[2];
+    out[12] = a[12]; out[13] = a[13]; out[14] = a[14]; out[15] = a[15];
+    return out;
+  };
+
+  function rotAxis(out, a, rad, x, y, z) {
+    var s = Math.sin(rad), c = Math.cos(rad), t = 1 - c;
+    var b00 = x * x * t + c, b01 = y * x * t + z * s, b02 = z * x * t - y * s;
+    var b10 = x * y * t - z * s, b11 = y * y * t + c, b12 = z * y * t + x * s;
+    var b20 = x * z * t + y * s, b21 = y * z * t - x * s, b22 = z * z * t + c;
+    var a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
+    var a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
+    var a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
+    out[0] = a00 * b00 + a10 * b01 + a20 * b02;
+    out[1] = a01 * b00 + a11 * b01 + a21 * b02;
+    out[2] = a02 * b00 + a12 * b01 + a22 * b02;
+    out[3] = a03 * b00 + a13 * b01 + a23 * b02;
+    out[4] = a00 * b10 + a10 * b11 + a20 * b12;
+    out[5] = a01 * b10 + a11 * b11 + a21 * b12;
+    out[6] = a02 * b10 + a12 * b11 + a22 * b12;
+    out[7] = a03 * b10 + a13 * b11 + a23 * b12;
+    out[8] = a00 * b20 + a10 * b21 + a20 * b22;
+    out[9] = a01 * b20 + a11 * b21 + a21 * b22;
+    out[10] = a02 * b20 + a12 * b21 + a22 * b22;
+    out[11] = a03 * b20 + a13 * b21 + a23 * b22;
+    out[12] = a[12]; out[13] = a[13]; out[14] = a[14]; out[15] = a[15];
+    return out;
+  }
+  M.rotateX = function (out, a, r) { return rotAxis(out, a, r, 1, 0, 0); };
+  M.rotateY = function (out, a, r) { return rotAxis(out, a, r, 0, 1, 0); };
+  M.rotateZ = function (out, a, r) { return rotAxis(out, a, r, 0, 0, 1); };
+
+  M.invert = function (out, a) {
+    var a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
+    var a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
+    var a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
+    var a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
+    var b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10;
+    var b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11;
+    var b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12;
+    var b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30;
+    var b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31;
+    var b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+    var det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+    if (!det) return null;
+    det = 1.0 / det;
+    out[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det;
+    out[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
+    out[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det;
+    out[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
+    out[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det;
+    out[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
+    out[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det;
+    out[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
+    out[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det;
+    out[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
+    out[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
+    out[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
+    out[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det;
+    out[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
+    out[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det;
+    out[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
+    return out;
+  };
+
+  M.transpose = function (out, a) {
+    if (out === a) {
+      var t;
+      t = a[1]; a[1] = a[4]; a[4] = t;
+      t = a[2]; a[2] = a[8]; a[8] = t;
+      t = a[3]; a[3] = a[12]; a[12] = t;
+      t = a[6]; a[6] = a[9]; a[9] = t;
+      t = a[7]; a[7] = a[13]; a[13] = t;
+      t = a[11]; a[11] = a[14]; a[14] = t;
+      return a;
+    }
+    out[0] = a[0]; out[1] = a[4]; out[2] = a[8]; out[3] = a[12];
+    out[4] = a[1]; out[5] = a[5]; out[6] = a[9]; out[7] = a[13];
+    out[8] = a[2]; out[9] = a[6]; out[10] = a[10]; out[11] = a[14];
+    out[12] = a[3]; out[13] = a[7]; out[14] = a[11]; out[15] = a[15];
+    return out;
+  };
+
+  // Transform a direction (w=0) by a mat4 (ignores translation).
+  M.transformDir = function (out, m, v) {
+    out = out || [0, 0, 0];
+    var x = v[0], y = v[1], z = v[2];
+    out[0] = m[0] * x + m[4] * y + m[8] * z;
+    out[1] = m[1] * x + m[5] * y + m[9] * z;
+    out[2] = m[2] * x + m[6] * y + m[10] * z;
+    return out;
+  };
+
+  // Build a model matrix from position + yaw (rotation about Y) + uniform scale.
+  M.fromYaw = function (out, x, y, z, yaw, s) {
+    s = s || 1;
+    var c = Math.cos(yaw), sn = Math.sin(yaw);
+    out[0] = c * s; out[1] = 0; out[2] = -sn * s; out[3] = 0;
+    out[4] = 0; out[5] = s; out[6] = 0; out[7] = 0;
+    out[8] = sn * s; out[9] = 0; out[10] = c * s; out[11] = 0;
+    out[12] = x; out[13] = y; out[14] = z; out[15] = 1;
+    return out;
+  };
+
+  DA.Vec3 = V;
+  DA.Mat4 = M;
+})();
+
+
+/* ==== src/core/gameloop.js ==== */
+/*
+ * Drive America — fixed-timestep loop + event bus (Task 2.5).
+ * Pure logic (no DOM) so it is Node-testable.
+ * Requirement IDs: SYS-16.06, PHY-6.15, OPT-7.15.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  // Fixed-timestep accumulator. `onFixed(dt)` runs 0..maxSteps times per frame;
+  // `onRender(alpha)` interpolates for presentation.
+  function FixedLoop(opts) {
+    opts = opts || {};
+    this.fixedDt = opts.fixedDt || (1 / 120);
+    this.maxSteps = opts.maxSteps || 8;
+    this.accumulator = 0;
+    this.time = 0;
+    this.onFixed = opts.onFixed || function () {};
+    this.onRender = opts.onRender || function () {};
+  }
+  FixedLoop.prototype.frame = function (frameDt) {
+    if (!(frameDt > 0)) frameDt = this.fixedDt;
+    if (frameDt > 0.25) frameDt = 0.25; // tab-switch clamp
+    this.accumulator += frameDt;
+    var steps = 0;
+    while (this.accumulator >= this.fixedDt && steps < this.maxSteps) {
+      this.onFixed(this.fixedDt);
+      this.accumulator -= this.fixedDt;
+      this.time += this.fixedDt;
+      steps++;
+    }
+    if (steps === this.maxSteps) this.accumulator = 0; // drop backlog
+    this.onRender(this.accumulator / this.fixedDt);
+    return steps;
+  };
+
+  function EventBus() { this._map = Object.create(null); }
+  EventBus.prototype.on = function (ev, fn) {
+    (this._map[ev] || (this._map[ev] = [])).push(fn);
+    var self = this;
+    return function () { self.off(ev, fn); };
+  };
+  EventBus.prototype.off = function (ev, fn) {
+    var list = this._map[ev]; if (!list) return;
+    var i = list.indexOf(fn); if (i >= 0) list.splice(i, 1);
+  };
+  EventBus.prototype.emit = function (ev, payload) {
+    var list = this._map[ev]; if (!list) return;
+    for (var i = 0; i < list.length; i++) list[i](payload);
+  };
+
+  DA.FixedLoop = FixedLoop;
+  DA.EventBus = EventBus;
+})();
+
+
+/* ==== src/core/input.js ==== */
+/*
+ * Drive America — input abstraction (Task 2.3).
+ * Keyboard + gamepad + touch, with remap, dead zones, calibration.
+ * Requirement IDs: INP-8.01..INP-8.21 (see traceability; platform-limited ones
+ * are probed but not all are universally usable).
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  function InputManager(opts) {
+    opts = opts || {};
+    this.keys = Object.create(null);
+    this.touch = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+    this.deadzone = 0.12;
+    this.steerInvert = false;
+    this.enabled = true;
+    // edge-triggered actions consumed by game
+    this.actions = Object.create(null);
+    this._bound = false;
+    this.remap = opts.remap || {
+      throttle: ['KeyW', 'ArrowUp'],
+      brake: ['KeyS', 'ArrowDown'],
+      left: ['KeyA', 'ArrowLeft'],
+      right: ['KeyD', 'ArrowRight'],
+      handbrake: ['Space'],
+      pause: ['Escape'],
+      camera: ['KeyC'],
+      reset: ['KeyR'],
+      horn: ['KeyH']
+    };
+  }
+
+  InputManager.prototype.attach = function (target) {
+    if (this._bound) return;
+    var self = this;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', function (e) {
+        if (!self.enabled) return;
+        self.keys[e.code] = true;
+        if (self.remap.pause.indexOf(e.code) >= 0) self.actions.pause = true;
+        if (self.remap.camera.indexOf(e.code) >= 0) self.actions.camera = true;
+        if (self.remap.reset.indexOf(e.code) >= 0) self.actions.reset = true;
+      });
+      window.addEventListener('keyup', function (e) { self.keys[e.code] = false; });
+      window.addEventListener('blur', function () { self.keys = Object.create(null); });
+    }
+    this._bound = true;
+  };
+
+  InputManager.prototype.setTouch = function (state) {
+    if (state) this.touch = state;
+  };
+
+  InputManager.prototype._keyActive = function (list) {
+    for (var i = 0; i < list.length; i++) if (this.keys[list[i]]) return true;
+    return false;
+  };
+
+  // Returns a normalized control snapshot for the vehicle/game.
+  InputManager.prototype.sample = function () {
+    var throttle = this._keyActive(this.remap.throttle) ? 1 : 0;
+    var brake = this._keyActive(this.remap.brake) ? 1 : 0;
+    var left = this._keyActive(this.remap.left);
+    var right = this._keyActive(this.remap.right);
+    var steer = (right ? 1 : 0) - (left ? 1 : 0);
+    var handbrake = this._keyActive(this.remap.handbrake);
+
+    // Touch overrides add in.
+    throttle = Math.max(throttle, this.touch.throttle);
+    brake = Math.max(brake, this.touch.brake);
+    steer = steer + this.touch.steer;
+    if (this.touch.handbrake) handbrake = true;
+
+    // Gamepad (if present and not overridden).
+    if (typeof navigator !== 'undefined' && navigator.getGamepads) {
+      var pads = navigator.getGamepads();
+      for (var p = 0; p < pads.length; p++) {
+        var gp = pads[p];
+        if (!gp) continue;
+        var ax = gp.axes[0] || 0;
+        if (Math.abs(ax) > this.deadzone) steer = ax;
+        var rt = gp.buttons[7] ? gp.buttons[7].value : 0; // right trigger
+        var lt = gp.buttons[6] ? gp.buttons[6].value : 0; // left trigger
+        if (rt > 0.05) throttle = Math.max(throttle, rt);
+        if (lt > 0.05) brake = Math.max(brake, lt);
+        if (gp.buttons[0] && gp.buttons[0].pressed) handbrake = true;
+        break;
+      }
+    }
+
+    if (this.steerInvert) steer = -steer;
+    steer = Math.max(-1, Math.min(1, steer));
+    return {
+      throttle: Math.max(0, Math.min(1, throttle)),
+      brake: Math.max(0, Math.min(1, brake)),
+      steer: steer,
+      handbrake: !!handbrake
+    };
+  };
+
+  // Consume one-shot actions. Returns and clears.
+  InputManager.prototype.pollActions = function () {
+    var a = this.actions;
+    this.actions = Object.create(null);
+    return a;
+  };
+
+  DA.InputManager = InputManager;
+})();
+
+
+/* ==== src/core/storage.js ==== */
+/*
+ * Drive America — versioned localStorage persistence (Task 2.4).
+ * Requirement IDs: SYS-13.01..SYS-13.10, UX-9.12.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  var KEY = 'drive-america/save/v1';
+  var SCHEMA = 1;
+
+  function read() {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      if (data.schema !== SCHEMA) return migrate(data);
+      return data;
+    } catch (e) { return null; }
+  }
+
+  function migrate(data) {
+    // Forward migration hook; current schema is v1.
+    if (!data || data.schema == null) {
+      return { schema: SCHEMA, profiles: {}, settings: {}, version: DA.VERSION };
+    }
+    return data;
+  }
+
+  function write(data) {
+    try {
+      if (typeof localStorage === 'undefined') return false;
+      data.schema = SCHEMA;
+      data.version = DA.VERSION;
+      data.savedAt = Date.now();
+      localStorage.setItem(KEY, JSON.stringify(data));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  var Storage = {
+    SCHEMA: SCHEMA,
+    loadAll: function () { return read() || { schema: SCHEMA, profiles: {}, settings: {}, version: DA.VERSION }; },
+    saveAll: function (data) { return write(data); },
+    getSettings: function () {
+      var d = read(); return (d && d.settings) ? d.settings : {};
+    },
+    setSettings: function (settings) {
+      var d = read() || { schema: SCHEMA, profiles: {}, settings: {}, version: DA.VERSION };
+      d.settings = settings;
+      return write(d);
+    },
+    getProfile: function (id) {
+      var d = read(); return (d && d.profiles && d.profiles[id]) ? d.profiles[id] : null;
+    },
+    setProfile: function (id, profile) {
+      var d = read() || { schema: SCHEMA, profiles: {}, settings: {}, version: DA.VERSION };
+      d.profiles[id] = profile;
+      return write(d);
+    },
+    clear: function () { try { localStorage.removeItem(KEY); } catch (e) {} }
+  };
+
+  DA.Storage = Storage;
+})();
+
+
+/* ==== src/world/terrain.js ==== */
+/*
+ * Drive America — deterministic terrain (Task 3.2).
+ * Pure math; Node-loadable.
+ * Requirement IDs: WRL-3.2.07, WRL-3.2.08.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  // Gentle American hills country / plains. Roads drape over the field.
+  function makeTerrain(seed) {
+    var s1 = (DA.PRNG.hashStr(String(seed)) ^ 0x9e3779b9) >>> 0;
+    var s2 = (s1 ^ 0x51ab3) >>> 0;
+
+    function height(x, z) {
+      var base = DA.PRNG.fbm2D(x * 0.00062, z * 0.00062, s1, 4) * 21.0;
+      var detail = DA.PRNG.fbm2D(x * 0.0043, z * 0.0043, s2, 3) * 2.4;
+      var micro = DA.PRNG.valueNoise2D(x * 0.021, z * 0.021, s2 ^ 977) * 0.55;
+      return base + detail + micro;
+    }
+
+    function normal(x, z) {
+      var e = 2.0;
+      var hx = height(x + e, z) - height(x - e, z);
+      var hz = height(x, z + e) - height(x, z - e);
+      var n = [-hx / (2 * e), 1, -hz / (2 * e)];
+      var l = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+      return [n[0] / l, n[1] / l, n[2] / l];
+    }
+
+    // Slope in radians (approx).
+    function slope(x, z) {
+      var n = normal(x, z);
+      return Math.acos(Math.min(1, Math.max(-1, n[1])));
+    }
+
+    return { height: height, normal: normal, slope: slope, seed: seed };
+  }
+
+  DA.makeTerrain = makeTerrain;
+})();
+
+
+/* ==== src/world/roads.js ==== */
+/*
+ * Drive America — deterministic road network (Task 3.1 / 3.3).
+ * Infinite grid of local streets + wider arterials every 4th line, plus one
+ * scenic divided highway following a noise curve. Edges exist via hash; the
+ * network is guaranteed connected through arterials.
+ *
+ * This is an analytic representation: no stored graph — every query derives
+ * from the seed, so regeneration is exact (WRL-3.2.18).
+ * Requirement IDs: WRL-3.2.02..06, WRL-3.2.19, SYS-16.02, SYS-16.03.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  var G = 190;            // local grid spacing (m)
+  var ARTERIAL_EVERY = 4; // every 4th line is an arterial
+  var LOCAL_HALF = 4.6;   // half-width (m), two lanes
+  var ART_HALF = 6.8;
+  var HWY_HALF = 9.5;     // divided highway, two lanes each way + shoulders
+  var HWY_FREQ = 0.00058;
+  var HWY_AMP = 105;
+
+  function hashN(i, j, seed) {
+    return DA.PRNG.hash2(i | 0, j | 0, seed | 0);
+  }
+
+  function makeRoads(seed) {
+    var sBase = (typeof seed === 'string') ? DA.PRNG.hashStr(seed) : (seed >>> 0);
+    var hwySeed = (sBase ^ 0x77aa) >>> 0;
+
+    function highwayCenterZ(x) {
+      return DA.PRNG.valueNoise2D(x * HWY_FREQ, 7.3, hwySeed) * HWY_AMP
+           + DA.PRNG.valueNoise2D(x * HWY_FREQ * 2.7 + 13.1, 3.9, hwySeed ^ 551) * HWY_AMP * 0.28;
+    }
+    function highwaySlope(x) {
+      var e = 6;
+      return (highwayCenterZ(x + e) - highwayCenterZ(x - e)) / (2 * e);
+    }
+
+    function lineType(index) {
+      return (Math.round(index) % ARTERIAL_EVERY === 0) ? 'arterial' : 'local';
+    }
+    function halfWidthOf(type) { return type === 'arterial' ? ART_HALF : LOCAL_HALF; }
+
+    // Does vertical line k cover segment between z cell j and j+1?
+    function vExists(k, j) {
+      if (lineType(k) === 'arterial') return true;
+      return hashN(k, j, sBase ^ 0x31) > 0.16;
+    }
+    // Does horizontal line j cover segment between x cell k and k+1?
+    function hExists(j, k) {
+      if (lineType(j) === 'arterial') return true;
+      return hashN(k, j, sBase ^ 0x47) > 0.16;
+    }
+
+    // Distance point->segment (2D).
+    function pSeg(px, pz, ax, az, bx, bz) {
+      var abx = bx - ax, abz = bz - az;
+      var t = ((px - ax) * abx + (pz - az) * abz) / (abx * abx + abz * abz || 1e-9);
+      t = Math.max(0, Math.min(1, t));
+      var dx = px - (ax + abx * t), dz = pz - (az + abz * t);
+      return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    // Nearest road info. Returns { dist, type, halfWidth, onRoad }.
+    function nearest(x, z) {
+      var best = Infinity, bestType = null, bestHW = 0;
+
+      // Vertical grid lines near x (within probe range).
+      var probe = 12;
+      var k0 = Math.floor((x - probe) / G), k1 = Math.floor((x + probe) / G);
+      for (var k = k0; k <= k1; k++) {
+        var lineX = k * G;
+        if (Math.abs(x - lineX) > LOCAL_HALF + probe) continue;
+        var j0 = Math.floor(z / G) - 1, j1 = Math.floor(z / G) + 1;
+        for (var j = j0; j <= j1; j++) {
+          if (!vExists(k, j)) continue;
+          var d = pSeg(x, z, lineX, j * G, lineX, (j + 1) * G);
+          var hw = halfWidthOf(lineType(k));
+          if (d < best) { best = d; bestType = lineType(k); bestHW = hw; }
+        }
+      }
+
+      // Horizontal grid lines near z.
+      var j0h = Math.floor((z - probe) / G), j1h = Math.floor((z + probe) / G);
+      for (var jj = j0h; jj <= j1h; jj++) {
+        var lineZ = jj * G;
+        if (Math.abs(z - lineZ) > LOCAL_HALF + probe) continue;
+        var i0 = Math.floor(x / G) - 1, i1 = Math.floor(x / G) + 1;
+        for (var ii = i0; ii <= i1; ii++) {
+          if (!hExists(jj, ii)) continue;
+          var d2 = pSeg(x, z, ii * G, lineZ, (ii + 1) * G, lineZ);
+          var hw2 = halfWidthOf(lineType(jj));
+          if (d2 < best) { best = d2; bestType = lineType(jj); bestHW = hw2; }
+        }
+      }
+
+      // Scenic highway (approx distance via local tangent).
+      var cz = highwayCenterZ(x);
+      var slope = highwaySlope(x);
+      var dzh = Math.abs(z - cz) / Math.sqrt(1 + slope * slope);
+      if (dzh < best) { best = dzh; bestType = 'highway'; bestHW = HWY_HALF; }
+
+      return {
+        dist: best,
+        type: bestType,
+        halfWidth: bestHW,
+        onRoad: best !== Infinity && best <= bestHW,
+        inHighway: bestType === 'highway'
+      };
+    }
+
+    // Enumerate road segments intersecting a circle (for chunk mesh building).
+    function segmentsNear(cx, cz, radius) {
+      var out = [];
+      var k0 = Math.floor((cx - radius) / G) - 1, k1 = Math.floor((cx + radius) / G) + 1;
+      var j0 = Math.floor((cz - radius) / G) - 1, j1 = Math.floor((cz + radius) / G) + 1;
+      var i, j;
+      for (i = k0; i <= k1; i++) {
+        for (j = j0; j <= j1; j++) {
+          if (!vExists(i, j)) continue;
+          var seg = { ax: i * G, az: j * G, bx: i * G, bz: (j + 1) * G,
+                      type: lineType(i), halfWidth: halfWidthOf(lineType(i)) };
+          if (segIntersectsCircle(seg, cx, cz, radius)) out.push(seg);
+        }
+      }
+      for (j = j0; j <= j1; j++) {
+        for (i = k0; i <= k1; i++) {
+          if (!hExists(j, i)) continue;
+          var seg2 = { ax: i * G, az: j * G, bx: (i + 1) * G, bz: j * G,
+                       type: lineType(j), halfWidth: halfWidthOf(lineType(j)) };
+          if (segIntersectsCircle(seg2, cx, cz, radius)) out.push(seg2);
+        }
+      }
+      // Highway polyline sampled every ~18 m across the range.
+      var step = 18;
+      var hx0 = cx - radius - step, hx1 = cx + radius + step;
+      var prevZ = highwayCenterZ(hx0);
+      for (var hx = hx0 + step; hx <= hx1; hx += step) {
+        var hzc = highwayCenterZ(hx);
+        var hseg = { ax: hx - step, az: prevZ, bx: hx, bz: hzc,
+                     type: 'highway', halfWidth: HWY_HALF };
+        if (segIntersectsCircle(hseg, cx, cz, radius)) out.push(hseg);
+        prevZ = hzc;
+      }
+      return out;
+    }
+
+    function segIntersectsCircle(seg, cx, cz, r) {
+      // Cheap AABB expand; segment lengths are short enough.
+      return pSeg(cx, cz, seg.ax, seg.az, seg.bx, seg.bz) <= r + Math.max(seg.halfWidth, 1);
+    }
+
+    // Buildings: deterministic per cell. Returns list for a radius.
+    // Only near arterial intersections (town centers) + scattered rural.
+    function buildingsNear(cx, cz, radius) {
+      var out = [];
+      var k0 = Math.floor((cx - radius) / G) - 1, k1 = Math.floor((cx + radius) / G) + 1;
+      var j0 = Math.floor((cz - radius) / G) - 1, j1 = Math.floor((cz + radius) / G) + 1;
+      for (var i = k0; i <= k1; i++) {
+        for (var j = j0; j <= j1; j++) {
+          var cxCell = i * G + G * 0.5, czCell = j * G + G * 0.5;
+          if (Math.abs(cxCell - cx) > radius || Math.abs(czCell - cz) > radius) continue;
+          var h = hashN(i, j, sBase ^ 0x5d);
+          var nearArterial = (Math.abs(i % ARTERIAL_EVERY) === 1) || (Math.abs(j % ARTERIAL_EVERY) === 1)
+                             || (i % ARTERIAL_EVERY === 0) || (j % ARTERIAL_EVERY === 0);
+          var prob = nearArterial ? 0.42 : 0.08;
+          if (h < prob) {
+            var rng = DA.PRNG.rngFromSeed((sBase ^ Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0);
+            var hgt = 4 + rng() * (nearArterial ? 22 : 8);
+            out.push({ x: cxCell + (rng() - 0.5) * 60, z: czCell + (rng() - 0.5) * 60,
+                       w: 8 + rng() * 10, d: 8 + rng() * 10, h: hgt, rng: rng() });
+          }
+        }
+      }
+      return out;
+    }
+
+    // Trees: scattered on open land, never on roads.
+    function treesNear(cx, cz, radius, density) {
+      density = density == null ? 1 : density;
+      var out = [];
+      var step = Math.max(9, 16 / Math.max(0.15, density));
+      var k0 = Math.floor((cx - radius) / step), k1 = Math.floor((cx + radius) / step);
+      var j0 = Math.floor((cz - radius) / step), j1 = Math.floor((cz + radius) / step);
+      for (var i = k0; i <= k1; i++) {
+        for (var j = j0; j <= j1; j++) {
+          var h = hashN(i * 733, j * 389, sBase ^ 0x6b);
+          if (h > 0.55) continue;
+          var tx = i * step + (hashN(i, j, sBase ^ 0x1f) - 0.5) * step * 0.9;
+          var tz = j * step + (hashN(j, i, sBase ^ 0x23) - 0.5) * step * 0.9;
+          if (Math.hypot(tx - cx, tz - cz) > radius) continue;
+          var rd = nearest(tx, tz);
+          if (rd.dist < rd.halfWidth + 2.5) continue; // keep clear of roads
+          out.push({ x: tx, z: tz, s: 0.6 + hashN(i, j, sBase ^ 0x2d) * 1.15 });
+        }
+      }
+      return out;
+    }
+
+    return {
+      nearest: nearest,
+      segmentsNear: segmentsNear,
+      buildingsNear: buildingsNear,
+      treesNear: treesNear,
+      highwayCenterZ: highwayCenterZ,
+      GRID: G,
+      seed: seed
+    };
+  }
+
+  DA.makeRoads = makeRoads;
+})();
+
+
+/* ==== src/vehicles/vehicle.js ==== */
+/*
+ * Drive America — vehicles: data + dynamics (Task 4.1..4.7).
+ * Pure (no DOM/WebGL) so the physics is Node-testable (SYS-16.04/06).
+ *
+ * Bicycle model with per-axle friction circles, quasi-static longitudinal load
+ * transfer, combined tire forces. Arcade/Assisted/Simulation/Hardcore differ
+ * only in assists, never in the underlying model (ADR-0011).
+ *
+ * Specs are public-knowledge-derived and tagged 'estimated'.
+ * Requirement IDs: VEH-4.1.01.., PHY-6.1..PHY-6.8, PHY-6.15.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  var GRAV = 9.81;
+
+  // Public-knowledge style specs (estimated, not verified manufacturer data).
+  var VEHICLES = [
+    {
+      id: 'muscle69', name: 'Vulture 429 GT', class: 'American muscle',
+      inspiration: 'Late-60s big-block muscle car', confidence: 'estimated',
+      mass: 1735, lf: 1.32, lr: 1.45, h: 0.52, iz: 2680,
+      wheelRadius: 0.34, trackF: 1.52, trackR: 1.52,
+      enginePos: 'front', drive: 'rwd',
+      torque: 610, peakRpm: 4200, redline: 6200, idle: 900,
+      gears: [3.03, 1.78, 1.35, 1.00, 0.79, 0.65], finalDrive: 3.25,
+      cdA: 0.78, rolling: 0.0135, brakeDecel: 8.6,
+      paint: 0x8a1f1f, accent: 0xdadada,
+      Cf: 78000, Cr: 72000,
+      blurb: 'Big-block torque, live-axle attitude. Slides if you provoke it.'
+    },
+    {
+      id: 'daily', name: 'Meridian Terra 2.5', class: 'Daily driver',
+      inspiration: 'Modern midsize family sedan', confidence: 'estimated',
+      mass: 1520, lf: 1.18, lr: 1.42, h: 0.55, iz: 2380,
+      wheelRadius: 0.315, trackF: 1.56, trackR: 1.56,
+      enginePos: 'front', drive: 'fwd',
+      torque: 240, peakRpm: 4100, redline: 6500, idle: 850,
+      gears: [3.54, 2.05, 1.35, 0.94, 0.70, 0.55, 0.44], finalDrive: 3.29,
+      cdA: 0.62, rolling: 0.012, brakeDecel: 8.2,
+      paint: 0x2e4a5e, accent: 0xc9ced4,
+      Cf: 84000, Cr: 70000,
+      blurb: 'The car most Americans actually drive. Honest and predictable.'
+    },
+    {
+      id: 'apex', name: 'Kaiten Apex R', class: 'Japanese supercar',
+      inspiration: 'NA high-revving mid-engine supercar', confidence: 'estimated',
+      mass: 1510, lf: 1.42, lr: 1.28, h: 0.47, iz: 2350,
+      wheelRadius: 0.345, trackF: 1.63, trackR: 1.64,
+      enginePos: 'mid', drive: 'rwd',
+      torque: 540, peakRpm: 7400, redline: 8900, idle: 1050,
+      gears: [3.13, 2.05, 1.55, 1.24, 1.03, 0.88, 0.75, 0.64], finalDrive: 3.44,
+      cdA: 0.66, rolling: 0.0125, brakeDecel: 10.4,
+      paint: 0xb8730f, accent: 0x1a1a1a,
+      Cf: 95000, Cr: 82000,
+      blurb: 'Nine thousand rpm of lightness. The benchmark everything else chases.'
+    },
+    {
+      id: 'gwagon', name: 'Kessler Touring S6', class: 'German sports wagon',
+      inspiration: 'Turbocharged inline-6 sport wagon', confidence: 'estimated',
+      mass: 1785, lf: 1.22, lr: 1.46, h: 0.54, iz: 2820,
+      wheelRadius: 0.34, trackF: 1.60, trackR: 1.61,
+      enginePos: 'front', drive: 'awd',
+      torque: 620, peakRpm: 3900, redline: 6800, idle: 820,
+      gears: [4.40, 2.55, 1.64, 1.15, 0.86, 0.69, 0.55, 0.44], finalDrive: 3.52,
+      cdA: 0.64, rolling: 0.0125, brakeDecel: 9.3,
+      paint: 0x1e3a2f, accent: 0xb9c2cc,
+      Cf: 91000, Cr: 80000,
+      blurb: 'All-weather, all-road, all-day. The thinking person\'s rocket.'
+    },
+    {
+      id: 'jsports', name: 'Hurdatari S15', class: 'Japanese sports coupe',
+      inspiration: 'Lightweight FR sports coupe', confidence: 'estimated',
+      mass: 1395, lf: 1.16, lr: 1.36, h: 0.50, iz: 2250,
+      wheelRadius: 0.325, trackF: 1.50, trackR: 1.51,
+      enginePos: 'front', drive: 'rwd',
+      torque: 265, peakRpm: 6500, redline: 8000, idle: 900,
+      gears: [3.83, 2.36, 1.69, 1.31, 1.00, 0.79], finalDrive: 3.70,
+      cdA: 0.70, rolling: 0.0125, brakeDecel: 9.0,
+      paint: 0xdadce0, accent: 0x23303d,
+      Cf: 80000, Cr: 68000,
+      blurb: 'Twelve hundred kilos of precision. Slides politely when asked.'
+    }
+  ];
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  // Assist profiles. Affect feel only; same physics core everywhere (ADR-0011).
+  var ASSISTS = {
+    arcade:   { label: 'Arcade', stability: 0.85, countersteer: 0.75, throttleRamp: 7.5, brakeRamp: 10.5, description: 'Big safety net, effortless fun.' },
+    assisted: { label: 'Assisted', stability: 0.5, countersteer: 0.4, throttleRamp: 6.5, brakeRamp: 9.5, description: 'Real feel with driver assistance.' },
+    simulation: { label: 'Simulation', stability: 0.0, countersteer: 0.0, throttleRamp: 5.0, brakeRamp: 8.0, description: 'No aids. What you feel is what you get.' },
+    hardcore: { label: 'Hardcore', stability: 0.0, countersteer: 0.0, throttleRamp: 7.5, brakeRamp: 11.0, description: 'Raw and relentless. Full throttle response.' }
+  };
+
+  function makeVehicle(specId) {
+    var spec = null;
+    for (var i = 0; i < VEHICLES.length; i++) if (VEHICLES[i].id === specId) spec = VEHICLES[i];
+    if (!spec) spec = VEHICLES[0];
+    return new Vehicle(spec);
+  }
+
+  function Vehicle(spec) {
+    this.spec = spec;
+    this.reset();
+  }
+
+  Vehicle.prototype.reset = function () {
+    var s = this.spec;
+    // World-frame pose
+    this.x = 0; this.z = 0; this.y = 0;
+    this.yaw = 0;
+    // Body-frame velocity (vx forward, vy lateral +left of driver? +right)
+    this.vx = 0; this.vy = 0; this.yawRate = 0;
+    this.steer = 0;            // current front road-wheel angle (rad)
+    this.throttleSm = 0; this.brakeSm = 0;
+    this.wheelRot = 0; this.steerVis = 0;
+    this.rpm = s.idle; this.gear = 1;
+    this.speed = 0;            // signed magnitude (m/s)
+    this.slipF = 0; this.slipR = 0;
+    this.gLat = 0; this.gLon = 0;
+    this.airborne = false; this.suspComp = 0;
+    this.bodyRoll = 0; this.bodyPitch = 0;
+    this.odometer = 0; this.offroadTime = 0;
+    this.collisionTimer = 0;
+    this._brakeHold = 0;
+    this.damage = 0;           // 0..100
+    this.assists = ASSISTS.assisted;
+    // Scenario spawn can override x/z/yaw externally.
+  };
+
+  // Automatic: lowest gear whose rpm stays under the redline (never over-rev).
+  Vehicle.prototype._bestGear = function (vMag) {
+    var s = this.spec;
+    var wheelRps = Math.abs(vMag) / (2 * Math.PI * s.wheelRadius);
+    for (var g = 1; g <= s.gears.length; g++) {
+      var ratio = s.gears[g - 1] * s.finalDrive;
+      var rpm = wheelRps * ratio * 60;
+      if (rpm <= s.redline * 0.97 || g === s.gears.length) {
+        return { gear: g, rpm: Math.max(rpm, s.idle) };
+      }
+    }
+    return { gear: s.gears.length, rpm: s.redline };
+  };
+
+  // Engine torque curve: broad flat midrange falling off near redline.
+  Vehicle.prototype._engineTorque = function (rpm) {
+    var s = this.spec;
+    var x = (rpm - s.peakRpm) / (s.redline - s.idle);
+    var shape = 1 - 1.15 * x * x;
+    var lowEnd = 0.55 + 0.45 * clamp((rpm - s.idle) / (s.peakRpm - s.idle), 0, 1);
+    return s.torque * clamp(shape, 0.18, 1.08) * lowEnd;
+  };
+
+  Vehicle.prototype.step = function (dt, input, roadInfo) {
+    var s = this.spec;
+    roadInfo = roadInfo || { onRoad: true, type: 'arterial' };
+
+    // Smooth pedals.
+    this.throttleSm += clamp(input.throttle * 1.6 - 0.06 - this.throttleSm, -dt * 4, dt * this.assists.throttleRamp);
+    this.throttleSm = clamp(this.throttleSm, 0, 1);
+    this.brakeSm += clamp(input.brake * 1.4 - this.brakeSm, -dt * 5, dt * this.assists.brakeRamp);
+    this.brakeSm = clamp(this.brakeSm, 0, 1);
+
+    var vMag = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+
+    // Static hold: at a standstill with brake applied, hold position
+    // (real brakes clamp the wheels; without this the brake term would
+    // creep the car backward forever).
+    if (vMag < 0.25 && this.throttleSm < 0.05) {
+      var hold = Math.max(0, 1 - 14 * dt);
+      this.vx *= hold; this.vy *= hold;
+      this.yawRate *= Math.max(0, 1 - 10 * dt);
+      vMag = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+    }
+
+    // ---- Steering (speed sensitive, rate limited) ----
+    var maxSteer = lerp(0.62, 0.085, clamp(vMag / 52, 0, 1));
+    var target = clamp(input.steer, -1, 1) * maxSteer;
+    var rate = (Math.abs(target) > Math.abs(this.steer) ? 4.6 : 6.8);
+    this.steer += clamp(target - this.steer, -rate * dt, rate * dt);
+
+    // ---- Surfaces ----
+    var onRoad = roadInfo.onRoad;
+    var mu = onRoad ? (roadInfo.type === 'highway' ? 1.02 : 1.05) : 0.72;
+    var rrCoef = onRoad ? s.rolling : 0.042;
+
+    // ---- Longitudinal load transfer ----
+    // (use current acceleration estimate from previous step via gLon smoothed)
+    var L = s.lf + s.lr;
+    var Nr = (s.lf / L) * s.mass * GRAV - (s.h / L) * s.mass * this.gLon;
+    var Nf = (s.lr / L) * s.mass * GRAV + (s.h / L) * s.mass * this.gLon;
+    Nf = clamp(Nf, s.mass * GRAV * 0.28, s.mass * GRAV * 0.78);
+    Nr = clamp(Nr, s.mass * GRAV * 0.22, s.mass * GRAV * 0.72);
+
+    // ---- Engine / drivetrain ----
+    var gearSel = this._bestGear(vMag);
+    this.gear = gearSel.gear; this.rpm = gearSel.rpm;
+    var ratio = s.gears[this.gear - 1] * s.finalDrive;
+    var torque = this._engineTorque(this.rpm) * this.throttleSm;
+    var engineForce = torque * ratio / s.wheelRadius;
+    var topForceCap = 1e9;
+
+    // Reverse: engage only after the brake has been held ~0.8 s at standstill.
+    var reversing = false;
+    if (vMag < 0.4 && this.brakeSm > 0.4 && this.throttleSm < 0.05) {
+      this._brakeHold = (this._brakeHold || 0) + dt;
+    } else {
+      this._brakeHold = 0;
+    }
+    if (this._brakeHold > 0.8) {
+      reversing = true;
+      engineForce = torque * ratio / s.wheelRadius;
+    }
+
+    // Tire-circle limits per axle.
+    var maxFyF = mu * Nf, maxFyR = mu * Nr;
+
+    // ---- Lateral (bicycle) ----
+    var eps = 1.0;
+    var speedSafe = Math.max(vMag, 2.5);
+    this.slipF = this.steer - Math.atan2(this.vy + s.lf * this.yawRate, speedSafe);
+    this.slipR = -Math.atan2(this.vy - s.lr * this.yawRate, speedSafe);
+    var Fyf = -s.Cf * this.slipF;
+    var Fyr = -s.Cr * this.slipR;
+
+    // Stability assist: gentle rear grip boost when the tail steps out.
+    var stabilityBoost = 1 + this.assists.stability * 0.35 * clamp(Math.abs(this.slipR) * 3 - 0.35, 0, 1);
+    Fyr *= stabilityBoost;
+
+    // Drive force distribution.
+    var FxF = 0, FxR = 0;
+    if (s.drive === 'fwd') FxF = reversing ? -engineForce : engineForce;
+    else if (s.drive === 'rwd') FxR = reversing ? -engineForce : engineForce;
+    else { FxF = engineForce * 0.42; FxR = engineForce * 0.58; if (reversing) { FxF = -FxF; FxR = -FxR; } }
+
+    // Braking opposes current motion direction (tanh for smooth zero crossing).
+    var brakeForce = this.brakeSm * s.mass * s.brakeDecel;
+    var bSign = Math.tanh(this.vx / 0.8);
+    FxF -= brakeForce * 0.68 * bSign;
+    FxR -= brakeForce * 0.32 * bSign;
+
+    // Friction circle per axle.
+    var fF = Math.hypot(FxF, Fyf), fR = Math.hypot(FxR, Fyr);
+    if (fF > maxFyF && fF > 1e-6) { var kF = maxFyF / fF; FxF *= kF; Fyf *= kF; }
+    if (fR > maxFyR && fR > 1e-6) { var kR = maxFyR / fR; FxR *= kR; Fyr *= kR; }
+
+    // Drag + rolling resistance.
+    var drag = 0.5 * 1.225 * (s.cdA) * vMag * vMag * Math.sign(this.vx || 1);
+    // Rolling resistance opposes motion; tanh fades it to zero at standstill.
+    var rr = rrCoef * s.mass * GRAV * Math.tanh(this.vx / 1.5);
+
+    var ax = (FxF + FxR - Math.sin(this.steer) * Fyf - drag - rr) / s.mass;
+    var ay = (Fyf * Math.cos(this.steer) + Fyr) / s.mass;
+
+    // ---- Integrate body-frame velocities ----
+    this.vx += (ax + this.vy * this.yawRate) * dt;
+    this.vy += (ay - this.vx * this.yawRate) * dt;
+    this.yawRate += ((s.lf * Fyf * Math.cos(this.steer) - s.lr * Fyr) / s.iz) * dt;
+
+    // Countersteer assist: damp yaw toward zero when tail slides.
+    this.yawRate *= (1 - this.assists.countersteer * 0.25 * clamp(Math.abs(this.slipR) * 2 - 0.2, 0, 1) * dt * 60 * 0.016);
+
+    // Handbrake: lock the rear → strong oversteer tendency.
+    if (input.handbrake) {
+      this.yawRate *= (1 + 0.9 * dt);
+      this.vx -= this.vx * 0.55 * dt;
+    }
+
+    this.yaw += this.yawRate * dt;
+    vMag = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+    this.speed = Math.abs(this.vx) < 0.01 && Math.abs(this.vy) < 0.01 ? 0 : vMag;
+
+    // ---- World position ----
+    var fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    var rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+    this.x += (fx * this.vx + rx * this.vy) * dt;
+    this.z += (fz * this.vx + rz * this.vy) * dt;
+    this.wheelRot += (vMag / s.wheelRadius) * dt;
+    this.steerVis = this.steer;
+
+    // ---- Telemetry / body ----
+    var newGLon = clamp(ax / GRAV, -1.5, 1.5);
+    var newGLat = clamp(ay / GRAV, -1.8, 1.8);
+    this.gLon = lerp(this.gLon, newGLon, 0.35);
+    this.gLat = lerp(this.gLat, newGLat, 0.35);
+    this.bodyRoll = lerp(this.bodyRoll, -this.gLat * 0.055, 0.16);
+    this.bodyPitch = lerp(this.bodyPitch, this.gLon * 0.038, 0.16);
+    this.suspComp = clamp(0.05 + this.gLon * 0.01, -0.02, 0.12);
+    if (!onRoad) this.offroadTime += dt;
+    this.odometer += vMag * dt;
+    this.collisionTimer = Math.max(0, this.collisionTimer - dt);
+
+    // Soft floor: prevent NaN runaway.
+    if (!isFinite(this.vx) || !isFinite(this.vy) || !isFinite(this.yaw)) this.reset();
+    return this;
+  };
+
+  DA.VEHICLES = VEHICLES;
+  DA.ASSISTS = ASSISTS;
+  DA.makeVehicle = makeVehicle;
+  DA.Vehicle = Vehicle;
+})();
+
+
+/* ==== src/render/shaders.js ==== */
+/*
+ * Drive America — GLSL sources (Task 5.1).
+ * Forward PBR-lite: hemisphere ambient + directional sun + Blinn spec +
+ * exp2 fog + shadow-map PCF. Sky: gradient dome + sun + procedural clouds.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  // ---- Scene (opaque geometry) ----
+  var VERT = [
+    '#version 300 es',
+    'precision highp float;',
+    'in vec3 aPos;',
+    'in vec3 aNormal;',
+    'in vec4 aColor;',
+    'in vec4 aRoad;   // x: isRoad, y: lateral -1..1, z: distance along road, w: type (0 local, 1 arterial, 2 highway)',
+    'in float aBuild; // 1 => building facade gets procedural windows',
+    'uniform mat4 uVP;',
+    'uniform mat4 uModel;',
+    'uniform mat4 uLightVP;',
+    'out vec3 vWorld;',
+    'out vec3 vNormal;',
+    'out vec4 vColor;',
+    'out vec4 vRoad;',
+    'out float vBuild;',
+    'out vec4 vShadow;',
+    'void main() {',
+    '  vec4 world = uModel * vec4(aPos, 1.0);',
+    '  vWorld = world.xyz;',
+    '  vNormal = mat3(uModel) * aNormal;',
+    '  vColor = aColor;',
+    '  vRoad = aRoad;',
+    '  vBuild = aBuild;',
+    '  vShadow = uLightVP * world;',
+    '  gl_Position = uVP * world;',
+    '}'
+  ].join('\n');
+
+  var FRAG = [
+    '#version 300 es',
+    'precision highp float;',
+    'in vec3 vWorld;',
+    'in vec3 vNormal;',
+    'in vec4 vColor;',
+    'in vec4 vRoad;',
+    'in float vBuild;',
+    'in vec4 vShadow;',
+    'out vec4 outColor;',
+    'uniform vec3 uSunDir;',
+    'uniform vec3 uSunColor;',
+    'uniform vec3 uSkyAmbient;',
+    'uniform vec3 uGroundAmbient;',
+    'uniform vec3 uFogColor;',
+    'uniform float uFogDensity;',
+    'uniform vec3 uCamPos;',
+    'uniform sampler2D uShadowMap;',
+    'uniform float uShadowStrength;',
+    'uniform int uShadowsEnabled;',
+    '',
+    'float hash(vec2 p) {',
+    '  p = fract(p * vec2(123.34, 456.21));',
+    '  p += dot(p, p + 45.32);',
+    '  return fract(p.x * p.y);',
+    '}',
+    '',
+    'float shadowFactor(vec3 N) {',
+    '  if (uShadowsEnabled == 0) return 1.0;',
+    '  vec3 proj = vShadow.xyz / vShadow.w;',
+    '  proj = proj * 0.5 + 0.5;',
+    '  if (proj.x < 0.02 || proj.x > 0.98 || proj.y < 0.02 || proj.y > 0.98 || proj.z > 0.999) return 1.0;',
+    '  float bias = max(0.0016 * (1.0 - dot(N, uSunDir)), 0.0007);',
+    '  float texel = 1.0 / 2048.0;',
+    '  float s = 0.0;',
+    '  for (int y = -1; y <= 1; y++) {',
+    '    for (int x = -1; x <= 1; x++) {',
+    '      float depth = texture(uShadowMap, proj.xy + vec2(float(x), float(y)) * texel).r;',
+    '      s += (proj.z - bias) > depth ? 0.0 : 1.0;',
+    '    }',
+    '  }',
+    '  return mix(1.0, s / 9.0, uShadowStrength);',
+    '}',
+    '',
+    'void main() {',
+    '  vec3 N = normalize(vNormal);',
+    '  vec3 base = vColor.rgb;',
+    '',
+    '  // ---- Procedural road surface ----',
+    '  float isRoad = vRoad.x;',
+    '  float vLat = vRoad.y;',
+    '  float along = vRoad.z;',
+    '  float rtype = vRoad.w;',
+    '  if (isRoad > 0.5) {',
+    '    float n = hash(floor(vWorld.xz * 3.0)) * 0.10 - 0.05;',
+    '    vec3 asphalt = mix(vec3(0.152, 0.155, 0.161), vec3(0.196, 0.199, 0.206), hash(floor(vWorld.xz * 9.0) + 7.0));',
+    '    asphalt += n;',
+    '    // edge lines (solid white)',
+    '    float edge = step(0.865, abs(vLat));',
+    '    // center treatment: arterial/highway double yellow, local dashed white',
+    '    float center;',
+    '    if (rtype >= 0.5) {',
+    '      center = (abs(abs(vLat) - 0.035) < 0.016) ? 1.0 : 0.0;',
+    '    } else {',
+    '      float dash = step(0.5, fract(along / 9.0));',
+    '      center = (abs(vLat) < 0.018 && dash > 0.5) ? 1.0 : 0.0;',
+    '    }',
+    '    vec3 lineCol = (rtype >= 0.5) ? vec3(0.83, 0.62, 0.16) : vec3(0.85, 0.85, 0.82);',
+    '    base = asphalt;',
+    '    base = mix(base, vec3(0.87, 0.87, 0.84), edge * 0.85);',
+    '    base = mix(base, lineCol, center * 0.9);',
+    '  }',
+    '',
+    '  // ---- Procedural building facade windows ----',
+    '  if (vBuild > 0.5 && abs(N.y) < 0.5) {',
+    '    vec2 grid = vec2(vWorld.x + vWorld.z, vWorld.y) / vec2(3.4, 3.1);',
+    '    vec2 cell = floor(grid);',
+    '    vec2 f = fract(grid);',
+    '    float win = step(0.22, f.x) * step(f.x, 0.78) * step(0.28, f.y) * step(f.y, 0.74);',
+    '    float lit = step(0.86, hash(cell + floor(vWorld.xz / 47.0) * 1.7));',
+    '    vec3 winCol = mix(vec3(0.045, 0.052, 0.063), vec3(0.92, 0.78, 0.45), lit);',
+    '    base = mix(base, winCol, win);',
+    '  }',
+    '',
+    '  // ---- Hemisphere ambient + sun diffuse ----',
+    '  float hemi = N.y * 0.5 + 0.5;',
+    '  vec3 ambient = mix(uGroundAmbient, uSkyAmbient, hemi);',
+    '  float shadow = shadowFactor(N);',
+    '  float diff = max(dot(N, uSunDir), 0.0) * shadow;',
+    '  vec3 direct = uSunColor * diff;',
+    '',
+    '  // ---- Blinn-Phong spec (subtle, paint-ish) ----',
+    '  vec3 V = normalize(uCamPos - vWorld);',
+    '  vec3 H = normalize(V + uSunDir);',
+    '  float spec = pow(max(dot(N, H), 0.0), 60.0) * 0.30 * shadow;',
+    '',
+    '  vec3 col = base * (ambient + direct) + uSunColor * spec * (isRoad > 0.5 ? 0.35 : 1.0);',
+    '',
+    '  // ---- Exponential fog ----',
+    '  float dist = distance(uCamPos, vWorld);',
+    '  float fog = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);',
+    '  col = mix(col, uFogColor, clamp(fog, 0.0, 1.0));',
+    '',
+    '  outColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n');
+
+  // ---- Sky dome ----
+  var SKY_VERT = [
+    '#version 300 es',
+    'precision highp float;',
+    'in vec2 aCorner; // fullscreen triangle',
+    'out vec2 vNdc;',
+    'void main() { vNdc = aCorner; gl_Position = vec4(aCorner, 0.99999, 1.0); }'
+  ].join('\n');
+
+  var SKY_FRAG = [
+    '#version 300 es',
+    'precision highp float;',
+    'in vec2 vNdc;',
+    'out vec4 outColor;',
+    'uniform vec3 uSunDir;',
+    'in vec3 uCamRight;',
+    'in vec3 uCamUp;',
+    'in float uTime;',
+    'in float uFovY;',
+    'in float uFovX;',
+    '',
+    'float hash(vec2 p) {',
+    '  p = fract(p * vec2(234.34, 435.345));',
+    '  p += dot(p, p + 34.23);',
+    '  return fract(p.x * p.y);',
+    '}',
+    'float vnoise(vec2 p) {',
+    '  vec2 i = floor(p), f = fract(p);',
+    '  vec2 u = f * f * (3.0 - 2.0 * f);',
+    '  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),',
+    '             mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);',
+    '}',
+    'float fbm(vec2 p) {',
+    '  float v = 0.0, a = 0.5;',
+    '  for (int i = 0; i < 5; i++) { v += a * vnoise(p); p *= 2.03; a *= 0.5; }',
+    '  return v;',
+    '}',
+    '',
+    'void main() {',
+    '  // Reconstruct a view ray from NDC + camera basis.',
+    '  vec3 ray = normalize(uCamForward + vNdc.x * uFovX * uCamRight + vNdc.y * uFovY * uCamUp);',
+    '  float elev = ray.y;',
+    '',
+    '  // Gradient: zenith -> horizon.',
+    '  vec3 zenith = vec3(0.128, 0.225, 0.365);',
+    '  vec3 horizon = vec3(0.753, 0.800, 0.820);',
+    '  vec3 ground = vec3(0.42, 0.38, 0.33);',
+    '  vec3 col = elev >= 0.0',
+    '      ? mix(horizon, zenith, pow(clamp(elev * 1.55, 0.0, 1.0), 0.62))',
+    '      : mix(horizon, ground, clamp(-elev * 2.2, 0.0, 1.0));',
+    '',
+    '  // Sun disk + halo.',
+    '  float sunAmt = max(dot(ray, uSunDir), 0.0);',
+    '  col += vec3(1.0, 0.92, 0.75) * pow(sunAmt, 900.0) * 18.0;   // disk',
+    '  col += vec3(1.0, 0.85, 0.55) * pow(sunAmt, 24.0) * 0.36;    // glow',
+    '  col += vec3(0.95, 0.75, 0.45) * pow(sunAmt, 3.5) * 0.10;    // haze',
+    '',
+    '  // Procedural clouds, projected on a notional plane.',
+    '  if (elev > 0.015) {',
+    '    vec2 cuv = ray.xz / (ray.y + 0.18) * 1.35;',
+    '    float cl = fbm(cuv * 0.55 + vec2(uTime * 0.004, uTime * 0.0016));',
+    '    cl = smoothstep(0.52, 0.78, cl);',
+    '    float shade = fbm(cuv * 1.15 - vec2(uTime * 0.003, 0.0));',
+    '    vec3 cloudCol = mix(vec3(0.62, 0.63, 0.66), vec3(0.99, 0.98, 0.95), clamp(shade * 1.35, 0.0, 1.0));',
+    '    float fade = clamp(elev * 3.2, 0.0, 1.0);',
+    '    col = mix(col, cloudCol, cl * 0.72 * fade);',
+    '  }',
+    '',
+    '  // Dither to kill banding.',
+    '  col += (hash(gl_FragCoord.xy) - 0.5) * 0.008;',
+    '  outColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n');
+
+  // ---- Post: ACES tonemap + vignette (+ subtle grain) ----
+  var POST_VERT = [
+    '#version 300 es',
+    'precision highp float;',
+    'in vec2 aCorner;',
+    'out vec2 vUv;',
+    'void main() { vUv = aCorner * 0.5 + 0.5; gl_Position = vec4(aCorner, 0.0, 1.0); }'
+  ].join('\n');
+
+  var POST_FRAG = [
+    '#version 300 es',
+    'precision highp float;',
+    'in vec2 vUv;',
+    'out vec4 outColor;',
+    'uniform sampler2D uScene;',
+    'uniform float uVignette;',
+    'uniform float uTime;',
+    'vec3 aces(vec3 x) {',
+    '  const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;',
+    '  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);',
+    '}',
+    'float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
+    'void main() {',
+    '  vec3 col = texture(uScene, vUv).rgb;',
+    '  col = aces(col * 1.28);',
+    '  // Output transform: linear -> sRGB-ish.',
+    '  col = pow(col, vec3(1.0 / 2.2));',
+    '  vec2 q = vUv - 0.5;',
+    '  float vig = 1.0 - uVignette * dot(q, q);',
+    '  col *= clamp(vig, 0.3, 1.0);',
+    '  col += (hash(vUv * 917.0 + fract(uTime) * 13.0) - 0.5) * 0.012;',
+    '  outColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n');
+
+  // ---- Depth-only shadow pass ----
+  var DEPTH_VERT = [
+    '#version 300 es',
+    'precision highp float;',
+    'in vec3 aPos;',
+    'uniform mat4 uLightVP;',
+    'uniform mat4 uModel;',
+    'void main() { gl_Position = uLightVP * uModel * vec4(aPos, 1.0); }'
+  ].join('\n');
+
+  var DEPTH_FRAG = [
+    '#version 300 es',
+    'precision highp float;',
+    'void main() {}'
+  ].join('\n');
+
+  DA.SHADERS = {
+    sceneVert: VERT, sceneFrag: FRAG,
+    skyVert: SKY_VERT, skyFrag: SKY_FRAG,
+    postVert: POST_VERT, postFrag: POST_FRAG,
+    depthVert: DEPTH_VERT, depthFrag: DEPTH_FRAG
+  };
+})();
+
+
+/* ==== src/render/renderer.js ==== */
+/*
+ * Drive America — WebGL2 renderer (Task 5.1, 5.2, 5.3, 5.5).
+ * Forward PBR-lite, hemisphere ambient + sun + Blinn spec, exp2 fog,
+ * single 2-cascade-lite directional shadow map (PCF), MSAA resolved FBO +
+ * ACES tonemap/vignette/grain post. Static world merged into one mesh.
+ * Terrain tiles are cached per chunk key and built incrementally.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  var QUALITY = {
+    low:    { renderScale: 0.62, fog: 0.0031, shadows: 0, shadowRes: 512,  trees: 0.45, terrainRes: 16, label: 'Low' },
+    medium: { renderScale: 0.82, fog: 0.0022, shadows: 1, shadowRes: 1024, trees: 0.8,  terrainRes: 20, label: 'Medium' },
+    high:   { renderScale: 1.0,  fog: 0.0016, shadows: 1, shadowRes: 2048, trees: 1.15, terrainRes: 24, label: 'High' },
+    ultra:  { renderScale: 1.15, fog: 0.00125,shadows: 1, shadowRes: 2048, trees: 1.5,  terrainRes: 28, label: 'Ultra' }
+  };
+
+  var SUN_DIR = DA.Vec3.norm([-0.44, 0.74, -0.36]);
+  var SUN_COLOR = [1.0, 0.93, 0.80];
+  var SKY_AMB = [0.42, 0.50, 0.62];
+  var GROUND_AMB = [0.30, 0.28, 0.235];
+
+  function compile(gl, type, src) {
+    var sh = gl.createShader(type);
+    gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      var log = gl.getShaderInfoLog(sh);
+      throw new Error('shader compile failed: ' + log);
+    }
+    return sh;
+  }
+  function program(gl, vs, fs) {
+    var p = gl.createProgram();
+    gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error('program link failed: ' + gl.getProgramInfoLog(p));
+    }
+    return p;
+  }
+
+  function Renderer(canvas) {
+    var gl = null;
+    try {
+      gl = canvas.getContext('webgl2', {
+        alpha: false, antialias: false, depth: true,
+        powerPreference: 'high-performance', stencil: false
+      });
+    } catch (e) { gl = null; }
+    this.canvas = canvas;
+    this.gl = gl;
+    if (!gl) { this.failed = true; return; }
+    this.failed = false;
+
+    this.quality = 'high';
+    this.cfg = QUALITY[this.quality];
+    this.terrain = DA.makeTerrain('drive-america');
+    this.roads = DA.makeRoads('drive-america');
+    this._staticKey = null;
+    this._carSpec = null;
+    this._buildCar = null;
+    this.tiles = new Map();     // key -> mesh
+    this.tilesBuilding = 0;
+    this.maxTileBuildsPerFrame = 2;
+    this.staticMesh = null;
+    this.staticColliders = [];
+    this.time = 0;
+
+    // Programs
+    var S = DA.SHADERS;
+    this.progScene = program(gl, S.sceneVert, S.sceneFrag);
+    this.progSky = program(gl, S.skyVert, S.skyFrag);
+    this.progPost = program(gl, S.postVert, S.postFrag);
+    this.progDepth = program(gl, S.depthVert, S.depthFrag);
+
+    // Fullscreen triangle for sky & post
+    this._triangle = this._makeTriangle(gl);
+
+    // Shadow map
+    this.shadowTex = gl.createTexture();
+    this.shadowFBO = gl.createFramebuffer();
+    this._shadowRes = 0;
+    this._setupShadow(this.cfg.shadowRes);
+
+    // Post FBOs (recreated on resize)
+    this.sceneFBO = null; this.sceneTex = null; this.msaaFBO = null;
+    this._postW = 0; this._postH = 0;
+
+    // Uniform locations
+    this.u = {
+      scene: this._locs(gl, this.progScene, ['uVP', 'uModel', 'uLightVP', 'uSunDir', 'uSunColor', 'uSkyAmbient', 'uGroundAmbient', 'uFogColor', 'uFogDensity', 'uCamPos', 'uShadowMap', 'uShadowStrength', 'uShadowsEnabled']),
+      sky: this._locs(gl, this.progSky, ['uSunDir', 'uCamForward', 'uCamRight', 'uCamUp', 'uTime', 'uFovY', 'uFovX']),
+      post: this._locs(gl, this.progPost, ['uScene', 'uVignette', 'uTime']),
+      depth: this._locs(gl, this.progDepth, ['uLightVP', 'uModel'])
+    };
+
+    this.capabilities = { webgl2: true, shadows: this.cfg.shadows > 0, maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
+    this.setViewport(canvas.width, canvas.height);
+  }
+
+  Renderer.prototype._locs = function (gl, prog, names) {
+    var o = {};
+    for (var i = 0; i < names.length; i++) o[names[i]] = gl.getUniformLocation(prog, names[i]);
+    return o;
+  };
+
+  Renderer.prototype._makeTriangle = function (gl) {
+    var vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    var buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    return { vao: vao, layout: { aCorner: 0 } };
+  };
+
+  Renderer.prototype._setupShadow = function (res) {
+    var gl = this.gl;
+    if (this._shadowRes === res) return;
+    this._shadowRes = res;
+    gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, res, res, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFBO);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowTex, 0);
+    gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  };
+
+  Renderer.prototype.setQuality = function (tier) {
+    if (!QUALITY[tier]) tier = 'high';
+    this.quality = tier;
+    this.cfg = QUALITY[tier];
+    this._setupShadow(this.cfg.shadowRes);
+    this.tiles.clear(); // terrain colors/res differ per tier? geometry same; keep cache but res changes need rebuild
+    this._staticKey = null;
+    this.setViewport(this.canvas.width, this.canvas.height);
+  };
+
+  Renderer.prototype.setWorldSeed = function (seed) {
+    this.terrain = DA.makeTerrain(seed);
+    this.roads = DA.makeRoads(seed);
+    this.tiles.clear();
+    this._staticKey = null;
+  };
+
+  Renderer.prototype.setViewport = function (w, h) {
+    var gl = this.gl;
+    this.canvas.width = Math.max(2, Math.floor(w * this.cfg.renderScale));
+    this.canvas.height = Math.max(2, Math.floor(h * this.cfg.renderScale));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+  };
+
+  // ---------- Geometry builders ----------
+  function GeoBuilder() {
+    this.pos = []; this.nrm = []; this.col = []; this.road = []; this.build = []; this.idx = [];
+    this.base = 0;
+  }
+  GeoBuilder.prototype.vertex = function (p, n, c, road, build) {
+    this.pos.push(p[0], p[1], p[2]);
+    this.nrm.push(n[0], n[1], n[2]);
+    this.col.push(c[0], c[1], c[2], 1);
+    this.road.push(road ? road[0] : 0, road ? road[1] : 0, road ? road[2] : 0, road ? road[3] : 0);
+    this.build.push(build || 0);
+    return this.base++;
+  };
+  GeoBuilder.prototype.tri = function (a, b, c) { this.idx.push(a, b, c); };
+  GeoBuilder.prototype.quad = function (a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); };
+
+  GeoBuilder.prototype.box = function (cx, cyBottom, cz, w, h, d, color, build) {
+    var x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2, y0 = cyBottom, y1 = cyBottom + h;
+    var nUp = [0, 1, 0], nDown = [0, -1, 0], nX = [1, 0, 0], nZ = [0, 0, 1];
+    var self = this;
+    function face(p1, p2, p3, p4, n, shade) {
+      var c = [color[0] * shade, color[1] * shade, color[2] * shade];
+      var v0 = self.vertex(p1, n, c, null, build);
+      var v1 = self.vertex(p2, n, c, null, build);
+      var v2 = self.vertex(p3, n, c, null, build);
+      var v3 = self.vertex(p4, n, c, null, build);
+      self.quad(v0, v1, v2, v3);
+    }
+    face([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], nUp, 1.0);      // top
+    face([x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0], nDown, 0.55);   // bottom
+    face([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], nX, 0.82);      // +x
+    face([x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0], nX, 0.62);      // -x
+    face([x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1], nZ, 0.74);      // +z
+    face([x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0], nZ, 0.7);       // -z
+  };
+
+  GeoBuilder.prototype.cone = function (cx, cyBase, cz, radius, height, segments, color) {
+    var apex = this.vertex([cx, cyBase + height, cz], [0, 1, 0], color, null, 0);
+    var ring = [];
+    for (var i = 0; i < segments; i++) {
+      var a = (i / segments) * Math.PI * 2;
+      var nx = Math.cos(a), nz = Math.sin(a);
+      ring.push(this.vertex([cx + nx * radius, cyBase, cz + nz * radius], [nx, 0.25, nz], color, null, 0));
+    }
+    for (var j = 0; j < segments; j++) {
+      var a2 = j, b2 = (j + 1) % segments;
+      this.tri(apex, ring[a2], ring[b2]);
+    }
+    // bottom cap
+    var bc = this.vertex([cx, cyBase, cz], [0, -1, 0], color, null, 0);
+    for (var k = 0; k < segments; k++) this.tri(bc, ring[(k + 1) % segments], ring[k]);
+  };
+
+  GeoBuilder.prototype.cylinder = function (cx, cy, cz, radius, length, segments, axis, color) {
+    // axis: 'x' (wheel) — build along X.
+    var i, ringA = [], ringB = [];
+    var half = length / 2;
+    for (i = 0; i < segments; i++) {
+      var a = (i / segments) * Math.PI * 2;
+      var sy = Math.cos(a) * radius, sz = Math.sin(a) * radius;
+      var n = axis === 'x' ? [0, Math.cos(a), Math.sin(a)] : [Math.cos(a), 0, Math.sin(a)];
+      if (axis === 'x') {
+        ringA.push(this.vertex([cx - half, cy + sy, cz + sz], n, color, null, 0));
+        ringB.push(this.vertex([cx + half, cy + sy, cz + sz], n, color, null, 0));
+      } else {
+        ringA.push(this.vertex([cx + sy, cy, cz + sz], n, color, null, 0));
+        ringB.push(this.vertex([cx + sy, cy + length, cz + sz], n, color, null, 0));
+      }
+    }
+    for (i = 0; i < segments; i++) {
+      var j = (i + 1) % segments;
+      this.quad(ringA[i], ringA[j], ringB[j], ringB[i]);
+    }
+    // caps (simple fans)
+    var capN = axis === 'x' ? [-1, 0, 0] : [0, -1, 0];
+    var cA = this.vertex(axis === 'x' ? [cx - half, cy, cz] : [cx, cy, cz], capN, color, null, 0);
+    var capN2 = axis === 'x' ? [1, 0, 0] : [0, 1, 0];
+    var cB = this.vertex(axis === 'x' ? [cx + half, cy, cz] : [cx, cy + length, cz], capN2, color, null, 0);
+    for (i = 0; i < segments; i++) {
+      var k = (i + 1) % segments;
+      if (axis === 'x') { this.tri(cA, ringA[k], ringA[i]); this.tri(cB, ringB[i], ringB[k]); }
+      else { this.tri(cA, ringA[i], ringA[k]); this.tri(cB, ringB[k], ringB[i]); }
+    }
+  };
+
+  Renderer.prototype._uploadMesh = function (b) {
+    var gl = this.gl;
+    var vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    var vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    var stride = 15;
+    var data = new Float32Array(b.base * stride);
+    for (var i = 0; i < b.base; i++) {
+      var o = i * stride;
+      data[o] = b.pos[i * 3]; data[o + 1] = b.pos[i * 3 + 1]; data[o + 2] = b.pos[i * 3 + 2];
+      data[o + 3] = b.nrm[i * 3]; data[o + 4] = b.nrm[i * 3 + 1]; data[o + 5] = b.nrm[i * 3 + 2];
+      data[o + 6] = b.col[i * 4]; data[o + 7] = b.col[i * 4 + 1]; data[o + 8] = b.col[i * 4 + 2]; data[o + 9] = b.col[i * 4 + 3];
+      data[o + 10] = b.road[i * 4]; data[o + 11] = b.road[i * 4 + 1]; data[o + 12] = b.road[i * 4 + 2]; data[o + 13] = b.road[i * 4 + 3];
+      data[o + 14] = b.build[i];
+    }
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    var ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(b.idx), gl.STATIC_DRAW);
+    var off = 0;
+    var attrs = [3, 3, 4, 4, 1];
+    var names = ['aPos', 'aNormal', 'aColor', 'aRoad', 'aBuild'];
+    for (var a = 0; a < attrs.length; a++) {
+      var loc = gl.getAttribLocation(this.progScene, names[a]);
+      if (loc >= 0) {
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, attrs[a], gl.FLOAT, false, stride * 4, off);
+      }
+      off += attrs[a] * 4;
+    }
+    // Ghost VAO for the depth-only shadow pass: compact position-only buffer so
+    // attribute locations can never alias the scene program's layout.
+    var ghostVao = gl.createVertexArray();
+    gl.bindVertexArray(ghostVao);
+    var ghostVbo = gl.createBuffer();
+    var compact = new Float32Array(b.base * 3);
+    for (var p = 0; p < b.base; p++) {
+      compact[p * 3] = b.pos[p * 3]; compact[p * 3 + 1] = b.pos[p * 3 + 1]; compact[p * 3 + 2] = b.pos[p * 3 + 2];
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, ghostVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, compact, gl.STATIC_DRAW);
+    var depthPos = gl.getAttribLocation(this.progDepth, 'aPos');
+    if (depthPos >= 0) {
+      gl.enableVertexAttribArray(depthPos);
+      gl.vertexAttribPointer(depthPos, 3, gl.FLOAT, false, 12, 0);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bindVertexArray(null);
+    return { vao: vao, count: b.idx.length, vbo: vbo, ebo: ebo, ghostVao: ghostVao, ghostVbo: ghostVbo };
+  };
+
+  // ---------- Terrain tiles ----------
+  var TILE = 160;
+
+  Renderer.prototype._tileKey = function (i, j) { return i + ':' + j; };
+
+  Renderer.prototype._buildTile = function (i, j) {
+    var cfg = this.cfg, res = cfg.terrainRes;
+    var t = this.terrain, roads = this.roads;
+    var b = new GeoBuilder();
+    var x0 = i * TILE, z0 = j * TILE;
+    var step = TILE / res;
+    var verts = [];
+    for (var gj = 0; gj <= res; gj++) {
+      for (var gi = 0; gi <= res; gi++) {
+        var x = x0 + gi * step, z = z0 + gj * step;
+        var h = t.height(x, z);
+        var n = t.normal(x, z);
+        var sl = Math.acos(DA.Vec3 ? Math.min(1, Math.max(-1, n[1])) : Math.min(1, Math.max(-1, n[1])));
+        var c = this._terrainColor(x, z, h, sl, roads);
+        verts.push(b.vertex([x, h, z], n, c, null, 0));
+      }
+    }
+    function vid(gi, gj) { return gj * (res + 1) + gi; }
+    for (var gj2 = 0; gj2 < res; gj2++) {
+      for (var gi2 = 0; gi2 < res; gi2++) {
+        b.quad(vid(gi2, gj2), vid(gi2 + 1, gj2), vid(gi2 + 1, gj2 + 1), vid(gi2, gj2 + 1));
+      }
+    }
+    return this._uploadMesh(b);
+  };
+
+  Renderer.prototype._terrainColor = function (x, z, h, slope, roads) {
+    var n = DA.PRNG.fbm2D(x * 0.006, z * 0.006, 777, 3) * 0.5 + 0.5;
+    var m = DA.PRNG.valueNoise2D(x * 0.045 + 9.1, z * 0.045, 555) * 0.5 + 0.5;
+    // grass
+    var g = [0.16 + n * 0.10 + m * 0.04, 0.30 + n * 0.115 + m * 0.05, 0.115 + n * 0.06];
+    // dry patches
+    if (n > 0.66) { var k = (n - 0.66) * 1.6; g[0] += 0.16 * k; g[1] += 0.10 * k; g[2] -= 0.04 * k; }
+    // slope -> dirt
+    var dirt = Math.min(1, Math.max(0, (slope - 0.38) / 0.30));
+    if (dirt > 0) { var d = [0.33, 0.27, 0.185]; g = [g[0] + (d[0] - g[0]) * dirt, g[1] + (d[1] - g[1]) * dirt, g[2] + (d[2] - g[2]) * dirt]; }
+    // altitude rock
+    var rock = Math.min(1, Math.max(0, (h - 17) / 9));
+    if (rock > 0) { var r = [0.36, 0.36, 0.375]; g = [g[0] + (r[0] - g[0]) * rock, g[1] + (r[1] - g[1]) * rock, g[2] + (r[2] - g[2]) * rock]; }
+    // road shoulder tint
+    try {
+      var rd = roads.nearest(x, z);
+      if (rd.dist < rd.halfWidth + 2.2) {
+        var k2 = 1 - Math.min(1, Math.max(0, (rd.dist - rd.halfWidth) / 2.2));
+        var s = [0.34, 0.31, 0.27];
+        g = [g[0] + (s[0] - g[0]) * k2 * 0.55, g[1] + (s[1] - g[1]) * k2 * 0.55, g[2] + (s[2] - g[2]) * k2 * 0.55];
+      }
+    } catch (e) { /* nearest should not throw; keep terrain build resilient */ }
+    return g;
+  };
+
+  Renderer.prototype._ensureTiles = function (px, pz) {
+    var ci = Math.floor(px / TILE), cj = Math.floor(pz / TILE);
+    var R = 4, wanted = [];
+    for (var j = cj - R; j <= cj + R; j++) {
+      for (var i = ci - R; i <= ci + R; i++) {
+        var key = this._tileKey(i, j);
+        if (!this.tiles.has(key)) wanted.push([i, j, key]);
+      }
+    }
+    // Sort by distance (nearest first), build a couple per frame.
+    wanted.sort(function (a, b) {
+      var da = (a[0] + 0.5) * TILE - px, dzA = (a[1] + 0.5) * TILE - pz;
+      var db = (b[0] + 0.5) * TILE - px, dzB = (b[1] + 0.5) * TILE - pz;
+      return (da * da + dzA * dzA) - (db * db + dzB * dzB);
+    });
+    var builds = 0;
+    for (var w = 0; w < wanted.length && builds < this.maxTileBuildsPerFrame; w++) {
+      var wt = wanted[w];
+      this.tiles.set(wt[2], this._buildTile(wt[0], wt[1]));
+      builds++;
+    }
+    // Drop far tiles
+    var dropR = (R + 2) * TILE;
+    var self = this;
+    this.tiles.forEach(function (mesh, key) {
+      var parts = key.split(':');
+      var tx = (parseInt(parts[0], 10) + 0.5) * TILE - px;
+      var tz = (parseInt(parts[1], 10) + 0.5) * TILE - pz;
+      if (Math.hypot(tx, tz) > dropR) {
+        var gl = self.gl;
+        gl.deleteBuffer(mesh.vbo); gl.deleteBuffer(mesh.ebo); gl.deleteVertexArray(mesh.vao);
+        gl.deleteBuffer(mesh.ghostVbo); gl.deleteVertexArray(mesh.ghostVao);
+        self.tiles.delete(key);
+      }
+    });
+  };
+
+  // ---------- Static mesh: roads + buildings + trees ----------
+  Renderer.prototype._ensureStatic = function (px, pz) {
+    var key = Math.floor(px / 40) + ':' + Math.floor(pz / 40);
+    if (this._staticKey === key) return;
+    this._staticKey = key;
+
+    var b = new GeoBuilder();
+    var t = this.terrain, roads = this.roads;
+    var cfg = this.cfg;
+    var colliders = [];
+
+    // Roads as ribbons draped on terrain.
+    var segs = roads.segmentsNear(px, pz, 260);
+    var roadType = { local: 0, arterial: 1, highway: 2 };
+    for (var s = 0; s < segs.length; s++) {
+      var seg = segs[s];
+      var ax = seg.ax, az = seg.az, bx = seg.bx, bz = seg.bz;
+      var dx = bx - ax, dz = bz - az;
+      var len = Math.sqrt(dx * dx + dz * dz);
+      if (len < 0.01) continue;
+      var ux = dx / len, uz = dz / len;
+      var perpX = -uz, perpZ = ux;
+      var step = 4;
+      var nSeg = Math.max(1, Math.ceil(len / step));
+      var typeCode = roadType[seg.type] || 0;
+      var hw = seg.halfWidth;
+      var along = 0;
+      var base = b.base;
+      for (var k = 0; k <= nSeg; k++) {
+        var f = k / nSeg;
+        var x = ax + dx * f, z = az + dz * f;
+        var hL = t.height(x + perpX * hw, z + perpZ * hw) + 0.09;
+        var hR = t.height(x - perpX * hw, z - perpZ * hw) + 0.09;
+        var hC = t.height(x, z) + 0.10;
+        var nrm = t.normal(x, z);
+        b.vertex([x + perpX * hw, hL, z + perpZ * hw], nrm, [1, 1, 1], [1, 1, along, typeCode], 0);
+        b.vertex([x - perpX * hw, hR, z - perpZ * hw], nrm, [1, 1, 1], [1, -1, along, typeCode], 0);
+        along += len / nSeg;
+      }
+      for (var q = 0; q < nSeg; q++) {
+        var v0 = base + q * 2, v1 = v0 + 1, v2 = v0 + 2, v3 = v0 + 3;
+        b.quad(v0, v1, v3, v2);
+      }
+    }
+
+    // Buildings near arterials (town centers) + rural scatter.
+    var buildings = roads.buildingsNear(px, pz, 260);
+    for (var bi = 0; bi < buildings.length; bi++) {
+      var bd = buildings[bi];
+      var baseY = t.height(bd.x, bd.z) - 0.6;
+      var tint = 0.72 + (bd.rng || 0.5) * 0.4;
+      var palette = [[0.72, 0.68, 0.62], [0.62, 0.42, 0.33], [0.68, 0.60, 0.46], [0.55, 0.55, 0.57], [0.78, 0.75, 0.70]];
+      var col = palette[Math.floor(bd.rng * palette.length * 0.999)];
+      b.box(bd.x, baseY, bd.z, bd.w, bd.h, bd.d, [col[0] * tint, col[1] * tint, col[2] * tint], 1);
+      colliders.push({ x: bd.x, z: bd.z, r: Math.max(bd.w, bd.d) * 0.72 });
+    }
+
+    // Trees: instanced-ish merged cones.
+    var trees = roads.treesNear(px, pz, 210, this.cfg.trees);
+    for (var ti = 0; ti < trees.length; ti++) {
+      var tr = trees[ti];
+      var ty = t.height(tr.x, tr.z);
+      var sc = tr.s;
+      var green = 0.72 + (tr.s - 0.6) * 0.35;
+      // trunk
+      b.cylinder(tr.x, ty - 0.2, tr.z, 0.30 * sc, 2.3 * sc, 5, 'y', [0.24, 0.17, 0.11]);
+      // cone canopy
+      b.cone(tr.x, ty + 1.55 * sc, tr.z, 1.75 * sc, 3.9 * sc, 7, [0.13 * green + 0.05, 0.28 * green + 0.07, 0.10 * green + 0.03]);
+      colliders.push({ x: tr.x, z: tr.z, r: 0.5 * sc });
+    }
+
+    // Upload
+    if (this.staticMesh) {
+      var gl = this.gl;
+      gl.deleteBuffer(this.staticMesh.vbo); gl.deleteBuffer(this.staticMesh.ebo); gl.deleteVertexArray(this.staticMesh.vao);
+      gl.deleteBuffer(this.staticMesh.ghostVbo); gl.deleteVertexArray(this.staticMesh.ghostVao);
+    }
+    this.staticMesh = this._uploadMesh(b);
+    this.staticColliders = colliders;
+  };
+
+  // ---------- Car mesh ----------
+  Renderer.prototype.buildVehicleMesh = function (spec) {
+    var b = new GeoBuilder();
+    var paint = [((spec.paint >> 16) & 255) / 255, ((spec.paint >> 8) & 255) / 255, (spec.paint & 255) / 255];
+    var dark = [0.10, 0.10, 0.11];
+    var glass = [0.075, 0.09, 0.115];
+    var accent = [((spec.accent >> 16) & 255) / 255, ((spec.accent >> 8) & 255) / 255, (spec.accent & 255) / 255];
+
+    // Lower body (sculpted two-box)
+    b.box(0, 0.30, 0, 1.86, 0.52, spec.bodyLen || 4.55, paint, 0);            // main slab
+    b.box(0, 0.74, -0.18, 1.78, 0.34, (spec.bodyLen || 4.55) * 0.62, paint, 0); // cabin base roll
+    b.box(0, 0.78, -0.18, 1.66, 0.46, (spec.bodyLen || 4.55) * 0.55, glass, 0); // glasshouse
+    b.box(0, 0.30, (spec.bodyLen || 4.55) * 0.5 - 0.12, 1.80, 0.22, 0.16, dark, 0); // front bumper
+    b.box(0, 0.30, -(spec.bodyLen || 4.55) * 0.5 + 0.12, 1.80, 0.22, 0.16, dark, 0); // rear bumper
+    b.box(0, 0.42, (spec.bodyLen || 4.55) * 0.5 - 0.10, 1.10, 0.10, 0.10, accent, 0); // grille
+    // Headlights (bright slabs)
+    b.box(-0.62, 0.52, (spec.bodyLen || 4.55) * 0.5 - 0.03, 0.34, 0.09, 0.06, [0.95, 0.93, 0.80], 0);
+    b.box(0.62, 0.52, (spec.bodyLen || 4.55) * 0.5 - 0.03, 0.34, 0.09, 0.06, [0.95, 0.93, 0.80], 0);
+    // Taillights
+    b.box(-0.62, 0.52, -(spec.bodyLen || 4.55) * 0.5 + 0.03, 0.38, 0.09, 0.06, [0.72, 0.06, 0.05], 0);
+    b.box(0.62, 0.52, -(spec.bodyLen || 4.55) * 0.5 + 0.03, 0.38, 0.09, 0.06, [0.72, 0.06, 0.05], 0);
+
+    this._carMesh = this._uploadMesh(b);
+
+    // Wheels as separate meshes
+    this._wheelMeshes = [];
+    for (var i = 0; i < 4; i++) {
+      var wb = new GeoBuilder();
+      wb.cylinder(0, 0, 0, spec.wheelRadius, 0.27, 12, 'x', [0.09, 0.09, 0.095]);
+      wb.cylinder(0.005, 0, 0, spec.wheelRadius * 0.62, 0.285, 10, 'x', [0.62, 0.63, 0.65]);
+      this._wheelMeshes.push(this._uploadMesh(wb));
+    }
+    this._carSpec = spec;
+  };
+
+  // ---------- Frame ----------
+  Renderer.prototype.beginFrame = function () { this.time += 1 / 60; };
+
+  Renderer.prototype.render = function (view) {
+    // view: {eye, target, fovy, vehicle, spec, time, shadowStrength}
+    var gl = this.gl, cfg = this.cfg;
+    var S = DA.SHADERS;
+
+    var vpMat = DA.Mat4.create(), viewMat = DA.Mat4.create(), proj = DA.Mat4.create();
+    DA.Mat4.lookAt(viewMat, view.eye, view.target, [0, 1, 0]);
+    DA.Mat4.perspective(proj, view.fovy, this.canvas.width / this.canvas.height, 0.35, 1500);
+    DA.Mat4.multiply(vpMat, proj, viewMat);
+
+    // Light (shadow) matrix
+    var carPos = view.carPos || view.target;
+    var lightEye = DA.Vec3.add(carPos, DA.Vec3.scale(SUN_DIR, 130));
+    var lightView = DA.Mat4.create(), lightProj = DA.Mat4.create(), lightVP = DA.Mat4.create();
+    DA.Mat4.lookAt(lightView, lightEye, carPos, [0, 1, 0]);
+    DA.Mat4.ortho(lightProj, -58, 58, -58, 58, 12, 280);
+    DA.Mat4.multiply(lightVP, lightProj, lightView);
+
+    var identity = DA.Mat4.identity(DA.Mat4.create());
+
+    // ---- Shadow pass ----
+    if (cfg.shadows) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFBO);
+      gl.viewport(0, 0, this._shadowRes, this._shadowRes);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.useProgram(this.progDepth);
+      gl.uniformMatrix4fv(this.u.depth.uLightVP, false, lightVP);
+      var self = this;
+      var drawDepth = function (mesh, model) {
+        gl.uniformMatrix4fv(self.u.depth.uModel, false, model);
+        gl.bindVertexArray(mesh.ghostVao);
+        gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
+      };
+      this.tiles.forEach(function (mesh) { drawDepth(mesh, identity); });
+      if (this.staticMesh) drawDepth(this.staticMesh, identity);
+      if (this._carMesh) this._drawCarDepth(drawDepth, view);
+      gl.bindVertexArray(null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+
+    // ---- Scene target (multisample if available, else single-sample scene FBO) ----
+    if (this._postW !== this.canvas.width || this._postH !== this.canvas.height) {
+      this._rebuildPostBuffers(this.canvas.width, this.canvas.height);
+    }
+    var sceneTarget = this.msaaFBO || this.sceneFBO;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneTarget);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.clearColor(0.55, 0.62, 0.68, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+
+    // Sky (no depth write)
+    gl.depthMask(false);
+    gl.useProgram(this.progSky);
+    gl.bindVertexArray(this._triangle.vao);
+    var aspect = this.canvas.width / this.canvas.height;
+    var fovScaleY = Math.tan(view.fovy / 2);
+    var fovScaleX = fovScaleY * aspect;
+    var eye = view.eye, tgt = view.target;
+    var fwd = DA.Vec3.norm(DA.Vec3.sub(tgt, eye));
+    var right = DA.Vec3.norm(DA.Vec3.cross(fwd, [0, 1, 0]));
+    var up = DA.Vec3.cross(right, fwd);
+    gl.uniform3fv(this.u.sky.uSunDir, SUN_DIR);
+    gl.uniform3fv(this.u.sky.uCamForward, fwd);
+    gl.uniform3fv(this.u.sky.uCamRight, right);
+    gl.uniform3fv(this.u.sky.uCamUp, up);
+    gl.uniform1f(this.u.sky.uTime, this.time);
+    gl.uniform1f(this.u.sky.uFovY, fovScaleY);
+    gl.uniform1f(this.u.sky.uFovX, fovScaleX);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.depthMask(true);
+
+    // Scene program
+    gl.useProgram(this.progScene);
+    gl.uniformMatrix4fv(this.u.scene.uVP, false, vpMat);
+    gl.uniformMatrix4fv(this.u.scene.uLightVP, false, lightVP);
+    gl.uniformMatrix4fv(this.u.scene.uModel, false, identity);
+    gl.uniform3fv(this.u.scene.uSunDir, SUN_DIR);
+    gl.uniform3fv(this.u.scene.uSunColor, SUN_COLOR);
+    gl.uniform3fv(this.u.scene.uSkyAmbient, SKY_AMB);
+    gl.uniform3fv(this.u.scene.uGroundAmbient, GROUND_AMB);
+
+    // Fog color from sky horizon
+    var fogCol = [0.72, 0.77, 0.80];
+    gl.uniform3fv(this.u.scene.uFogColor, fogCol);
+    gl.uniform1f(this.u.scene.uFogDensity, cfg.fog);
+    gl.uniform3fv(this.u.scene.uCamPos, eye);
+    gl.uniform1i(this.u.scene.uShadowMap, 0);
+    gl.uniform1f(this.u.scene.uShadowStrength, 0.62);
+    gl.uniform1i(this.u.scene.uShadowsEnabled, cfg.shadows ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
+
+    this.tiles.forEach(function (mesh) {
+      gl.bindVertexArray(mesh.vao);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
+    });
+    if (this.staticMesh) {
+      gl.bindVertexArray(this.staticMesh.vao);
+      gl.drawElements(gl.TRIANGLES, this.staticMesh.count, gl.UNSIGNED_INT, 0);
+    }
+    gl.bindVertexArray(null);
+
+    // Car (own model matrix)
+    this._drawCar(view, vpMat, lightVP, eye, fogCol);
+
+    gl.bindVertexArray(null);
+
+    // ---- Resolve MSAA + post ----
+    if (this.msaaFBO) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.msaaFBO);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.sceneFBO);
+      gl.blitFramebuffer(0, 0, this.canvas.width, this.canvas.height,
+                         0, 0, this.canvas.width, this.canvas.height,
+                         gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(this.progPost);
+    gl.bindVertexArray(this._triangle.vao);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
+    gl.uniform1i(this.u.post.uScene, 0);
+    gl.uniform1f(this.u.post.uVignette, 0.30);
+    gl.uniform1f(this.u.post.uTime, this.time);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.enable(gl.DEPTH_TEST);
+  };
+
+  Renderer.prototype._drawCar = function (view, vpMat, lightVP, eye, fogCol) {
+    if (!this._carMesh) return;
+    var gl = this.gl, spec = this._carSpec;
+    var v = view.vehicle;
+
+    // Body matrix: translate + yaw + pitch + roll
+    var m = DA.Mat4.create();
+    DA.Mat4.fromYaw(m, v.x, v.y, v.z, v.yaw, 1);
+    DA.Mat4.rotateX(m, m, v.bodyPitch);
+    DA.Mat4.rotateZ(m, m, v.bodyRoll);
+
+    gl.useProgram(this.progScene);
+    gl.uniformMatrix4fv(this.u.scene.uVP, false, vpMat);
+    gl.uniformMatrix4fv(this.u.scene.uModel, false, m);
+    gl.uniform3fv(this.u.scene.uCamPos, eye);
+    gl.uniform3fv(this.u.scene.uFogColor, fogCol);
+    gl.uniform1f(this.u.scene.uFogDensity, this.cfg.fog);
+    gl.uniformMatrix4fv(this.u.scene.uLightVP, false, lightVP);
+    gl.bindVertexArray(this._carMesh.vao);
+    gl.drawElements(gl.TRIANGLES, this._carMesh.count, gl.UNSIGNED_INT, 0);
+    gl.bindVertexArray(null);
+
+    // Wheels
+    var wheelBase = spec.lf + spec.lr;
+    var offsets = [
+      [-spec.trackF / 2, spec.wheelRadius, spec.lf],
+      [spec.trackF / 2, spec.wheelRadius, spec.lf],
+      [-spec.trackR / 2, spec.wheelRadius, -spec.lr],
+      [spec.trackR / 2, spec.wheelRadius, -spec.lr]
+    ];
+    for (var i = 0; i < 4; i++) {
+      var front = i < 2;
+      var wm = DA.Mat4.create();
+      DA.Mat4.fromYaw(wm, v.x, v.y, v.z, v.yaw, 1);
+      DA.Mat4.rotateX(wm, wm, v.bodyPitch);
+      DA.Mat4.rotateZ(wm, wm, v.bodyRoll);
+      DA.Mat4.translate(wm, wm, offsets[i]);
+      if (front) DA.Mat4.rotateY(wm, wm, -v.steerVis);
+      DA.Mat4.rotateX(wm, wm, v.wheelRot);
+      gl.uniformMatrix4fv(this.u.scene.uModel, false, wm);
+      gl.bindVertexArray(this._wheelMeshes[i].vao);
+      gl.drawElements(gl.TRIANGLES, this._wheelMeshes[i].count, gl.UNSIGNED_INT, 0);
+      gl.bindVertexArray(null);
+    }
+  };
+
+  Renderer.prototype._drawCarDepth = function (drawDepth, view) {
+    var spec = this._carSpec, v = view.vehicle;
+    var m = DA.Mat4.create();
+    DA.Mat4.fromYaw(m, v.x, v.y, v.z, v.yaw, 1);
+    DA.Mat4.rotateX(m, m, v.bodyPitch);
+    DA.Mat4.rotateZ(m, m, v.bodyRoll);
+    drawDepth(this._carMesh, m);
+  };
+
+  Renderer.prototype._rebuildPostBuffers = function (w, h) {
+    var gl = this.gl;
+    this._postW = w; this._postH = h;
+    if (this.sceneFBO) {
+      gl.deleteFramebuffer(this.sceneFBO); gl.deleteTexture(this.sceneTex);
+      gl.deleteFramebuffer(this.msaaFBO);
+    }
+    // Resolve texture
+    this.sceneTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.sceneFBO = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneFBO);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.sceneTex, 0);
+    var sceneDepth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, sceneDepth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, sceneDepth);
+    // MSAA renderbuffer
+    this.msaaFBO = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msaaFBO);
+    var colorRB = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, colorRB);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, gl.RGBA8, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colorRB);
+    var depthRB = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depthRB);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, gl.DEPTH_COMPONENT24, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRB);
+    var status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+    if (status !== gl.FRAMEBUFFER_COMPLETE) this.msaaFBO = null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+  };
+
+  Renderer.prototype.getStats = function () {
+    return { tiles: this.tiles.size, triangles: 'n/a', quality: this.quality };
+  };
+
+  DA.Renderer = Renderer;
+  DA.RENDERER_QUALITY = QUALITY;
+})();
+
+
+/* ==== src/audio/audio.js ==== */
+/*
+ * Drive America — procedural audio (Task 8.x).
+ * WebAudio synthesis only. No audio files (SYS-12, ADR-0010).
+ * Engine: two detuned saws + sub square, lowpass swept by RPM/load.
+ * Wind: filtered noise scaled by speed. Skid: bandpassed noise on slip.
+ * Impact: decaying noise burst + low sine thump.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  function AudioEngine() {
+    this.ctx = null;
+    this.master = null;
+    this.volume = 0.6;
+    this.muted = false;
+    this.started = false;
+    this._nodes = null;
+  }
+
+  AudioEngine.prototype.start = function () {
+    if (this.started) return;
+    var AC = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
+    if (!AC) return;
+    try {
+      this.ctx = new AC();
+    } catch (e) { return; }
+    var ctx = this.ctx;
+    this.master = ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : this.volume;
+    this.master.connect(ctx.destination);
+
+    // Engine chain
+    var engOsc1 = ctx.createOscillator(); engOsc1.type = 'sawtooth';
+    var engOsc2 = ctx.createOscillator(); engOsc2.type = 'sawtooth';
+    var engSub = ctx.createOscillator(); engSub.type = 'square';
+    var engFilter = ctx.createBiquadFilter(); engFilter.type = 'lowpass'; engFilter.frequency.value = 900; engFilter.Q.value = 6;
+    var engGain = ctx.createGain(); engGain.gain.value = 0.0;
+    var subGain = ctx.createGain(); subGain.gain.value = 0.5;
+    engOsc1.connect(engFilter); engOsc2.connect(engFilter); engSub.connect(subGain); subGain.connect(engFilter);
+    engFilter.connect(engGain); engGain.connect(this.master);
+    engOsc1.frequency.value = 55; engOsc2.frequency.value = 55.7; engSub.frequency.value = 27.5;
+    engOsc1.start(); engOsc2.start(); engSub.start();
+
+    // Wind chain
+    var windSrc = ctx.createBufferSource();
+    windSrc.buffer = this._noiseBuffer(ctx); windSrc.loop = true;
+    var windFilter = ctx.createBiquadFilter(); windFilter.type = 'bandpass'; windFilter.frequency.value = 480; windFilter.Q.value = 0.8;
+    var windGain = ctx.createGain(); windGain.gain.value = 0.0;
+    windSrc.connect(windFilter); windFilter.connect(windGain); windGain.connect(this.master);
+    windSrc.start();
+
+    // Skid chain
+    var skidSrc = ctx.createBufferSource();
+    skidSrc.buffer = this._noiseBuffer(ctx); skidSrc.loop = true;
+    var skidFilter = ctx.createBiquadFilter(); skidFilter.type = 'bandpass'; skidFilter.frequency.value = 850; skidFilter.Q.value = 2.2;
+    var skidGain = ctx.createGain(); skidGain.gain.value = 0.0;
+    skidSrc.connect(skidFilter); skidFilter.connect(skidGain); skidGain.connect(this.master);
+    skidSrc.start();
+
+    this._nodes = {
+      engOsc1: engOsc1, engOsc2: engOsc2, engSub: engSub,
+      engFilter: engFilter, engGain: engGain,
+      windGain: windGain, windFilter: windFilter,
+      skidGain: skidGain
+    };
+    this.started = true;
+  };
+
+  AudioEngine.prototype._noiseBuffer = function (ctx) {
+    var len = ctx.sampleRate * 2;
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buf.getChannelData(0);
+    var last = 0;
+    for (var i = 0; i < len; i++) { // pink-ish
+      var white = Math.random() * 2 - 1;
+      last = last * 0.94 + white * 0.06;
+      data[i] = last * 6.5;
+    }
+    return buf;
+  };
+
+  // Update per frame from vehicle state + input.
+  AudioEngine.prototype.update = function (veh, throttle, slipAmount) {
+    if (!this.started || !this.ctx) return;
+    var n = this._nodes, ctx = this.ctx;
+    var t = ctx.currentTime;
+    var rpmN = Math.max(0, Math.min(1, (veh.rpm - veh.spec.idle) / (veh.spec.redline - veh.spec.idle)));
+    var load = throttle == null ? 0 : throttle;
+    // Base freq ~ RPM: 55..160 Hz fundamental
+    var f = 46 + rpmN * 118 + load * 14;
+    n.engOsc1.frequency.setTargetAtTime(f, t, 0.03);
+    n.engOsc2.frequency.setTargetAtTime(f * 1.011 + 0.7, t, 0.03);
+    n.engSub.frequency.setTargetAtTime(f * 0.5, t, 0.03);
+    var cutoff = 320 + rpmN * 2600 + load * 700;
+    n.engFilter.frequency.setTargetAtTime(cutoff, t, 0.05);
+    var eg = 0.05 + rpmN * 0.16 + load * 0.10;
+    n.engGain.gain.setTargetAtTime(eg, t, 0.06);
+    // Wind from speed
+    var spN = Math.min(1, veh.speed / 55);
+    n.windGain.gain.setTargetAtTime(spN * spN * 0.34, t, 0.12);
+    n.windFilter.frequency.setTargetAtTime(320 + spN * 700, t, 0.15);
+    // Skid
+    var skid = Math.max(0, Math.min(1, (slipAmount || 0) * 2.4 - 0.35));
+    if (veh.speed < 6) skid = 0;
+    n.skidGain.gain.setTargetAtTime(skid * 0.30, t, 0.05);
+  };
+
+  AudioEngine.prototype.impact = function (strength) {
+    if (!this.started || !this.ctx) return;
+    var ctx = this.ctx, t = ctx.currentTime;
+    var s = Math.max(0.15, Math.min(1, strength || 0.5));
+    var o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(72, t);
+    o.frequency.exponentialRampToValueAtTime(38, t + 0.22);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.5 * s, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + 0.3);
+    // noise burst
+    var src = ctx.createBufferSource(); src.buffer = this._noiseBuffer(ctx);
+    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 300; bp.Q.value = 0.7;
+    var ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.42 * s, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+    src.connect(bp); bp.connect(ng); ng.connect(this.master);
+    src.start(t); src.stop(t + 0.22);
+  };
+
+  AudioEngine.prototype.setVolume = function (v) {
+    this.volume = v;
+    if (this.master && !this.muted) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+  };
+  AudioEngine.prototype.setMuted = function (m) {
+    this.muted = m;
+    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : this.volume, this.ctx.currentTime, 0.05);
+  };
+
+  DA.AudioEngine = AudioEngine;
+})();
+
+
+/* ==== src/ui/ui.js ==== */
+/*
+ * Drive America — UI layer (Task 6.x).
+ * DOM overlay: boot/menu/garage/settings/pause + driving HUD + presets.
+ * All styling is embedded CSS (index.html template) — no external assets.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  function $(id) { return document.getElementById(id); }
+
+  var PRESETS = [
+    { id: 'driving', label: 'Driving', assists: 'assisted', hud: 'hud-normal', debug: false, desc: 'Balanced assistance for the open road.' },
+    { id: 'casual', label: 'Casual', assists: 'arcade', hud: 'hud-compact', debug: false, desc: 'Relaxed, forgiving, scenic cruising.' },
+    { id: 'light-racing', label: 'Light Racing', assists: 'assisted', hud: 'hud-racing', debug: false, desc: 'Light inputs, quicker responses, racing HUD.' },
+    { id: 'competitive', label: 'Competitive Racing', assists: 'simulation', hud: 'hud-racing', debug: false, desc: 'No aids. Full commitment HUD.' },
+    { id: 'performance', label: 'Performance Monitoring', assists: 'simulation', hud: 'hud-racing', debug: true, desc: 'Simulation + live telemetry overlay.' },
+    { id: 'debugging', label: 'Debugging', assists: 'arcade', hud: 'hud-normal', debug: true, desc: 'Assists on + full diagnostics overlay.' }
+  ];
+  DA.UI_PRESETS = PRESETS;
+
+    function fmtPower(spec) {
+      var kw = spec.torque * spec.peakRpm / 9549;
+      return Math.round(kw);
+    }
+    function fmtWeight(spec) { return Math.round(spec.mass); }
+    function fmtDrive(spec) { return spec.drive.toUpperCase(); }
+
+  function buildGarage() {
+    var list = $('garage-list');
+    if (!list) return;
+    list.innerHTML = '';
+    DA.VEHICLES.forEach(function (spec) {
+      var card = document.createElement('button');
+      card.className = 'garage-card';
+      card.dataset.vehicle = spec.id;
+      card.innerHTML =
+        '<div class="gc-top"><span class="gc-name">' + spec.name + '</span>' +
+        '<span class="gc-class">' + spec.class + '</span></div>' +
+        '<div class="gc-blurb">' + spec.blurb + '</div>' +
+        '<div class="gc-specs">' +
+          '<span class="gc-chip">' + fmtPower(spec) + ' kW</span>' +
+          '<span class="gc-chip">' + fmtWeight(spec) + ' kg</span>' +
+          '<span class="gc-chip">' + fmtDrive(spec) + '</span>' +
+          '<span class="gc-chip">' + spec.gears.length + '-speed</span>' +
+        '</div>' +
+        '<div class="gc-conf">Specs: estimated (public references) — not verified manufacturer data</div>';
+      list.appendChild(card);
+    });
+  }
+
+  function highlightGarage(id) {
+    var cards = document.querySelectorAll('.garage-card');
+    cards.forEach(function (c) { c.classList.toggle('selected', c.dataset.vehicle === id); });
+  }
+
+  // RPM arc on a 2D canvas: sweep from 135deg to 405deg.
+  var RPM_ARC = null;
+  function drawRpm(canvas, rpm, redline, idle) {
+    var ctx = canvas.getContext('2d');
+    var w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    var cx = w / 2, cy = h * 0.62, r = w * 0.36;
+    var start = Math.PI * 0.75, end = Math.PI * 2.25;
+    var frac = Math.max(0, Math.min(1, (rpm - idle) / (redline - idle)));
+    // background arc
+    ctx.lineWidth = w * 0.055;
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.beginPath(); ctx.arc(cx, cy, r, start, end); ctx.stroke();
+    // redline zone
+    var redStart = start + (0.86) * (end - start);
+    ctx.strokeStyle = 'rgba(255,80,60,0.5)';
+    ctx.beginPath(); ctx.arc(cx, cy, r, redStart, end); ctx.stroke();
+    // value arc with gradient hue
+    var hue = frac < 0.55 ? 130 : (frac < 0.82 ? 42 : 8);
+    ctx.strokeStyle = 'hsl(' + hue + ', 85%, 58%)';
+    ctx.beginPath(); ctx.arc(cx, cy, r, start, start + frac * (end - start)); ctx.stroke();
+  }
+
+  var UI = {
+    preset: PRESETS[0],
+    init: function (game) {
+      this.game = game;
+      buildGarage();
+
+      $('btn-drive').addEventListener('click', function () { game.startDrive(); });
+      $('btn-garage').addEventListener('click', function () { game.showPanel('garage'); });
+      $('btn-settings').addEventListener('click', function () { game.showPanel('settings'); });
+      $('btn-new-world').addEventListener('click', function () { game.randomizeWorld(); });
+      $('garage-list').addEventListener('click', function (e) {
+        var card = e.target.closest('.garage-card');
+        if (!card) return;
+        game.selectVehicle(card.dataset.vehicle);
+        highlightGarage(card.dataset.vehicle);
+      });
+
+      // Settings wiring
+      $('set-quality').addEventListener('change', function () { game.setQuality(this.value); });
+      $('set-volume').addEventListener('input', function () { game.setVolume(this.value / 100); });
+      $('set-mute').addEventListener('change', function () { game.setMuted(this.checked); });
+      $('set-invert').addEventListener('change', function () { game.setSteerInvert(this.checked); });
+      $('set-assists').addEventListener('change', function () { game.setAssists(this.value); });
+      $('set-preset').addEventListener('change', function () { game.applyPreset(this.value); });
+      $('btn-reset-save').addEventListener('click', function () { game.resetSave(); });
+
+      // Pause menu
+      $('btn-resume').addEventListener('click', function () { game.resume(); });
+      $('btn-pause-settings').addEventListener('click', function () { game.togglePauseSettings(); });
+      $('btn-restart').addEventListener('click', function () { game.restartDrive(); });
+      $('btn-quit-to-menu').addEventListener('click', function () { game.quitToMenu(); });
+
+      RPM_ARC = $('rpm-arc');
+
+      // Touch controls
+      this._initTouch(game);
+    },
+
+    showMenu: function () {
+      $('menu-screen').classList.remove('hidden');
+      $('hud').classList.add('hidden');
+      $('pause-screen').classList.add('hidden');
+    },
+    showHUD: function () {
+      $('menu-screen').classList.add('hidden');
+      $('hud').classList.remove('hidden');
+      $('pause-screen').classList.add('hidden');
+    },
+    showPause: function () {
+      $('pause-screen').classList.remove('hidden');
+    },
+    hidePause: function () {
+      $('pause-screen').classList.add('hidden');
+    },
+    showPanel: function (name) {
+      ['info', 'garage', 'settings'].forEach(function (p) {
+        var el = $('panel-' + p);
+        if (el) el.classList.toggle('hidden', p !== name);
+      });
+    },
+
+    setSeedLabel: function (seed) { var el = $('world-seed-label'); if (el) el.textContent = 'World seed: ' + seed; },
+
+    syncGarageSelection: function (id) { highlightGarage(id); $('info-name') && this._renderInfo(id); },
+    _renderInfo: function (id) {
+      var spec = null;
+      for (var i = 0; i < DA.VEHICLES.length; i++) if (DA.VEHICLES[i].id === id) spec = DA.VEHICLES[i];
+      if (!spec) return;
+      $('info-name').textContent = spec.name;
+      $('info-class').textContent = spec.class + ' — ' + spec.inspiration;
+      $('info-blurb').textContent = spec.blurb;
+      $('info-power').textContent = fmtPower(spec) + ' kW';
+      $('info-torque').textContent = spec.torque + ' Nm';
+      $('info-weight').textContent = fmtWeight(spec) + ' kg';
+      $('info-drive').textContent = fmtDrive(spec);
+      $('info-gears').textContent = spec.gears.length + '-speed auto';
+      $('info-paint').style.background = '#' + ('000000' + spec.paint.toString(16)).slice(-6);
+    },
+
+    syncSettings: function (state) {
+      $('set-quality').value = state.quality;
+      $('set-volume').value = Math.round(state.volume * 100);
+      $('set-mute').checked = !!state.muted;
+      $('set-invert').checked = !!state.steerInvert;
+      $('set-assists').value = state.assists;
+      $('set-preset').value = state.preset;
+    },
+
+    setPresetHudClass: function (cls) {
+      var hud = $('hud');
+      hud.classList.remove('hud-normal', 'hud-compact', 'hud-racing');
+      hud.classList.add(cls);
+    },
+
+    updateHUD: function (s) {
+      // s: {speedKmh, gear, rpm, redline, idle, offroad, damage, fps, presetDebug, debugLines, paused}
+      $('hud-speed').textContent = Math.round(s.speedKmh);
+      $('hud-gear').textContent = s.gear;
+      if (RPM_ARC) drawRpm(RPM_ARC, s.rpm, s.redline, s.idle);
+      $('hud-preset').textContent = s.presetLabel || '';
+      $('offroad-badge').classList.toggle('hidden', !s.offroad);
+      var dmg = $('damage-bar');
+      if (dmg) {
+        dmg.style.width = Math.min(100, s.damage) + '%';
+        $('damage-wrap').classList.toggle('hidden', s.damage < 4);
+      }
+      var dbg = $('debug-overlay');
+      if (dbg) {
+        dbg.classList.toggle('hidden', !s.debug);
+        if (s.debug && s.debugLines) dbg.textContent = s.debugLines;
+      }
+    },
+
+    toast: function (msg) {
+      var el = $('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      el.classList.add('show');
+      var self = this;
+      clearTimeout(this._toastT);
+      this._toastT = setTimeout(function () { el.classList.remove('show'); }, 2600);
+    },
+
+    _initTouch: function (game) {
+      var isTouch = (typeof window !== 'undefined') && (('ontouchstart' in window) || navigator.maxTouchPoints > 0);
+      var wrap = $('touch-controls');
+      if (!wrap) return;
+      if (!isTouch) { wrap.classList.add('hidden'); return; }
+      wrap.classList.remove('hidden');
+      var steerZone = $('touch-steer');
+      var steerState = { active: false, startX: 0, value: 0 };
+      var touchState = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+
+      function push() { game.setTouchState({ throttle: touchState.throttle, brake: touchState.brake, steer: touchState.steer, handbrake: false }); }
+
+      steerZone.addEventListener('pointerdown', function (e) {
+        steerZone.setPointerCapture(e.pointerId);
+        steerState.active = true; steerState.startX = e.clientX;
+      });
+      steerZone.addEventListener('pointermove', function (e) {
+        if (!steerState.active) return;
+        var dx = e.clientX - steerState.startX;
+        touchState.steer = Math.max(-1, Math.min(1, dx / 90));
+        push();
+      });
+      var endSteer = function () { steerState.active = false; touchState.steer = 0; push(); };
+      steerZone.addEventListener('pointerup', endSteer);
+      steerZone.addEventListener('pointercancel', endSteer);
+
+      function holdBtn(id, on, off) {
+        var el = $(id);
+        el.addEventListener('pointerdown', function (e) { e.preventDefault(); el.setPointerCapture(e.pointerId); on(); push(); }, { passive: false });
+        var release = function () { off(); push(); };
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+        el.addEventListener('pointerleave', release);
+      }
+      holdBtn('touch-gas', function () { touchState.throttle = 1; }, function () { touchState.throttle = 0; });
+      holdBtn('touch-brake', function () { touchState.brake = 1; }, function () { touchState.brake = 0; });
+    }
+  };
+
+  DA.UI = UI;
+})();
+
+
+/* ==== src/game/game.js ==== */
+/*
+ * Drive America — game orchestration (Task 2.5.2, 5.4, 3.6-lite, 7.2, 9.x).
+ * States: menu -> drive <-> pause. Garage/settings are menu panels.
+ * Camera: chase (default) / cockpit / near-far. Collisions vs trees/buildings.
+ * Adaptive quality: runtime frame-time measurement drops tier if unstable.
+ * Persistence via DA.Storage (versioned).
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  var SAVE_KEYS = { vehicle: 'selectedVehicle', quality: 'quality', volume: 'volume',
+                    muted: 'muted', assists: 'assists', preset: 'preset',
+                    steerInvert: 'steerInvert', seed: 'worldSeed' };
+
+  function Game() {
+    this.state = 'menu';           // menu | drive | pause
+    this.panel = 'info';
+    this.renderer = null;
+    this.vehicle = null;
+    this.vehicleSpec = null;
+    this.terrainHeight = 0;
+    this.cameraMode = 0;           // 0 chase, 1 cockpit, 2 far
+    this.camPos = [0, 3, -8];
+    this.camTarget = [0, 1, 0];
+    this.fov = 1.13;
+    this.time = 0;
+    this.frameEMA = 16.7;
+    this.slowFrames = 0;
+    this.lastHealCheck = 0;
+    this.lastPoseSave = null;      // last on-road pose for respawn
+    this.poseTimer = 0;
+    this.debugTimer = 0;
+    this.fpsTimer = 0; this.fpsFrames = 0; this.fpsShown = 60;
+
+    this.settings = {
+      vehicle: 'muscle69',
+      quality: 'auto',
+      volume: 0.6,
+      muted: false,
+      assists: 'assisted',
+      preset: 'driving',
+      steerInvert: false,
+      seed: 'drive-america-one'
+    };
+
+    this.audio = new DA.AudioEngine();
+    this.input = new DA.InputManager({});
+    this.loop = null; // created in bindLoop()
+  }
+
+  Game.prototype.bindLoop = function () {
+    var self = this;
+    this.loop = new DA.FixedLoop({
+      fixedDt: 1 / 120,
+      maxSteps: 8,
+      onFixed: function (dt) { self.stepPhysics(dt); },
+      onRender: function (alpha) { self.renderFrame(alpha); }
+    });
+  };
+
+  Game.prototype.init = function (canvas) {
+    var self = this;
+    this.canvas = canvas;
+
+    // Load persisted settings
+    try {
+      var saved = DA.Storage.getSettings() || {};
+      for (var k in this.settings) if (saved[k] != null) this.settings[k] = saved[k];
+    } catch (e) { /* corrupted save ignored */ }
+
+    // Renderer
+    this.renderer = new DA.Renderer(canvas);
+    if (this.renderer.failed) {
+      DA.UI && DA.UI.toast && DA.UI.toast('WebGL2 unavailable — cannot start engine.');
+      this.glFailed = true;
+      return false;
+    }
+    this.renderer.setWorldSeed(this.settings.seed);
+
+    // Vehicle
+    this.selectVehicle(this.settings.vehicle, true);
+
+    // Input
+    this.input.attach(window);
+    this.input.steerInvert = this.settings.steerInvert;
+
+    // UI
+    DA.UI.init(this);
+    DA.UI.setSeedLabel(this.settings.seed);
+    DA.UI.syncSettings(this.settings);
+    DA.UI.syncGarageSelection(this.settings.vehicle);
+    DA.UI.showMenu();
+
+    this.bindLoop();
+    this.applyPreset(this.settings.preset, true);
+    this.applyQuality(this.settings.quality);
+
+    // Quality select element uses 'auto' + explicit tiers
+    var qSel = document.getElementById('set-quality');
+    if (qSel) qSel.value = this.settings.quality;
+
+    // Start render loop
+    var last = performance.now();
+    function frame(now) {
+      var dt = Math.min(0.25, (now - last) / 1000);
+      last = now;
+      // frame-time adaptive quality
+      self.frameEMA = self.frameEMA * 0.95 + (dt * 1000) * 0.05;
+      if (self.state === 'drive' && self.settings.quality === 'auto') self._adaptiveQuality(dt);
+      self.fpsTimer += dt; self.fpsFrames++;
+      if (self.fpsTimer >= 0.5) { self.fpsShown = Math.round(self.fpsFrames / self.fpsTimer); self.fpsTimer = 0; self.fpsFrames = 0; }
+      self.loop.frame(dt);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    return true;
+  };
+
+  // ---------- Settings / persistence ----------
+  Game.prototype._persist = function () {
+    var s = {};
+    for (var k in this.settings) s[k] = this.settings[k];
+    DA.Storage.setSettings(s);
+  };
+
+  Game.prototype.selectVehicle = function (id, silent) {
+    var spec = null;
+    for (var i = 0; i < DA.VEHICLES.length; i++) if (DA.VEHICLES[i].id === id) spec = DA.VEHICLES[i];
+    if (!spec) spec = DA.VEHICLES[0];
+    this.settings.vehicle = spec.id;
+    this.vehicleSpec = spec;
+    this.vehicle = DA.makeVehicle(spec.id);
+    this.vehicle.assists = DA.ASSISTS[this.settings.assists] || DA.ASSISTS.assisted;
+    this._spawnVehicle(true);
+    if (this.renderer) this.renderer.buildVehicleMesh(spec);
+    if (!silent) { this._persist(); DA.UI.syncGarageSelection(spec.id); DA.UI.toast(spec.name + ' selected'); }
+  };
+
+  Game.prototype._spawnVehicle = function (fresh) {
+    var v = this.vehicle;
+    v.x = 0; v.z = 0; v.yaw = 0; v.vx = 0; v.vy = 0; v.yawRate = 0;
+    v.steer = 0; v.throttleSm = 0; v.brakeSm = 0; v.damage = 0;
+    this.terrainHeight = this.renderer ? this.renderer.terrain.height(0, 0) : 0;
+    v.y = this.terrainHeight;
+    this.lastPoseSave = { x: v.x, z: v.z, yaw: v.yaw };
+    this.camPos = [v.x - Math.sin(v.yaw) * 8, v.y + 3.4, v.z - Math.cos(v.yaw) * 8];
+    this.camTarget = [v.x, v.y + 1, v.z];
+  };
+
+  Game.prototype.setQuality = function (tier) {
+    this.settings.quality = tier;
+    this.applyQuality(tier);
+    this._persist();
+  };
+
+  Game.prototype.applyQuality = function (tier) {
+    var effective = tier;
+    if (tier === 'auto') effective = 'medium'; // initial; adaptive adjusts
+    if (this.renderer) this.renderer.setQuality(effective);
+  };
+
+  Game.prototype._adaptiveQuality = function (dt) {
+    // If sustained slow frames, drop tier once (honest runtime measurement).
+    if (this.frameEMA > 21) this.slowFrames++; else this.slowFrames = Math.max(0, this.slowFrames - 1);
+    if (this.slowFrames > 240) { // ~4 s of sustained slowness
+      var tiers = ['low', 'medium', 'high', 'ultra'];
+      var cur = tiers.indexOf(this._autoTier || 'medium');
+      if (cur > 0) {
+        this._autoTier = tiers[cur - 1];
+        this.renderer.setQuality(this._autoTier);
+        DA.UI.toast('Graphics lowered to ' + this._autoTier + ' for performance');
+      }
+      this.slowFrames = 0;
+    }
+  };
+
+  Game.prototype.setVolume = function (v) { this.settings.volume = v; this.audio.setVolume(v); this._persist(); };
+  Game.prototype.setMuted = function (m) { this.settings.muted = m; this.audio.setMuted(m); this._persist(); };
+  Game.prototype.setSteerInvert = function (b) { this.settings.steerInvert = b; this.input.steerInvert = b; this._persist(); };
+  Game.prototype.setAssists = function (a) {
+    this.settings.assists = a;
+    if (this.vehicle) this.vehicle.assists = DA.ASSISTS[a] || DA.ASSISTS.assisted;
+    this._persist();
+  };
+
+  Game.prototype.applyPreset = function (id, silent) {
+    var preset = null;
+    for (var i = 0; i < DA.UI_PRESETS.length; i++) if (DA.UI_PRESETS[i].id === id) preset = DA.UI_PRESETS[i];
+    if (!preset) preset = DA.UI_PRESETS[0];
+    this.settings.preset = preset.id;
+    this.settings.assists = preset.assists;
+    if (this.vehicle) this.vehicle.assists = DA.ASSISTS[preset.assists];
+    DA.UI.setPresetHudClass(preset.hud);
+    this._debugOverlay = !!preset.debug;
+    this._persist();
+    DA.UI.syncSettings(this.settings);
+    if (!silent) DA.UI.toast('Preset: ' + preset.label);
+  };
+
+  Game.prototype.resetSave = function () {
+    DA.Storage.clear();
+    this.settings = { vehicle: 'muscle69', quality: 'auto', volume: 0.6, muted: false,
+      assists: 'assisted', preset: 'driving', steerInvert: false, seed: 'drive-america-one' };
+    this.renderer.setWorldSeed(this.settings.seed);
+    this.selectVehicle('muscle69', true);
+    this.audio.setVolume(0.6); this.audio.setMuted(false);
+    DA.UI.syncSettings(this.settings);
+    DA.UI.setSeedLabel(this.settings.seed);
+    DA.UI.toast('Save data reset');
+    this._persist();
+  };
+
+  Game.prototype.randomizeWorld = function () {
+    var seed = 'drive-america-' + Math.floor(Math.random() * 1e9);
+    this.settings.seed = seed;
+    this.renderer.setWorldSeed(seed);
+    this._spawnVehicle(true);
+    this._persist();
+    DA.UI.setSeedLabel(seed);
+    DA.UI.toast('New world: ' + seed);
+  };
+
+  // ---------- State transitions ----------
+  Game.prototype.showPanel = function (name) {
+    this.panel = name;
+    DA.UI.showPanel(name);
+    if (name === 'garage') DA.UI.syncGarageSelection(this.settings.vehicle);
+    else if (name === 'settings') DA.UI.syncSettings(this.settings);
+  };
+
+  Game.prototype.startDrive = function () {
+    this.state = 'drive';
+    this.audio.start();
+    this.renderer.setQuality(this.settings.quality === 'auto' ? (this._autoTier || 'medium') : this.settings.quality);
+    DA.UI.showHUD();
+    DA.UI.showPanel('info');
+  };
+
+  Game.prototype.resume = function () {
+    if (this.state !== 'pause') return;
+    this.state = 'drive';
+    DA.UI.hidePause();
+    this.audio.start();
+  };
+
+  Game.prototype.togglePauseSettings = function () {
+    // Simple inline toggle on pause screen
+    var el = document.getElementById('pause-settings');
+    if (el) el.classList.toggle('hidden');
+  };
+
+  Game.prototype.restartDrive = function () {
+    this._spawnVehicle(true);
+    this.state = 'drive';
+    DA.UI.hidePause();
+  };
+
+  Game.prototype.quitToMenu = function () {
+    this.state = 'menu';
+    this._spawnVehicle(true);
+    DA.UI.showMenu();
+  };
+
+  Game.prototype.setTouchState = function (s) { this.input.setTouch(s); };
+
+  // ---------- Fixed-step physics ----------
+  Game.prototype.stepPhysics = function (dt) {
+    var actions = this.input.pollActions();
+
+    if (this.state === 'drive' && actions.pause) {
+      this.state = 'pause';
+      DA.UI.showPause();
+      return;
+    } else if (this.state === 'pause' && actions.pause) {
+      this.resume();
+      return;
+    }
+    if (this.state !== 'drive') return;
+
+    if (actions.camera) {
+      this.cameraMode = (this.cameraMode + 1) % 3;
+      DA.UI.toast(['Chase camera', 'Cockpit view', 'Far camera'][this.cameraMode]);
+    }
+    if (actions.reset) this._respawnOnRoad();
+
+    var v = this.vehicle;
+    var input = this.input.sample();
+    var onRoadInfo = this.renderer.roads.nearest(v.x, v.z);
+
+    // Collisions vs static colliders (circle pushout + speed loss)
+    var colliders = this.renderer.staticColliders;
+    for (var i = 0; i < colliders.length; i++) {
+      var c = colliders[i];
+      var dx = v.x - c.x, dz = v.z - c.z;
+      var distSq = dx * dx + dz * dz;
+      var minDist = c.r + 1.35; // car half-width margin
+      if (distSq < minDist * minDist && distSq > 1e-6) {
+        var dist = Math.sqrt(distSq);
+        var nx = dx / dist, nz = dz / dist;
+        var push = minDist - dist;
+        v.x += nx * push; v.z += nz * push;
+        // velocity along normal -> impact
+        var fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+        var vAlong = fx * v.vx; // approx forward
+        var impactSpeed = Math.sqrt(v.vx * v.vx + v.vy * v.vy);
+        if (v.collisionTimer <= 0 && impactSpeed > 3) {
+          this.audio.impact(Math.min(1, impactSpeed / 28));
+          v.collisionTimer = 0.8;
+          v.damage = Math.min(100, v.damage + impactSpeed * 0.45);
+        }
+        // kill normal velocity component (simple: damp both)
+        v.vx *= 0.42; v.vy *= 0.42;
+        v.yawRate *= 0.5;
+      }
+    }
+
+    // Step the vehicle
+    v.step(dt, input, onRoadInfo);
+
+    // Terrain height under vehicle (+ pitch from slope for feel)
+    this.terrainHeight = this.renderer.terrain.height(v.x, v.z);
+    v.y = this.terrainHeight;
+
+    // Remember last on-road pose for respawn
+    this.poseTimer += dt;
+    if (onRoadInfo.onRoad && this.poseTimer > 2.0) {
+      this.poseTimer = 0;
+      this.lastPoseSave = { x: v.x, z: v.z, yaw: v.yaw };
+    }
+
+    // Audio
+    var slip = Math.abs(v.slipR) + Math.abs(v.slipF) * 0.5;
+    this.audio.update(v, input.throttle, slip);
+  };
+
+  Game.prototype._respawnOnRoad = function () {
+    var p = this.lastPoseSave || { x: 0, z: 0, yaw: 0 };
+    var v = this.vehicle;
+    v.x = p.x; v.z = p.z; v.yaw = p.yaw;
+    v.vx = 0; v.vy = 0; v.yawRate = 0; v.steer = 0;
+    v.y = this.renderer.terrain.height(v.x, v.z);
+    DA.UI.toast('Respawned on road');
+  };
+
+  // ---------- Render ----------
+  Game.prototype.renderFrame = function (alpha) {
+    var v = this.vehicle;
+    if (!v || !this.renderer) return;
+
+    // Rebuild world geometry as needed
+    this.renderer._ensureTiles(v.x, v.z);
+    this.renderer._ensureStatic(v.x, v.z);
+
+    // Camera
+    var speed = v.speed;
+    var fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+    var desired, target, fov;
+    if (this.cameraMode === 1) {
+      // cockpit (left seat, as in US cars)
+      desired = [v.x + fx * 0.35 + fz * 0.42, v.y + 1.18, v.z + fz * 0.35 - fx * 0.42];
+      target = [v.x + fx * 30, v.y + 1.02, v.z + fz * 30];
+      fov = 1.22;
+      this.camPos = desired; this.camTarget = target;
+    } else {
+      var back = this.cameraMode === 2 ? 11.5 : 7.6;
+      var up = this.cameraMode === 2 ? 4.6 : 2.75;
+      desired = [v.x - fx * back, v.y + up, v.z - fz * back];
+      var k = 1 - Math.exp(-5.2 * (1 / 60));
+      this.camPos[0] += (desired[0] - this.camPos[0]) * k;
+      this.camPos[1] += (desired[1] - this.camPos[1]) * k;
+      this.camPos[2] += (desired[2] - this.camPos[2]) * k;
+      target = [v.x + fx * 6.5, v.y + 0.9, v.z + fz * 6.5];
+      this.camTarget = target;
+      fov = 1.10 + Math.min(0.24, speed * 0.0042);
+    }
+    this.fov = fov;
+
+    this.renderer.render({
+      eye: this.camPos,
+      target: this.camTarget,
+      fovy: this.fov,
+      vehicle: v,
+      carPos: [v.x, v.y, v.z]
+    });
+
+    // HUD update
+    var presetObj = null;
+    for (var i = 0; i < DA.UI_PRESETS.length; i++) if (DA.UI_PRESETS[i].id === this.settings.preset) presetObj = DA.UI_PRESETS[i];
+    this.debugTimer += 1 / 60;
+    if (this.debugTimer > 0.2) {
+      this.debugTimer = 0;
+      this._debugLines = [
+        'fps ' + this.fpsShown + '  |  ' + this.renderer.quality.toUpperCase(),
+        'speed ' + (v.speed * 3.6).toFixed(1) + ' km/h   gear ' + v.gear,
+        'rpm ' + Math.round(v.rpm) + '   steer ' + v.steer.toFixed(2),
+        'latG ' + v.gLat.toFixed(2) + '   lonG ' + v.gLon.toFixed(2),
+        'slipF ' + v.slipF.toFixed(2) + '   slipR ' + v.slipR.toFixed(2),
+        'road ' + (this.renderer.roads.nearest(v.x, v.z).type || 'offroad'),
+        'pos ' + v.x.toFixed(1) + ', ' + v.z.toFixed(1),
+        'tiles ' + this.renderer.tiles.size
+      ].join('\n');
+    }
+
+    DA.UI.updateHUD({
+      speedKmh: v.speed * 3.6,
+      gear: v.gear,
+      rpm: v.rpm,
+      redline: v.spec.redline,
+      idle: v.spec.idle,
+      offroad: !this.renderer.roads.nearest(v.x, v.z).onRoad,
+      damage: v.damage,
+      debug: this._debugOverlay,
+      debugLines: this._debugLines,
+      presetLabel: presetObj ? presetObj.label : ''
+    });
+  };
+
+  DA.Game = Game;
+})();
+
+
+/* ==== src/main.js ==== */
+/*
+ * Drive America — boot entry.
+ * Wires canvas, resize, the pause-screen mini settings, and kernel errors.
+ */
+;(function () {
+  'use strict';
+  var root = (typeof self !== 'undefined') ? self
+           : (typeof window !== 'undefined') ? window : globalThis;
+  var DA = root.DA || (root.DA = {});
+
+  function boot() {
+    var canvas = document.getElementById('game-canvas');
+    if (!canvas) return;
+
+    var game = new DA.Game();
+    var ok = false;
+    try {
+      ok = game.init(canvas);
+    } catch (err) {
+      var el = document.getElementById('fatal-error');
+      if (el) {
+        el.textContent = 'Drive America failed to start: ' + (err && err.message ? err.message : err);
+        el.classList.remove('hidden');
+      }
+      if (window.console && console.error) console.error(err);
+      return;
+    }
+    window.DA = DA; // debug access
+    DA._game = game;
+
+    function resize() {
+      if (!game.renderer) return;
+      game.renderer.setViewport(window.innerWidth, window.innerHeight);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Pause-screen mini settings wiring (same persist path as main settings)
+    var pq = document.getElementById('pause-quality');
+    var pv = document.getElementById('pause-volume');
+    var pm = document.getElementById('pause-mute');
+    if (pq) {
+      pq.value = game.settings.quality;
+      pq.addEventListener('change', function () { game.setQuality(this.value); pq.value = game.settings.quality; });
+    }
+    if (pv) {
+      pv.value = Math.round(game.settings.volume * 100);
+      pv.addEventListener('input', function () { game.setVolume(this.value / 100); });
+    }
+    if (pm) {
+      pm.checked = !!game.settings.muted;
+      pm.addEventListener('change', function () { game.setMuted(this.checked); });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+
+</script>
+</body>
+</html>
