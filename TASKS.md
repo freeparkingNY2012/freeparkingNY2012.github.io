@@ -37,6 +37,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 2.4.1.1 ✅ Instanced buildings/houses/trees/pines/rocks/poles/lamps/barriers [WRL-006]
   - 2.4.1.2 ✅ Per-chunk colliders from same placements [WRL-009]
   - 2.4.3.1 / Issue #250 ✅ Deterministic district zoning and building footprint data in `src/world/districts.js` (5 focused tests; no rendering)
+  - 2.4.4.1 / Issue #252 ✅ Deterministic weather transitions, bounded intensity, and day/night clock in `src/world/weather.js` (5 focused tests; state only)
 - 2.5 Streaming
   - 2.5.1.1 ✅ 3×3 chunk window build/dispose on crossing [WRL-008]
   - 2.5.1.2 ✅ Shared groundHeight/surfaceAt for render+physics [WRL-009]

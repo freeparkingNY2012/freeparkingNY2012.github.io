@@ -21,6 +21,7 @@ zero runtime dependencies (enforced by `tools/check-standalone.mjs`).
 | `src/vehicle/telemetry.js` | DOM-free telemetry snapshots, physical invariant checks, stream validation, and fixed-step scenario recording | caller-provided vehicle state/step functions; no UI or rendering |
 | `src/world/districts.js` | Deterministic settlement zoning and building footprint/placement data | seeded per-district RNG; pure world/roadGraph/terrain inputs; no building rendering |
 | `src/render/terrain_mesh.js` | DOM-free heightfield positions, normals, indices, and distance-based LOD | plain arrays and height sampler/2D heightfield input; no three.js, DOM, materials, or shaders |
+| `src/world/weather.js` | Seeded clear/rain/fog/snow state transitions, bounded intensity parameters, and wrapping day/night clock | pure state updates and counters; no weather rendering or physics side effects |
 
 PNG-free: every texture is a canvas texture generated at runtime
 (`src/main.js`): asphalt w/ markings, grass, sand, building windows, houses.

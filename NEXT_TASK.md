@@ -46,21 +46,29 @@
   distance LOD are implemented in `src/render/terrain_mesh.js`. Focused tests
   **4/4**, current full suite **153/153**; no materials/shaders or browser render
   validation is claimed.
+- **#252 / 2.4.4.1:** seeded weather transitions, bounded intensity, and
+  day/night clock are implemented in `src/world/weather.js`. Focused tests
+  **5/5**, current full suite **158/158**. State only; its WRL ID mapping needs
+  reconciliation with the existing police rows.
 - **#45 WebHID research:** ADR-010 and `WEBHID_FFB_RESEARCH.md` record a
   conditional exact-device path and evidence requirements. Documentation only;
   no WebHID implementation, wheel compatibility, or hardware/browser test is
   claimed. Review pending.
 
-## Next engineering task — inspect #252 weather/time state
+## Next engineering task — #32 shipped connector integration
 
-## 2.4.4.1 — Weather and time-of-day state (Issue #252)
-- **Requirements:** inspect the issue and existing weather state before claiming;
-  #248 is labeled done despite its missing module and is not a duplicate target.
-- **Objective:** implement a deterministic, DOM-free weather/time state increment
-  if it is not already present, with explicit transitions and validation.
-- **Acceptance:** repeatable per-seed state, valid transitions, and focused tests;
-  do not claim visual weather or browser validation from state tests.
-- **Validation:** focused tests followed by `npm run verify`.
+## 3.2.1.6 — Interchange-grade highway connectors (Issue #32)
+- **Requirements:** WRL-003 · **Status:** pure curved connector geometry and
+  shared surface tests exist; the shipped renderer/driving acceptance remains
+  open. Reconcile with upstream at-grade ramps before editing.
+- **Objective:** integrate the retained pure World's curved ring/arterial
+  connectors with the actual shipped road renderer and driving/surface path, or
+  record a safe architecture decision if the finite and infinite grids cannot
+  be reconciled.
+- **Acceptance:** connectors render and are drivable in the shipped game, with
+  `surfaceAt = road` along centerlines and connected graph/routing behavior.
+- **Validation:** `npm run verify` plus a real-browser ring↔arterial drive pass
+  when available. Node tests alone are not a rendered-drive pass.
 
 ## Completed data-only tasks — do not duplicate
 - **#232 intersection generation:** GitHub labels the issue `status:done`.
@@ -142,6 +150,8 @@ must be reconciled with the upstream ramps rather than duplicated.
   duplicate the module or confuse it with rendering.
 - **3.3.1.1 / Issue #264:** DOM-free terrain mesh/LOD data is complete; do not
   duplicate the module or claim a rendered pass from its tests.
+- **2.4.4.1 / Issue #252:** weather/time state is complete as a pure state
+  module; do not confuse it with weather rendering or physics effects.
 - **6.1.2.2 / Issue #35:** traffic signal behavior and visual heads shipped.
 - **#38/#40/#103/#43:** provenance, estimated roster expansion, grade dynamics,
   and camera audio are implemented and in review as listed above.
@@ -160,7 +170,7 @@ IDs against this file and GitHub labels before claiming.
 - Ordinary upstream merge `0249ca0` (PR #341), keyboard remapping `478252e`,
   and pure connector `7567957` commits are on this branch; no force-push was
   used. The WebHID research documents are a docs-only follow-up. The latest
-  gate passes **153/153** tests, build, standalone gate, and artifact match.
+  gate passes **158/158** tests, build, standalone gate, and artifact match.
 - No open PR for this branch was present when checked. A PR-creation attempt
   after `8d162ab` failed with `GraphQL: was submitted too quickly
   (createPullRequest)`; no new PR was created. Earlier attempts also received

@@ -76,5 +76,6 @@ actual fixed-step physics, telemetry snapshots, invariants, deterministic
 replay, and known-bad regression detection. #250 tests cover deterministic
 settlement zoning, density, footprint geometry, road exclusion, and malformed
 inputs. #264 tests cover heightfield vertices, normals, deterministic meshes,
-and reduced far-LOD triangle counts. None is a rendered-structure,
-scene-management, browser, device, or driving validation.
+and reduced far-LOD triangle counts. #252 tests cover deterministic transitions,
+bounded intensity, clock wrapping, and large-step/chunked equivalence. None is
+a rendered-structure, scene-management, browser, device, or driving validation.

@@ -55,6 +55,13 @@
   tests are **4/4**, including reduced far-LOD triangle counts; the current
   complete suite is **153/153** tests. No materials, shaders, or browser render
   validation is claimed.
+- Issue #252 weather/time state is implemented in `src/world/weather.js`:
+  seeded clear/rain/fog/snow transitions, bounded intensity parameters, and a
+  wrapping day/night clock with deterministic large-step/chunked equivalence.
+  Focused tests are **5/5**, including a 2,000-step bounded sweep; the current
+  complete suite is **158/158** tests. This is state only, not weather rendering
+  or physics effects. Its issue-listed WRL-0046..0049 IDs currently map to
+  police rows in the full traceability file and need ID reconciliation.
 - Issue #45 WebHID research is documented in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`: conditional exact-device prototype only, with
   security, protocol, fail-to-zero, and hardware-evidence gates. No WebHID

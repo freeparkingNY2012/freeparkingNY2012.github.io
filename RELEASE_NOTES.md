@@ -36,6 +36,11 @@
   chunk meshes, and distance-based LOD in `src/render/terrain_mesh.js`.
   Focused tests: **4/4**; current full suite: **153/153**. This is mesh data
   only; materials, shaders, and browser rendering remain separate.
+- **2.4.4.1 / Issue #252 — Weather and time state:** added deterministic
+  clear/rain/fog/snow transitions, bounded intensity parameters, and wrapping
+  day/night progression in `src/world/weather.js`. Focused tests: **5/5**;
+  current full suite: **158/158**. State only; rendering and physics effects
+  remain separate. The issue's WRL ID mapping requires reconciliation.
 - **12.1.1.1 / Issue #45 — WebHID torque-FFB research:** recorded a conditional
   exact-device prototype path and safety/evidence gates in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`. Gamepad effects remain rumble, not torque FFB.
