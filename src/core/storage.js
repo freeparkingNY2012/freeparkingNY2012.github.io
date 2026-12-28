@@ -1,68 +1,81 @@
-/*
- * Drive America — versioned localStorage persistence (Task 2.4).
- * Requirement IDs: SYS-13.01..SYS-13.10, UX-9.12.
+/**
+ * Versioned localStorage save/load with safe in-memory fallback.
  */
-;(function () {
-  'use strict';
-  var root = (typeof self !== 'undefined') ? self
-           : (typeof window !== 'undefined') ? window : globalThis;
-  var DA = root.DA || (root.DA = {});
 
-  var KEY = 'drive-america/save/v1';
-  var SCHEMA = 1;
+const STORAGE_KEY = 'drive_america_save_v1';
+const SCHEMA_VERSION = 1;
 
-  function read() {
+const DEFAULT_SAVE = {
+  version: SCHEMA_VERSION,
+  seed: 'USA-INTERSTATE-95',
+  vehicleId: 'sedan-gt',
+  hudPreset: 'driving',
+  quality: 'medium',
+  cameraMode: 'chase',
+  units: 'mph',
+  timeOfDay: 'day',
+  assists: {
+    abs: true,
+    tcs: true,
+    autoGearbox: true,
+  },
+  input: {
+    steerDeadzone: 0.06,
+    steerSensitivity: 1.0,
+  },
+};
+
+export function createStorage(adapter) {
+  const mem = new Map();
+  const backing = adapter ?? (() => {
     try {
-      if (typeof localStorage === 'undefined') return null;
-      var raw = localStorage.getItem(KEY);
-      if (!raw) return null;
-      var data = JSON.parse(raw);
-      if (data.schema !== SCHEMA) return migrate(data);
-      return data;
-    } catch (e) { return null; }
-  }
-
-  function migrate(data) {
-    // Forward migration hook; current schema is v1.
-    if (!data || data.schema == null) {
-      return { schema: SCHEMA, profiles: {}, settings: {}, version: DA.VERSION };
+      if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
+    } catch {
+      // fall through to memory
     }
-    return data;
-  }
+    return {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+      setItem: (k, v) => mem.set(k, String(v)),
+      removeItem: (k) => mem.delete(k),
+    };
+  })();
 
-  function write(data) {
+  function load() {
     try {
-      if (typeof localStorage === 'undefined') return false;
-      data.schema = SCHEMA;
-      data.version = DA.VERSION;
-      data.savedAt = Date.now();
-      localStorage.setItem(KEY, JSON.stringify(data));
-      return true;
-    } catch (e) { return false; }
+      const raw = backing.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(DEFAULT_SAVE);
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return structuredClone(DEFAULT_SAVE);
+      return {
+        ...structuredClone(DEFAULT_SAVE),
+        ...parsed,
+        version: SCHEMA_VERSION,
+        assists: { ...DEFAULT_SAVE.assists, ...(parsed.assists || {}) },
+        input: { ...DEFAULT_SAVE.input, ...(parsed.input || {}) },
+      };
+    } catch {
+      return structuredClone(DEFAULT_SAVE);
+    }
   }
 
-  var Storage = {
-    SCHEMA: SCHEMA,
-    loadAll: function () { return read() || { schema: SCHEMA, profiles: {}, settings: {}, version: DA.VERSION }; },
-    saveAll: function (data) { return write(data); },
-    getSettings: function () {
-      var d = read(); return (d && d.settings) ? d.settings : {};
-    },
-    setSettings: function (settings) {
-      var d = read() || { schema: SCHEMA, profiles: {}, settings: {}, version: DA.VERSION };
-      d.settings = settings;
-      return write(d);
-    },
-    getProfile: function (id) {
-      var d = read(); return (d && d.profiles && d.profiles[id]) ? d.profiles[id] : null;
-    },
-    setProfile: function (id, profile) {
-      var d = read() || { schema: SCHEMA, profiles: {}, settings: {}, version: DA.VERSION };
-      d.profiles[id] = profile;
-      return write(d);
-    },
-    clear: function () { try { localStorage.removeItem(KEY); } catch (e) {} }
-  };
+  function save(data) {
+    try {
+      const payload = { ...data, version: SCHEMA_VERSION };
+      backing.setItem(STORAGE_KEY, JSON.stringify(payload));
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
-  DA.Storage = Storage;
-})();
+  function reset() {
+    try {
+      backing.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    return structuredClone(DEFAULT_SAVE);
+  }
+
+  return { load, save, reset, DEFAULT_SAVE };
+}

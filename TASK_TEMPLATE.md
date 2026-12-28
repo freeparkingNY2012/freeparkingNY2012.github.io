@@ -1,44 +1,21 @@
-# DRIVE AMERICA — TASK TEMPLATE
+# Task template (copy for every atomic task; ≥4-level numeric ID)
 
-Every atomic task (GitHub Issue + `TASKS.md` entry) MUST use this shape. Do not
-include time estimates, durations, or deadlines anywhere.
+## ID / Title
+`<phase>.<subphase>.<task>.<leaf>` — one-line imperative title.
 
-```markdown
-## Task <ID> — <Title>
+- **Requirement IDs:** SYS-…/WRL-…/PHY-… (see REQUIREMENT_TRACEABILITY.md)
+- **Objective:** the single behaviour this delivers.
+- **Exact scope:** files/modules touched; behaviour in/out.
+- **Non-goals:** explicitly excluded neighbours (prevents scope creep).
+- **Dependencies:** task IDs that must be done first; `none` if leaf-ready.
+- **Expected files:** e.g. `src/physics.js`, `tests/core.test.js`.
+- **Acceptance criteria:** checkbox list of observable outcomes.
+- **Validation:** exact command (`npm test`, `npm run build`, `npm run check`)
+  or precise manual steps (browser, input, expected on-screen result).
+- **Risk & rollback:** what could regress; revert path (single commit/revert of named files).
+- **Status:** proposed → claimed → in-progress → validated → done (+ date-free).
+- **GitHub:** Issue #__ · Branch `__` · PR #__
+- **Claim:** agent/session id + claimed task IDs (per AGENT_PROTOCOL §3).
 
-- **Requirement IDs:** VIS-..., PHY-..., WRL-..., OPT-..., UX-..., ...
-- **Objective:** One sentence: what verifiable behavior this produces.
-- **Exact scope:** Bullet list of what is IN.
-- **Non-goals:** Bullet list of what is explicitly OUT (to prevent scope creep).
-- **Dependencies:** List of task IDs that must be done first (or "none").
-- **Expected files / modules:** src/... paths, docs.
-- **Acceptance criteria:**
-  1. Criterion with a concrete check.
-  2. ...
-- **Validation:** Exact command or manual steps.
-  - Automated: `node tests/<name>.test.mjs`
-  - Manual: open index.html, do X, observe Y.
-- **Risk / rollback:** What could break and how to revert (revert commit / branch).
-- **Status:** Proposed | Researched | Claimed | In progress | Review | Done | Blocked
-- **Issue / PR / branch:** links.
-- **Owner / claim:** agent or contributor id, or "unclaimed".
-```
-
-### ID scheme
-
-At least four numeric levels, deeper when a task still contains independent
-changes:
-
-`1.2.3.4` → `1.2.3.4.1` → `1.2.3.4.1.1`
-
-Phase map:
-- `1.x` Bootstrap & docs
-- `2.x` Core engine (math, PRNG, input, storage, loop)
-- `3.x` World generation (roads, terrain, vegetation, traffic)
-- `4.x` Vehicles (dynamics, data, damage)
-- `5.x` Rendering (engine, sky, camera, post)
-- `6.x` UI / UX (menus, HUD, presets, settings)
-- `7.x` Performance (benchmark, adaptive quality, optimization)
-- `8.x` Audio
-- `9.x` Persistence / save-load
-- `10.x` Validation, packaging, releases
+Rules (MASTER_PROMPT §6): one behaviour per leaf; no time estimates anywhere;
+leave CURRENT_STATE/NEXT_TASK updated so a fresh agent can resume cold.

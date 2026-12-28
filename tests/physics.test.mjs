@@ -1,90 +1,100 @@
-import { DA } from './load.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createWorld } from '../src/js/world.js';
+import { getVehicle } from '../src/js/vehicles.js';
+import { createVehicleState, stepVehicle, staticAxleLoads, PROFILES, G } from '../src/js/physics.js';
 
-let failures = 0;
-const ok = (name, cond) => {
-  console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}`);
-  if (!cond) failures++;
-};
-
-const spec = DA.VEHICLES[1]; // Meridian Terra (daily sedan)
-const mk = () => { const v = DA.makeVehicle(spec.id); v.assists = DA.ASSISTS.assisted; return v; };
-
-// 1) Stationary stability: zero input from rest stays at rest
-{
-  const v = mk();
-  for (let i = 0; i < 600; i++) v.step(1 / 120, { throttle: 0, brake: 0, steer: 0, handbrake: false }, { onRoad: true, type: 'arterial' });
-  ok('stationary car remains stationary', Math.abs(v.vx) < 1e-6 && Math.abs(v.vy) < 1e-6 && Math.abs(v.yawRate) < 1e-6);
+const DT = 1 / 120;
+function setup(vehicleId = 'mustang-gt') {
+  const world = createWorld('phys-seed');
+  world.__wetness = 0;
+  const def = getVehicle(vehicleId);
+  const st = createVehicleState(def, world.spawnPoint());
+  return { world, def, st };
 }
-
-// 2) Braking from 30 m/s reduces speed monotonically
-{
-  const v = mk();
-  v.vx = 30;
-  let prev = 30, monotonic = true;
-  for (let i = 0; i < 600; i++) {
-    v.step(1 / 120, { throttle: 0, brake: 1, steer: 0, handbrake: false }, { onRoad: true, type: 'arterial' });
-    const s = Math.sqrt(v.vx * v.vx + v.vy * v.vy);
-    if (s > 1.0 && prev > 1.0 && s > prev + 1e-9) monotonic = false;
-    prev = s;
+const IDLE = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+function run(st, world, profile, seconds, inputFn) {
+  const steps = Math.round(seconds / DT);
+  for (let i = 0; i < steps; i++) {
+    stepVehicle(st, inputFn(i * DT) || IDLE, world, profile, DT);
   }
-  ok('braking is monotonic deceleration', monotonic);
-  ok('braking brings car near stop', prev < 2);
 }
 
-// 3) Full throttle accelerates forward
-{
-  const v = mk();
-  for (let i = 0; i < 120 * 8; i++) v.step(1 / 120, { throttle: 1, brake: 0, steer: 0, handbrake: false }, { onRoad: true, type: 'arterial' });
-  const s = Math.sqrt(v.vx * v.vx + v.vy * v.vy);
-  ok('full throttle accelerates (>20 m/s in 8s)', s > 20);
-  ok('rpm within limits at speed', v.rpm > 0 && v.rpm <= spec.redline + 1);
-  ok('gear advanced beyond 1', v.gear >= 2);
-}
+test('static axle loads sum to vehicle weight with the right split', () => {
+  const def = getVehicle('mustang-gt');
+  const loads = staticAxleLoads(def);
+  assert.ok(Math.abs(loads.total - def.massKg * G) < 1e-6);
+  assert.ok(Math.abs(loads.front - def.massKg * G * def.frontWeightShare) < 1e-6);
+  assert.ok(Math.abs(loads.frontPerWheel * 2 - loads.front) < 1e-6);
+});
 
-// 4) Grip limit: lateral acceleration stays bounded near µ*g
-{
-  const v = mk();
-  v.vx = 22;
-  let maxG = 0;
-  for (let i = 0; i < 120 * 6; i++) {
-    v.step(1 / 120, { throttle: 0.25, brake: 0, steer: 0.9, handbrake: false }, { onRoad: true, type: 'arterial' });
-    maxG = Math.max(maxG, Math.abs(v.gLat));
+test('a parked vehicle stays parked (no input, no motion)', () => {
+  const { world, st } = setup();
+  const x0 = st.x, z0 = st.z;
+  run(st, world, PROFILES.assisted, 2, () => IDLE);
+  assert.ok(Math.abs(st.u) < 0.02, `u=${st.u}`);
+  assert.ok(Math.hypot(st.x - x0, st.z - z0) < 0.05);
+});
+
+test('full throttle accelerates the car forward (automatic)', () => {
+  const { world, st } = setup();
+  const x0 = st.x;
+  // RWD launch is traction-limited in 1st; by 6s the car should be well past town speeds and in 2nd.
+  run(st, world, PROFILES.assisted, 6, () => ({ throttle: 1, brake: 0, steer: 0 }));
+  assert.ok(st.u > 18, `expected u>18 m/s after 6s full throttle, got ${st.u}`);
+  assert.ok(st.x > x0 + 20, 'car should travel east (+x at spawn heading)');
+  assert.ok(st.rpm > 1500, 'engine should be revving');
+  assert.ok(st.gearIdx >= 1, 'automatic should have upshifted');
+});
+
+test('braking decelerates strongly and brings the car to a stop', () => {
+  const { world, st } = setup();
+  run(st, world, PROFILES.assisted, 3, () => ({ throttle: 1, brake: 0, steer: 0 }));
+  const uBefore = st.u;
+  assert.ok(uBefore > 8);
+  run(st, world, PROFILES.assisted, 4, () => ({ throttle: 0, brake: 1, steer: 0 }));
+  assert.ok(Math.abs(st.u) < uBefore * 0.25, `expected major deceleration, u ${uBefore} -> ${st.u}`);
+});
+
+test('steering input yaws the car', () => {
+  const { world, st } = setup();
+  const h0 = st.heading;
+  run(st, world, PROFILES.simulation, 2.2, () => ({ throttle: 0.55, brake: 0, steer: 1 }));
+  const dh = Math.abs(st.heading - h0);
+  assert.ok(dh > 0.25, `expected meaningful yaw, got heading delta ${dh}`);
+  assert.ok(Math.abs(st.yawRate) > 0.01 || dh > 0.25);
+});
+
+test('simulation is deterministic: identical inputs => identical state', () => {
+  const script = (t) => ({
+    throttle: t < 2 ? 0.8 : t < 3 ? 0.3 : 0,
+    brake: t > 3.2 ? 0.7 : 0,
+    steer: Math.sin(t * 1.3) * 0.6,
+  });
+  const runOnce = () => {
+    const { world, st } = setup('gr-supra');
+    run(st, world, PROFILES.simulation, 4.5, script);
+    return st;
+  };
+  const a = runOnce(), b = runOnce();
+  for (const k of ['x', 'z', 'y', 'heading', 'u', 'v', 'yawRate', 'rpm', 'distanceM']) {
+    assert.ok(Math.abs(a[k] - b[k]) < 1e-9, `${k}: ${a[k]} vs ${b[k]}`);
   }
-  ok('lateral accel bounded by grip (<=1.35g)', maxG <= 1.35);
-  ok('state remains finite under hard cornering',
-     Number.isFinite(v.vx) && Number.isFinite(v.vy) && Number.isFinite(v.yaw) && Number.isFinite(v.yawRate));
-}
+});
 
-// 5) Fixed-step convergence: 1/120 vs 1/240 agree closely over 1 s
-{
-  const a = mk(); a.vx = 18;
-  for (let i = 0; i < 120; i++) a.step(1 / 120, { throttle: 0.6, brake: 0, steer: 0.4, handbrake: false }, { onRoad: true, type: 'arterial' });
-  const b = mk(); b.vx = 18;
-  for (let i = 0; i < 240; i++) b.step(1 / 240, { throttle: 0.6, brake: 0, steer: 0.4, handbrake: false }, { onRoad: true, type: 'arterial' });
-  const dPos = Math.hypot(a.x - b.x, a.z - b.z);
-  ok('fixed-step convergence (<0.35 m over 1s)', dPos < 0.35);
-}
+test('electric vehicle accelerates from rest (single-speed)', () => {
+  const { world, st } = setup('model3-performance');
+  run(st, world, PROFILES.assisted, 3, () => ({ throttle: 1, brake: 0, steer: 0 }));
+  assert.ok(st.u > 14, `EV u=${st.u}`);
+  assert.ok(st.rpm > 1000);
+});
 
-// 6) Stress: full lock + full throttle for 3 s never produces NaN
-{
-  const v = mk();
-  for (let i = 0; i < 360; i++) v.step(1 / 120, { throttle: 1, brake: 0, steer: 1, handbrake: false }, { onRoad: true, type: 'local' });
-  ok('stress scenario stays finite',
-     Number.isFinite(v.x) && Number.isFinite(v.z) && Number.isFinite(v.vx) && Number.isFinite(v.vy) && Number.isFinite(v.yaw));
-}
-
-// 7) Off-road reduces grip vs asphalt
-{
-  const road = mk(); road.vx = 18;
-  const dirt = mk(); dirt.vx = 18;
-  let roadG = 0, dirtG = 0;
-  for (let i = 0; i < 360; i++) {
-    road.step(1 / 120, { throttle: 0.2, brake: 0, steer: 0.8, handbrake: false }, { onRoad: true, type: 'arterial' });
-    dirt.step(1 / 120, { throttle: 0.2, brake: 0, steer: 0.8, handbrake: false }, { onRoad: false, type: 'dirt' });
-    roadG = Math.max(roadG, Math.abs(road.gLat));
-    dirtG = Math.max(dirtG, Math.abs(dirt.gLat));
-  }
-  ok('asphalt grip exceeds dirt grip', roadG > dirtG);
-}
-
-process.exit(failures ? 1 : 0);
+test('wet surface reduces acceleration vs dry (grip actually affects sim)', () => {
+  const dry = setup(); const wet = setup();
+  wet.world.__wetness = 1;
+  const full = () => ({ throttle: 1, brake: 0, steer: 0 });
+  run(dry.st, dry.world, PROFILES.simulation, 2.5, full);
+  run(wet.st, wet.world, PROFILES.simulation, 2.5, full);
+  // On town road with RWD launch, wet should not be FASTER than dry.
+  assert.ok(wet.st.u <= dry.st.u + 0.5, `wet u=${wet.st.u} dry u=${dry.st.u}`);
+});

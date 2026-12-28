@@ -1,64 +1,46 @@
-# DRIVE AMERICA — ROADMAP
+# Drive America — Roadmap (no time estimates, per MASTER_PROMPT §6)
 
-**Status:** Active. The project never reaches "finished"; each release is an increment.
-Legend: ✅ done (implemented, tests pass) · 🟡 partial · ⬜ planned
+Phases are dependency-ordered; leaf tasks live in TASKS.md (≥4-level IDs).
 
-## Phases (dependency order)
+## Phase 1 — Bootstrap & toolchain (done v0.1.0)
+Docs set, requirement IDs, task tree, GitHub issues, esbuild single-file build,
+standalone gate, Node test harness. (Tasks 1.x)
 
-### Phase 0 — Bootstrap & documentation ✅
-Documentation scaffold, requirement IDs, task tree, validation harness.
-**Exit met:** full doc set; Node checks run.
+## Phase 2 — Deterministic world core (done v0.1.0, hardening next)
+Seeded RNG/noise, districts, grid+interstate roads, terrain-following strips,
+chunk streaming, instanced scenery, colliders. Next: bridges/tunnels,
+interchanges, richer signs. (2.x)
 
-### Phase 1 — Core engine ✅
-2.1 PRNG/noise ✅ · 2.2 math ✅ · 2.3 input (keyboard/gamepad/touch) ✅ ·
-2.4 storage ✅ · 2.5 loop/FSM/fixed-step ✅
-**Exit met:** deterministic headless sim runs in Node (tests pass).
+## Phase 3 — Vehicle catalogue & presentation (v0.1.0 base)
+5 archetypes + procedural meshes (wheels steer/spin, lights, paint, police
+livery). Next: interiors/cockpit, dirt/damage, brake glow, more categories
+with sourced data discipline. (3.x)
 
-### Phase 2 — World generation 🟡
-3.1 road graph (analytic, infinite grid + arterials + highway) ✅ ·
-3.2 terrain heightfield ✅ · 3.3 road ribbon + analytic nearest() ✅ (lane
-nav graph pending) · 3.4 chunk streaming ✅ (tile cache + static merge) ·
-3.5 vegetation/roadside 🟡 (trees/buildings done; procedural prop variety) ·
-3.6 traffic & police AI ⬜ NEXT
-**Exit partial:** infinite drivable world ✅; ambient traffic ⬜.
+## Phase 4 — Dynamics core (v0.1.0 base)
+Pure physics model done; next: suspension travel model, tyre temperature/
+wear, drivetrain losses, damage/failures, thermal systems. (4.x)
 
-### Phase 3 — Vehicles ✅ (core)
-4.1 state/data ✅ · 4.2 longitudinal ✅ · 4.3 tires/steering ✅ ·
-4.4 suspension (1-DOF + roll/pitch visuals) ✅ · 4.5 drivetrain ✅ (FWD/RWD/AWD,
-friction circles) · 4.6 brakes ✅ (bias, tanh anti-creep; ABS catalog pending) ·
-4.7 aero (CdA drag; downforce data pending) 🟡 · 4.8 damage 🟡 (cosmetic)
-**Exit met:** coherent validated model across 5 vehicles.
+## Phase 5 — Rendering & environment (v0.1.0 base)
+Day/night, weather, rain, fog, headlights, ACES, shadows, MSAA.
+Next: evaluate post chain (SMAA/bloom options), reflections, volumetrics —
+each via prototype+measurement per SPEC §18, never by nameplate. (5.x)
 
-### Phase 4 — Rendering 🟡
-5.1 WebGL2 forward PBR-lite ✅ · 5.2 sky/sun/clouds ✅ · 5.3 lights + single
-2K PCF shadows 🟡 (cascaded pending) · 5.4 cameras (chase/cockpit/far) ✅ ·
-5.5 post (MSAA, ACES, vignette, grain) ✅ (bloom pending) · 5.6 weather
-visuals ⬜
-**Exit:** world renders (Implemented; real-GPU validation pending).
+## Phase 6 — Traffic & police AI (v0.1.0 base)
+Grid lane following + pursuit. Next: routing on road graph, intersections/
+lights, lane changes, merge/yield, density by district. (6.x)
 
-### Phase 5 — UI / UX ✅ (core)
-6.1 boot ✅ · 6.2 main menu ✅ · 6.3 garage/select ✅ · 6.4 HUD (speed, RPM
-arc, gear, offroad, damage, debug) ✅ · 6.5 6 presets ✅ · 6.6 pause/settings
-(live mini-settings) ✅ · 6.7 simulation depth (4 profiles) ✅
+## Phase 7 — Inputs & audio (v0.1.0 base)
+Keyboard/gamepad/touch, procedural audio. Next: remapping UI, calibration/
+dead-zones UI, wheel/pedal adapters where browser APIs permit. (7.x)
 
-### Phase 6 — Performance 🟡
-7.1 benchmark scenes ⬜ · 7.2 adaptive quality (auto-tier from frame-time
-EMA) ✅ + QUALITY_GATES · 7.3 culling/LOD/instancing ⬜
+## Phase 8 — UX, saves, performance systems (v0.1.0 base)
+Menus/HUD/presets-lite, versioned save, tiers/auto/benchmark.
+Next: full UI presets (Driving…Debugging), profiles export, deeper telemetry. (8.x)
 
-### Phase 7 — Audio ✅ (procedural)
-8.1 engine/exhaust synthesis ✅ · 8.2 wind/skid/impact/noise ✅ ·
-8.3 spatial interior/exterior mix ⬜ (single positional mix done)
+## Phase 9 — Validation & release hardening
+Real-browser/device manual pass, perf regression checks, Pages verification.
+Gate: QUALITY_GATES.md. (9.x)
 
-### Phase 8 — Persistence ✅
-9.1 versioned localStorage save/load/reset ✅ · 9.2 seed/settings/garage ✅
-
-### Phase 9 — Validation & release 🟡
-10.1 self-contained ✅ · 10.2 determinism/physics ✅ · 10.3 Pages deploy
-(pending merge) · 10.4 releases (v0.2.0)
-
-## Release plan
-- v0.1 ✅ Bootstrap + headless core
-- v0.2 ✅ First drivable build (roads+car+camera+HUD+menus)
-- v0.3 — Ambient traffic + signals + weather gameplay
-- v0.4 — Skid marks, brake glow, benchmark scenes + measured optimizations
-- v0.5+ — More vehicles, damage model, WebGL1 fallback, optimization catalog
+## Phase 10 — Advanced catalogues (research-track)
+SPEC §5/§7 technique inventories: prototype-and-measure each candidate
+(renderer compatibility first), record implement/defer/reject per §18.

@@ -1,43 +1,33 @@
-/*
- * Drive America — deterministic terrain (Task 3.2).
- * Pure math; Node-loadable.
- * Requirement IDs: WRL-3.2.07, WRL-3.2.08.
+/**
+ * Deterministic terrain heightfield coupled to the road corridor.
+ * Flattens cleanly onto the road & shoulders, then rises into rolling hills.
  */
-;(function () {
-  'use strict';
-  var root = (typeof self !== 'undefined') ? self
-           : (typeof window !== 'undefined') ? window : globalThis;
-  var DA = root.DA || (root.DA = {});
 
-  // Gentle American hills country / plains. Roads drape over the field.
-  function makeTerrain(seed) {
-    var s1 = (DA.PRNG.hashStr(String(seed)) ^ 0x9e3779b9) >>> 0;
-    var s2 = (s1 ^ 0x51ab3) >>> 0;
+import { hashSeed } from '../core/rng.js';
 
-    function height(x, z) {
-      var base = DA.PRNG.fbm2D(x * 0.00062, z * 0.00062, s1, 4) * 21.0;
-      var detail = DA.PRNG.fbm2D(x * 0.0043, z * 0.0043, s2, 3) * 2.4;
-      var micro = DA.PRNG.valueNoise2D(x * 0.021, z * 0.021, s2 ^ 977) * 0.55;
-      return base + detail + micro;
-    }
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
 
-    function normal(x, z) {
-      var e = 2.0;
-      var hx = height(x + e, z) - height(x - e, z);
-      var hz = height(x, z + e) - height(x, z - e);
-      var n = [-hx / (2 * e), 1, -hz / (2 * e)];
-      var l = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-      return [n[0] / l, n[1] / l, n[2] / l];
-    }
+export function createTerrain(roadGraph) {
+  const s = hashSeed(`${roadGraph.seed}:terrain`);
+  const ph1 = ((s & 0xff) / 255) * Math.PI * 2;
+  const ph2 = (((s >>> 8) & 0xff) / 255) * Math.PI * 2;
 
-    // Slope in radians (approx).
-    function slope(x, z) {
-      var n = normal(x, z);
-      return Math.acos(Math.min(1, Math.max(-1, n[1])));
-    }
+  function heightAt(x, z) {
+    const r = roadGraph.sample(z);
+    const dist = Math.abs(x - r.x);
+    const flatWidth = roadGraph.halfWidth + roadGraph.shoulderWidth + 2.5;
+    const blend = smoothstep(flatWidth, flatWidth + 45, dist);
 
-    return { height: height, normal: normal, slope: slope, seed: seed };
+    const hills =
+      Math.sin(x * 0.014 + ph1) * Math.cos(z * 0.011 + ph2) * 18 +
+      Math.sin(x * 0.037 - z * 0.029) * 5 +
+      Math.max(0, (dist - 80) * 0.14);
+
+    return r.y + blend * hills - (blend === 0 ? 0.04 : 0);
   }
 
-  DA.makeTerrain = makeTerrain;
-})();
+  return { heightAt };
+}
