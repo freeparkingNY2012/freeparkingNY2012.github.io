@@ -293,6 +293,18 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.13 — Highway bridges v1 (task 2.2.2.2 bridges half, Issue #32)
+- Grade separation at 720 m highway crossings: one through-highway (axis
+  chosen deterministically per crossing+seed) passes over the other on a
+  bridge deck (5.5 m, cosine profile, zero at span ends).
+- Axis-aware heights: road ribbons use their own axis, vehicle ground
+  blends axes by heading, underpass stays at grade; piers (instanced,
+  chunk-owned, collidable) support the span where elevation matters.
+- Ramps/merges stay at grade outside the span. Tunnels still deferred.
+- Tests: axis determinism/distribution, centre peak, monotonic profile,
+  corridor feather, underpass zero. Suite 110/110; build + gate pass.
+  Visual check owed #1.
+
 ## v0.2.12 — Intersection priority (task 6.1.2.2 remainder, Issue #35)
 - Right-of-way at intersection boxes in the traffic follower beyond stop
   lines: `priorityConflict` — committed agents (well past the line) never

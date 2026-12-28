@@ -481,6 +481,43 @@ test('hud presets: save migration carries a valid hud config and defaults bad on
 });
 
 // ---------- interchange ramps (task 2.2.3.1, issue #11) ----------
+test('bridges: deterministic overpass axis per crossing, both axes occur', async () => {
+  const { bridgeOverAxis } = await import('../src/bridges.js');
+  const axes = new Set();
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+    const a = bridgeOverAxis(i * 720, j * 720, 42);
+    assert.ok(a === 'x' || a === 'z', a);
+    assert.equal(bridgeOverAxis(i * 720, j * 720, 42), a, 'deterministic');
+    axes.add(a);
+  }
+  assert.deepEqual([...axes].sort(), ['x', 'z'], 'both overpass axes occur across crossings');
+});
+test('bridges: elevation peaks at centre on overpass axis, zero on underpass and outside span', async () => {
+  const { bridgeElevationAt, bridgeOverAxis, BRIDGE_DECK_HEIGHT, BRIDGE_SPAN_HALF, BRIDGE_HALF_WIDTH, BRIDGE_EDGE_FEATHER } = await import('../src/bridges.js');
+  const cx = 720, cz = 1440, seed = 7;
+  const over = bridgeOverAxis(cx, cz, seed);
+  const under = over === 'z' ? 'x' : 'z';
+  const at = (along, perp, axis) => axis === 'z'
+    ? bridgeElevationAt(cx + perp, cz + along, axis, seed)
+    : bridgeElevationAt(cx + along, cz + perp, axis, seed);
+  assert.equal(at(0, 0, over), BRIDGE_DECK_HEIGHT, 'full deck height at centre');
+  assert.equal(at(0, 0, under), 0, 'underpass axis stays at grade');
+  assert.equal(at(BRIDGE_SPAN_HALF, 0, over), 0, 'zero at span ends (ribbon meets grade)');
+  assert.equal(at(BRIDGE_SPAN_HALF + 20, 0, over), 0, 'zero beyond span');
+  assert.equal(at(0, BRIDGE_HALF_WIDTH + BRIDGE_EDGE_FEATHER, over), 0, 'zero beyond corridor feather');
+  assert.ok(at(0, BRIDGE_HALF_WIDTH, over) > BRIDGE_DECK_HEIGHT * 0.99, 'full height at corridor edge');
+  assert.ok(at(0, BRIDGE_HALF_WIDTH + BRIDGE_EDGE_FEATHER / 2, over) < BRIDGE_DECK_HEIGHT * 0.6, 'feather tapers laterally');
+  let prev = Infinity;
+  for (let a = 0; a <= BRIDGE_SPAN_HALF; a += 5) {
+    const e = at(a, 0, over);
+    assert.ok(e <= prev + 1e-9, `profile monotonic non-increasing: a=${a} e=${e} prev=${prev}`);
+    prev = e;
+  }
+  assert.equal(prev, 0);
+  assert.equal(bridgeElevationAt(200, 200, 'z', seed), 0, 'far from any crossing');
+  assert.equal(bridgeElevationAt(cx, cz, 'diagonal', seed), 0, 'invalid axis');
+  assert.equal(bridgeElevationAt(NaN, cz, over, seed), 0, 'NaN position');
+});
 test('interchanges: four quadrant arcs connect the highway centrelines', async () => {
   const { rampArcs, RAMP_RADIUS } = await import('../src/interchanges.js');
   const arcs = rampArcs(720, -720);

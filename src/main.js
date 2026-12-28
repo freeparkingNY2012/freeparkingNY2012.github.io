@@ -9,12 +9,13 @@ import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
+import { bridgeElevationAt, bridgeOverAxis, BRIDGE_SPAN_HALF } from './bridges.js';
 import { thermalVisualState } from './thermalVisuals.js';
 import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.js';
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
 
-const BUILD = '0.2.12';
+const BUILD = '0.2.13';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -161,6 +162,18 @@ function groundHeight(x, z) {
   return base;
 }
 function isHighwayLine(v) { return Math.abs(((v % 720) + 720) % 720) < 1; }
+// Bridge decks (task 2.2.2.2): deck elevation is axis-aware (see
+// src/bridges.js). Road ribbons use their own axis; vehicles blend the
+// two axes by heading so turning on a deck does not snap height.
+function bridgedGroundHeight(x, z, axis) {
+  return groundHeight(x, z) + bridgeElevationAt(x, z, axis, settings.seed);
+}
+function vehicleGroundHeight(x, z, heading) {
+  const cz2 = Math.cos(heading || 0), sx2 = Math.sin(heading || 0);
+  return groundHeight(x, z)
+    + bridgeElevationAt(x, z, 'z', settings.seed) * cz2 * cz2
+    + bridgeElevationAt(x, z, 'x', settings.seed) * sx2 * sx2;
+}
 function roadHalfWidthAt(x, z) {
   const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
   const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
@@ -221,8 +234,9 @@ function buildRoadStrip(group, vertical, line, from, to) {
     const c = Math.min(d, to);
     const cx = vertical ? line : c, cz = vertical ? c : line;
     const y = groundHeight(cx, cz) + 0.07;
-    if (vertical) { verts.push(cx - hw, groundHeight(cx - hw, cz) + 0.07, cz, cx + hw, groundHeight(cx + hw, cz) + 0.07, cz); }
-    else { verts.push(cx, groundHeight(cx, cz - hw) + 0.07, cz - hw, cx, groundHeight(cx, cz + hw) + 0.07, cz + hw); }
+    const stripAxis = vertical ? 'z' : 'x';
+    if (vertical) { verts.push(cx - hw, bridgedGroundHeight(cx - hw, cz, stripAxis) + 0.07, cz, cx + hw, bridgedGroundHeight(cx + hw, cz, stripAxis) + 0.07, cz); }
+    else { verts.push(cx, bridgedGroundHeight(cx, cz - hw, stripAxis) + 0.07, cz - hw, cx, bridgedGroundHeight(cx, cz + hw, stripAxis) + 0.07, cz + hw); }
     uvs.push(0, c / 14, 1, c / 14);
     if (vi > 0) { const a = vi * 2 - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     vi++;
@@ -312,8 +326,30 @@ function buildChunk(cx, cz) {
     }
   }
 
-  const buildings = [], houses = [], roofs = [], trees = [], pines = [], poles = [], lamps = [], rocks = [], barriers = [];
+  const buildings = [], houses = [], roofs = [], trees = [], pines = [], poles = [], lamps = [], rocks = [], barriers = [], pillars = [];
   const bColors = [];
+  // Bridge piers (task 2.2.2.2): pairs under the deck at sampled offsets
+  // along the span, owned by the chunk containing each pier. Skipped
+  // where the deck is too low to need support (span ends taper to grade).
+  {
+    const iMin = Math.floor((ox - BRIDGE_SPAN_HALF) / HIGHWAY_SPACING) - 1, iMax = Math.ceil((ox + CHUNK_SIZE + BRIDGE_SPAN_HALF) / HIGHWAY_SPACING) + 1;
+    const jMin = Math.floor((oz - BRIDGE_SPAN_HALF) / HIGHWAY_SPACING) - 1, jMax = Math.ceil((oz + CHUNK_SIZE + BRIDGE_SPAN_HALF) / HIGHWAY_SPACING) + 1;
+    for (let ii = iMin; ii <= iMax; ii++) for (let jj = jMin; jj <= jMax; jj++) {
+      const ccx = ii * HIGHWAY_SPACING, ccz = jj * HIGHWAY_SPACING;
+      const axis = bridgeOverAxis(ccx, ccz, settings.seed);
+      for (const along of [-32, -24, -16, -8, 8, 16, 24, 32]) for (const perp of [-8, 8]) {
+        const x = axis === 'z' ? ccx + perp : ccx + along;
+        const z = axis === 'z' ? ccz + along : ccz + perp;
+        if (x < ox || x >= ox + CHUNK_SIZE || z < oz || z >= oz + CHUNK_SIZE) continue;
+        const elev = bridgeElevationAt(x, z, axis, settings.seed);
+        if (elev < 1.6) continue;
+        const baseY = groundHeight(x, z);
+        const topY = baseY + elev - 0.35, botY = baseY - 0.6;
+        pillars.push(mat4(x, (topY + botY) / 2, z, 0, 2.4, topY - botY, 2.4));
+        colliders.push({ x, z, r: 1.7 });
+      }
+    }
+  }
   const pushBuilding = (x, z, w, h, d, matArr, colorArr, mat) => {
     const y = groundHeight(x, z);
     matArr.push(mat4(x, y + h / 2 - 0.3, z, (rng() - 0.5) * 0.03, w, h, d));
@@ -417,6 +453,7 @@ function buildChunk(cx, cz) {
   addInst(GEO.box, MAT.lamp, lamps);
   addInst(GEO.rock, MAT.rock, rocks);
   addInst(GEO.box, MAT.barrier, barriers);
+  addInst(GEO.box, MAT.barrier, pillars);
   let signals = null;
   if (signalHeadMats.length) {
     addInst(GEO.box, MAT.signalHead, signalHeadMats);
@@ -646,7 +683,7 @@ function syncCockpit(spec, state, steerVis) {
   c.warnAmber.emissiveIntensity = inst.brakeOn ? 2.2 : 0.06;
 }
 function syncCarMesh(mesh, spec, state, steerVis) {
-  mesh.position.set(state.x, groundHeight(state.x, state.z) + 0.02, state.z);
+  mesh.position.set(state.x, vehicleGroundHeight(state.x, state.z, state.heading) + 0.02, state.z);
   mesh.rotation.set(0, state.heading, 0);
   // Body pitch/roll: suspension travel state when present (player/police
   // physics), falling back to the older lean proxy for traffic followers.
@@ -1264,7 +1301,7 @@ function updateEnvironment(dt) {
   const d = districtAt(player.x, player.z, settings.seed);
   farGround.material.color.set(d === 'desert' ? 0xc2a06b : d === 'forest' ? 0x49663a : 0x5d7a3c);
   farGround.position.x = player.x; farGround.position.z = player.z;
-  farGround.position.y = groundHeight(player.x, player.z) - 1.6;
+  farGround.position.y = vehicleGroundHeight(player.x, player.z, player.heading) - 1.6;
   // headlights at night
   const hl = playerMesh.userData.headlight;
   if (hl) hl.intensity = night * 220;
@@ -1401,9 +1438,9 @@ function animate() {
     const wbP = Math.max(2.2, playerSpec.length * 0.58), trP = playerSpec.width * 0.5;
     const fxP = Math.sin(player.heading), fzP = Math.cos(player.heading);
     const rxP = Math.cos(player.heading), rzP = -Math.sin(player.heading);
-    const gCentre = groundHeight(player.x, player.z);
+    const gCentre = vehicleGroundHeight(player.x, player.z, player.heading);
     const wheelGround = [[wbP / 2, -trP], [wbP / 2, trP], [-wbP / 2, -trP], [-wbP / 2, trP]].map(([ax, lat]) =>
-      groundHeight(player.x + fxP * ax + rxP * lat, player.z + fzP * ax + rzP * lat) - gCentre);
+      vehicleGroundHeight(player.x + fxP * ax + rxP * lat, player.z + fzP * ax + rzP * lat, player.heading) - gCentre);
     // stability assist: damp yawRate influence by trimming steering at speed
     const sub = 4;
     for (let i = 0; i < sub; i++) {
@@ -1475,24 +1512,24 @@ function animate() {
     } else if (settings.camera === 'cinematic') {
       menuOrbit += rawDt * 0.25;
       const t = menuOrbit;
-      camera.position.set(player.x + Math.sin(t) * 14, groundHeight(player.x, player.z) + 4.5, player.z + Math.cos(t) * 14);
-      camera.lookAt(player.x, groundHeight(player.x, player.z) + 1, player.z);
+      camera.position.set(player.x + Math.sin(t) * 14, vehicleGroundHeight(player.x, player.z, player.heading) + 4.5, player.z + Math.cos(t) * 14);
+      camera.lookAt(player.x, vehicleGroundHeight(player.x, player.z, player.heading) + 1, player.z);
       camera.fov = lerp(camera.fov, 55, 0.05); camera.updateProjectionMatrix();
     } else {
       const back = 8.5 + Math.abs(player.speed) * 0.05;
       const desired = new THREE.Vector3(
         player.x - Math.sin(player.heading) * back,
-        groundHeight(player.x, player.z) + 3.1 + Math.abs(player.speed) * 0.008,
+        vehicleGroundHeight(player.x, player.z, player.heading) + 3.1 + Math.abs(player.speed) * 0.008,
         player.z - Math.cos(player.heading) * back);
       camPos.lerp(desired, clamp(rawDt * 5, 0, 1));
       camera.position.copy(camPos);
-      camera.lookAt(player.x + Math.sin(player.heading) * 7, groundHeight(player.x, player.z) + 1.1, player.z + Math.cos(player.heading) * 7);
+      camera.lookAt(player.x + Math.sin(player.heading) * 7, vehicleGroundHeight(player.x, player.z, player.heading) + 1.1, player.z + Math.cos(player.heading) * 7);
       camera.fov = lerp(camera.fov, 62 + Math.abs(player.speed) * 0.1, 0.05); camera.updateProjectionMatrix();
     }
   } else {
     menuOrbit += rawDt * 0.12;
-    camera.position.set(player.x + Math.sin(menuOrbit) * 26, groundHeight(player.x, player.z) + 9, player.z + Math.cos(menuOrbit) * 26);
-    camera.lookAt(player.x, groundHeight(player.x, player.z) + 1.5, player.z);
+    camera.position.set(player.x + Math.sin(menuOrbit) * 26, vehicleGroundHeight(player.x, player.z, player.heading) + 9, player.z + Math.cos(menuOrbit) * 26);
+    camera.lookAt(player.x, vehicleGroundHeight(player.x, player.z, player.heading) + 1.5, player.z);
     camPos.copy(camera.position);
   }
   // sun shadow follows player

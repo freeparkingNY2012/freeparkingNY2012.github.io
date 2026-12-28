@@ -29,7 +29,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 2.2.1.1 ✅ 180 m grid + 720 m interstate lines, terrain-following strips [WRL-002]
   - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]
   - 2.2.2.1 ✅ Interchange ramps at-grade prototype (v0.2.0, #11, tested) [WRL-003]
-  - 2.2.2.2 ⬜ Bridges/tunnels placement rules [WRL-003]
+  - 2.2.2.2 🔄 Bridges ✅ grade-separated decks at highway crossings (v0.2.13, tested); tunnels ⬜ [WRL-003]
 - 2.3 Districts
   - 2.3.1.1 ✅ city/suburban/smalltown/rural/desert/forest/mountain [WRL-005] (tests)
 - 2.4 Roadside placement

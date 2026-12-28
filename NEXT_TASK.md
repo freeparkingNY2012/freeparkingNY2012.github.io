@@ -1,45 +1,38 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 2.2.2.2 — Bridges at highway crossings (grade separation v1)
-- **Requirements:** WRL-003 · **GitHub:** #32 (interchange-grade connectors) · **Phase:** 2 world
-- **Objective:** First real grade separation: at each 720 m highway x highway
-  crossing, one through-highway passes over the other on a bridge deck
-  (deterministic choice per crossing), replacing part of the at-grade weave.
+## 8.2.2.1-remainder — Garage collection: vehicle unlocks from lifetime progress
+- **Requirements:** SAV-002 · **GitHub:** #16 (remainder) · **Phase:** 8 persistence/progression
+- **Objective:** Lifetime progress (already banked: distanceMi / topSpeedMph /
+  drives) gates the vehicle collection in the garage.
 - **Exact scope:**
-  1. Pure module `src/bridges.js`: deterministic overpass axis per crossing
-     (seeded hash), deck elevation profile along the overpass axis
-     (smooth bump, deck height ~5.5 m, zero outside the span), corridor
-     test (perpendicular distance within highway half-width), and
-     `bridgeElevationAbove(x, z, terrainY)`-style query mirroring
-     `interchangeCentersNear` early-outs. Unit-tested: zero far away,
-     peak height at centre, smooth monotonic ramps, axis determinism.
-  2. Wire into `src/main.js`: ground-height queries add deck elevation
-     inside the corridor (player/traffic meshes + suspension ground feed);
-     highway ribbon vertices inside the span follow deck elevation;
-     simple pillars under the elevated span (instanced per chunk like
-     signal heads, disposed with the chunk).
-  3. Ramps (v0.2.0, at grade) and the underpass highway stay at grade;
-     turning merges happen outside the deck span. Document that limit.
-- **Non-goals:** tunnels/portals, multi-level stacks, bridge barriers/railings
-  beyond pillars+deck edge, traffic routes driving over bridges changing
-  lanes, per-crossing bespoke art.
-- **Dependencies:** interchange ramps v1 (v0.2.0), chunk ribbon builder,
-  groundHeight/surfaceAt central queries.
-- **Expected files:** `src/bridges.js` (new), `src/main.js`, tests, docs.
-- **Acceptance:** pure tests for axis determinism/profile/corridor;
-  `npm test` + build + gate + verify green; deck elevation is 0 outside
-  spans so existing surface tests still pass. Visual check owed #1.
+  1. Pure module `src/unlocks.js`: per-vehicle requirements over progress
+     (default vehicle always unlocked), `isVehicleUnlocked(id, progress)`,
+     `unlockStatus(id, progress)` -> {unlocked, metric, current, required,
+     fraction 0..1}, `firstUnlockedVehicleId(progress, ids)` fallback.
+     Garbage progress sanitizes via existing sanitizeProgress semantics.
+  2. Garage UI (`src/main.js` renderGarage + template if needed): locked
+     vehicles show requirement + progress fraction and cannot be selected
+     or driven; selecting the currently-driven vehicle if it is locked
+     (e.g. after save reset) falls back to the first unlocked vehicle.
+  3. No save-schema change (progress fields already exist/migrate).
+- **Non-goals:** currency/dealer, per-vehicle tuning unlocks, achievement
+  toasts beyond garage state, cloud sync.
+- **Dependencies:** lifetime progress banking (v0.1.1), garage UI.
+- **Expected files:** `src/unlocks.js` (new), `src/main.js`, tests, docs.
+- **Acceptance:** pure tests for thresholds at 0/below/at/above, fraction
+  clamping, fallback choice, unknown vehicle id handling; garage guard
+  verified by code path review (no browser in sandbox — visual owed #1);
+  combined `npm test` + build + gate + verify.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
-- **Risk & rollback:** elevation must taper to exactly 0 at span ends
-  (no seams); removing the groundHeight addition + ribbon elevation
-  restores v0.2.12 behaviour.
-- **Claim:** comment on #32 with this session branch before starting.
+- **Risk & rollback:** never lock the player out of driving — default
+  vehicle always unlocked; reverting garage guard restores v0.2.13.
+- **Claim:** comment on #16 with this session branch before starting.
 
 ### Blocked-on-browser queue (do not fake; run when a real browser exists)
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after 2.2.2.2
+### Other ready leaves after 8.2.2.1-remainder
 tunnels placement (2.2.2.2 second half) · #12 post-processing probe ·
 #25 WebGPU probe · #45 WebHID FFB research · #38 manufacturer-spec
 validation · per-device input profiles (7.3 backlog half) · duplicate
