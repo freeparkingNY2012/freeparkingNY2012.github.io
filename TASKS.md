@@ -77,7 +77,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 5.4 Cameras — 5.4.1.1 ✅ chase/hood/cinematic [UX-001]
 - 5.5 Advanced — 5.5.1.1 ✅ reflections prototype: procedural equirect sky env (v0.2.18, tested model) [VIS-007]; browser look check owed
   5.5.2.1 🔄 post chain: capability PROBE landed (v0.2.17, tested), prototype measured still owed in-browser [VIS-008];
-  5.5.3.1 ⬜ volumetrics evaluation [VIS-007]
+  5.5.3.1 ✅ volumetrics evaluation: shafts probe + gentle fog deepening (v0.2.21, tested) [VIS-007]
 - 5.6 Vegetation — 5.6.1.1 ✅ instanced flora density by tier [VIS-009]
 
 ## 6 Traffic & police

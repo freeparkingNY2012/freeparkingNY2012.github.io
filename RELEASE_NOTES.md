@@ -439,3 +439,14 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - No code, content, or save-format changes. NOTE: never run
   tools/gen_traceability.py blindly — it would revert the curated
   REQUIREMENT_TRACEABILITY.md.
+
+## v0.2.21 — Volumetric shafts evaluation (task 5.5.3.1)
+- Pure evaluator `src/volumetricProbe.js` (tested): tiers
+  none/ambient/shafts + intensity from hour (reuses skyEnv
+  duskFactor), weather, quality; storm/occluded suppress, low
+  quality caps at ambient. Garbage-safe.
+- main.js: evaluated per frame in updateEnvironment; at 'shafts'
+  tier the existing fog far plane deepens by ≤8%×intensity; debug
+  panel shows `VOL <tier> <intensity>`. No god-ray geometry exists —
+  honest evaluation/program-input, visual pass owed in-browser #1.
+- Verification: `npm test` 127/127, build + standalone + verify pass.

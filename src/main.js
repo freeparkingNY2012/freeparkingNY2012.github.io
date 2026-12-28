@@ -16,8 +16,9 @@ import { impactDamageStep, damageTint } from './damage.js';
 import { probePostFx, summarizeCaps } from './postfxProbe.js';
 import { skyGradientStops, sunGlow } from './skyEnv.js';
 import { evaluateBudgets } from './streamBudgets.js';
+import { evaluateShafts } from './volumetricProbe.js';
 
-const BUILD = '0.2.20';
+const BUILD = '0.2.21';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -83,6 +84,7 @@ skyEnvTex.colorSpace = THREE.SRGBColorSpace;
 scene.environment = skyEnvTex;
 if ('environmentIntensity' in scene) scene.environmentIntensity = 0.5;
 let skyEnvBucket = -1;
+let shaftState = { tier: 'none', intensity: 0 };
 function paintSkyEnv(hour) {
   const W = skyEnvCanvas.width, H = skyEnvCanvas.height;
   const grad = skyEnvCtx.createLinearGradient(0, 0, 0, H);
@@ -1357,6 +1359,9 @@ const fogDay = new THREE.Color(0xa8c4dd), fogNight = new THREE.Color(0x101824);
 function updateEnvironment(dt) {
   settings.timeOfDay = (settings.timeOfDay + dt / 600) % 24; // 10 min real = 1 game hour... 600s per hour
   const h = settings.timeOfDay;
+  // Volumetric shafts evaluation (task 5.5.3.1): pure model, updated
+  // per frame; gently deepens fog at peak, shown in debug panel.
+  shaftState = evaluateShafts({ hour: h, weather: settings.weather, quality: appliedQuality });
   // Repaint reflection sky per 30-min bucket (task 5.5.1.1).
   const bucket = Math.floor(h * 2);
   if (bucket !== skyEnvBucket) { skyEnvBucket = bucket; paintSkyEnv(h); }
@@ -1380,6 +1385,7 @@ function updateEnvironment(dt) {
   if (settings.weather === 'fog') { fogC.lerp(new THREE.Color(0xb8c0c8), 0.7); scene.fog.near = 8; scene.fog.far = QUALITY[appliedQuality].far * 0.32; }
   else { scene.fog.near = 120; scene.fog.far = QUALITY[appliedQuality].far * (storm ? 0.55 : 1); }
   scene.fog.color.copy(fogC);
+  if (shaftState.tier === 'shafts') scene.fog.far *= (1 - 0.08 * shaftState.intensity);
   MAT.lamp.emissiveIntensity = night * 2.2;
   MAT.building.emissiveIntensity = night * 1.5;
   const raining = settings.weather === 'rain' || settings.weather === 'storm';
@@ -1478,7 +1484,8 @@ function updateHUD(dt) {
       `SURFACE ${surf.label} · preset ${settings.hud?.preset || 'casual'}\n` +
       `POSTFX tier=${postFxProbe.result.tier} (${summarizeCaps(postFxProbe.caps)})\n` +
       (() => { const b = evaluateBudgets({ triangles: renderer.info.render.triangles || 0, calls: renderer.info.render.calls, chunks: chunks.size }, appliedQuality);
-              return `BUDGET ${b.ok ? 'ok' : 'OVER: ' + b.warnings.join('; ')} [${b.tier}]`; })();
+              return `BUDGET ${b.ok ? 'ok' : 'OVER: ' + b.warnings.join('; ')} [${b.tier}]`; })() + `\n` +
+      `VOL ${shaftState.tier} ${shaftState.intensity.toFixed(2)}`;
   }
   if (hudWidgets.perf && settings.showPerf) {
     const p = $('perf'); p.style.display = 'block';

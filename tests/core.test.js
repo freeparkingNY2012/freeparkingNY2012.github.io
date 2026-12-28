@@ -464,10 +464,10 @@ test('interchanges: distance queries find ramps and reject far points', async ()
 test('main.js imports every helper module it uses (missing-import regression guard)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js', './postfxProbe.js', './skyEnv.js', './streamBudgets.js']) {
+  for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js', './postfxProbe.js', './skyEnv.js', './streamBudgets.js', './volumetricProbe.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles', 'probePostFx', 'skyGradientStops', 'evaluateBudgets']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles', 'probePostFx', 'skyGradientStops', 'evaluateBudgets', 'evaluateShafts']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -1484,4 +1484,34 @@ test('streamBudgets: unknown tier falls back, garbage safe', async () => {
   assert.equal(evaluateBudgets(undefined, '__proto__').tier, 'medium', 'proto key not a tier');
   const mid = evaluateBudgets({ triangles: 300_000 }, 'medium');
   assert.equal(mid.utilization.triangles, 0.5);
+});
+
+// ---------- volumetric shafts evaluation (task 5.5.3.1) ----------
+test('volumetric probe: dusk fog shafts, noon/storm none, quality caps', async () => {
+  const { evaluateShafts } = await import('../src/volumetricProbe.js');
+  const duskFog = evaluateShafts({ hour: 18.4, weather: 'fog', quality: 'high' });
+  assert.equal(duskFog.tier, 'shafts');
+  assert.ok(duskFog.intensity >= 0.45);
+  assert.equal(evaluateShafts({ hour: 6.2, weather: 'fog', quality: 'medium' }).tier, 'shafts', 'dawn fog works too');
+  assert.equal(evaluateShafts({ hour: 12.5, weather: 'fog', quality: 'high' }).tier, 'none', 'noon sun too high');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'storm', quality: 'high' }).tier, 'none', 'storm suppresses');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'fog', quality: 'low' }).tier, 'ambient', 'low quality caps at ambient');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'clear', quality: 'high' }).tier, 'ambient', 'clear air: ambient only');
+  assert.equal(evaluateShafts({ hour: 0.5, weather: 'fog', quality: 'high' }).tier, 'none', 'midnight: no sun');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'fog', quality: 'high', sunOccluded: true }).tier, 'none', 'occluded sun');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'rain', quality: 'high' }).tier, 'shafts', 'dusk rain haze');
+  for (const r of [duskFog, evaluateShafts({})]) {
+    assert.ok(r.intensity >= 0 && r.intensity <= 1);
+    assert.ok(Array.isArray(r.reasons) && r.reasons.length >= 1);
+  }
+});
+test('volumetric probe: garbage input safe, unknown weather/quality sane', async () => {
+  const { evaluateShafts } = await import('../src/volumetricProbe.js');
+  for (const junk of [null, undefined, 7, 'x', {}, { hour: NaN, weather: 9, quality: 'ultra' }, { hour: -99, weather: '__proto__' }]) {
+    const r = evaluateShafts(junk);
+    assert.ok(['none', 'ambient', 'shafts'].includes(r.tier), `tier for ${JSON.stringify(junk)}`);
+    assert.ok(Number.isFinite(r.intensity) && r.intensity >= 0 && r.intensity <= 1);
+  }
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'snow', quality: 'high' }).tier, 'ambient', 'unknown weather treated as clear');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'fog', quality: 'ultra' }).tier, 'shafts', 'unknown quality treated as medium');
 });
