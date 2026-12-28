@@ -38,11 +38,12 @@
     const res = p.resolution;
     const b = chunk.bounds;
 
-    // Global noise function: seeded only by the world seed (NOT per-chunk), so the
-    // height at any world position is a pure function of (x, z, seed). This makes
-    // the heightfield seam-consistent: adjacent chunks sample the same global field.
-    const prng = DA.prng.createPRNG(seed + ':heightfield');
-    const noise = makeTerrainNoise(prng, 256);
+    // Global terrain height function: seeded only by the world seed (NOT per-chunk),
+    // so the height at any world position is a pure function of (x, z, seed). This
+    // makes the heightfield seam-consistent: adjacent chunks sample the same field.
+    const terrainHeight = DA.terrainnoise.makeTerrainHeight(seed, p);
+    // Regional regime noise: one shared noise function, not rebuilt per cell.
+    const regimeNoise = DA.terrainnoise.makeValueNoise(DA.prng.createPRNG(seed + ':regime'), 256);
 
     const heights = new Float32Array(res * res);
     const grades = new Float32Array(res * res);
@@ -53,22 +54,15 @@
       for (let i = 0; i < res; i++) {
         const x = b.minX + i * stepX;
         const z = b.minZ + j * stepZ;
-        // Base elevation from regional regimes (low-frequency).
-        let base = 0;
+        // Seam-consistent detail elevation from the global terrain-noise field.
+        const detail = terrainHeight(x, z);
+        // Regional elevation regimes (low-frequency) shift the detail band.
+        let regime = 0;
         for (const reg of p.elevationRegimes) {
-          const n = noise(x * reg.freq, z * reg.freq);
-          // map noise (0..1) into the regime band
-          base += (reg.min + n * (reg.max - reg.min)) * 0.33;
+          const n = regimeNoise(x * reg.freq, z * reg.freq);
+          regime += (reg.min + n * (reg.max - reg.min)) * 0.11;
         }
-        // Detail elevation from multi-octave fBm.
-        let amp = p.terrainAmp, freq = p.terrainScale, sum = 0, ampSum = 0;
-        for (let o = 0; o < p.octaves; o++) {
-          sum += noise(x * freq, z * freq) * amp;
-          ampSum += amp;
-          amp *= p.persistence;
-          freq *= p.lacunarity;
-        }
-        const h = base + (sum / ampSum) * p.terrainAmp;
+        const h = detail + regime;
         heights[j * res + i] = h;
       }
     }

@@ -7,6 +7,7 @@ import '../src/core/math.js';
 import '../src/world/network.js';
 import '../src/world/chunks.js';
 import '../src/world/heightfield.js';
+import '../src/world/terrainnoise.js';
 import '../src/world/intersections.js';
 import '../src/world/structures.js';
 import '../src/world/props.js';

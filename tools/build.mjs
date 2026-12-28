@@ -14,6 +14,7 @@ const MODULES = [
   'src/world/network.js',
   'src/world/chunks.js',
   'src/world/heightfield.js',
+  'src/world/terrainnoise.js',
   'src/world/intersections.js',
   'src/world/structures.js',
   'src/world/props.js',
