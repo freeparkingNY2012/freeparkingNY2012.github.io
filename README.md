@@ -15,7 +15,7 @@ self-contained HTML file** — no WASM, no downloads, no network. Open
 Seeded infinite world (interstates, city, suburbs, desert, forest,
 mountains), surface-aware driving physics with thermal/tyre/damage
 condition model, traffic, day/night + weather + drifting clouds,
-5-car garage, procedural audio/textures — everything generated at runtime.
+5-car garage, procedural spatial audio (interior/exterior mix, positional traffic/patrol voices)/textures — everything generated at runtime.
 Vehicle figures are labelled stylised archetypes, not verified factory data.
 
 ## Develop

@@ -1,5 +1,25 @@
 # Drive America — Release Notes
 
+## v0.1.9 — Spatial / interior-exterior audio (task 7.4.2.1, AUD-003)
+Stacked on the v0.1.8 condition/cloud increment below (same branch/PR
+while GitHub write rate limits blocked PR creation).
+- `src/audio.js`: pure, unit-tested mix helpers — `interiorMixForCamera`
+  (hood/cockpit muffled: 650 Hz engine cutoff vs 2600 Hz chase, 3200 Hz
+  cinematic), `surfaceNoiseMix` (wind from speed/off-road, separate skid
+  voice from physics slip, rain scaled by interior), monotonic
+  `spatialGainForDistance` with silence at 190 m, `spatialMixForSource`
+  (centre pan dead ahead, signed pan by side), `rankSpatialSources`.
+- WebAudio: persistent engine lowpass follows the camera with
+  `setTargetAtTime` smoothing (no clicks on switch); separate wind/skid/
+  rain bandpass chains; pooled positional engine voices (StereoPanner)
+  for the nearest traffic cars and the active patrol car, silenced on
+  pause/menu. No siren synth exists in the shipped game, so the patrol
+  source is engine-only — the light bar remains visual.
+- Verified: combined `npm test` 75/75 (8 new audio tests incl. a
+  fake-AudioContext graph test proving hood<chase cutoff and right-side
+  panning reach real nodes), build + standalone gate pass. Physical
+  listen-check still owed under #1 (no browser/audio device here).
+
 ## v0.1.8 — Vehicle condition systems + cloud layer (tasks 4.9.2.1, 4.10.2.1, 3.2.2.2, 3.2.2.3, 5.3.2.3)
 - `src/physics.js`: per-axle tyre temperature/wear/pressure with grip
   factors (cold/optimal/overheated bands), coolant+oil thermostat model

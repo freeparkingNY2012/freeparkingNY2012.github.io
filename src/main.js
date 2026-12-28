@@ -8,7 +8,7 @@ import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
 import { GameAudio } from './audio.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.8';
+const BUILD = '0.1.9';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -997,6 +997,7 @@ function pauseGame() {
   mode = 'paused'; show('scr-pause');
   $('pauseStats').textContent = `${(player.distance * 0.000621371).toFixed(1)} mi this session · top ${settings.units === 'mph' ? speedMph(player.topSpeedSeen).toFixed(0) : speedKmh(player.topSpeedSeen).toFixed(0)} ${settings.units} · seed ${settings.seed} · Lifetime ${settings.progress.distanceMi.toFixed(1)} mi · all-time top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
   if (audio.engineGain) audio.engineGain.gain.value = 0;
+  audio.silenceExternalSources();
 }
 function cycleCamera() {
   const order = ['chase', 'hood', 'cinematic'];
@@ -1225,13 +1226,38 @@ function animate() {
       stepPolice(rawDt, inp);
       if (!policeActive && !over) { /* cooldown handled in stepPolice distance check */ }
     }
-    audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm' });
+    // Spatial/interior audio (7.4.2.1): listener follows the active camera
+    // (hood = at the nose facing forward; cinematic = orbiting viewpoint;
+    // chase = smoothed chase position), and nearby traffic/patrol engine
+    // voices are pooled by the pure spatial helpers in src/audio.js.
+    const listener = { x: player.x, z: player.z, heading: player.heading };
+    if (settings.camera === 'hood') {
+      listener.x += Math.sin(player.heading) * playerSpec.length * 0.18;
+      listener.z += Math.cos(player.heading) * playerSpec.length * 0.18;
+    } else if (settings.camera === 'cinematic') {
+      listener.x = player.x + Math.sin(menuOrbit) * 14;
+      listener.z = player.z + Math.cos(menuOrbit) * 14;
+      listener.heading = Math.atan2(player.x - listener.x, player.z - listener.z);
+    } else {
+      listener.x = camPos.x; listener.z = camPos.z;
+    }
+    const externalSources = [];
+    for (const t of traffic) {
+      if (t.active) externalSources.push({ id: `traffic-${t.id}`, x: t.x, z: t.z, speed: t.speed, baseHz: t.spec.engineSoundBase || 55, level: 0.20 });
+    }
+    if (policeMesh.visible) {
+      externalSources.push({ id: 'police', x: policeState.x, z: policeState.z, speed: policeState.speed, baseHz: policeSpec.engineSoundBase || 48, level: 0.26 });
+    }
+    const offroadLevel = (surf === SURFACES.grass || surf === SURFACES.desert) ? Math.min(1, Math.abs(player.speed) / 8) : 0;
+    const skidSlip = clamp(Math.max(player.slip || 0, Math.abs(player.yawRate || 0) * Math.abs(player.speed) / 16, (inp.handbrake && Math.abs(player.speed) > 3) ? 0.55 : 0), 0, 1);
+    audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: offroadLevel, raining: settings.weather === 'rain' || settings.weather === 'storm', camera: settings.camera, slip: skidSlip, listener, externalSources });
     bankTimer += rawDt; if (bankTimer > 5) { bankTimer = 0; bankProgressNow(); }
     ensureChunks(player.x, player.z);
   } else {
     // idle world life for menu background
     for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
     syncCarMesh(playerMesh, playerSpec, player, 0);
+    audio.silenceExternalSources();
     if (audio.engineGain && mode !== 'driving') audio.engineGain.gain.value = mode === 'paused' ? 0 : (audio.engineGain.gain.value || 0);
   }
 
