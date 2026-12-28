@@ -75,18 +75,18 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | WRL-0035 | WRL | SPEC §3.2 Procedural generation | Consistent rendering, collision, navigation, and road-surface data. | Prototyped | 3.4.1.1 single-source surfaceAt | surface-consistency test; navigation = route loops v1 (6.1.2.1 pending) |
 | WRL-0036 | WRL | SPEC §3.3 Traffic and police | Civilian traffic. | Prototyped | 6.1.1.1-6.1.1.2 route-loop traffic | code implemented; full graph routing 6.1.2.1 pending |
 | WRL-0037 | WRL | SPEC §3.3 Traffic and police | Lane following. | Proposed | — | — |
-| WRL-0038 | WRL | SPEC §3.3 Traffic and police | Lane changes. | Proposed | — | — |
+| WRL-0038 | WRL | SPEC §3.3 Traffic and police | Lane changes. | Implemented | 6.1.2.2 lane-change leaf (v0.2.10): decideLaneChange/advanceRouteFollower OVERTAKE_LATERAL shift | tests/core.test.js lane-change + overtake suite; player yield/overtake choices not separately surfaced; browser pass owed #1 |
 | WRL-0039 | WRL | SPEC §3.3 Traffic and police | Intersections and right-of-way. | Implemented | 5.1.3.1 src/traffic/intersections.js (DOM-free resolver: stop/yield/signal/through, right-hand rule, gap checks, anti-deadlock waiver) | tests/unit/traffic/intersections.test.js: 14 tests incl. 4-way 24-vehicle reference simulation with per-tick conflict invariant; mutation check fails 6 tests. Not yet wired into the game loop (see 5.1.3.1 scope). |
-| WRL-0040 | WRL | SPEC §3.3 Traffic and police | Traffic lights and signs. | Proposed | — | — |
-| WRL-0041 | WRL | SPEC §3.3 Traffic and police | Merging and yielding. | Proposed | — | — |
-| WRL-0042 | WRL | SPEC §3.3 Traffic and police | Traffic density variation. | Proposed | — | — |
-| WRL-0043 | WRL | SPEC §3.3 Traffic and police | Vehicle routing. | Proposed | — | — |
-| WRL-0044 | WRL | SPEC §3.3 Traffic and police | Traffic spawning and despawning. | Proposed | — | — |
-| WRL-0045 | WRL | SPEC §3.3 Traffic and police | Police vehicles. | Proposed | — | — |
-| WRL-0046 | WRL | SPEC §3.3 Traffic and police | Police driving behavior. | Proposed | — | — |
-| WRL-0047 | WRL | SPEC §3.3 Traffic and police | Law-enforcement interactions. | Proposed | — | — |
-| WRL-0048 | WRL | SPEC §3.3 Traffic and police | Pursuit behavior where implemented. | Proposed | — | — |
-| WRL-0049 | WRL | SPEC §3.3 Traffic and police | Traffic and police performance LOD. | Proposed | — | — |
+| WRL-0040 | WRL | SPEC §3.3 Traffic and police | Traffic lights and signs. | Implemented | 6.1.2.2.1-3 (#35): signalInfoAt/signalStateAt fixed-phase two-phase machine + instanced signal heads/lamps + follower stop-on-red | phase determinism, stop-line hold, proceed-on-green, lamp-mapping, head-placement tests ✓; signs = poles/lamps only; browser pass owed #1 |
+| WRL-0041 | WRL | SPEC §3.3 Traffic and police | Merging and yielding. | Implemented in part | junctionYieldAgent (unsignalized right-of-way, this branch: in-box blocking + competitor priority) + overtake lane-change v1; 5.1.3.1 intersections.js resolver (library+tests, not yet wired into game loop) | junction yield unit + 24-vehicle scenario test ✓; no dedicated merge-lane model; resolver wiring owed |
+| WRL-0042 | WRL | SPEC §3.3 Traffic and police | Traffic density variation. | Implemented | districtTrafficWeightAt / districtSpeed × settings.trafficDensity + seeded rejection in respawnTraffic | weights test ✓; visual density pass owed #1 |
+| WRL-0043 | WRL | SPEC §3.3 Traffic and police | Vehicle routing. | Implemented | 6.1.2.1 (#33): planGridRoute (Manhattan, rng-weighted axis) → buildLaneRoute (right-hand lane waypoints) → advanceRouteFollower | sampled-route/follower/waypoint tests ✓; browser pass owed #1 |
+| WRL-0044 | WRL | SPEC §3.3 Traffic and police | Traffic spawning and despawning. | Implemented | respawnTraffic: seeded spawn near/far from player, district-density acceptance, cooldown, despawn at >620 m | spawn determinism via seeded rng ✓; manual pass owed #1 |
+| WRL-0045 | WRL | SPEC §3.3 Traffic and police | Police vehicles. | Implemented | activatePolice/stepPolice: patrol SUV spec + chase spawn (fallback off/disabled paths labelled; #36 tracks outcomes depth) | law-enforcement interactions shipped v1; depth gaps tracked #36 |
+| WRL-0046 | WRL | SPEC §3.3 Traffic and police | Police driving behavior. | Implemented | activatePolice/stepPolice: patrol steering toward player, speed differential on pursuit | basic chase only — no PIT/roadblocks/tactics; depth tracked #36; browser pass owed #1 |
+| WRL-0047 | WRL | SPEC §3.3 Traffic and police | Law-enforcement interactions. | Implemented | speeding detection → bustTimer → busted → drive restarts at spawn (src/main.js) | #36 tracks outcome depth; browser pass owed #1 |
+| WRL-0048 | WRL | SPEC §3.3 Traffic and police | Pursuit behavior where implemented. | Implemented | basic pursuit: patrol activates on excessive speeding, chases, bust on sustained catch (src/main.js) | pursuit outcome depth tracked #36; browser pass owed #1 |
+| WRL-0049 | WRL | SPEC §3.3 Traffic and police | Traffic and police performance LOD. | Implemented (traffic) | 5.1.4.1 (#294): src/traffic/lod.js tier table (budget/detail distances/updateEvery) + lodPlan cull-nearest-first; LOD policy only | tests/unit/traffic/lod.test.js (6 tests) ✓; call-site wiring + police LOD open; measured numbers owed #1/#8 |
 | VEH-0001 | VEH | SPEC §4.1 Vehicle selection | American muscle. | Proposed | — | — |
 | VEH-0002 | VEH | SPEC §4.1 Vehicle selection | Supercars. | Proposed | — | — |
 | VEH-0003 | VEH | SPEC §4.1 Vehicle selection | Daily drivers. | Proposed | — | — |
