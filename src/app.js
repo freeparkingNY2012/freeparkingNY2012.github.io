@@ -170,6 +170,15 @@ export function bootstrapDriveAmerica() {
               </div>
             </div>
             <div class="setting-group">
+              <label>Time of Day</label>
+              <div class="chip-row">
+                <button class="chip ${save.timeOfDay === 6.5 ? 'active' : ''}" data-tod="6.5">Dawn</button>
+                <button class="chip ${save.timeOfDay === 14.5 ? 'active' : ''}" data-tod="14.5">Day</button>
+                <button class="chip ${save.timeOfDay === 18.7 ? 'active' : ''}" data-tod="18.7">Dusk</button>
+                <button class="chip ${save.timeOfDay === 22.5 ? 'active' : ''}" data-tod="22.5">Night</button>
+              </div>
+            </div>
+            <div class="setting-group">
               <label>World Seed</label>
               <input id="seed-input" type="number" value="${save.worldSeed}" />
             </div>
@@ -200,6 +209,9 @@ export function bootstrapDriveAmerica() {
       });
       uiRoot.querySelectorAll('[data-weather]').forEach((el) => {
         el.onclick = () => { save.weather = el.dataset.weather; persist(); renderOverlay(); };
+      });
+      uiRoot.querySelectorAll('[data-tod]').forEach((el) => {
+        el.onclick = () => { save.timeOfDay = parseFloat(el.dataset.tod); persist(); renderOverlay(); };
       });
       const seedInput = document.getElementById('seed-input');
       seedInput.onchange = () => {

@@ -271,16 +271,36 @@ export function createRenderer(canvas) {
         const cxNext = getHighwayCenterX(z + segLen);
         const y = getTerrainHeight(cx, z, seed);
         const yaw = Math.atan2(cxNext - cx, segLen);
+        const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+        const rightX = cosY, rightZ = -sinY;
         // Shoulders
         drawBox(cx, y - 0.20, z + segLen * 0.5, 0, yaw, 0, 28, 0.25, segLen + 1.5, [0.36, 0.34, 0.30]);
-        // Asphalt deck
-        drawBox(cx, y - 0.08, z + segLen * 0.5, 0, yaw, 0, 22, 0.16, segLen + 1.5, [0.16, 0.17, 0.19]);
+        // Asphalt deck (darker when wet)
+        const asphaltShade = weather.rainIntensity > 0 ? 0.10 : 0.16;
+        drawBox(cx, y - 0.08, z + segLen * 0.5, 0, yaw, 0, 22, 0.16, segLen + 1.5, [asphaltShade, asphaltShade + 0.01, asphaltShade + 0.03]);
         // Double yellow center line
         drawBox(cx, y + 0.02, z + segLen * 0.5, 0, yaw, 0, 0.32, 0.04, segLen + 1.0, [0.92, 0.72, 0.18], 0.08);
+        // White edge lines
+        drawBox(cx + rightX * 10.6, y + 0.02, z + segLen * 0.5 + rightZ * 10.6, 0, yaw, 0, 0.24, 0.04, segLen + 1.0, [0.88, 0.88, 0.90], 0.04);
+        drawBox(cx - rightX * 10.6, y + 0.02, z + segLen * 0.5 - rightZ * 10.6, 0, yaw, 0, 0.24, 0.04, segLen + 1.0, [0.88, 0.88, 0.90], 0.04);
         // Dashed white lane dividers
         if (Math.abs(Math.floor(z / segLen)) % 2 === 0) {
-          drawBox(cx + 5.2, y + 0.02, z + segLen * 0.5, 0, yaw, 0, 0.22, 0.04, segLen * 0.45, [0.92, 0.92, 0.92], 0.05);
-          drawBox(cx - 5.2, y + 0.02, z + segLen * 0.5, 0, yaw, 0, 0.22, 0.04, segLen * 0.45, [0.92, 0.92, 0.92], 0.05);
+          drawBox(cx + rightX * 5.2, y + 0.02, z + segLen * 0.5 + rightZ * 5.2, 0, yaw, 0, 0.22, 0.04, segLen * 0.45, [0.92, 0.92, 0.92], 0.05);
+          drawBox(cx - rightX * 5.2, y + 0.02, z + segLen * 0.5 - rightZ * 5.2, 0, yaw, 0, 0.22, 0.04, segLen * 0.45, [0.92, 0.92, 0.92], 0.05);
+        }
+        // Guardrails along both shoulders
+        drawBox(cx + rightX * 13.8, y + 0.55, z + segLen * 0.5 + rightZ * 13.8, 0, yaw, 0, 0.25, 0.45, segLen + 0.5, [0.58, 0.60, 0.64]);
+        drawBox(cx - rightX * 13.8, y + 0.55, z + segLen * 0.5 - rightZ * 13.8, 0, yaw, 0, 0.25, 0.45, segLen + 0.5, [0.58, 0.60, 0.64]);
+        // Highway streetlights every 4 segments
+        if (Math.abs(Math.floor(z / segLen)) % 4 === 0) {
+          const isDark = Math.sin(sunAngle) < 0.25;
+          const lampEmissive = isDark ? 1.0 : 0.15;
+          const side = Math.floor(z / segLen) % 8 === 0 ? 1 : -1;
+          const px = cx + rightX * (14.4 * side);
+          const pz = z + rightZ * (14.4 * side);
+          drawBox(px, y + 4.2, pz, 0, yaw, 0, 0.22, 8.4, 0.22, [0.35, 0.37, 0.40]);
+          drawBox(px - rightX * 1.4 * side, y + 8.3, pz - rightZ * 1.4 * side, 0, yaw, 0, 2.8, 0.18, 0.18, [0.35, 0.37, 0.40]);
+          drawBox(px - rightX * 2.4 * side, y + 8.15, pz - rightZ * 2.4 * side, 0, yaw, 0, 0.65, 0.16, 0.35, [1.0, 0.90, 0.68], lampEmissive);
         }
       }
 
@@ -313,12 +333,49 @@ export function createRenderer(canvas) {
       // Player vehicle (hidden in hood cam).
       if (cameraMode !== 2) {
         const spec = vehicle.spec;
-        drawBox(vehicle.x, vehicle.y + 0.68, vehicle.z, vehicle.pitch, vehicle.heading, vehicle.roll, spec.widthM, 0.68, spec.lengthM, spec.color);
-        drawBox(vehicle.x, vehicle.y + 1.18, vehicle.z - sinH * 0.25, vehicle.pitch, vehicle.heading, vehicle.roll, spec.widthM * 0.84, 0.56, spec.lengthM * 0.50, [0.12, 0.15, 0.20]);
+        const halfL = spec.lengthM * 0.5;
+        const halfW = spec.widthM * 0.5;
+        // Main chassis
+        drawBox(vehicle.x, vehicle.y + 0.68, vehicle.z, vehicle.pitch, vehicle.heading, vehicle.roll, spec.widthM, 0.62, spec.lengthM, spec.color);
+        // Cabin / glasshouse
+        drawBox(vehicle.x, vehicle.y + 1.18, vehicle.z - sinH * 0.25, vehicle.pitch, vehicle.heading, vehicle.roll, spec.widthM * 0.84, 0.54, spec.lengthM * 0.48, [0.10, 0.14, 0.20]);
+        // Four wheels
+        const wbHalf = spec.wheelbaseM * 0.5;
+        const twHalf = spec.trackWidthM * 0.5;
+        const wOff = [
+          [-twHalf, wbHalf, vehicle.steerAngle],
+          [ twHalf, wbHalf, vehicle.steerAngle],
+          [-twHalf, -wbHalf, 0],
+          [ twHalf, -wbHalf, 0],
+        ];
+        for (const [ox, oz, st] of wOff) {
+          const wx = vehicle.x + cosH * ox + sinH * oz;
+          const wz = vehicle.z - sinH * ox + cosH * oz;
+          drawBox(wx, vehicle.y + spec.wheelRadiusM, wz, vehicle.wheelSpinAngle, vehicle.heading + st, 0, 0.28, spec.wheelRadiusM * 2, spec.wheelRadiusM * 2, [0.10, 0.10, 0.12]);
+        }
+        // Headlights (brighter at dusk/night)
+        const hlEmissive = Math.sin(sunAngle) < 0.25 ? 1.0 : 0.45;
+        drawBox(vehicle.x - cosH * (halfW - 0.3) + sinH * halfL, vehicle.y + 0.70, vehicle.z + sinH * (halfW - 0.3) + cosH * halfL, 0, vehicle.heading, 0, 0.38, 0.14, 0.08, [1.0, 0.96, 0.82], hlEmissive);
+        drawBox(vehicle.x + cosH * (halfW - 0.3) + sinH * halfL, vehicle.y + 0.70, vehicle.z - sinH * (halfW - 0.3) + cosH * halfL, 0, vehicle.heading, 0, 0.38, 0.14, 0.08, [1.0, 0.96, 0.82], hlEmissive);
         // Brake lights / taillights
         const brakeGlow = vehicle.brake > 0.05 ? 1.0 : 0.25;
-        drawBox(vehicle.x - cosH * 0.68 - sinH * (spec.lengthM * 0.5), vehicle.y + 0.72, vehicle.z + sinH * 0.68 - cosH * (spec.lengthM * 0.5), 0, vehicle.heading, 0, 0.42, 0.16, 0.1, [0.95, 0.08, 0.08], brakeGlow);
-        drawBox(vehicle.x + cosH * 0.68 - sinH * (spec.lengthM * 0.5), vehicle.y + 0.72, vehicle.z - sinH * 0.68 - cosH * (spec.lengthM * 0.5), 0, vehicle.heading, 0, 0.42, 0.16, 0.1, [0.95, 0.08, 0.08], brakeGlow);
+        drawBox(vehicle.x - cosH * 0.68 - sinH * halfL, vehicle.y + 0.72, vehicle.z + sinH * 0.68 - cosH * halfL, 0, vehicle.heading, 0, 0.42, 0.16, 0.1, [0.95, 0.08, 0.08], brakeGlow);
+        drawBox(vehicle.x + cosH * 0.68 - sinH * halfL, vehicle.y + 0.72, vehicle.z - sinH * 0.68 - cosH * halfL, 0, vehicle.heading, 0, 0.42, 0.16, 0.1, [0.95, 0.08, 0.08], brakeGlow);
+        // Rear spoiler for performance cars
+        if (spec.downforceCoeff > 0.2) {
+          drawBox(vehicle.x - sinH * (halfL - 0.25), vehicle.y + 1.12, vehicle.z - cosH * (halfL - 0.25), 0, vehicle.heading, 0, spec.widthM * 0.92, 0.08, 0.35, spec.accentColor);
+        }
+      }
+
+      // Dynamic rain streak particles around camera when weather is rain.
+      if (weather.rainIntensity > 0) {
+        const now = (typeof performance !== 'undefined' ? performance.now() : 0) * 0.025;
+        for (let i = 0; i < 48; i++) {
+          const rx = Math.sin(i * 12.9898) * 18;
+          const rz = Math.cos(i * 78.233) * 24 + 10;
+          const ry = ((i * 2.7 - now) % 12 + 12) % 12;
+          drawBox(camX + rx, camY - 2 + ry, camZ + rz, 0, 0, 0.08, 0.03, 0.95, 0.03, [0.76, 0.84, 0.94], 0.45);
+        }
       }
 
       gl.bindVertexArray(null);
