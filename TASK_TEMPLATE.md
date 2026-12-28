@@ -1,24 +1,21 @@
-# Task Template
+# Task template (copy for every atomic task; ≥4-level numeric ID)
 
-Every executable task (leaf) must record all fields below, in its GitHub Issue body and in `TASKS.md`.
+## ID / Title
+`<phase>.<subphase>.<task>.<leaf>` — one-line imperative title.
 
-```
-ID:              N.N.N[.N...]            (stable, never reused)
-Title:           <short imperative title>
-Requirements:    <requirement IDs from requirements/registry.json>
-Type:            research | implementation | test | documentation
-Objective:       <one behavior or one cohesive change>
-Scope:           <exact files/behaviors included>
-Non-goals:       <explicitly excluded>
-Dependencies:    <task IDs>
-Expected files:  <paths>
-Acceptance:      <checkable criteria>
-Validation:      <exact command(s) or manual procedure>
-Risk/Rollback:   <how to revert safely>
-Status:          ready | claimed | blocked | review | done
-Issue:           #<number>
-Branch/PR:       <branch> / #<number>
-Owner:           <agent or contributor, advisory>
-```
+- **Requirement IDs:** SYS-…/WRL-…/PHY-… (see REQUIREMENT_TRACEABILITY.md)
+- **Objective:** the single behaviour this delivers.
+- **Exact scope:** files/modules touched; behaviour in/out.
+- **Non-goals:** explicitly excluded neighbours (prevents scope creep).
+- **Dependencies:** task IDs that must be done first; `none` if leaf-ready.
+- **Expected files:** e.g. `src/physics.js`, `tests/core.test.js`.
+- **Acceptance criteria:** checkbox list of observable outcomes.
+- **Validation:** exact command (`npm test`, `npm run build`, `npm run check`)
+  or precise manual steps (browser, input, expected on-screen result).
+- **Risk & rollback:** what could regress; revert path (single commit/revert of named files).
+- **Status:** proposed → claimed → in-progress → validated → done (+ date-free).
+- **GitHub:** Issue #__ · Branch `__` · PR #__
+- **Claim:** agent/session id + claimed task IDs (per AGENT_PROTOCOL §3).
 
-No time estimates, durations, deadlines, or schedules.
+Rules (MASTER_PROMPT §6): one behaviour per leaf; no time estimates anywhere;
+leave CURRENT_STATE/NEXT_TASK updated so a fresh agent can resume cold.

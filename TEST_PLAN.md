@@ -1,20 +1,44 @@
-# Test Plan
+# Drive America — Test Plan
 
-| Layer | Tooling | Command | Status |
-|---|---|---|---|
-| Requirement registry drift | `tools/requirements/extract.js --check` | `npm run requirements:check` | Implemented |
-| Standalone checker self-tests | `tools/checks/standalone.test.js` | `npm run test:standalone` | Implemented |
-| Standalone artifact check (no WASM, no external refs) | `tools/checks/standalone.js` | `npm run check:standalone` | Implemented |
-| Build | `tools/build/build.js` | `npm run build` | Implemented |
-| Unit tests (core modules) | Node built-in test runner | — | Planned (task 1.3.1 onward) |
-| Procedural determinism (golden hashes) | Node test | — | Planned |
-| Road graph connectivity | Node test | — | Planned |
-| Physics invariants | Node test | — | Planned |
-| Input mapping / calibration | Node test | — | Planned |
-| Save/load and migrations | Node test | — | Planned |
-| Renderer capability fallback | Browser test (headless) | — | Planned; tool to be selected by a task |
-| Performance regression | Browser benchmark harness | — | Planned (phase 9) |
-| GitHub Pages deployment | Workflow dry-run | — | Planned |
+## Automated (Node, runs anywhere) — `npm test`, `npm run build`, `npm run check`
+13 unit tests in `tests/core.test.js` cover the pure core:
+- Determinism: `mulberry32` repeatability/seed divergence; `terrainHeight`,
+  `districtAt`, chunk tiling (`ROAD_SPACING*2 = CHUNK_SIZE`, negative coords).
+- Physics invariants: launch acceleration, auto-shift, braking to standstill
+  (no creep), 60 s full-throttle bounded top speed (finite, drag-limited),
+  steering yaw integration, wet-vs-dry grip difference, torque/rpm sanity.
+- Save: v1→v2 migration, garbage clamping; sim-profile assist tables.
+- Vehicles: catalogue sanity + "unverified" labelling present.
 
-Aggregate command: `npm test`.
-Physics or performance results must never be recorded without a reproducible command that produced them.
+One-command gate: `npm run verify` (tests + build + standalone + committed-artifact freshness, from PR #159).
+
+Gates (`tools/check-standalone.mjs`): single file exists; no `.wasm`; no
+external `<script src>`/stylesheet/`src|href` URLs; sane size; game marker.
+
+## Manual browser pass (owed — track in TASKS phase 9)
+Sandbox has no browser; the following are real-browser checks a human/agent
+with a browser must run and record honestly (never fabricate results):
+1. Load `index.html` from `file://` and from GitHub Pages preview.
+2. Boot→Enter→Free Drive; drive 2 min (WASD), confirm no console errors.
+3. Cross ≥4 chunk boundaries in each district ring; confirm streaming, no
+   missing ground, no non-finite positions in HUD/minimap.
+4. Garage swap vehicle; settings seed change (world rebuilds); weather rain
+   (grip visibly lower, rain points), fog, night headlights.
+5. Speed in city >2 s ⇒ police appears; stop ⇒ busted; R restarts.
+6. Gamepad if available (steer/gas/brake/shift/rumble); touch device/emulator
+   (buttons drive the car). Cameras C: chase/hood/cinematic.
+7. Pause/resume; mute M; reload ⇒ save restored; Reset save ⇒ defaults.
+8. Perf overlay on: numbers correlate with Settings→Run benchmark output.
+9. Low-end sanity: quality Low still drives; Auto steps down under load.
+
+## Performance validation
+- In-game benchmark = real timed renders of live scene (no synthetic claims).
+- Perf overlay FPS/ms/calls/tris come from `renderer.info` + clock (measured).
+- Regression watch: build size, chunk build hitches, auto-tier oscillation.
+
+## Distinguish value kinds (SPEC §16)
+Measured (FPS, benchmark) vs simulated (physics) vs estimated (none claimed)
+vs externally verified (none claimed for vehicle data) — labelled as such.
+
+Suite note (v0.1.3): `npm test` also runs `tests/*.test.mjs` (parallel-branch
+pure core: RNG/world/physics/save/vehicle suites, 31 tests).

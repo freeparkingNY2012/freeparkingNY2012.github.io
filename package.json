@@ -1,16 +1,21 @@
 {
   "name": "drive-america",
-  "version": "0.0.1",
+  "version": "0.2.11-rc.1",
   "private": true,
-  "description": "Drive America - procedural American driving simulator (standalone HTML build).",
+  "type": "module",
+  "description": "Drive America \u2014 procedural American open-world driving simulator (standalone HTML, no WASM)",
   "scripts": {
-    "build": "node tools/build/build.js",
-    "check:standalone": "node tools/checks/standalone.js",
-    "test:standalone": "node tools/checks/standalone.test.js",
-    "requirements": "node tools/requirements/extract.js",
-    "requirements:check": "node tools/requirements/extract.js --check",
-    "test": "npm run requirements:check && npm run test:standalone && npm run test:rng && npm run build && npm run check:standalone",
-    "test:rng": "node tests/rng.test.js"
+    "dev": "node tools/dev.mjs",
+    "build": "node tools/build.mjs",
+    "check": "node tools/check-standalone.mjs",
+    "verify": "node tools/verify.mjs",
+    "test": "node --test tests/*.test.js tests/rng.test.mjs tests/world.test.mjs tests/physics.test.mjs tests/save.test.mjs tests/vehicles.test.mjs tests/cockpit.test.mjs"
   },
-  "license": "UNLICENSED"
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

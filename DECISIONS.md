@@ -1,30 +1,77 @@
-# Architecture Decision Records
+# Drive America — Decision Records
 
-## D-001 — Standalone HTML build with zero build-time dependencies
-- Status: Accepted (2026-12-28).
-- Context: SPEC §2 and MASTER_PROMPT §3.1 require one self-contained HTML file with no external runtime resources.
-- Decision: `tools/build/build.js` inlines `src/style.css` and `src/main.js` into `src/shell.html`. Node.js built-ins only. No npm runtime or dev dependencies yet.
-- Consequences: Simple, reproducible, auditable. Larger bundles will need a real bundler later; that would be a new decision.
-- Evidence: `npm test` passes; `tools/checks/standalone.test.js` verifies the checker rejects bad fixtures.
+## ADR-001 — Godot evaluated first, rejected for the shipped game
+- **Constraints (SPEC §2):** one self-contained HTML, *no WASM*, no remote deps.
+- Godot's browser export is a WASM build (Godot 3 HTML5/4 web export both ship
+  wasm + JS glue), so any Godot export violates the hard no-WASM constraint.
+- **Decision:** reject Godot for the deliverable; keep it citable as evaluated.
+  Non-WASM path proceeds with prototypes + measurements (SPEC §18).
+- Status: Accepted. Revisit only if a non-WASM Godot web export ever exists.
 
-## D-002 — Requirement IDs generated from SPEC.md, frozen by registry
-- Status: Accepted.
-- Context: SPEC §17 requires stable, non-reused IDs for every individual requirement.
-- Decision: `tools/requirements/extract.js` assigns `PREFIX-<section>-<NNN>` by document order. `requirements/registry.json` freezes IDs and text. `--check` fails on removed or changed entries.
-- Consequences: Appending SPEC bullets is safe. Editing existing bullet text is flagged for review; the registry must then be regenerated deliberately, and the change recorded here.
-- Known limitation: SPEC §19 status-vocabulary bullets are extracted as `SYS-19-*` requirements. They are kept (not deleted) and mapped as meta-entries.
+## ADR-002 — three.js bundled inline (no CDN)
+- CDN would violate "no required network/external runtime dependency".
+- esbuild bundles three r188 into `src/main.js` output; build injects it into
+  the single HTML. Licence (MIT) recorded in `ASSET_MANIFEST.md`.
+- Trade-off: ~800 KiB HTML. Accepted for offline/GitHub Pages robustness.
 
-## D-003 — Godot evaluation: not yet performed; provisional position
-- Status: Open. Research task 1.4.1 pending.
-- Context: SPEC §3.3 and MASTER_PROMPT §3.3 require Godot to be evaluated first. Its standard browser export is documented to rely on WebAssembly, which the shipped game must not use.
-- Provisional position: Godot's standard HTML5 export is expected to be disqualified for the shipped game. This is NOT verified. Task 1.4.1 must export a real test project and inspect the artifact before any conclusion is recorded.
-- Note: Godot may still be used for offline authoring only if it introduces no runtime dependency.
+## ADR-003 — Deterministic infinite grid world (v1)
+- Grid roads every 180 m with wider interstate lines every 720 m, district
+  rings (city/suburb/rural/desert/forest/mountain), chunk-streamed 3×3.
+- Gives connected roads, lane traffic and collision consistency from one
+  height/surface function family. Real-map replication (SPEC §3.2 optional
+  mode) is deferred, never displacing procedural generation.
 
-## D-004 — Rendering technology: undecided
-- Status: Open. Requires prototypes (tasks 1.4.2 and following).
-- Candidates to prototype without WASM: WebGL2 (custom renderer), WebGPU (where available), Three.js (must be inlined; license must be checked and recorded in ASSET_MANIFEST.md if vendored).
-- Decision will be made from measured prototype evidence only.
+## ADR-004 — Pure physics core, no renderer imports
+- `src/physics.js` + `src/rng.js` + `src/save.js` import nothing from three/DOM,
+  so dynamics, determinism and save migration are unit-testable in Node.
+- Model: torque curve, ratio gearbox (auto/manual/reverse), ABS-capped brakes
+  with heat fade, aero+rolling resistance, bicycle yaw, surface grip with
+  wheelspin loss, TCS intervention. Same model across sim-depth profiles.
 
-## D-005 — Work flow: one atomic task per branch and PR
-- Status: Accepted.
-- Decision: Branch names follow the protocol `task/<id>-<slug>`. The session branch is currently `arena/848a7cf2-freeparkingny2012-github-io`, which is the only branch this session may push to. Tasks are committed to it as focused commits referencing the task ID. No force-pushes.
+## ADR-005 — Vehicle archetypes, not claimed real specs
+- SPEC §4.1 forbids presenting invented data as verified. Catalogue entries
+  are stylised archetypes with `confidence: 0.35`, labelled in-game
+  ("Stylised archetype — not verified factory data").
+
+## ADR-006 — localStorage v2 save with migration
+- Versioned schema, tested migration, garbage-safe clamping. No cookies/backend.
+
+## ADR-007 — Measured auto-quality, honest benchmark
+- Auto mode adapts tiers from rolling measured frame times vs target FPS.
+- Benchmark renders the *live scene* N times and reports real ms/FPS/calls.
+  No fabricated numbers anywhere (MASTER_PROMPT §7).
+
+## ADR-008 — Rumble ≠ force feedback
+- Browser Gamepad API offers vibration actuators only. We expose rumble and
+  document that torque-based FFB is platform-limited (SPEC §8), not faked.
+
+## Parallel-branch reconciliation (v0.1.3)
+Two sessions built from `5a19739` concurrently. Decision: ship the
+chunk-streamed three.js line already on `main` (v0.1.2) as the game; keep the
+parallel branch's generated full traceability inventory and its tested pure
+core (`src/js/`) as library+tests for future migration; drop the duplicate
+custom-WebGL2 shell. Rationale: streaming world + districts shipped > finite
+world duplicate; nothing tested was deleted (both test suites run in CI).
+Consolidation/migration of `src/js` core into the shipped modules is future
+work, tracked in TASKS.md (parallel backlog section).
+
+## ADR-009 — WebGPU: probe only, WebGL2 remains baseline (task 1.2.1.3, issue #25)
+- Status: Proposed (no browser/GPU in the build sandbox — no runtime numbers
+  are claimed here).
+- Evidence (code): `probe/webgpu.html` — feature-detects `navigator.gpu`,
+  requests a high-performance adapter + device, dumps adapter info, features
+  and limits, and renders one triangle. Cleanly reports `navigator.gpu`
+  missing, null adapter, or device/render failure with the reason logged.
+- Evidence (runtime): NONE yet — running the probe in a real browser is
+  owed (tracked under #25 / #1). Until then there is no measured go/no-go;
+  any claim of WebGPU readiness would be fabrication.
+- Decision (current): WebGL2 (three.js inline, ADR-002) remains THE shipped
+  renderer. WebGPU is a probe, not a baseline. No game code depends on GPU
+  API availability beyond WebGL2 capability detection (ADR-006 lineage).
+- Fallback statement: if WebGPU is absent/denied/refused by the driver, the
+  game behaves exactly as today; the probe page is a standalone diagnostic
+  artifact and is NOT imported by index.html.
+- Revisit criteria for a go/no-go: run the probe on Chrome/Edge + Firefox
+  (where WebGPU is available behind/without flags) and Safari; record adapter
+  limits, one-triangle success, and a measured instancing/shadow sanity
+  benchmark before considering any renderer work.

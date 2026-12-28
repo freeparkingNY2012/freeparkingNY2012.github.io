@@ -1,17 +1,22 @@
-# Compatibility Matrix
+# Drive America — Compatibility Matrix
 
-Status key: **Unknown** = not yet measured. Nothing in this matrix is claimed as supported until a capability probe or test records it.
+Honest status: verified in sandbox = Node build/tests/standalone gate.
+Browser rows are *targets with expected behaviour*, not fabricated test runs;
+real-browser validation is owed (see TEST_PLAN.md "Manual browser pass").
 
-| Capability | Chrome/Edge | Firefox | Safari | Mobile | Probe task |
-|---|---|---|---|---|---|
-| Standalone HTML (no network) | Expected; verified by checker only | Unknown | Unknown | Unknown | 1.1.1 (artifact) |
-| WebGL2 | Unknown | Unknown | Unknown | Unknown | 1.4.2 |
-| WebGPU | Unknown | Unknown | Unknown | Unknown | 1.4.2 |
-| Gamepad API | Unknown | Unknown | Unknown | Unknown | 6.x |
-| WebHID (steering wheels) | Unknown | Not expected | Not expected | Unknown | 6.x |
-| Touch input | Unknown | Unknown | Unknown | Unknown | 6.x |
-| Device orientation | Unknown | Unknown | Unknown | Unknown | 6.x |
-| localStorage / IndexedDB | Unknown | Unknown | Unknown | Unknown | 7.x |
-| Force feedback (torque) | Not established | Not established | Not established | Not established | see SPEC §6.14 |
+| Area | Requirement | Behaviour / fallback |
+|---|---|---|
+| WebGL | WebGL2 + three r188 (bundled) | No WebGL ⇒ explanatory `#nogl` screen, no crash-blank page. WebGL1-only devices unsupported in v0.1.0 |
+| Browser (target) | Current Chrome/Edge/Firefox/Safari w/ WebGL2 | Full game; `powerPreference: high-performance` |
+| HTML file | Runs from `file://` or any static host / GitHub Pages | No modules/fetch of siblings ⇒ works from `file://`; localStorage may be in-memory-only there (handled) |
+| Audio | WebAudio (`AudioContext`) | Absent/blocked ⇒ silent game, no crash. Starts on user gesture (Enter/Drive) |
+| Gamepad | `navigator.getGamepads`, vibrationActuator optional | Absent ⇒ keyboard/touch. Rumble only — **not** torque FFB (ADR-008) |
+| Touch | Pointer events + touch buttons | Buttons shown when touch detected; responsive HUD |
+| Storage | localStorage | Unavailable/private mode ⇒ defaults each load, try/catch guarded |
+| DPR/scale | `devicePixelRatio` clamped by quality tier (≤2) | Auto tier adapts from measured frame times |
+| Network | **None required** | Explicitly zero: no CDN, fonts, fetch, analytics (gate-checked) |
+| WASM | **None** | Gate-checked (`\.wasm` absent from shipped file) |
+| Hardware tiers | high/medium/low/auto | Pixel ratio, shadows, fog far, vegetation/building density, traffic count |
 
-Rumble (gamepad vibration) and steering-wheel torque force feedback are distinct capabilities and must never be reported as the same thing.
+Device detection used: maxTouchPoints/`ontouchstart`, DPR, connected gamepads,
+WebGL renderer string (boot screen). No UA-sniffing claims beyond that.

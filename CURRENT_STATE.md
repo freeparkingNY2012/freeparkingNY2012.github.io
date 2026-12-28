@@ -1,22 +1,73 @@
-# Current State
+# Drive America — Current State (verified, no fabrications)
 
-Verified by running `npm test` on branch `arena/848a7cf2-freeparkingny2012-github-io`. Command output: all checks pass.
+## Branch note 2: v0.2.x reconciliation (this branch, arena/f03ee632)
+Reconciled to main post-merge of PR #341 (v0.1.8..v0.2.10): main's env-object
+stepVehicle signature + suspension travel/tyre-load-sensitivity kept; this
+branch's grade moved to env.grade; interior/exterior audio retired in favour
+of main's 7.4.2.1 v0.2.5; per-corner loads kept non-conflicting. See PR #342.
 
-## Done
-- 1.1.1 Standalone build skeleton: `src/`, `tools/build/build.js`, `tools/checks/standalone.js` plus self-tests. Output is one HTML file; checker passes.
-- 1.1.2 Requirement extractor: 1,678 stable IDs in `requirements/registry.json`; drift check passes.
-- 1.2.1 Governance documents: ARCHITECTURE, DECISIONS, ROADMAP, TASKS, TASK_TEMPLATE, TEST_PLAN, QUALITY_GATES, COMPATIBILITY_MATRIX, ASSET_MANIFEST, RELEASE_NOTES, REQUIREMENT_TRACEABILITY.
-- 1.3.1.1 Seeded PRNG: `src/core/rng.js` with pinned golden sequence, FNV-1a known-answer test, fork independence test. Implements WRL-3.2-001.
+## Branch note: reconciliation to main v0.1.8 (this branch, arena/f03ee632)
+This branch was bootstrapped from base 5a19739 as a parallel rebuild, then
+reconciled to main (merge 6702e29). An independent cockpit implementation
+built here for 3.2.2.1 was superseded by main's shipped v0.1.8 cockpit
+(PR #339, commit 88fdf57) and retired from the tree (commits remain in
+branch history); the tree now carries main's implementation, docs and tests
+unchanged. Earlier duplicate issues #302–#334 were closed as superseded by
+the canonical issue tree; duplicate parallel-session PR #341 remains open
+(flagged to the user — left untouched).
 
-## Not done
-- 1.3.1.2 onward; Godot evaluation (1.4.1); rendering probes (1.4.2); road graph; everything in phases 2–11.
-- Build inlines only the boot shell; `src/core/` is not yet bundled into the game artifact.
-- Phases 2+ are not yet decomposed to leaf tasks.
-- No GitHub Release published. First candidate is after 1.3 completes.
+## Verified in this Node sandbox (no browser available here)
+- Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
+- `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
+- `npm test` ✅ **99/99 pass** combined suites: shipped-line core tests (incl. HUD presets, interchange ramps, thermal, damage) + canonical cockpit helper tests (src/cockpit.js, PR #336) + fixed-step chunking soak (PR #338). NOTE v0.2.9 reconciliation: this branch's duplicate cockpit implementation (src/instruments.js) was dropped in favour of main's merged cockpit (PR #339); see RELEASE_NOTES.
+  (determinism, physics, load transfer, saves/progress, and traffic routing:
+  adjacent-node shortest paths, right-hand lane offsets, sampled on-road
+  routes, seeded goals, multi-turn follower completion, signal phases +
+  stop-on-red/proceed-on-green, signal lamp mapping/placement) + 31 retained
+  pure-core tests from `tests/*.test.mjs`.
+- GitHub Pages API reported `status: built` for main `/` before this merge
+  (https://freeparkingny2012.github.io/) — deployment configuration only,
+  **not** in-browser playability.
 
-## Traceability
-- 9 requirements mapped in `requirements/mapping.json`; 1,669 remain Proposed (see REQUIREMENT_TRACEABILITY.md).
+## Shipped through v0.2.10 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
+7 district types), 5 driveable archetype vehicles, pure-model physics with
+surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), **graph-routed traffic with district density gating and signal stop/go
+behaviour in urban districts **with synced visual signal heads**,
+police pursuit/bust,
+day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,
+keyboard/gamepad(rumble, calibrated)/touch input, procedural WebAudio,
+versioned
+localStorage save with lifetime progress, quality tiers + measured-FPS
+auto mode + real-render benchmark.
+Retained alongside the shipped game: the parallel branch's tested pure-core
+library `src/js/{rng,math3d,vehicles,world,physics,traffic,save}.js`, the
+generated 1,669-row `REQUIREMENT_TRACEABILITY_FULL.md`, and CI workflow
+(from PR #66 reconciliation on main). The shipped renderer/game remains the
+three.js line in `src/*.js`; consolidating the two pure cores is future work.
+
+## NOT yet verified (owed, Phase 9 — never claim otherwise)
+- Real-browser/device play pass (#1–#6, #14): visuals, console errors,
+  gamepad, touch, chunk-crossing feel, low-end performance.
+- In-browser boot/drive confirmation on the live Pages URL (#7 remainder).
 
 ## Known limitations
-- `tests/` runs in Node only; no browser test harness yet.
-- Deferred: npm dev dependencies (none needed so far).
+WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
+lane changes / full priority
+negotiation not modelled (signal compliance only) ·
+no post chain beyond ACES · vehicle figures are labelled
+gameplay archetypes, not verified factory data.
+
+## Branch / repo coordination
+- Main merged PR #66 (parallel bootstrap reconciliation, v0.1.3) at
+  `60db74a` while this routing increment was in flight; this branch merges
+  that reconciliation and ships routing as v0.1.4. Work branch:
+  `arena/52e20a82-freeparkingny2012-github-io`. Pages deliverable: root
+  `index.html`. Source: `src/`, build: `tools/`.
+- Duplicate backlog issues #19–#95 from the parallel session must be
+  reconciled against TASKS.md before claiming work from them (several map
+  to the same leaves as #1–#16). Canonical: #1–#14 validation/features;
+  #16 closed by v0.1.1; #33 completed by v0.1.4; #35 signal leaves by
+  v0.1.5/v0.1.6 (lane changes/right-of-way remainder in 6.1.2.2 backlog);
+  #13 calibration by v0.1.7; #9 cockpit visuals by v0.1.8 (helper via #336).
+  Next: NEXT_TASK.md.
