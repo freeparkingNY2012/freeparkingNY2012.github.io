@@ -1,5 +1,59 @@
 # Drive America — Release Notes
 
+
+## v0.2.11-rc.1 — PRE-RELEASE: consolidated public build of the v0.1.3→v0.2.10 line
+
+First published artifact since v0.1.3. This pre-release consolidates every
+verified increment merged to `main` (PRs #159–#342), ships as the standalone
+non-WASM `drive-america.html`, and exists precisely because in-browser
+verification has never been performed in CI/sandbox — treat as provisional
+until the Phase-9 browser queue passes (#1, #2, #14, #3, #5, #6, #7, #4).
+
+**What's inside (since v0.1.3), by area:**
+- World/roads: interchange ramps at-grade (#11, WRL-003); lane changes /
+  overtake manoeuvre v1 (v0.2.10, 6.1.2.2.3); distinct elevation regimes per
+  road type (#69); traffic signals with lamp heads (v0.1.5–v0.1.6); graph-routed
+  traffic; chunk streaming (3x3, shared surface/height samplers); tree/night
+  building visual fixes; soak test + verify gate (PRs #159/#338).
+- Dynamics: suspension travel/damping v1 + tyre load-sensitivity grip (#10,
+  v0.2.1–v0.2.2); tyre temperature/wear + engine cooling proxies (v0.2.3);
+  slope gravity on grades, PHY-RDS (#103); per-corner load transfer, wheelLoads
+  fl/fr/rl/rr (#102); impact damage + derates (v0.2.8, 4.10.2.1); physics
+  tests incl. fixed-step chunking soak.
+- Vehicles: cockpit (hood-camera dash, live needles via mapCockpitInstruments,
+  wheel tracking input, warning lamps, driver-eye camera) v0.1.8; parking/HUD
+  presets — six SPEC §9 presets + per-widget toggles (#261, v0.1.9); brake
+  glow + tyre deformation visuals (v0.2.4); dirt layering (v0.2.6).
+- Roster/provenance: 'supercar-rwd' is the 2020 Corvette Stingray (C8) with
+  factory figures + cited sources (#38); aero/gearing/brakes remain labelled
+  estimates (confidence 0.9); ADR-005 discipline unchanged.
+- Audio: interior/exterior acoustic switch (7.4.2.1 v0.2.5; earlier branch
+  variant retired); procedural WebAudio throughout.
+- Ops: 6 HUD presets · saved benchmark profiles (v0.2.7) · reset-save/196;
+  input calibration v0.1.7 · lifetime progress persistence.
+- Research/docs: WebGPU capability probe + ADR-009 (#25; probe run owed in a
+  real browser); WebHID torque FFB research — no-go, ADR-008 stands (#45);
+  ADR-001..009; traceability VEH-010/PHY-008b/PHY-014/AUD-003 rows updated.
+
+**Known limitations / owed verification (nothing fabricated):**
+- No browser/GPU in the build environment — ALL in-browser passes are owed
+  (#1, #2, #14, #3, #5, #6, #7, #4; WebGPU probe run). Rendering paths,
+  audio mix, hood-camera view and HUD are implemented but not human-verified.
+- Per-wheel loads are computed but NOT yet fed into the tire grip limit
+  (axle-level grip remains by design).
+- Grade sampling is heading-only (no cross-slope); police/NPCs remain flat-plane.
+- Interchange ramps are at-grade v1 (no bridges/tunnels — 2.2.2.2 open).
+- Pages deployment is configured (root index.html) but NOT verified in-browser.
+
+**Test evidence (Node, this tag):** `npm test` — 113/113 · `npm run build` —
+OK (~836 KiB single file) · `npm run check` — standalone gate OK (no WASM, no
+external refs) · `npm run verify` — PASSED (committed artifact matches build).
+
+**Branch reconciliation:** this line carries v0.1.4–v0.2.10 work (two parallel
+session lines merged via PRs #159/#336/#338/#339/#341/#342). Parallel-session
+duplicates were reconciled in v0.2.9; this pre-release exists to publish the
+merged state.
+
 ## v0.1.8 — Cockpit interior + visual fixes (task 3.2.2.1, Issue #9)
 - Cockpit in hood camera: dash, twin gauge faces with live needles, steering
   wheel with spokes that turns with steering, redline/brake warning lamps,
@@ -61,81 +115,6 @@
   (21 shipped-line core tests incl. routing + 31 retained pure-core tests),
   build + standalone gate pass.
 
-
-## Unreleased (branch arena/f03ee632) — Slope gravity on grades (PHY-RDS, #103)
-
-- `stepVehicle` accepts an optional road grade (rise/run, + uphill, clamped
-  ±0.35, NaN treated as flat): slope force m·g·grade always acts downhill;
-  brake/handbrake hold from standstill; uphill slopes shift static load off
-  the front axle. Player car in main.js samples terrain 2.5 m ahead/behind
-  along heading to feed it (roads follow the terrain heightfield).
-- tests/grade.test.js: up/downhill acceleration asymmetry, creep vs hold,
-  load shift, clamp/NaN safety. Combined suites 68/68; build + gate pass.
-- **Browser pass still owed under #1.**
-
-## Unreleased (branch arena/f03ee632) — Interior/exterior acoustic switch (AUD-003, #43)
-
-- GameAudio routes the engine synth through a cabin lowpass: interior
-  (hood/cockpit camera) ≈ 750 Hz muffle with reduced load gain and trimmed
-  wind; exterior (chase/cinematic) opens to ≈ 5.2 kHz with a wind boost.
-  Camera-driven from main.js `audio.update({ interior })`.
-- No audio assets added; procedural WebAudio unchanged otherwise. Build +
-  standalone gate pass; 68/68 Node tests. **Listening verification owed
-  under #1 (no speakers/GPU in sandbox).**
-
-## Unreleased (branch arena/f03ee632) — Supercar roster entry → 2020 C8 manufacturer-sourced (VEH-004, #38)
-
-- 'supercar-rwd' is now the 2020 Chevrolet Corvette Stingray (C8): mass
-  1,527 kg (dry), weightFront 0.394 (60.6% rear), 369 kW/495 hp, 637 Nm,
-  redline 6,600 rpm, dims 4.63×1.93×1.23 m, wheelbase 2.72 m — sourced from
-  MotorTrend / Car and Driver / Road & Track (URLs in vehicles.js
-  `sources`). Aero/gearing/final-drive/brakes/grip remain labelled gameplay
-  estimates; entry confidence 0.9 (not 1.0) to reflect that honestly.
-- tests unchanged (68/68): core catalogue test still passes (<1 confidence).
-
-## Unreleased (branch arena/f03ee632) — Per-corner load transfer (PHY-TIR, #102)
-
-- `createVehicleState` exposes `wheelLoads {fl,fr,rl,rr}` (fractions of total
-  weight, sum 1). `stepVehicle` fills them per substep: static axle split
-  (shifted by longitudinal transfer and now road grade) plus lateral
-  transfer from yawRate·speed (track estimated from body width; clamped and
-  renormalized). Corner loads exposed for the renderer/tire model.
-- tests/wheelLoads.test.js: static split, sum-to-1 under sustained cornering,
-  outside>inside + turn-direction mirror, accel-rear/brake-front shift,
-  clamp/finiteness — 5 tests. Combined suites 73/73; build + gate pass.
-- **Grip still keyed to axle-level loads by design (conservative v1); feeding
-  per-wheel loads into the tire limit is future work.** Browser pass owed #1.
-
-## Unreleased (branch arena/f03ee632) — Distinct elevation regimes per road type (WRL, #69)
-
-- `roadCenterElevation()` in main.js: interstate lines (every 720 m) follow a
-  long-wavelength (scale 0.0045), lower-amplitude (x0.75) profile instead of
-  the raw rolling base noise; ordinary 180 m grid roads keep the base
-  terrain. Pure function of (line, coordinate, seed) — renderer and physics
-  agree. Origin flatten unchanged. Browser ride pass owed under #1.
-
-## Unreleased (branch arena/f03ee632) — WebGPU probe (dev-only) + ADR-009 (VIS, #25)
-
-- probe/webgpu.html: standalone diagnostic — feature-detects navigator.gpu,
-  acquires adapter/device, logs adapter info/features/limits, submits one
-  triangle, or cleanly reports unsupported with the reason. Not imported by
-  the game bundle; no network refs.
-- ADR-009 (DECISIONS.md): WebGL2 remains the baseline renderer; no runtime
-  WebGPU numbers claimed (no browser in sandbox); go/no-go explicitly gated
-  on a real-browser probe run (#25 / #1).
-- tests/webgpuProbe.test.js: static checks (probe guarded, self-contained,
-  ADR present). Combined suites 75/75.
-
-## Unreleased (branch arena/f03ee632) — WebHID FFB research note (task 12.1.1.1, #45)
-
-- RESEARCH_WEBHID_FFB.md: no-go for shipping torque FFB. WebHID is
-  Chrome/Edge-only, speaks vendor HID protocols (no platform FFB API), cannot
-  do USB control transfers (Thrustmaster start-up mode unreachable), Windows
-  Chrome scrambles array usages (needs dynamic descriptor parsing), and real
-  projects (LibreCorsa, Open Grid Racing) ship it only behind strict safety
-  invariants and with per-device gaps. Sources cited. ADR-008 stands (rumble
-  ≠ FFB); revisit criteria recorded. Real-wheel testing owed by whoever
-  attempts it (no hardware/browser in sandbox — nothing claimed).
 
 ## v0.1.3 — Parallel-branch reconciliation (PR #66)
 Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
