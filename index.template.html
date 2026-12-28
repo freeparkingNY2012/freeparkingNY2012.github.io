@@ -18,6 +18,7 @@ h1 .us{color:var(--acc)} .sub{color:var(--dim);margin:4px 0 14px}
 .btn:hover{background:rgba(255,255,255,.13)} .btn.primary{background:var(--acc);color:#1a1200;border-color:transparent}
 .btn.primary:hover{background:#ffc14d} .btn.danger{background:var(--bad);color:#fff}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{padding:6px 10px;font-size:12px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.col{display:flex;flex-direction:column;gap:10px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:720px){.grid2{grid-template-columns:1fr}}
 label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--dim)}
@@ -90,7 +91,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
   <p class="sub">Procedural open-world driving · single HTML · no WASM · works offline</p>
   <div class="row" style="justify-content:center"><button class="btn primary" id="btn-enter" disabled>Enter</button></div>
   <p><small class="dim" id="bootMeta"></small></p>
-  <p><small class="dim">Build <span class="mono" id="bootVer"></span> · three.js bundled inline (MIT) · all world/audio procedural · vehicle figures are labelled archetypes, not verified factory data.</small></p>
+  <p><small class="dim">Build <span class="mono" id="bootVer"></span> · three.js bundled inline (MIT) · all world/audio procedural · vehicle figures are labelled by provenance; unsourced gameplay values remain estimated.</small></p>
 </div></div>
 
 <!-- Main menu -->
@@ -133,10 +134,6 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
       <label class="f">Gamepad pedal dead-zone <span id="calPedalDzVal"></span><input type="range" id="set-cal-pedal-dz" min="0" max="0.3" step="0.01"></label>
       <label class="f">Gamepad pedal curve (expo) <span id="calPedalExpoVal"></span><input type="range" id="set-cal-pedal-expo" min="0.5" max="2.5" step="0.05"></label>
       <small class="dim">Calibration applies to gamepad axes/triggers; keyboard &amp; touch stay exact. Defaults match previous feel.</small>
-      <label class="f">Primary key bindings <small class="dim">Click Rebind, press a key (Esc cancels) · max 3 keys/action · defaults: WASD + Space</small></label>
-      <div id="keymapRows" class="col" style="gap:4px"></div>
-      <div class="row"><button class="btn small danger" id="btn-keymap-reset">Reset bindings to defaults</button></div>
-      <small class="dim">Reverse/shift keys (R, E/Q) are fixed in this version; per-device profiles are a later task.</small>
     </div>
     <div class="col">
       <label class="f">Quality (Auto = measured FPS adaptation)<select id="set-quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
@@ -161,6 +158,11 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
       <div class="mono" id="benchOut" style="font-size:12.5px;color:var(--dim)">Benchmark not run yet.</div>
       <div id="benchProfiles"></div>
     </div>
+  </div>
+  <div class="col" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Keyboard controls</h3><button class="btn small" id="btn-reset-keymap">Reset keyboard</button></div>
+    <small class="dim">Choose Rebind, then press a key for the primary binding. Escape cancels. Reverse (R) and shift (E/Q) stay fixed in this version; per-device profiles are deferred.</small>
+    <div id="keymapRows"></div>
   </div>
   <div class="row" style="margin-top:14px"><button class="btn primary" id="btn-settings-drive">Drive</button><button class="btn" data-back="main">Back</button><button class="btn danger" id="btn-reset-save">Reset save</button></div>
   <p><small class="dim">Changing the seed rebuilds the world deterministically. Settings auto-save to this browser (versioned).</small></p>

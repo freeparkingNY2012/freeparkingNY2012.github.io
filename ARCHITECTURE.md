@@ -16,6 +16,12 @@ zero runtime dependencies (enforced by `tools/check-standalone.mjs`).
 | `src/input.js` | Keyboard/gamepad/touch normalisation; rumble adapter (explicitly *not* torque FFB) | DOM events |
 | `src/audio.js` | Procedural WebAudio engine/tyre/rain/collision synthesis | WebAudio |
 | `src/main.js` | Three.js scene, chunk streaming, traffic/police AI, cameras, HUD/menus, quality adaptation, environment | all above |
+| `src/world/interchanges.js` | Deterministic data-only interchange templates, bridge/tunnel elevation profiles, and topology validation | seeded RNG; optional road-graph elevation input; no DOM/three |
+| `src/world/streaming.js` | DOM-free 2D radius loading, distant release, and directional predictive chunk policy | caller-provided pose and load/unload callbacks; no scene management |
+| `src/vehicle/telemetry.js` | DOM-free telemetry snapshots, physical invariant checks, stream validation, and fixed-step scenario recording | caller-provided vehicle state/step functions; no UI or rendering |
+| `src/world/districts.js` | Deterministic settlement zoning and building footprint/placement data | seeded per-district RNG; pure world/roadGraph/terrain inputs; no building rendering |
+| `src/render/terrain_mesh.js` | DOM-free heightfield positions, normals, indices, and distance-based LOD | plain arrays and height sampler/2D heightfield input; no three.js, DOM, materials, or shaders |
+| `src/world/weather.js` | Seeded clear/rain/fog/snow state transitions, bounded intensity parameters, and wrapping day/night clock | pure state updates and counters; no weather rendering or physics side effects |
 
 PNG-free: every texture is a canvas texture generated at runtime
 (`src/main.js`): asphalt w/ markings, grass, sand, building windows, houses.
@@ -30,8 +36,24 @@ PNG-free: every texture is a canvas texture generated at runtime
   disposed and rebuilt on crossing. Per-chunk: ground mesh, road strips with
   following terrain, `InstancedMesh` for buildings/houses/trees/poles/lamps/
   rocks/barriers (shared geometry/materials), collider circles for solids.
+  The pure `src/world/chunks.js` policy manager also supports seeded
+  `regenerate`/`regenerateAll` and `clearCache`; its loader receives seed and
+  chunk bounds so deterministic factories can reproduce byte-identical data.
+  `src/world/streaming.js` separately computes 2D radius and directional
+  predictive neighborhoods for callers that own their scene/chunk handles.
 - Districts by radius+noise: city → suburban/smalltown → rural/desert/forest/
   mountain. Same seed ⇒ identical world (verified by tests on the pure core).
+- `src/world/interchanges.js` is a separate data-only generator for grade-separated
+  interchange topology and bridge/tunnel elevation profiles. It does not replace
+  the infinite grid, render structures, or alter the shipped surface function.
+- The finite elliptical ring/arterial connectors in `src/js/world.js` and
+  `src/js/connectors.js` remain pure library geometry. They are **not** the
+  shipped infinite grid's road network. ADR-011 records why direct import,
+  replacement, or overlay is unsafe: terrain, road layout, chunk ownership,
+  surfaces, and grid-adjacent traffic routing differ. Issue #32 therefore
+  remains open for shipped rendering/driving; the existing at-grade ramps are
+  a separate feature and are not a substitute for its elliptical ring/arterial
+  acceptance.
 
 ## Simulation loop
 Fixed-substep physics (4 substeps/frame from a clamped frame dt, model runs
@@ -61,8 +83,11 @@ storage is unavailable (private mode, some `file://` contexts) — try/catch.
 - Vehicle interiors are not modelled; hood camera is the first-person view.
 
 ## Appendix: src/js pure core (parallel branch, retained)
-`src/js/{rng,math3d,vehicles,world,physics,traffic,save}.js` are the tested
-pure modules from the concurrent bootstrap branch; `npm test` runs their
-suites (`tests/*.test.mjs`). They are library code today (not bundled into
-`index.html`); migrating shipped modules onto them is future work.
+`src/js/{rng,math3d,vehicles,world,connectors,physics,traffic,save}.js` are the
+tested pure modules from the concurrent bootstrap branch; `npm test` runs their
+suites (`tests/*.test.mjs` and `tests/connectors.test.js`). They are library
+code today (not bundled into `index.html`); migrating shipped modules onto them
+is future work gated by ADR-011. In particular, importing `createWorld` would
+not integrate its curved connectors into the shipped infinite-grid scene or
+traffic system.
 Full generated requirement inventory: `REQUIREMENT_TRACEABILITY_FULL.md`.

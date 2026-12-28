@@ -1,45 +1,168 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 7.3 key remapping (primary bindings v1) — DONE in this branch, pending merge
-Shipped: sanitizeKeymap/rebindPrimary/keyLabel + settings capture UI +
-save round-trip (tests/keymap.test.js, 123/123). Browser click-through
-owed under #4. Next leaf: #35 priority right-of-way or #12 bloom probe.
-## 7.3 key remapping (primary bindings v1) (next leaf) [archived]
-- **Status:** superseded by the entry above.
-- **Objective:** remappable primary keyboard bindings in src/input.js:
-  DEFAULT_KEYMAP {throttle,brake,steerLeft,steerRight,handbrake} (lists,
-  defaults = current KeyW/Arrows/etc.), sanitizeKeymap (valid codes only,
-  dedupe, cap 3/action, first-action-wins conflicts, defaults fallback),
-  rebindPrimary, keyLabel. InputState.keymap + setKeymap; snapshot/attach/
-  pollGamepad consume it; defaults reproduce current behaviour exactly.
-  save.js settings.keymap (+migration). Settings UI: per-action row +
-  Rebind capture (next keydown, Esc cancels) + Reset.
-- **Out of scope (document):** reverse/shift keys stay fixed in v1;
-  per-device profiles deferred (backlog remains for that half).
-- **Acceptance:** unit tests (sanitize garbage/conflicts/caps, rebind,
-  labels, InputState snapshot with custom + default keymap, save
-  migration round-trip); existing input tests still pass.
-- **Validation:** `npm test && npm run build && npm run check && npm run verify`.
+## Current review queue
+- **#38 / 7.1.2.1:** Ford-backed Mustang record with per-field provenance;
+  implementation and Node verification complete, review pending.
+- **#40 / 7.2.1.2:** three estimated roster body variants with physics smoke
+  tests; browser visual inspection remains owed.
+- **#103 / 4.2.6.2:** signed grade gravity and brake-holding tests complete;
+  browser/device acceptance remains owed.
+- **#43 / 10.1.1.3:** smoothed camera audio implemented; manual listening,
+  click/pop, and console-error acceptance remains owed.
+- **7.3.2.1 — primary keyboard remapping:** implemented with sanitized key
+  lists, conflict handling, capture/cancel/reset UI, and save migration. The
+  combined input/keymap suites pass **17/17**, and the current full gate passes
+  **183/183** with the standalone artifact at **849 KiB**; browser
+  capture/driving and device validation remain owed.
+- **#32 pure-world increment:** 20 deterministic curved ring/arterial connector
+  roads and graph chains are implemented in the retained pure World. The full
+  gate passed **119/119** tests, build, standalone gate, and artifact match
+  (~**847 KiB**). Shipped three.js rendering and real ring↔arterial driving are
+  still owed; this is not a browser validation claim.
+- **#234 / 2.2.3.1:** deterministic data-only interchange templates, bridge/tunnel
+  elevation profiles, crossing validation, and road-graph elevation input are
+  implemented in `src/world/interchanges.js`. Focused tests are **5/5**, its
+  checkpoint full suite was **124/124**, and an 800-template seeded sweep has
+  zero failures. No
+  rendering or shipped driving-surface integration is claimed.
+- **#244 / 2.3.3.1:** seeded chunk regeneration, targeted `regenerate`,
+  `regenerateAll`, and `clearCache` are implemented in `src/world/chunks.js`.
+  Focused integration tests are **4/4**, including byte-identical snapshots
+  after regeneration and cache clearing; current full suite **128/128**.
+- **#242 / 2.3.2.1:** DOM-free radius loading, distant release, directional
+  predictive policy, duplicate-load prevention, and deterministic snapshots
+  are implemented in `src/world/streaming.js`. Focused tests **5/5**, current
+  full suite **133/133**; scene management remains caller-owned.
+- **#290 / 4.2.2.1:** DOM-free telemetry snapshots, bounded recording,
+  invariant/stream validators, and fixed-step scenario recording are implemented
+  in `src/vehicle/telemetry.js`. Focused real-physics tests **8/8**, including
+  known-bad regression detection; current full suite **144/144**. No UI.
+- **Traffic determinism:** seeded recycling and zero-timestep no-op are fixed;
+  3 focused regression tests pass.
+- **#250 / 2.4.3.1:** deterministic district zoning and building footprint
+  placement are implemented in `src/world/districts.js`, with road-corridor
+  exclusion and density controls. Focused tests **5/5**, current full suite
+  **149/149**. This is data only; no building rendering is claimed.
+- **#264 / 3.3.1.1:** DOM-free terrain mesh positions, normals, indices, and
+  distance LOD are implemented in `src/render/terrain_mesh.js`. Focused tests
+  **4/4**, current full suite **153/153**; no materials/shaders or browser render
+  validation is claimed.
+- **#252 / 2.4.4.1:** seeded weather transitions, bounded intensity, and
+  day/night clock are implemented in `src/world/weather.js`. Focused tests
+  **5/5**, current full suite **158/158**. State only; its WRL ID mapping needs
+  reconciliation with the existing police rows.
+- **#45 WebHID research:** ADR-010 and `WEBHID_FFB_RESEARCH.md` record a
+  conditional exact-device path and evidence requirements. Documentation only;
+  no WebHID implementation, wheel compatibility, or hardware/browser test is
+  claimed. Review pending.
 
-## Done since this file was written
-- 3.2.2.1 cockpit (#9) v0.1.8 (main PR #339; this branch's duplicate
-  instruments.js implementation dropped in the v0.2.9 reconciliation) ·
-  7.1.1.1 HUD presets (#261) v0.1.9 · 2.2.3.1 interchange ramps (#11)
-  v0.2.0 · 4.2.2.1 suspension travel/damping + tyre load-sensitivity
-  (#10) v0.2.1–v0.2.2 · 4.9.2.1 tyre temp/wear + engine cooling v0.2.3 ·
-  3.2.2.2 brake glow + tyre deformation v0.2.4 · 7.4.2.1 audio mix
-  v0.2.5 · 3.2.2.3 dirt layering v0.2.6 · 8.3.2.1 benchmark profiles
-  v0.2.7 · 4.10.2.1 impact damage v0.2.8 · soak test + verify gate via
-  main PR #338 (#28/#47). All on PR #341 (pending review/merge).
-  Issues #9/#261/#11 closes were anti-spam-refused 2026-12-28 — retry
-  spaced, once each. NOTE: main's proposed 4.2.2.1-remainder leaf is
-  already superseded by this branch's v0.2.1/v0.2.2 implementation.
+## Architecture gate before #32 shipped connector integration
 
-### In-flight on this branch (PR #342), pending merge + browser pass
-- 4.2.6.2 Slope gravity on grades [PHY-RDS] (#103): stepVehicle env.grade
-  (clamped ±0.35, NaN-safe); m·g·grade slope force; brake/handbrake hold at
-  standstill; climbs shift static axle load rearward; player feeds
-  heading-referenced terrain grade. tests/grade.test.js.
+## 3.2.1.6 — Interchange-grade highway connectors (Issue #32)
+- **Requirements:** WRL-003 · **Status:** pure curved connector geometry,
+  graph chains, BFS connectivity, and pure shared-surface tests are complete.
+  ADR-011 now records the shipped-world architecture decision; the issue stays
+  open and no shipped-rendering or driving claim is made.
+- **Decision:** do not import, replace, or overlay the finite World's ellipse
+  on the shipped infinite grid. A future separately scoped task must choose a
+  canonical layout (explicit finite-World mode or an infinite-grid network
+  redesign) before implementation.
+- **Acceptance still owed:** connectors render and are drivable in the shipped
+  game, with road surfaces along centerlines and connected graph/routing
+  behavior; the existing at-grade ramps do not satisfy this elliptical
+  ring/arterial acceptance.
+- **Validation still owed:** `npm run verify` after the canonical-layout
+  implementation plus a real-browser ring↔arterial drive. Node tests alone are
+  not a rendered-drive pass.
+
+## Completed data-only tasks — do not duplicate
+- **#232 intersection generation:** GitHub labels the issue `status:done`.
+  No local implementation or PR was found in this checkout; reconcile any
+  upstream implementation before starting it again.
+- **#244 deterministic regeneration**, **#242 predictive streaming policy**, and
+  **#250 district/building placement**: implemented and tested as described
+  above; do not recreate those helpers.
+
+## Completed research — do not duplicate #45
+The WebHID research deliverable is complete in `DECISIONS.md` (ADR-010),
+`COMPATIBILITY_MATRIX.md`, `REQUIREMENT_TRACEABILITY.md`, and
+`WEBHID_FFB_RESEARCH.md`. It concludes:
+- standard Gamepad effects are rumble, not steering torque;
+- WebHID requires secure context, explicit permission, and device-specific
+  protocols; a generic adapter is not currently justified;
+- a future prototype requires exact hardware/browser evidence, descriptor and
+  protocol review, bounded serialized writes, fail-to-zero lifecycle, and
+  OS-driver conflict handling.
+
+Any future torque-FFB implementation is a new device-specific task gated by that
+evidence. Do not reopen #45 merely to restate the research or to equate rumble
+with FFB.
+
+## Deferred coordinated implementation — upstream overlap
+PR #341 is merged into `origin/main` (upstream `120c002`). Its HUD presets,
+suspension travel/load sensitivity, thermal/cooling proxies, dirt/damage,
+benchmark profiles, audio mix, and at-grade interchange ramps are now upstream
+work. The pure #11 prototype remains in `src/interchange.js`. Further #32 work
+must be reconciled with the upstream ramps rather than duplicated.
+
+## Already integrated / do not duplicate
+- **3.2.2.1 / Issue #9:** canonical cockpit mapping and hood-camera instruments
+  merged through PRs #336/#339; PR #341's duplicate instruments implementation
+  was removed during upstream reconciliation.
+- **2.3.1.2 / Issue #28** and **11.1.1.2 / Issue #47:** fixed-step soak and
+  one-command verification gate integrated.
+- **2.2.2.1 / Issue #11:** pure interchange prototype and geometry benchmark
+  retained; upstream PR #341 separately integrated at-grade ramps.
+- **7.3.1.1 / Issue #13:** input calibration shipped in v0.1.7.
+- **7.3.2.1:** primary keyboard remapping implemented and Node-verified; do not
+  recreate it.
+- **3.2.1.6 / Issue #32:** only the pure curved connector increment is complete;
+  rendered integration remains deferred below, not the next task.
+- **2.2.3.1 / Issue #234:** data-only interchange/elevation generation is
+  complete and tested; do not recreate the module or confuse it with rendering.
+- **2.3.3.1 / Issue #244:** deterministic chunk regeneration and cache-clear
+  integration tests are complete; do not duplicate the helper.
+- **2.3.2.1 / Issue #242:** radius/release/predictive streaming policy and its
+  focused tests are complete; do not duplicate the policy layer.
+- **4.2.2.1 / Issue #290:** telemetry recording, invariants, and regression
+  scenarios are complete; do not duplicate the module or tests.
+- **2.4.3.1 / Issue #250:** district/building placement data is complete; do not
+  duplicate the module or confuse it with rendering.
+- **3.3.1.1 / Issue #264:** DOM-free terrain mesh/LOD data is complete; do not
+  duplicate the module or claim a rendered pass from its tests.
+- **2.4.4.1 / Issue #252:** weather/time state is complete as a pure state
+  module; do not confuse it with weather rendering or physics effects.
+- **6.1.2.2 / Issue #35:** traffic signal behavior and visual heads shipped.
+- **#38/#40/#103/#43:** provenance, estimated roster expansion, grade dynamics,
+  and camera audio are implemented and in review as listed above.
+
+## Claimed by another session — do not duplicate
+#10 suspension travel/damping and the upstream PR #341 systems are claimed or
+merged work. Browser/device validation #1–#7 and #14 remains blocked on a real
+browser; Node tests are not a browser pass.
+
+### Other ready leaves
+#12 post-processing probe (browser measurement owed) · #25 WebGPU probe
+(browser/device evidence owed) · per-device profiles. Reconcile duplicate issue
+IDs against this file and GitHub labels before claiming.
+
+## GitHub handoff
+- Ordinary upstream merges `73bf69a` (PRs #342/#343) and the current PR #344
+  reconciliation are on this branch; no force-push was used. The WebHID research
+  documents are a docs-only follow-up. The current checkpoint passes **183/183**
+  tests, build, standalone gate, and artifact match at **849 KiB**; browser/device
+  validation remains owed.
+- **PR #346** is open for this branch. Upstream #344 was ordinary-merged after
+  the PR initially reported a conflict; check `gh pr list --head` before any
+  later handoff to avoid a duplicate.
+- Do not interpret the passing Node gate as browser, audible, visual, device,
+  rendered-FPS, or torque-FFB validation.
+### Merged upstream leaves (PR #342); browser passes remain owed
+- 4.2.6.2 Slope gravity on grades [PHY-RDS] (#103): upstream introduced
+  `env.grade` with brake/handbrake hold and climb load transfer. The merged
+  implementation also accepts legacy `surface.grade`; finite `env.grade` takes
+  precedence, and the shared rise/run slope force is NaN-safe. Player feeds
+  heading-referenced terrain grade. `tests/grade.test.js` covers both paths.
 - 4.2.6.1 Per-corner load transfer (#102): state.wheelLoads{fl,fr,rl,rr}
   (sum 1, renormalized); grip stays axle-level by design. tests/wheelLoads.test.js.
 - 7.1.2.1 One manufacturer-sourced vehicle (#38): supercar-rwd → 2020
@@ -63,7 +186,7 @@ owed under #4. Next leaf: #35 priority right-of-way or #12 bloom probe.
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
 ### Other ready leaves after 7.3 key remapping
-#12 post-processing probe · key remapping/per-device profiles
-(7.3, primary-bindings v1 claimed in-flight above) · bridges/tunnels
+#12 post-processing probe · per-device profiles (7.3 primary-bindings v1 is
+implemented; browser capture/driving pass remains owed) · bridges/tunnels
 rules (2.2.2.2). (#25 probe, #45 WebHID research, #38 C8 provenance,
-#69 elevation regimes — done in PR #342 on this branch.)
+#69 elevation regimes — merged through PR #342 into `origin/main`; browser evidence remains owed.)

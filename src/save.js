@@ -1,5 +1,5 @@
 // Versioned browser persistence (SPEC §13). Pure helpers + localStorage adapter.
-import { sanitizeCalibration, DEFAULT_CALIBRATION, sanitizeKeymap, DEFAULT_KEYMAP } from './input.js';
+import { sanitizeCalibration, sanitizeKeymap, DEFAULT_CALIBRATION } from './input.js';
 import { sanitizeHudConfig } from './hudPresets.js';
 import { sanitizeBenchmarkProfiles } from './benchmarkProfiles.js';
 export const SAVE_KEY = 'drive-america-save';
@@ -31,6 +31,8 @@ export const DEFAULT_SETTINGS = {
   // distance; topSpeedMph is the all-time max; drives counts drive entries.
   progress: { distanceMi: 0, topSpeedMph: 0, drives: 0 },
   inputCalibration: { ...DEFAULT_CALIBRATION },
+  // Primary keyboard bindings (task 7.3 v1). Arrays are cloned by the
+  // sanitizer so saves and resets never share mutable default arrays.
   keymap: sanitizeKeymap(null),
 };
 
@@ -60,7 +62,7 @@ export function bankProgress(progress, segmentMi, sessionTopSpeedMph) {
 }
 
 export function migrateSave(raw) {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: sanitizeProgress(null), inputCalibration: sanitizeCalibration(null), hud: sanitizeHudConfig(null), benchmarkProfiles: [] };
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: sanitizeProgress(null), inputCalibration: sanitizeCalibration(null), hud: sanitizeHudConfig(null), benchmarkProfiles: [], keymap: sanitizeKeymap(null) };
   const out = { ...DEFAULT_SETTINGS, ...raw, assists: { ...DEFAULT_SETTINGS.assists, ...(raw.assists || {}) } };
   // v1 -> v2: rename qualityPreset, add minimap/showPerf defaults.
   if (raw.version === 1 && raw.qualityPreset) out.quality = raw.qualityPreset;

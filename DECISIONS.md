@@ -28,10 +28,18 @@
   with heat fade, aero+rolling resistance, bicycle yaw, surface grip with
   wheelspin loss, TCS intervention. Same model across sim-depth profiles.
 
-## ADR-005 — Vehicle archetypes, not claimed real specs
-- SPEC §4.1 forbids presenting invented data as verified. Catalogue entries
-  are stylised archetypes with `confidence: 0.35`, labelled in-game
-  ("Stylised archetype — not verified factory data").
+## ADR-005 — Vehicle archetypes and per-field provenance
+- SPEC §4.1 forbids presenting invented data as verified. The original five
+  catalogue entries remain stylised archetypes with `confidence: 0.35`, labelled
+  in-game ("Stylised archetype — not verified factory data").
+- Issue #38 adds one Ford Mustang GT Fastback (2026) record backed by Ford's
+  published technical specifications. Its `confidence: 1` is valid only with
+  `sourceUrl`, `specSource`, `sourceFields`, and `confidenceByField`; unsourced
+  handling/gameplay fields remain `0.35`. The garage displays the source and
+  distinguishes sourced fields from estimates. Issue #40 adds pickup, classic
+  muscle, and wagon archetypes with the same estimated `0.35` labelling and
+  procedural body variants; it does not upgrade their provenance. No
+  manufacturer media or trademarks are redistributed.
 
 ## ADR-006 — localStorage v2 save with migration
 - Versioned schema, tested migration, garbage-safe clamping. No cookies/backend.
@@ -42,8 +50,74 @@
   No fabricated numbers anywhere (MASTER_PROMPT §7).
 
 ## ADR-008 — Rumble ≠ force feedback
-- Browser Gamepad API offers vibration actuators only. We expose rumble and
-  document that torque-based FFB is platform-limited (SPEC §8), not faked.
+- The standard browser Gamepad API offers optional vibration actuators, not a
+  continuous steering-torque command. We expose rumble only and never relabel it
+  as torque FFB (SPEC §8).
+- WebHID research (#45 / ADR-010) found a conditional device-specific prototype
+  path, not a universal browser torque API. No WebHID adapter is shipped until
+  exact-device protocol and hardware evidence exists.
+
+## ADR-012 — Interchange ramps prototyped, renderer integration deferred
+- **Task / requirement:** Issue #11, 2.2.2.1, WRL-003 (SPEC §18).
+- **Benefit:** curved, connected ramp geometry at one interstate/arterial
+  crossing; the pure samples can later feed rendering, collision, and routing.
+- **Compatibility and complexity:** `src/interchange.js` is DOM/three-free and
+  deterministic, but the shipped grid renderer has no interchange collision or
+  navigation path. Grade separation and full network redesign are non-goals.
+- **Measurement:** `node tools/interchange-benchmark.mjs 120` measured pure
+  geometry generation (200 vertices, 192 triangles; median 0.038414 ms in the
+  recorded Node 22.22.3 run). This is not rendered chunk cost or FPS evidence.
+- **Decision:** defer shipped-renderer/drivable integration. Keep #32 separate
+  and require real browser chunk/visual/drive validation before implementation.
+  WRL-003 remains open; see `INTERCHANGE_PROTOTYPE.md`.
+- Status: Prototyped; integration Deferred.
+
+## ADR-010 — WebHID torque FFB is conditional, not a generic platform capability
+- **Task / requirement:** Issue #45, 12.1.1.1, INP/PHY.
+- **Evidence:** the standard Gamepad haptic interface defines rumble effects, not
+  steering torque. WebHID exposes device-defined reports but requires a secure
+  context, explicit user permission, and a device-specific protocol. The fetched
+  MDN compatibility data lists desktop Chromium support and no Firefox/Safari or
+  Android support for the inspected entries.
+- **Decision:** conditional go only for a future exact-device research prototype;
+  no-go for a universal or shipping adapter now. Require descriptor/protocol
+  review, bounded serialized writes, fail-to-zero lifecycle, OS-driver conflict
+  handling, and observed hardware behavior before implementation.
+- **Current deliverable:** documentation only. Existing gamepad rumble remains
+  explicitly not FFB. No wheel compatibility or hardware test is claimed.
+- **Status:** Research complete, pending PR review; implementation remains
+  gated by hardware evidence. See `WEBHID_FFB_RESEARCH.md`.
+
+## ADR-011 — Finite pure World connectors are not the shipped world (Issue #32)
+- **Task / requirement:** Issue #32, 3.2.1.6, WRL-003.
+- **Evidence:** the retained `src/js/world.js` is a finite World with an
+  elliptical highway ring (`rx=1030`, `rz=890`), arterial lines at ±200/±600/
+  ±1000 m, and its own terrain/graph. The shipped `src/main.js` is an infinite
+  180 m grid with 720 m highway lines, different terrain and chunk functions,
+  and grid-adjacent traffic routing. The existing at-grade ramps in
+  `src/interchanges.js` are a separate shipped feature.
+- **Decision:** do not import the finite World into, replace, or overlay its
+  ellipse/connectors on the shipped infinite grid as part of #32. Preserve the
+  infinite grid as the shipped game world and the finite World as retained
+  library/test code. A wholesale replacement would discard the shipped layout;
+  an overlay would create competing roads, surface/height ambiguity, chunk
+  seams, prop-placement conflicts, and routes that violate the grid router's
+  adjacent-node contract.
+- **Consequence:** #32 is not complete. The pure connector geometry, graph
+  chains, BFS connectivity, and shared pure-World `surfaceAt` tests remain
+  valid, but they do not prove shipped rendering, driving, or routing. The
+  existing at-grade highway ramps must not be relabelled as the elliptical
+  ring/arterial connectors.
+- **Future implementation gate:** choose one canonical layout through a new,
+  separately scoped architecture task: either an explicit finite-World mode
+  with complete renderer/traffic migration, or a redesigned infinite-grid
+  ring/arterial network. That task must define chunk ownership and road
+  elevation/surface ownership, preserve or migrate the infinite grid, extend
+  graph routing to curved edges, and pass `npm run verify` plus a real-browser
+  ring↔arterial drive. No such mode or network redesign is silently included
+  here.
+- **Status:** Accepted; shipped connector integration remains blocked pending
+  that canonical-layout decision. See `ARCHITECTURE.md` and `NEXT_TASK.md`.
 
 ## Parallel-branch reconciliation (v0.1.3)
 Two sessions built from `5a19739` concurrently. Decision: ship the

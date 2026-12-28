@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mulberry32, hash2, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkKeyFor } from '../src/rng.js';
-import { VEHICLES, getVehicle } from '../src/vehicles.js';
+import { VEHICLES, getVehicle, isManufacturerSourced, confidenceForField } from '../src/vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
 import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION } from '../src/input.js';
@@ -259,17 +259,64 @@ test('input calibration: snapshot applies pad calibration, keyboard stays exact'
   assert.deepEqual(migrateSave({ version: 2, inputCalibration: { steerDeadzone: 5 } }).inputCalibration.steerDeadzone, 0.4);
   assert.deepEqual(migrateSave(null).inputCalibration, DEFAULT_CALIBRATION);
 });
-test('vehicle catalogue: 5 archetypes, all labelled unverified, sane', () => {
-  assert.equal(VEHICLES.length, 5);
+test('vehicle catalogue keeps estimated archetypes distinct from sourced fields', () => {
+  assert.equal(VEHICLES.length, 9);
+  const sourced = VEHICLES.filter(isManufacturerSourced);
+  assert.equal(sourced.length, 1, 'exactly one manufacturer-backed roster entry');
   for (const v of VEHICLES) {
-    assert.ok(v.confidence < 1, v.id);
     assert.ok(v.mass > 900 && v.mass < 3000);
     assert.ok(v.gears.length >= 4);
-    assert.ok(v.length > 4 && v.length < 5.6);
-    assert.match(v.note, /not verified/i);
+    assert.ok(v.length > 4 && v.length < 6.2);
+    if (isManufacturerSourced(v)) {
+      assert.equal(v.manufacturer, 'Ford');
+      assert.equal(v.model, 'Mustang');
+      assert.equal(v.year, 2026);
+      assert.equal(v.gears.length, 10);
+      assert.match(v.sourceUrl, /2026_Mustang_Technical_Specs\.pdf$/);
+      assert.ok(v.sourceFields.includes('mass'));
+      assert.ok(v.sourceFields.every((field) => typeof v.sourceTables[field] === 'string'));
+      assert.equal(v.sourceValues.curbWeightLb, 3766);
+      assert.ok(Math.abs(v.mass - v.sourceValues.curbWeightLb * 0.45359237) < 0.01);
+      assert.ok(Math.abs(v.powerKw - v.sourceValues.powerHp * 0.745699872) < 0.01);
+      assert.ok(Math.abs(v.torqueNm - v.sourceValues.torqueLbFt * 1.355817948) < 0.01);
+      assert.equal(confidenceForField(v, 'mass'), 1);
+      assert.equal(confidenceForField(v, 'dragCd'), 0.35);
+      assert.equal(confidenceForField(v, 'unlisted-field'), 0);
+      assert.match(v.note, /remain estimated/i);
+    } else {
+      assert.ok(v.confidence < 1, v.id);
+      assert.match(v.note, /not verified/i);
+    }
   }
   assert.equal(getVehicle('nope'), VEHICLES[0]);
 });
+test('expanded roster keeps body variants estimated and drives each entry', () => {
+  for (const id of ['full-size-pickup', 'classic-muscle', 'family-wagon']) {
+    const spec = getVehicle(id);
+    assert.equal(spec.confidence, 0.35, id);
+    assert.match(spec.note, /not verified/i, id);
+    assert.ok(spec.bodyStyle, id);
+    const state = createVehicleState(spec);
+    for (let i = 0; i < 120 * 2; i += 1) {
+      stepVehicle(state, spec, { throttle: 1, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+    }
+    assert.ok(state.speed > 0, `${id} should accelerate`);
+    assert.ok(Number.isFinite(state.x) && Number.isFinite(state.z) && Number.isFinite(state.rpm), id);
+  }
+});
+
+test('manufacturer-backed ten-speed vehicle drives through the physics model', () => {
+  const spec = getVehicle('mustang-gt-2026');
+  const state = createVehicleState(spec);
+  for (let i = 0; i < 120 * 4; i += 1) {
+    stepVehicle(state, spec, { throttle: 1, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+  }
+  assert.ok(state.speed > 10, `sourced GT should accelerate, got ${state.speed}`);
+  assert.ok(state.gear >= 2, 'automatic transmission should shift up');
+  assert.ok(Number.isFinite(state.rpm) && state.rpm > 0);
+  assert.ok(Number.isFinite(state.x) && Number.isFinite(state.z));
+});
+
 test('vehicle accelerates from rest under throttle (auto)', () => {
   const spec = getVehicle('daily-awn');
   const s = createVehicleState(spec);
@@ -286,6 +333,30 @@ test('braking stops the car; no reverse creep in D', () => {
   for (let i = 0; i < 120 * 4; i++) stepVehicle(s, spec, { throttle: 0, brake: 1 }, 1 / 120, SURFACES.asphalt, {});
   assert.ok(Math.abs(s.speed) < 0.2, `stopped: ${s.speed}`);
 });
+test('grade gravity rolls unbraked cars and changes powered acceleration', () => {
+  const runGrade = (grade, throttle = 0, brake = 0, seconds = 2) => {
+    const spec = getVehicle('daily-awn');
+    const state = createVehicleState(spec);
+    const surface = { ...SURFACES.asphalt, grade };
+    for (let i = 0; i < 120 * seconds; i += 1) {
+      stepVehicle(state, spec, { throttle, brake, steer: 0 }, 1 / 120, surface, {});
+    }
+    return state;
+  };
+  assert.equal(runGrade(0).speed, 0, 'flat road keeps the no-creep behavior');
+  assert.ok(runGrade(0.12).speed < -0.1, 'uphill grade rolls backward without a brake');
+  assert.ok(runGrade(-0.12).speed > 0.1, 'downhill grade rolls forward');
+  assert.equal(runGrade(0.12, 0, 1).speed, 0, 'brake holds a stationary car on a grade');
+  const flatPowered = runGrade(0, 1, 0, 4);
+  assert.ok(runGrade(0.12, 1, 0, 4).speed < flatPowered.speed, 'uphill reduces powered speed');
+  assert.ok(runGrade(-0.12, 1, 0, 4).speed > flatPowered.speed, 'downhill increases powered speed');
+
+  const rolling = createVehicleState(getVehicle('daily-awn'));
+  rolling.speed = 20;
+  stepVehicle(rolling, getVehicle('daily-awn'), { throttle: 0, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(rolling.speed < 20, 'coasting retains rolling and aerodynamic resistance');
+});
+
 test('top speed is bounded by drag (fixed point, no blow-up in 60 s sim)', () => {
   const spec = getVehicle('supercar-rwd');
   const s = createVehicleState(spec);
@@ -747,6 +818,7 @@ test('dirtTint/dirtRoughness: clean = base paint, filthy = dusty but recognisabl
   assert.ok(dirtRoughness(1) > dirtRoughness(0.5) && dirtRoughness(0.5) > dirtRoughness(0));
   assert.ok(dirtRoughness(1) <= 1);
   assert.equal(surfaceKeyOf(SURFACES.grass), 'grass');
+  assert.equal(surfaceKeyOf({ ...SURFACES.grass, grade: 0.1, baseSurface: SURFACES.grass }), 'grass');
   assert.equal(surfaceKeyOf(SURFACES.asphalt), 'asphalt');
   assert.equal(surfaceKeyOf({}), 'asphalt');
   assert.equal(surfaceKeyOf(undefined), 'asphalt');

@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkOrigin, hash2 } from './rng.js';
-import { VEHICLES, getVehicle } from './vehicles.js';
+import { VEHICLES, getVehicle, isManufacturerSourced } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
-import { InputState, bindTouchButtons, sanitizeCalibration, KEYMAP_ACTIONS, sanitizeKeymap, rebindPrimary, keyLabel } from './input.js';
+import {
+  InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeymap, rebindPrimary,
+  keyLabel, isValidKeyCode, KEYMAP_ACTIONS, KEYMAP_ACTION_LABELS,
+} from './input.js';
 import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
@@ -22,7 +25,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // ---------- settings ----------
 let settings = loadSave();
 const save = () => persistSave(settings);
-const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration); input.setKeymap(settings.keymap);
+const input = new InputState(settings.keymap); input.setCalibration(settings.inputCalibration);
 bindTouchButtons(document, input);
 const audio = new GameAudio();
 
@@ -191,6 +194,17 @@ function surfaceAt(x, z) {
   const d = districtAt(x, z, settings.seed);
   if (d === 'desert') return SURFACES.desert;
   return SURFACES.grass;
+}
+function surfaceWithGrade(x, z, heading = 0) {
+  const surface = surfaceAt(x, z);
+  const dx = Math.sin(heading), dz = Math.cos(heading);
+  const sample = 2;
+  const grade = (groundHeight(x + dx * sample, z + dz * sample) - groundHeight(x - dx * sample, z - dz * sample)) / (sample * 2);
+  return {
+    ...surface,
+    grade: Number.isFinite(grade) ? grade : 0,
+    baseSurface: surface,
+  };
 }
 function distToRoad(x, z) {
   const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
@@ -504,6 +518,7 @@ function buildCarMesh(spec, opts = {}) {
   const accent = new THREE.MeshStandardMaterial({ color: opts.police ? 0x1b3a6b : spec.accent, roughness: 0.5, metalness: 0.3 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x141c24, roughness: 0.12, metalness: 0.7 });
   const L = spec.length, W = spec.width;
+  const bodyStyle = spec.bodyStyle || (spec.id === 'patrol-suv' ? 'suv' : 'coupe');
   const bodyH = spec.height * 0.52;
   const body = new THREE.Mesh(GEO.box, paint);
   body.scale.set(W, bodyH, L); body.position.y = 0.32 + bodyH / 2;
@@ -513,11 +528,12 @@ function buildCarMesh(spec, opts = {}) {
   nose.scale.set(W * 0.92, bodyH * 0.62, L * 0.2); nose.position.set(0, 0.32 + bodyH * 0.55, L * 0.48);
   nose.castShadow = true; g.add(nose);
   const cab = new THREE.Mesh(GEO.box, glass);
-  cab.scale.set(W * 0.86, spec.height * 0.42, L * (opts.police ? 0.44 : 0.4));
-  cab.position.set(0, 0.32 + bodyH + spec.height * 0.2, -L * 0.03);
+  const cabLength = bodyStyle === 'wagon' ? 0.54 : bodyStyle === 'pickup' ? 0.32 : opts.police ? 0.44 : 0.4;
+  cab.scale.set(W * 0.86, spec.height * 0.42, L * cabLength);
+  cab.position.set(0, 0.32 + bodyH + spec.height * 0.2, bodyStyle === 'pickup' ? -L * 0.12 : -L * 0.03);
   cab.castShadow = true; g.add(cab);
   const roof = new THREE.Mesh(GEO.box, accent);
-  roof.scale.set(W * 0.8, 0.07, L * 0.36); roof.position.set(0, cab.position.y + spec.height * 0.22, cab.position.z);
+  roof.scale.set(W * 0.8, 0.07, L * cabLength * 0.9); roof.position.set(0, cab.position.y + spec.height * 0.22, cab.position.z);
   g.add(roof);
   if (opts.police) {
     const stripe = new THREE.Mesh(GEO.box, accent); stripe.scale.set(W + 0.02, 0.22, L * 0.96); stripe.position.y = 0.62; g.add(stripe);
@@ -532,6 +548,12 @@ function buildCarMesh(spec, opts = {}) {
   // Exterior trim/details (cheap boxes, shared materials per car)
   const trim = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.6, metalness: 0.3 });
   const addBox = (mat, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(GEO.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  if (bodyStyle === 'pickup') {
+    // Open-bed cue: floor, side walls, and tailgate around the shorter cab.
+    addBox(paint, W * 0.9, 0.1, L * 0.42, 0, 0.32 + bodyH * 0.55, -L * 0.28);
+    for (const sx of [-1, 1]) addBox(paint, 0.1, 0.34, L * 0.42, sx * W * 0.45, 0.32 + bodyH * 0.78, -L * 0.28);
+    addBox(paint, W * 0.9, 0.34, 0.1, 0, 0.32 + bodyH * 0.78, -L * 0.49);
+  }
   addBox(trim, W * 0.98, 0.22, 0.18, 0, 0.42, L * 0.52);            // front bumper
   addBox(trim, W * 0.98, 0.22, 0.18, 0, 0.42, -L * 0.52);           // rear bumper
   addBox(trim, W * 0.55, 0.16, 0.05, 0, 0.32 + bodyH * 0.62, L * 0.585); // grille
@@ -543,8 +565,8 @@ function buildCarMesh(spec, opts = {}) {
     for (const sx of [-1, 1]) addBox(trim, 0.06, 0.24, 0.06, sx * W * 0.32, 0.32 + bodyH + 0.12, -L * 0.46);
     addBox(accent, W * 0.85, 0.05, 0.26, 0, 0.32 + bodyH + 0.28, -L * 0.47);
   }
-  if (spec.id === 'muscle-rwd') addBox(accent, W * 0.28, 0.09, L * 0.18, 0, 0.32 + bodyH + 0.04, L * 0.34); // hood scoop
-  if (spec.id === 'patrol-suv') for (const sx of [-1, 1]) addBox(trim, 0.06, 0.05, L * 0.3, sx * W * 0.3, cab.position.y + spec.height * 0.28, cab.position.z); // roof rails
+  if (bodyStyle === 'classic-muscle' || spec.id === 'muscle-rwd' || spec.id === 'mustang-gt-2026') addBox(accent, W * 0.28, 0.09, L * 0.18, 0, 0.32 + bodyH + 0.04, L * 0.34); // hood scoop
+  if (bodyStyle === 'wagon' || bodyStyle === 'suv') for (const sx of [-1, 1]) addBox(trim, 0.06, 0.05, L * 0.3, sx * W * 0.3, cab.position.y + spec.height * 0.28, cab.position.z); // roof rails
 
   // Lights
   const lampMat = new THREE.MeshStandardMaterial({ color: 0x444444, emissive: 0xffe9b0, emissiveIntensity: 0.4 });
@@ -848,7 +870,7 @@ function stepPolice(dt, inputForPlayer) {
   const steer = clamp(diff * 1.4, -1, 1);
   const chaseSpeed = clamp(Math.abs(player.speed) + 3.5, 10, 38);
   const inp = { throttle: dist > 7 ? 1 : 0.25, brake: dist < 5 ? 0.7 : 0, steer, handbrake: false };
-  const surf = surfaceAt(policeState.x, policeState.z);
+  const surf = surfaceWithGrade(policeState.x, policeState.z, policeState.heading);
   for (let i = 0; i < 4; i++) stepVehicle(policeState, policeSpec, inp, dt / 4, surf, { abs: true, tcs: true });
   syncCarMesh(policeMesh, policeSpec, policeState, steer);
   // Light bar flash ~4 Hz alternating
@@ -947,63 +969,47 @@ function setHudPreset(name, announce = true) {
 document.querySelectorAll('#presetBar button').forEach((b) => {
   b.addEventListener('click', () => setHudPreset(b.dataset.hudpreset));
 });
-// Primary key rebinding (task 7.3.1 / key remapping v1): rows built from DOM,
-// capture mode intercepts the next keydown while rebinding (Esc cancels).
-let rebindingAction = null;
-function keyLabelList(codes) { return (codes || []).map(keyLabel).join(' / '); }
-function renderKeymap() {
+
+// Primary keyboard remapping (task 7.3 v1). The rows are built with DOM text
+// nodes rather than HTML so saved binding data is never interpreted as markup.
+let rebindCapture = null;
+function renderKeymapUI() {
   const host = $('keymapRows');
   if (!host) return;
   host.textContent = '';
-  const map = sanitizeKeymap(settings.keymap);
-  for (const { id, label } of KEYMAP_ACTIONS) {
+  const keymap = sanitizeKeymap(settings.keymap);
+  for (const action of KEYMAP_ACTIONS) {
     const row = document.createElement('div');
-    row.className = 'row';
+    row.className = 'row keymap-row';
+    row.style.cssText = 'justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)';
     const name = document.createElement('span');
-    name.className = 'mono';
-    name.style.cssText = 'font-size:13px;min-width:110px';
-    name.textContent = label;
-    const keys = document.createElement('span');
-    keys.className = 'mono';
-    keys.style.cssText = 'font-size:13px;color:var(--dim);min-width:120px';
-    keys.textContent = keyLabelList(map[id]);
-    const btn = document.createElement('button');
-    btn.className = 'btn small';
-    btn.textContent = rebindingAction === id ? 'Press a key…' : 'Rebind';
-    btn.dataset.action = id;
-    row.append(name, keys, btn);
-    host.appendChild(row);
+    name.textContent = KEYMAP_ACTION_LABELS[action];
+    const binding = document.createElement('span');
+    binding.className = 'mono';
+    binding.style.cssText = 'color:var(--dim);font-size:12px;flex:1;text-align:right';
+    binding.textContent = (keymap[action] || []).map(keyLabel).join(' · ') || 'Unbound';
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'btn small'; button.dataset.rebind = action;
+    button.textContent = rebindCapture === action ? 'Press a key…' : 'Rebind';
+    button.setAttribute('aria-label', `Rebind ${KEYMAP_ACTION_LABELS[action]}`);
+    row.append(name, binding, button); host.appendChild(row);
   }
 }
 $('keymapRows')?.addEventListener('click', (e) => {
-  const btn = e.target.closest('button[data-action]');
-  if (!btn) return;
-  rebindingAction = rebindingAction === btn.dataset.action ? null : btn.dataset.action;
-  renderKeymap();
-  if (rebindingAction) toast('Rebind: press a key for ' + (KEYMAP_ACTIONS.find(a => a.id === rebindingAction)?.label || rebindingAction) + ' (Esc cancels)');
+  const button = e.target.closest('button[data-rebind]');
+  if (!button) return;
+  const action = button.dataset.rebind;
+  rebindCapture = rebindCapture === action ? null : action;
+  renderKeymapUI();
+  if (rebindCapture) toast(`Press a key for ${KEYMAP_ACTION_LABELS[action]}; Escape cancels.`);
 });
-$('btn-keymap-reset')?.addEventListener('click', () => {
+$('btn-reset-keymap')?.addEventListener('click', () => {
+  rebindCapture = null;
   settings.keymap = sanitizeKeymap(null);
   input.setKeymap(settings.keymap);
-  rebindingAction = null;
-  save(); renderKeymap();
-  toast('Key bindings reset to defaults.');
+  save(); syncSettingsUI();
+  toast('Keyboard bindings reset to defaults.');
 });
-addEventListener('keydown', (e) => {
-  if (!rebindingAction) return;
-  e.preventDefault(); e.stopPropagation();
-  const action = rebindingAction;
-  if (e.code !== 'Escape') {
-    settings.keymap = rebindPrimary(action, e.code, settings.keymap);
-    input.setKeymap(settings.keymap);
-    save();
-    toast(`${KEYMAP_ACTIONS.find(a => a.id === action)?.label || action} → ${keyLabel(e.code)}`);
-  } else {
-    toast('Rebind cancelled.');
-  }
-  rebindingAction = null;
-  renderKeymap();
-}, true); // capture phase, so the driving handler never sees it
 function syncSettingsUI() {
   $('set-seed').value = settings.seed;
   $('set-profile').value = settings.simProfile;
@@ -1024,7 +1030,7 @@ function syncSettingsUI() {
   $('mainMeta').textContent += ` · renderer: WebGL · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
   renderBenchmarkProfiles();
-  renderKeymap();
+  renderKeymapUI();
 }
 
 // Saved benchmark profiles (task 8.3.2.1): list + Apply/Delete. Built with
@@ -1121,12 +1127,14 @@ document.querySelectorAll('.hud-widget').forEach((cb) => {
   });
 });
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => {
+  rebindCapture = null; renderKeymapUI();
   readSettingsUI(); syncSettingsUI();
   if (mode === 'settings-paused' || mode === 'garage-paused') { mode = 'paused'; show('scr-pause'); hudVisibleFix(); }
   else setMode('main');
 }));
 function hudVisibleFix() { $('hud').classList.toggle('on', mode === 'driving'); $('touch').classList.toggle('on', mode === 'driving' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)); }
 function startDrive() {
+  rebindCapture = null; renderKeymapUI();
   readSettingsUI();
   settings.progress = { ...settings.progress, drives: (settings.progress.drives || 0) + 1 };
   save();
@@ -1151,8 +1159,10 @@ $('btn-how').addEventListener('click', () => setMode('how'));
 $('btn-enter').addEventListener('click', () => { audio.start(settings.volume, settings.muted); setMode('main'); syncSettingsUI(); });
 $('btn-reset-save').addEventListener('click', () => {
   try { localStorage.removeItem('drive-america-save'); } catch {}
-  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration } };
+  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, keymap: sanitizeKeymap(null) };
   input.setCalibration(settings.inputCalibration);
+  input.setKeymap(settings.keymap);
+  rebindCapture = null;
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
 });
 $('btn-resume').addEventListener('click', () => setMode('driving'));
@@ -1202,13 +1212,46 @@ function renderGarage() {
     const div = document.createElement('div');
     div.className = 'vehicle' + (v.id === settings.vehicleId ? ' sel' : '');
     const hex = '#' + v.color.toString(16).padStart(6, '0');
+    const sourced = isManufacturerSourced(v);
+    const massLabel = sourced ? `${v.mass} kg` : `~${v.mass} kg`;
+    const powerLabel = sourced ? `${v.powerKw} kW (sourced)` : `~${v.powerKw} kW (estimated)`;
+    const provenance = sourced
+      ? `<p>Manufacturer-backed fields: ${v.sourceFields.join(', ')}. Other gameplay fields remain estimated.</p><p><a href="${v.sourceUrl}" target="_blank" rel="noopener noreferrer">${v.manufacturer} technical specifications</a></p>`
+      : `<p>Estimated gameplay archetype · confidence ${v.confidence}.</p>`;
     div.innerHTML = `<h3><span class="swatch" style="background:${hex}"></span>${v.name}</h3>
-      <p>${v.category} · ${v.drivetrain} · ${v.mass} kg · ~${v.powerKw} kW (gameplay) · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
-      <p>${v.note} Confidence ${v.confidence}.</p>`;
+      <p>${v.category} · ${v.drivetrain} · ${massLabel} · ${powerLabel} · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
+      <p>${v.note}</p>${provenance}`;
     div.addEventListener('click', () => { setVehicle(v.id); renderGarage(); syncSettingsUI(); });
     list.appendChild(div);
   }
 }
+
+// Capture the next key for the selected primary binding. This listener runs
+// in the capture phase so the normal InputState listener cannot also record it.
+addEventListener('keydown', (e) => {
+  if (!rebindCapture) return;
+  if (typeof e.preventDefault === 'function') e.preventDefault();
+  if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+  if (e.code === 'Escape') {
+    rebindCapture = null; renderKeymapUI();
+    toast('Key remapping cancelled.');
+    return;
+  }
+  if (!isValidKeyCode(e.code)) {
+    toast('That key is not available; press another key or Escape to cancel.');
+    return;
+  }
+  const action = rebindCapture;
+  settings.keymap = rebindPrimary(settings.keymap, action, e.code);
+  input.setKeymap(settings.keymap);
+  rebindCapture = null;
+  save(); syncSettingsUI();
+  toast(`${KEYMAP_ACTION_LABELS[action]} primary binding: ${keyLabel(e.code)}.`);
+}, true);
+
+// Register normal input after the capture handler so rebinding cannot also
+// add the captured key to InputState's held-key set.
+input.attach(window);
 
 // Keyboard extras
 let prevKeydown = {};
@@ -1414,7 +1457,7 @@ function animate() {
       if (player.speed < 0.3 && snap.brake > 0.5 && snap.throttle < 0.05) inp.reverse = true;
       if (snap.throttle > 0.3 && player.gear === -1) inp.reverse = false;
     }
-    const surf = surfaceAt(player.x, player.z);
+    const surf = surfaceWithGrade(player.x, player.z, player.heading);
     // Dirt accumulation (task 3.2.2.3): offroad surfaces dirty the paint,
     // asphalt/rain clean it. Damage deferred — no collision impulses yet.
     playerDirt = dirtStep(playerDirt, surfaceKeyOf(surf), Math.abs(player.speed), rawDt,
@@ -1477,7 +1520,13 @@ function animate() {
       stepPolice(rawDt, inp);
       if (!policeActive && !over) { /* cooldown handled in stepPolice distance check */ }
     }
-    audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm', interior: interiorForCamera(settings.camera) });
+    audio.update({
+      rpm: player.rpm, load: inp.throttle, speed: player.speed,
+      baseHz: playerSpec.engineSoundBase,
+      offroad: surf.baseSurface === SURFACES.grass || surf.baseSurface === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0,
+      raining: settings.weather === 'rain' || settings.weather === 'storm',
+      camera: settings.camera, interior: interiorForCamera(settings.camera), dt: rawDt,
+    });
     bankTimer += rawDt; if (bankTimer > 5) { bankTimer = 0; bankProgressNow(); }
     ensureChunks(player.x, player.z);
   } else {

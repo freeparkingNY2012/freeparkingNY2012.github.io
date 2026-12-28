@@ -6,7 +6,15 @@
 import { SURFACES } from './physics.js';
 
 export function surfaceKeyOf(surf) {
-  for (const k of Object.keys(SURFACES)) if (SURFACES[k] === surf) return k;
+  // Grade-aware callers wrap the canonical surface to add dynamics metadata.
+  // Resolve that wrapper before doing identity checks so off-road dirt and
+  // audio surface classification do not silently fall back to asphalt.
+  const base = surf && surf.baseSurface ? surf.baseSurface : surf;
+  for (const k of Object.keys(SURFACES)) if (SURFACES[k] === base) return k;
+  if (surf && typeof surf.label === 'string') {
+    const match = Object.keys(SURFACES).find((k) => SURFACES[k].label === surf.label);
+    if (match) return match;
+  }
   return 'asphalt';
 }
 

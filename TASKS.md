@@ -28,20 +28,29 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 2.2 Roads
   - 2.2.1.1 ✅ 180 m grid + 720 m interstate lines, terrain-following strips [WRL-002]
   - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]
-  - 2.2.2.1 ✅ Interchange ramps at-grade prototype (v0.2.0, #11, tested) [WRL-003]
-  - 2.2.2.2 ⬜ Bridges/tunnels placement rules [WRL-003]
+  - 2.2.2.1 🔄 At-grade ramps integrated upstream (PR #341, tested); pure #11 prototype retained; #32 pure ring/arterial curved connectors implemented and tested in the retained World. ADR-011 blocks direct finite-World import/overlay; canonical-layout decision and shipped renderer/drive integration remain ⬜ [WRL-003]
+  - 2.2.3.1 / Issue #234 ✅ Deterministic data-only interchange templates, bridge/tunnel elevation profiles, and validation in `src/world/interchanges.js` (5 focused tests; no rendering)
+  - 2.2.2.2 🔄 Data-only bridge/tunnel placement and elevation implemented by #234; rendered structures and #32 shipped drive remain ⬜ [WRL-003]
 - 2.3 Districts
   - 2.3.1.1 ✅ city/suburban/smalltown/rural/desert/forest/mountain [WRL-005] (tests)
 - 2.4 Roadside placement
   - 2.4.1.1 ✅ Instanced buildings/houses/trees/pines/rocks/poles/lamps/barriers [WRL-006]
   - 2.4.1.2 ✅ Per-chunk colliders from same placements [WRL-009]
+  - 2.4.3.1 / Issue #250 ✅ Deterministic district zoning and building footprint data in `src/world/districts.js` (5 focused tests; no rendering)
+  - 2.4.4.1 / Issue #252 ✅ Deterministic weather transitions, bounded intensity, and day/night clock in `src/world/weather.js` (5 focused tests; state only)
 - 2.5 Streaming
   - 2.5.1.1 ✅ 3×3 chunk window build/dispose on crossing [WRL-008]
   - 2.5.1.2 ✅ Shared groundHeight/surfaceAt for render+physics [WRL-009]
+  - 2.3.3.1 / Issue #244 ✅ Seeded chunk regeneration, cache clearing, and byte-identical integration snapshots in `src/world/chunks.js` (4 focused tests)
+  - 2.3.2.1 / Issue #242 ✅ DOM-free radius loading, distant release, and directional predictive policy in `src/world/streaming.js` (5 focused tests; no scene management)
+- 4.2 Numerical validation
+  - 4.2.2.1 / Issue #290 ✅ DOM-free telemetry snapshots, invariant checks, and real-physics regression scenarios in `src/vehicle/telemetry.js` (8 focused tests)
+- 6.1 Traffic determinism
+  - Seeded recycling and zero-timestep no-op fixed in `src/world/traffic.js` (3 focused tests)
 
 ## 3 Vehicles
 - 3.1 Catalogue
-  - 3.1.1.1 ✅ 5 archetypes w/ confidence+unverified labels [VEH-001] (tests)
+  - 3.1.1.1 ✅ 9 vehicles: 8 estimated archetypes + 1 Ford-backed record w/ per-field provenance [VEH-001] (tests)
   - 3.1.2.1 ⬜ Add categories only w/ sourced-data discipline (never invented-as-verified)
 - 3.2 Presentation
   - 3.2.1.1 ✅ Procedural exterior mesh (body/cab/nose/glass) [VEH-002]
@@ -55,7 +64,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 
 ## 4 Dynamics
 - 4.1 Mass — 4.1.1.1 ✅ spec.mass drives all forces [PHY-001]
-- 4.2 Suspension — 4.2.1.1 ✅ load-based pitch/roll visuals [PHY-002]; 4.2.2.1 ✅ longitudinal load transfer + driven-axle grip + per-wheel travel/damping + tyre load-sensitivity (#10, v0.2.1–v0.2.2, tested)
+- 4.2 Suspension — 4.2.1.1 ✅ load-based pitch/roll visuals [PHY-002]; 4.2.2.1 ✅ longitudinal load transfer + driven-axle grip + per-wheel travel/damping + tyre load-sensitivity (#10, v0.2.1–v0.2.2, tested); 4.2.6.2 ✅ signed grade gravity + brake holding (#103, tested)
 - 4.3 Steering — 4.3.1.1 ✅ bicycle yaw + speed-sensitive lock [PHY-003] (tests)
 - 4.4 Tyres/surfaces — 4.4.1.1 ✅ grip limit + wheelspin loss [PHY-004];
   4.4.1.2 ✅ asphalt/wet/gravel/grass/sand table [PHY-010] (tests)
@@ -76,6 +85,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   5.3.2.1 ✅ fog tiers by weather [VIS-004]; 5.3.2.2 ✅ rain points [VIS-005]
 - 5.4 Cameras — 5.4.1.1 ✅ chase/hood/cinematic [UX-001]
 - 5.5 Advanced — 5.5.1.1 ⬜ reflections/probes prototype [VIS-007];
+  - 3.3.1.1 / Issue #264 ✅ DOM-free heightfield mesh data, normals, and distance LOD in `src/render/terrain_mesh.js` (4 focused tests; no materials/shaders)
   5.5.2.1 ⬜ post chain prototype (bloom/SMAA) measured [VIS-008];
   5.5.3.1 ⬜ volumetrics evaluation [VIS-007]
 - 5.6 Vegetation — 5.6.1.1 ✅ instanced flora density by tier [VIS-009]
@@ -93,10 +103,12 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 7.1 Devices — 7.1.1.1 ✅ keyboard [INP-001]; 7.1.2.1 ✅ gamepad poll [INP-002];
   7.1.3.1 ✅ touch buttons [INP-003]
 - 7.2 Peripherals — 7.2.1.1 ✅ rumble adapter, labelled not-FFB [INP-005];
-  7.2.2.1 ⬜ wheel/pedal/shifter adapters where APIs allow [INP-004]
-- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; primary key bindings v1 ✅ this branch (rebind capture UI, tested); per-device profiles ⬜ backlog
+  12.1.1.1 ✅ WebHID torque-FFB research note / conditional exact-device gate
+  (Issue #45, ADR-010; hardware/browser evidence still required);
+  7.2.2.1 ⬜ wheel/pedal/shifter and any validated torque-FFB adapters [INP-004]
+- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; 7.3.2.1 ✅ primary keyboard remapping with sanitized lists, capture/cancel/reset UI, and save migration (17 focused tests + 183 full tests pass; browser pass owed); per-device profiles ⬜ backlog
 - 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
-  7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 ✅ spatial/interior-exterior mix by camera (v0.2.5, tested) [AUD-003]
+  7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 🔄 camera interior/exterior mix + smoothed transitions (v0.2.5/#43, tested; manual listen owed); spatial audio ⬜ [AUD-003]
 
 ## 8 UX, saves, performance
 - 8.1 Flow — 8.1.1.1 ✅ boot/menu/garage/settings/how/pause/HUD [UX-001];
@@ -123,8 +135,8 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 10.1.1.1 ⬜ Per-technique: benefit → compat → prototype → measure → decide (§18)
 - 10.1.1.2 ⬜ Texture/geometry streaming budgets evaluation [OPT-007]
 
-## In-flight on branch arena/f03ee632 (pending merge + browser pass)
-- 4.2.6.2 Slope gravity on grades [PHY-RDS] issue #103 (tests/grade.test.js) — grade flows via env.grade (main's env pattern adopted)
+## Merged upstream leaves (PR #342); browser/device passes remain owed
+- 4.2.6.2 Slope gravity on grades [PHY-RDS] issue #103 (tests/grade.test.js) — `env.grade` is supported with legacy `surface.grade` fallback; finite env values take precedence
 - 4.2.6.1 Per-corner load transfer [PHY] issue #102 (tests/wheelLoads.test.js) — grip stays axle-level
 - 7.1.2.1 Manufacturer-source validation (2020 C8) [VEH-010] issue #38 — confidence 0.9, rest estimates
 - 3.2.3.2 Distinct elevation regimes per road type [WRL] issue #69
@@ -137,8 +149,8 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):
 WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ✅ integrated (fixed-step chunking soak in tests/physics.test.mjs) ·
-hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
+hamlet/interchange connectors #32 🔄 pure curved connectors complete; ADR-011 canonical-layout gate plus shipped renderer/drive owed · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
-interior audio switch #43 · WebHID FFB research #45 · verify script #47.
+interior audio switch #43 🔄 camera mix implemented (manual listening owed) · roster expansion #40 🔄 estimated variants tested · WebHID FFB research #45 ✅ documentation complete; exact-device implementation gated · verify script #47 ✅ local gate integrated.
 Chunk streaming (their #29) is already implemented on this line — superseded.

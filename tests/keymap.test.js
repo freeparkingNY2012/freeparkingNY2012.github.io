@@ -25,7 +25,7 @@ test('isValidKeyCode accepts real codes, rejects garbage', () => {
 test('sanitizeKeymap: garbage → defaults; junk codes dropped', () => {
   assert.deepEqual(sanitizeKeymap(undefined), DEFAULT_KEYMAP);
   assert.deepEqual(sanitizeKeymap('nonsense'), DEFAULT_KEYMAP);
-  assert.deepEqual(sanitizeKeymap({ throttle: ['NotAKey', 'KeyI'] }).throttle, ['KeyI']); // explicit bindings kept as-is (no default padding)
+  assert.deepEqual(sanitizeKeymap({ throttle: ['NotAKey', 'KeyI'] }).throttle, ['KeyI']); // valid supplied bindings are retained
 });
 
 test('sanitizeKeymap: caps 3, dedupes, first-action-wins on conflicts', () => {
@@ -44,18 +44,20 @@ test('sanitizeKeymap: empty action falls back to its default codes', () => {
 });
 
 test('rebindPrimary moves the code from other actions into target', () => {
-  const m = rebindPrimary('brake', 'KeyW', DEFAULT_KEYMAP);
+  const m = rebindPrimary(DEFAULT_KEYMAP, 'brake', 'KeyW');
   assert.equal(m.brake[0], 'KeyW');
   assert.ok(!m.throttle.includes('KeyW'));
-  const m2 = rebindPrimary('throttle', 'KeyQ', DEFAULT_KEYMAP);
+  assert.deepEqual(rebindPrimary('brake', 'KeyW', DEFAULT_KEYMAP), m,
+    'upstream action/code/map argument order remains compatible');
+  const m2 = rebindPrimary(DEFAULT_KEYMAP, 'throttle', 'KeyQ');
   assert.equal(m2.throttle[0], 'KeyQ');
   assert.deepEqual(m2.throttle.slice(1), DEFAULT_KEYMAP.throttle);
 });
 
 test('rebindPrimary: invalid code or action is a safe no-op for the rest', () => {
-  const m = rebindPrimary('throttle', 'NotAKey', DEFAULT_KEYMAP);
+  const m = rebindPrimary(DEFAULT_KEYMAP, 'throttle', 'NotAKey');
   assert.deepEqual(m, DEFAULT_KEYMAP);
-  assert.deepEqual(rebindPrimary('nope', 'KeyI', DEFAULT_KEYMAP), DEFAULT_KEYMAP);
+  assert.deepEqual(rebindPrimary(DEFAULT_KEYMAP, 'nope', 'KeyI'), DEFAULT_KEYMAP);
 });
 
 test('keyLabel produces human labels', () => {
@@ -63,7 +65,7 @@ test('keyLabel produces human labels', () => {
   assert.equal(keyLabel('Digit3'), '3');
   assert.equal(keyLabel('ArrowUp'), '↑');
   assert.equal(keyLabel('Space'), 'Space');
-  assert.equal(keyLabel('SomeWeirdKey'), 'SomeWeirdKey');
+  assert.equal(keyLabel('SomeWeirdKey'), '—');
 });
 
 test('custom keymap is honored by snapshot + handbrake', () => {
@@ -79,7 +81,7 @@ test('custom keymap is honored by snapshot + handbrake', () => {
 
 test('save: keymap round-trips through migrate/load/persist', () => {
   const store = fakeStorage();
-  const custom = rebindPrimary('throttle', 'KeyI', DEFAULT_KEYMAP);
+  const custom = rebindPrimary(DEFAULT_KEYMAP, 'throttle', 'KeyI');
   const saved = persistSave({ ...DEFAULT_SETTINGS, keymap: custom }, store);
   assert.ok(saved);
   const loaded = loadSave(store);

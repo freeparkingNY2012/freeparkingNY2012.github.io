@@ -40,16 +40,16 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | SYS-0010 | SYS | SPEC §2 | Maintain asset provenance and do not publicly redistribute uncleared assets. | Implemented | 1.3.1.3 ASSET_MANIFEST.md | all shipped content procedural (manifest reviewed) |
 | WRL-0001 | WRL | SPEC §3.1 Environment types | Interstate highways. | Proposed | — | — |
 | WRL-0002 | WRL | SPEC §3.1 Environment types | Limited-access highways. | Proposed | — | — |
-| WRL-0003 | WRL | SPEC §3.1 Environment types | Highway interchanges. | Proposed | — | — |
+| WRL-0003 | WRL | SPEC §3.1 Environment types | Highway interchanges. | Implemented | #234 `src/world/interchanges.js`; shipped at-grade ramps and pure #11/#32 prototypes remain separate | deterministic topology/clearance tests in `tests/unit/world/interchanges.test.js`; rendered structures owed |
 | WRL-0004 | WRL | SPEC §3.1 Environment types | Rural roads. | Proposed | — | — |
 | WRL-0005 | WRL | SPEC §3.1 Environment types | Scenic roads. | Proposed | — | — |
 | WRL-0006 | WRL | SPEC §3.1 Environment types | Mountain roads. | Proposed | — | — |
 | WRL-0007 | WRL | SPEC §3.1 Environment types | City streets. | Proposed | — | — |
 | WRL-0008 | WRL | SPEC §3.1 Environment types | Suburban streets. | Proposed | — | — |
 | WRL-0009 | WRL | SPEC §3.1 Environment types | Residential neighborhoods. | Proposed | — | — |
-| WRL-0010 | WRL | SPEC §3.1 Environment types | Small towns. | Proposed | — | — |
-| WRL-0011 | WRL | SPEC §3.1 Environment types | Commercial districts. | Proposed | — | — |
-| WRL-0012 | WRL | SPEC §3.1 Environment types | Industrial areas. | Proposed | — | — |
+| WRL-0010 | WRL | SPEC §3.1 Environment types | Small towns. | Implemented | #250 `src/world/districts.js` deterministic town zoning and building data | `tests/unit/world/districts.test.js` settlement/type and footprint tests ✓; no rendering |
+| WRL-0011 | WRL | SPEC §3.1 Environment types | Commercial districts. | Implemented | #250 commercial district profile and placement data | `tests/unit/world/districts.test.js` deterministic district/building tests ✓; no rendering |
+| WRL-0012 | WRL | SPEC §3.1 Environment types | Industrial areas. | Implemented | #250 industrial district profile and warehouse footprint data | `tests/unit/world/districts.test.js` deterministic district/building tests ✓; no rendering |
 | WRL-0013 | WRL | SPEC §3.1 Environment types | Forests. | Proposed | — | — |
 | WRL-0014 | WRL | SPEC §3.1 Environment types | Deserts. | Proposed | — | — |
 | WRL-0015 | WRL | SPEC §3.1 Environment types | Countryside. | Proposed | — | — |
@@ -57,21 +57,21 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | WRL-0017 | WRL | SPEC §3.2 Procedural generation | Deterministic world seeds. | Implemented | 2.1.1.x, 3.1.1.1 | tests/rng.test.mjs + world determinism |
 | WRL-0018 | WRL | SPEC §3.2 Procedural generation | Road hierarchy generation. | Proposed | — | — |
 | WRL-0019 | WRL | SPEC §3.2 Procedural generation | Connected road networks. | Implemented | 3.2.1.1-3.2.1.5 | tests/world.test.mjs BFS connectivity |
-| WRL-0020 | WRL | SPEC §3.2 Procedural generation | Highway and interchange generation. | Proposed | — | — |
+| WRL-0020 | WRL | SPEC §3.2 Procedural generation | Highway and interchange generation. | Implemented | #234 deterministic junction placement and interchange templates in `src/world/interchanges.js` | seeded regeneration and road-graph elevation tests ✓; rendering integration separate |
 | WRL-0021 | WRL | SPEC §3.2 Procedural generation | Arterial, collector, and local road generation. | Proposed | — | — |
 | WRL-0022 | WRL | SPEC §3.2 Procedural generation | Intersection generation. | Proposed | — | — |
-| WRL-0023 | WRL | SPEC §3.2 Procedural generation | Terrain generation. | Proposed | — | — |
+| WRL-0023 | WRL | SPEC §3.2 Procedural generation | Terrain generation. | Implemented | #264 `src/render/terrain_mesh.js` DOM-free heightfield mesh, normals, and LOD data | `tests/unit/render/terrain_mesh.test.js` heightfield, normal, determinism, and LOD tests ✓; no materials/shaders |
 | WRL-0024 | WRL | SPEC §3.2 Procedural generation | Elevation and grade generation. | Proposed | — | — |
-| WRL-0025 | WRL | SPEC §3.2 Procedural generation | Bridge and tunnel placement. | Proposed | — | — |
-| WRL-0026 | WRL | SPEC §3.2 Procedural generation | City and town layout generation. | Proposed | — | — |
+| WRL-0025 | WRL | SPEC §3.2 Procedural generation | Bridge and tunnel placement. | Implemented | #234 bridge/tunnel segments with sampled elevation and grade profiles in `src/world/interchanges.js` | finite elevation/grade, clearance, and invalid-input tests ✓; no rendering claim |
+| WRL-0026 | WRL | SPEC §3.2 Procedural generation | City and town layout generation. | Implemented | #250 seeded district cells, settlement types, and per-district RNG streams | `tests/unit/world/districts.test.js` repeatability, context, density, and validation tests ✓ |
 | WRL-0027 | WRL | SPEC §3.2 Procedural generation | Roadside object placement. | Proposed | — | — |
 | WRL-0028 | WRL | SPEC §3.2 Procedural generation | Vegetation distribution. | Proposed | — | — |
-| WRL-0029 | WRL | SPEC §3.2 Procedural generation | Building and district variation. | Proposed | — | — |
+| WRL-0029 | WRL | SPEC §3.2 Procedural generation | Building and district variation. | Implemented | #250 city/town/suburban/rural/commercial/industrial building footprints and density controls | `tests/unit/world/districts.test.js` deterministic placement, road clearance, and malformed-input tests ✓; no rendering |
 | WRL-0030 | WRL | SPEC §3.2 Procedural generation | Procedural road markings and signs. | Proposed | — | — |
 | WRL-0031 | WRL | SPEC §3.2 Procedural generation | Surface and material variation. | Proposed | — | — |
 | WRL-0032 | WRL | SPEC §3.2 Procedural generation | Chunk generation and streaming. | Proposed | — | — |
-| WRL-0033 | WRL | SPEC §3.2 Procedural generation | Predictive chunk loading. | Proposed | — | — |
-| WRL-0034 | WRL | SPEC §3.2 Procedural generation | Deterministic regeneration. | Implemented | 3.x seeded generation | tests/world.test.mjs determinism |
+| WRL-0033 | WRL | SPEC §3.2 Procedural generation | Predictive chunk loading. | Implemented | #242 `src/world/streaming.js` DOM-free radius/directional policy | `tests/unit/world/streaming.test.js` radius, release, prefetch, and determinism tests ✓; scene management separate |
+| WRL-0034 | WRL | SPEC §3.2 Procedural generation | Deterministic regeneration. | Implemented | 3.x seeded generation + #244 `src/world/chunks.js` regenerate/clearCache helpers | tests/world.test.mjs determinism + `tests/integration/world/determinism.test.js` byte-identical snapshots ✓ |
 | WRL-0035 | WRL | SPEC §3.2 Procedural generation | Consistent rendering, collision, navigation, and road-surface data. | Prototyped | 3.4.1.1 single-source surfaceAt | surface-consistency test; navigation = route loops v1 (6.1.2.1 pending) |
 | WRL-0036 | WRL | SPEC §3.3 Traffic and police | Civilian traffic. | Prototyped | 6.1.1.1-6.1.1.2 route-loop traffic | code implemented; full graph routing 6.1.2.1 pending |
 | WRL-0037 | WRL | SPEC §3.3 Traffic and police | Lane following. | Proposed | — | — |
@@ -944,7 +944,7 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | PHY-0373 | PHY | SPEC §6.15 Numerical quality and validation | Real-world performance validation | Proposed | — | — |
 | PHY-0374 | PHY | SPEC §6.15 Numerical quality and validation | Professional driver testing where available | Proposed | — | — |
 | PHY-0375 | PHY | SPEC §6.15 Numerical quality and validation | Engineering validation | Proposed | — | — |
-| PHY-0376 | PHY | SPEC §6.15 Numerical quality and validation | Telemetry validation | Proposed | — | — |
+| PHY-0376 | PHY | SPEC §6.15 Numerical quality and validation | Telemetry validation | Implemented | #290 `src/vehicle/telemetry.js` DOM-free recorder and invariant/stream validators | `tests/integration/vehicle/validation.test.js` real-physics reference and known-bad regression scenarios ✓ (8 focused) |
 | PHY-0377 | PHY | SPEC §6.15 Numerical quality and validation | Repeatable physics testing | Proposed | — | — |
 | PHY-0378 | PHY | SPEC §6.15 Numerical quality and validation | Deterministic physics where appropriate | Proposed | — | — |
 | PHY-0379 | PHY | SPEC §6.15 Numerical quality and validation | Consistent physics behavior | Proposed | — | — |
@@ -1661,7 +1661,7 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | SYS-0011 | SYS | SPEC §16 | Procedural determinism. | Proposed | — | — |
 | SYS-0012 | SYS | SPEC §16 | Road graph connectivity. | Proposed | — | — |
 | SYS-0013 | SYS | SPEC §16 | Road geometry and collision consistency. | Proposed | — | — |
-| SYS-0014 | SYS | SPEC §16 | Vehicle physics invariants. | Proposed | — | — |
+| SYS-0014 | SYS | SPEC §16 | Vehicle physics invariants. | Implemented | #290 finite/range/shape checks and monotonic stream validation | `tests/integration/vehicle/validation.test.js` reference scenarios pass; injected non-finite, speed, load, and distance failures detected ✓ |
 | SYS-0015 | SYS | SPEC §16 | Tire and suspension stability. | Proposed | — | — |
 | SYS-0016 | SYS | SPEC §16 | Fixed-timestep behavior. | Proposed | — | — |
 | SYS-0017 | SYS | SPEC §16 | Input calibration. | Proposed | — | — |

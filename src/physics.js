@@ -116,8 +116,11 @@ export function engineTempFactor(coolantTemp) {
 export function stepVehicle(state, spec, input, dt, surface, assists = {}, env = null) {
   const abs = assists.abs !== false, tcs = assists.tcs !== false, auto = assists.autoShift !== false;
   // PHY-RDS: road grade (rise/run along travel, + = uphill), clamped sane.
-  const gradeArg = env && env.grade;
-  const gradeC = Number.isFinite(gradeArg) ? Math.max(-0.35, Math.min(0.35, gradeArg)) : 0;
+  // `env.grade` is the current caller API; retain the earlier surface.grade
+  // wrapper API as a fallback so existing surface/physics integrations keep working.
+  const envGrade = env && env.grade;
+  const gradeArg = Number.isFinite(envGrade) ? envGrade : surface && surface.grade;
+  const gradeC = Number.isFinite(gradeArg) ? Math.max(-2, Math.min(2, gradeArg)) : 0;
   state.throttle = input.throttle || 0;
   state.brake = input.brake || 0;
 
@@ -247,23 +250,30 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
   if (input.handbrake) brakeForce += spec.brakeForce * 0.55;
   if (abs) brakeForce = Math.min(brakeForce, surface.mu * spec.grip * tyreGF * dmgF.grip * spec.mass * 9.81 * 0.95 * weightedSens);
 
-  // Resistances: aero drag + rolling + slope (PHY-RDS: m·g·grade along travel).
+  // Resistances: aero drag + rolling + signed grade gravity. Grade is rise/run
+  // along the vehicle's forward heading (positive = uphill).
   const v = state.speed;
+  const gradeForce = -spec.mass * 9.81 * gradeC / Math.sqrt(1 + gradeC * gradeC);
   const aero = 0.5 * 1.225 * spec.dragCd * spec.frontalArea * v * Math.abs(v);
   const rolling = surface.rolling * spec.mass * 9.81 * Math.sign(v || 1) * (v !== 0 ? 1 : 0);
-  let net = driveForce - aero - rolling - spec.mass * 9.81 * gradeC;
-  // Brake opposes motion (or prevents reverse creep when in D).
+  let net = driveForce - aero - rolling + gradeForce;
+  // Brake opposes motion (or prevents reverse creep when in D). At rest, a
+  // brake/handbrake holds the car on a grade; without one, gravity can roll it.
   if (v > 0.05) net -= brakeForce;
   else if (v < -0.05) net += brakeForce;
   else if (state.throttle < 0.05) {
-    // Standstill: brakes/handbrake hold on a grade; otherwise creep downhill.
-    const holding = input.handbrake || (state.brake > 0.25);
-    if (holding || Math.abs(gradeC) < 5e-4) net = 0;
+    // At standstill, brakes hold against gravity; on a flat road retain the
+    // existing no-creep behavior. While moving at low speed, keep drag and
+    // rolling resistance in the force balance instead of erasing them.
+    if ((state.brake > 0.05 || input.handbrake) || Math.abs(gradeC) < 1e-6) net = 0;
+    else net = gradeForce;
   }
 
   state.prevAccel = net / spec.mass;
   state.speed += (net / spec.mass) * dt;
-  if (Math.abs(state.speed) < 0.06 && state.throttle < 0.05 && state.gear !== -1 && Math.abs(gradeC) < 5e-4) state.speed = 0;
+  // Preserve the flat-road no-creep behavior, but do not clamp away the small
+  // initial velocity that starts a vehicle rolling on a real grade.
+  if (Math.abs(state.speed) < 0.06 && state.throttle < 0.05 && state.gear !== -1 && Math.abs(gradeC) < 1e-6) state.speed = 0;
   if (state.speed > 0 && state.gear === -1 && state.brake < 0.05 && state.throttle < 0.05) state.speed = Math.max(0, state.speed - 4 * dt);
 
   // Bicycle yaw: yawRate from road-wheel angle & wheelbase.

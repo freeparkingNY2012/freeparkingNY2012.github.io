@@ -1,7 +1,107 @@
 # Drive America — Release Notes
 
+## Unreleased — research and validation retained
+- **First merge checkpoint:** ordinary-merged `origin/main` at `6ea2b85` (PRs
+  #342/#343), retaining upstream per-corner loads and v0.2.11-rc.1 changes
+  alongside this branch's pure-world/data modules. Resolved grade physics to
+  support finite `env.grade` with legacy `surface.grade` fallback and added a
+  compatibility regression test. ADR-012 now disambiguates the branch's older
+  interchange record from upstream ADR-009 (WebGPU). Merged verification passes
+  **173/173** tests and the standalone/artifact gate at **848 KiB**; browser and
+  device validation remain owed.
+- **Second merge checkpoint (PR #344):** ordinary-merged upstream primary key
+  remapping v1 at `5f0761e`. Consolidated the duplicate remapping variants while
+  retaining the branch's capture UI, stale-key clearing, independent handbrake
+  sources, broader key validation, and upstream save tests/call compatibility.
+  Current verification passes **183/183** tests and the standalone/artifact gate
+  at **849 KiB**. PR #346 remains open; browser/device validation is still owed.
+- **2.2.3.1 / Issue #234 — Data-only interchanges, bridges, and tunnels:**
+  added deterministic diamond/cloverleaf templates, sampled bridge/tunnel
+  elevation and grade profiles, explicit grade-separated crossing records,
+  road-graph elevation input, and topology/clearance validation in
+  `src/world/interchanges.js`. Added the expected unit-test path and included
+  it in `npm test`. Full suite: **124/124**; focused #234 tests: **5/5**, plus
+  an 800-template seeded sweep with zero failures. No rendering or shipped
+  driving-surface integration is claimed.
+- **2.3.3.1 / Issue #244 — Deterministic chunk regeneration:** extended
+  `src/world/chunks.js` with seed/bounds loader context, targeted `regenerate`,
+  `regenerateAll`, and `clearCache`. Added integration tests proving serialized
+  chunk snapshots are byte-identical after regeneration and after a full cache
+  clear and reload. Focused tests: **4/4**; its checkpoint full suite: **128/128**.
+- **2.3.2.1 / Issue #242 — Predictive chunk policy:** added the DOM-free
+  `src/world/streaming.js` radius neighborhood, distant-chunk release,
+  directional predictive loading, duplicate-load prevention, and deterministic
+  snapshots. Focused tests: **5/5**; its checkpoint full suite: **133/133**. Scene and
+  renderer integration are not claimed.
+- **4.2.2.1 / Issue #290 — Telemetry and validation:** added DOM-free telemetry
+  snapshots, bounded recording, invariant and monotonic-stream checks, and
+  fixed-step scenario recording in `src/vehicle/telemetry.js`. Real-physics
+  reference scenarios pass, and injected non-finite, speed, load, and distance
+  failures are detected. Focused tests: **8/8**; current full suite: **144/144**.
+- **Traffic determinism:** replaced unseeded recycling offsets with the existing
+  seeded RNG and made zero-duration updates a no-op; added 3 regression tests.
+- **2.4.3.1 / Issue #250 — Districts and building data:** added deterministic
+  settlement zoning and building footprint placement in `src/world/districts.js`
+  with per-district seed streams, density controls, terrain-context zoning, and
+  conservative road-corridor exclusion. Focused tests: **5/5**; current full
+  suite: **149/149**. This is placement data only, not building rendering.
+- **3.3.1.1 / Issue #264 — Terrain mesh data and LOD:** added DOM-free
+  heightfield mesh generation, smooth normals, triangle indices, deterministic
+  chunk meshes, and distance-based LOD in `src/render/terrain_mesh.js`.
+  Focused tests: **4/4**; current full suite: **153/153**. This is mesh data
+  only; materials, shaders, and browser rendering remain separate.
+- **2.4.4.1 / Issue #252 — Weather and time state:** added deterministic
+  clear/rain/fog/snow transitions, bounded intensity parameters, and wrapping
+  day/night progression in `src/world/weather.js`. Focused tests: **5/5**;
+  current full suite: **158/158**. State only; rendering and physics effects
+  remain separate. The issue's WRL ID mapping requires reconciliation.
+- **12.1.1.1 / Issue #45 — WebHID torque-FFB research:** recorded a conditional
+  exact-device prototype path and safety/evidence gates in ADR-010 and
+  `WEBHID_FFB_RESEARCH.md`. Gamepad effects remain rumble, not torque FFB.
+  Documentation only: no WebHID adapter, wheel compatibility claim, or
+  hardware/browser validation is claimed.
+- **2.2.2.1 / Issue #11:** retained the pure four-ramp interchange prototype,
+  focused tests, and Node geometry benchmark. Upstream PR #341 separately
+  integrated at-grade ramps; further #32 connector reconciliation and real-browser
+  validation remain open.
+- **2.3.1.2 / Issue #28** and **11.1.1.2 / Issue #47:** the fixed-step soak and
+  one-command verification gate remain integrated with the v0.2.10 line.
+- **10.1.1.3 / Issue #43:** added smoothed hood/chase engine, wind, and rain
+  mixing with camera-aware filtering in the shipped audio path.
+- **7.1.2.1 / Issue #38:** added one Ford-backed 2026 Mustang GT record with
+  cited source fields, published US values, SI conversions, garage provenance,
+  and per-field confidence; unsourced gameplay values remain estimated.
+- **4.2.6.2 / Issue #103:** added signed terrain-grade gravity to the shipped
+  longitudinal model, including brake holding and coasting resistance tests.
+- **7.2.1.2 / Issue #40:** added estimated full-size pickup, classic muscle,
+  and family wagon archetypes with procedural body variants and physics smoke
+  tests; their provenance remains unverified.
+- **3.2.1.6 / Issue #32 — Pure ring/arterial connectors:** replaced the pure
+  World's straight nearest-node boundary links with 20 seeded cubic road
+  centerlines and graph chains. Added shared spatial/surface coverage for every
+  dense centerline sample, deterministic geometry tests, and a pure connector
+  helper. Full Node suite: **119/119** at that checkpoint; standalone artifact
+  remains **847 KiB**. ADR-011 now records that the finite World cannot be
+  directly imported or overlaid on the shipped infinite grid. This is not a
+  shipped-renderer or browser-drive validation claim; #32 remains open pending
+  a separately scoped canonical-layout decision and real-browser drive.
+- **7.3.2.1 — Primary keyboard remapping:** added sanitized per-action key
+  lists (up to three, first-action-wins conflicts), primary/alternate rebinding,
+  friendly key labels, captured-key InputState snapshots, save migration, and
+  Settings rows with Rebind/Escape-cancel/Reset controls. Reverse and shift
+  stay fixed in v1; per-device profiles remain deferred. Full verification
+  passes **115/115** Node tests, build, standalone gate, and artifact match
+  (~**847 KiB**). Browser capture/driving and device validation remain owed.
+- **Ordinary merge of upstream PR #341:** retained HUD presets, per-wheel
+  suspension travel/load sensitivity, thermal/cooling proxies, dirt/damage,
+  benchmark profiles, upstream audio helpers, and at-grade interchange ramps.
+  Grade-aware surface wrappers retain their base surface for dirt/off-road
+  classification. The post-merge combined suite passes **108/108** Node tests;
+  the regenerated standalone artifact is approximately **841 KiB**. Manual
+  listening, browser, visual, device, rendered-FPS, and spatial-audio acceptance
+  remain open.
 
-## Unreleased (branch arena/4c62d6b1) — Primary key remapping v1 (INP-006, 7.3)
+## Upstream checkpoint (PR #344; merged during reconciliation) — Primary key remapping v1 (INP-006, 7.3)
 
 - src/input.js: DEFAULT_KEYMAP {throttle, brake, steerLeft, steerRight,
   handbrake} (WASD/arrows/Space defaults reproduce current behaviour

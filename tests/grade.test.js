@@ -75,3 +75,17 @@ test('standing on flat ground with no input stays pinned', () => {
   }
   assert.equal(s.speed, 0);
 });
+
+test('env grade overrides legacy surface grade and non-finite env values fall back', () => {
+  const dt = 1 / 120;
+  const legacySurface = { ...SURFACES.asphalt, grade: -0.2 };
+  const envWins = createVehicleState(SPEC);
+  stepVehicle(envWins, SPEC, { throttle: 0, brake: 0, steer: 0 }, dt,
+    legacySurface, {}, { grade: 0.1 });
+  assert.ok(envWins.speed < 0, 'env uphill grade must override legacy downhill grade');
+
+  const fallback = createVehicleState(SPEC);
+  stepVehicle(fallback, SPEC, { throttle: 0, brake: 0, steer: 0 }, dt,
+    legacySurface, {}, { grade: Number.NaN });
+  assert.ok(fallback.speed > 0, 'non-finite env grade uses the legacy surface grade');
+});

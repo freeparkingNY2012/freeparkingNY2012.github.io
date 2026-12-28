@@ -24,13 +24,13 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 ## World (SPEC §3)
 | WRL-001 | Deterministic seeds | Validated | rng mulberry32 → 2.1.1.1 | unit tests ✓ |
 | WRL-002 | Road hierarchy/connected network | Implemented | 180 m grid + 720 m interstate → 2.2.1.1 | connectivity by construction; minimap |
-| WRL-003 | Interchanges/bridges/tunnels | Prototyped | interchanges.js ramps → 2.2.3.1 | arc/distance tests ✓; at-grade v1, bridges deferred |
+| WRL-003 | Interchanges/bridges/tunnels | Shipped at-grade ramps Implemented; pure #32 connectors Prototyped; #234 data-only interchange/bridge/tunnel topology Implemented; finite-to-shipped canonical layout gated by ADR-011; rendered ring/arterial connectors Deferred | upstream `src/interchanges.js` ramps; pure #11 `src/interchange.js`; #32 `src/js/connectors.js` + `src/js/world.js`; #234 `src/world/interchanges.js` → 2.2.3.1 | ramp/connector tests ✓; #234 deterministic topology, elevation, clearance, and malformed-input tests ✓ (5 focused); shipped three.js ring/arterial rendering and real browser drive owed; do not substitute at-grade ramps for #32 |
 | WRL-004 | Terrain/elevation/grade | Implemented | value-noise + road flattening → 2.1.2.1 | tests (origin flat) ✓ |
 | WRL-004b | Elevation regimes per road class | Implemented | highways: scale 0.0045 x amplitude 0.75; grid roads: base 0.012 → 3.2.3.2 (#69) | build ✓; browser ride pass owed #1 |
 | WRL-005 | City/town/district variation | Implemented | districtAt rings → 2.3.1.1 | tests ✓; visual pass owed |
 | WRL-006 | Roadside objects/vegetation placement | Implemented | instanced per chunk → 2.4.x | visual pass owed |
 | WRL-007 | Procedural markings/signs | Implemented (markings; signs=poles/lamps) | road canvas tex → 2.2.1.2 | visual pass owed |
-| WRL-008 | Chunk generation/streaming + predictive(3×3) | Implemented | ensureChunks → 2.5.1.1 | drive test owed |
+| WRL-008 | Chunk generation/streaming + predictive(3×3) | Implemented | ensureChunks → 2.5.1.1; #244 seeded regenerate/clearCache helpers in `src/world/chunks.js`; #242 `src/world/streaming.js` policy | drive test owed; #244 byte-identical regeneration/cache-clear tests ✓; #242 radius/release/prefetch policy tests ✓ |
 | WRL-009 | Consistent render/collision/surface data | Implemented | groundHeight/surfaceAt/colliders share fns → 2.5.1.2 | physics tests ✓ |
 | WRL-010 | Civilian traffic lane following | Implemented | advanceRouteFollower + stepTraffic → 6.1.1.1/6.1.2.1 | follower simulation test ✓; manual pass owed |
 | WRL-011 | Lane changes/intersections/lights/routing | Implemented in part (routing + signal behaviour) | planGridRoute/buildLaneRoute/chooseRouteGoal → 6.1.2.1 (#33); signalStateAt/upcomingSignal + follower stop cap → 6.1.2.2.1/.2 (#35, v0.1.5) | sampled-route/follower tests ✓; phase determinism + stop-on-red/proceed-on-green tests ✓; visual signal heads Implemented (signalHeadPlacements/signalLampPlacements + instanced heads/lamps in buildChunk, 6.1.2.2.3 v0.1.6) | lane changes Implemented (overtake v1, decideLaneChange/advanceRouteFollower lateral shift → 6.1.2.2.3 lane-change leaf, v0.2.10) tests ✓; manual in-browser observation owed #1/#14 |
@@ -38,7 +38,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-013 | Traffic spawning/despawn/LOD | Implemented (radius recycle + district density gate) | respawnTraffic + districtTrafficWeightAt → 6.1.1.2/6.1.2.1 | weights test ✓; manual density pass owed |
 
 ## Vehicles & presentation (SPEC §4)
-| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js (5 entries; supercar → 2020 C8 manufacturer-sourced, conf 0.9; rest archetypes 0.35) → 3.1.1.1 / 7.1.2.1 (#38) | catalogue tests ✓ |
+| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js: 9 entries, including the 2020 C8 Corvette and Ford-backed 2026 Mustang GT records with per-field provenance (#38/#40) → 3.1.1.1 / 7.1.2.1 | catalogue/provenance/physics-smoke tests ✓; unsourced fields remain estimated |
 | VEH-002 | Exterior models | Implemented | buildCarMesh → 3.2.1.1 | visual pass owed |
 | VEH-003 | Interior/cockpit/dashboard | Implemented | mapCockpitInstruments (src/cockpit.js, PR #336) + buildCockpit/syncCockpit in src/main.js → 3.2.2.1 (#9, v0.1.8) | cockpit mapping tests ✓; manual hood-cam observation owed #1; duplicate instruments.js implementation removed in v0.2.9 reconciliation |
 | VEH-004 | Functional lights | Implemented | emissive + spot headlight → 3.2.1.2 | night pass owed |
@@ -57,14 +57,14 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | PHY-006 | Gearbox/drivetrain (auto/manual/reverse) | Implemented | → 4.6.1.1 | shift test ✓ |
 | PHY-007 | Braking + ABS | Implemented | ABS cap → 4.7.1.1 | stop test ✓ |
 | PHY-008 | Aerodynamics + rolling resistance | Implemented | dragCd/frontalArea → 4.8.1.1 | 60 s bounded test ✓ |
-| PHY-008b | Slope/grade physics (road grade force + axle shift on climbs) | Implemented | m·g·grade force in stepVehicle (env.grade), gradeLoad shifts axleLoadF uphill → 4.2.6.2 (#103) | tests/grade.test.js ✓ |
+| PHY-008b | Slope/grade physics (road grade force + axle shift on climbs) | Implemented | exact rise/run grade force in stepVehicle; env.grade with legacy surface.grade fallback, gradeLoad shifts axleLoadF uphill → 4.2.6.2 (#103) | tests/grade.test.js + branch grade/coasting tests ✓ |
 | PHY-014 | Per-corner (per-wheel) load transfer | Implemented (computed + exposed) | wheelLoads fl/fr/rl/rr from axle split + lateral transfer; renormalized to sum 1 → 4.2.6.1 (#102) | tests/wheelLoads.test.js ✓; limitation: grip still axle-level, loads not yet fed to tire model |
-| PHY-009 | Brake fade/thermal proxy | Implemented | brakeTemp fade + tyreTemp/wear + coolant derate → 4.9.2.1 (v0.2.3) | thermal tests ✓; proxy model, not FEA |
+| PHY-009 | Brake fade/thermal proxy | Implemented (proxy) | brakeTemp fade + tyreTemp/wear + coolant derate → 4.9.2.1 (v0.2.3) | thermal tests ✓; proxy model, not FEA |
 | PHY-010 | Road surfaces affect dynamics | Implemented | SURFACES → 4.4.1.2 | wet test ✓ |
 | PHY-011 | Collision response | Implemented (circle colliders) | main loop → 4.10.1.1 | manual pass owed |
 | PHY-012 | Damage/failures/reliability | Implemented (impact damage) | src/damage.js + env.damage derates → 4.10.2.1 (v0.2.8) | damage tests ✓; mechanical failures not modelled (documented) |
 | PHY-013 | Fixed-substep stability | Implemented | 120 Hz tests, 4×/frame runtime → 4.11.1.1 | tests ✓ |
-| VEH-010 | Vehicle spec provenance (track manufacturer/model/source/confidence) | Partial | 1 of 5 roster entries manufacturer-sourced (Corvette C8, 2020); rest archetypes | sources in vehicles.js |
+| VEH-010 | Vehicle spec provenance (track manufacturer/model/source/confidence) | Partial | 2 of 9 roster entries have sourced records (2020 C8 Corvette and Ford-backed 2026 Mustang GT); other entries remain estimated archetypes | per-field sources/confidence in vehicles.js; #38/#40 |
 
 ## Rendering (SPEC §5) — catalog preserved in SPEC.md; per-technique:
 | VIS-001 | PBR-style standard materials + procedural canvas maps | Implemented | MeshStandardMaterial+canvasTex → 5.2.1.1 | visual pass owed |
@@ -88,8 +88,8 @@ OPT-007 shader/texture streaming budgets — Deferred 10.x · profiling overlay 
 | INP-002 | Gamepad | Implemented | pollGamepad → 7.1.2.1 | device pass owed |
 | INP-003 | Touch/mobile layout | Implemented | touch buttons → 7.1.3.1 | device pass owed |
 | INP-004 | Wheel/pedals/shifter adapters | Platform-limited | where APIs permit → 7.2.x | documented |
-| INP-005 | Torque FFB vs rumble distinction | Platform-limited (rumble only) | ADR-008 → 7.2.1.1 | honest labelling ✓ |
-| INP-006 | Calibration/deadzones/remap UI | Implemented in part | calibration (7.3.1.1 #13) + primary key bindings v1 → 7.3.x (this increment): sanitizeKeymap/rebindPrimary/keyLabel, settings rebind capture (Esc cancels), reset-to-defaults, save migration; reverse/shift fixed; per-device profiles Deferred | dead-zone/curve/sanitise/snapshot/migration tests + keymap suite ✓; device check owed #4 |
+| INP-005 | Torque FFB vs rumble distinction | Rumble implemented; WebHID torque FFB research complete, device-specific implementation gated | ADR-008 + ADR-010 / Issue #45 → 7.2.1.1; `WEBHID_FFB_RESEARCH.md` | rumble labelling ✓; exact-device hardware/browser evidence owed |
+| INP-006 | Calibration/deadzones/remap UI | Implemented in part (calibration + primary keyboard remap) | calibration helpers/settings → 7.3.1.1 (#13, v0.1.7); consolidated DEFAULT_KEYMAP/sanitizeKeymap/rebindPrimary/keyLabel + InputState.keymap + settings keymap migration/UI → 7.3.2.1 (remap remainder tracked with #254); both remapping call forms retained | dead-zone/curve and 17 focused input/keymap tests ✓; current full gate 183/183 ✓; reverse/shift fixed in v1; per-device profiles Deferred; browser capture/drive and device checks owed #4 |
 
 ## UX / profiles / persistence / audio / perf (SPEC §§9–14)
 UX-001 Boot/main/garage/settings/pause/HUD/save-resume ✓ 8.1.x ·
@@ -97,11 +97,11 @@ UX-002 Six UI presets ✓ src/hudPresets.js → 7.1.1.1 (visual pass owed) ·
 UX-003 Minimap ✓ · PERF-001 target-FPS + real benchmark ✓ 8.3.1.1 + saved profiles ✓ 8.3.2.1 (v0.2.7) ·
 PERF-002 manual overrides + tier independence ✓ · PERF-003 perf overlay measured ✓ ·
 AUD-001 engine by RPM/load ✓ 7.4.1.1 · AUD-002 tyre/wind/rain/collision ✓ ·
-AUD-003 spatial/interior-exterior — Implemented 7.4.2.1 (v0.2.5, audioMix tests ✓); this branch's variant retired in reconciliation ·
-SAV-001 versioned settings/vehicle/seed/profiles ✓ 8.2.1.1 (migration tested ✓) ·
+AUD-003 interior/exterior camera mix Implemented (`audioMix` + smoothed `GameAudio.update` blend/filters, #43/#341); spatial audio Deferred 7.4.2.x; manual listening owed ·
+SAV-001 versioned settings/vehicle/seed/profiles/keymap ✓ 8.2.1.1 (migration tested ✓) ·
 SAV-002 progress/garage-state — Implemented in part (lifetime distance/top-speed/drives banked to save, main.js + save.js bankProgress, Issue #16, unit-tested); garage collection/unlocks Deferred 8.2.2.x.
 
 ## Testing requirements (SPEC §16) status: see TEST_PLAN.md.
 Determinism ✓ · connectivity-by-construction ✓ · physics invariants ✓ ·
-fixed-timestep ✓ · save/load ✓ (logic) · fallback (WebGL screen) ✓ code ·
-standalone/no-WASM/no-remote ✓ gates · Pages — owed 9.x · perf regression — owed 9.x.
+fixed-timestep ✓ incl. #28 frame-chunk soak · save/load ✓ (logic) · fallback (WebGL screen) ✓ code ·
+standalone/no-WASM/no-remote ✓ gates · interchange pure prototype ✓ (#11; rendered chunk cost owed) · #234 data-only interchange/elevation validation ✓ · #244 deterministic cache regeneration ✓ · #242 predictive streaming policy ✓ · #290 telemetry/invariant/regression validation ✓ · #250 data-only district/building placement ✓ · #264 DOM-free terrain mesh/LOD data ✓ · Pages — owed 9.x · perf regression — owed 9.x.

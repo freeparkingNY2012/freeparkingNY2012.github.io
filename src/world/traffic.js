@@ -39,6 +39,7 @@ export function createTrafficSystem(roadGraph, count = 16) {
   }
 
   function update(dt, playerState) {
+    if (dt === 0) return false;
     let hit = false;
     for (const c of cars) {
       c.z += c.speed * dt;
@@ -46,9 +47,9 @@ export function createTrafficSystem(roadGraph, count = 16) {
       // Recycle vehicles far behind/ahead of player
       const dz = c.z - playerState.z;
       if (dz > 240) {
-        c.z = playerState.z - 280 - Math.random() * 140;
+        c.z = playerState.z - 280 - rng.range(0, 140);
       } else if (dz < -340) {
-        c.z = playerState.z + 200 + Math.random() * 90;
+        c.z = playerState.z + 200 + rng.range(0, 90);
       }
 
       const r = roadGraph.sample(c.z);
