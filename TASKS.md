@@ -125,7 +125,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):
-WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ·
+WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ✅ integrated (fixed-step chunking soak in tests/physics.test.mjs) ·
 hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·

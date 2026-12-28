@@ -10,6 +10,8 @@
 - Save: v1→v2 migration, garbage clamping; sim-profile assist tables.
 - Vehicles: catalogue sanity + "unverified" labelling present.
 
+One-command gate: `npm run verify` (tests + build + standalone + committed-artifact freshness, from PR #159).
+
 Gates (`tools/check-standalone.mjs`): single file exists; no `.wasm`; no
 external `<script src>`/stylesheet/`src|href` URLs; sane size; game marker.
 
