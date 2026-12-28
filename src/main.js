@@ -6,8 +6,9 @@ import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress }
 import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
 import { GameAudio } from './audio.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
+import { instrumentState } from './instruments.js';
 
-const BUILD = '0.1.7';
+const BUILD = '0.1.8';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -425,6 +426,119 @@ farGround.rotation.x = -Math.PI / 2; farGround.position.y = -1.2;
 scene.add(farGround);
 
 // ---------- vehicle meshes ----------
+// ---------- cockpit (task 3.2.2.1, issue #9) ----------
+// One coherent interior shell scaled per vehicle (documented simplification):
+// dash, instrument cluster with live needles, steering wheel, centre
+// console + gear lever, warning lamps and a digital gear/speed display.
+// Visible only in the hood (driver) camera; driven by instrumentState().
+function buildCockpit(spec) {
+  const grp = new THREE.Group();
+  const L = spec.length, W = spec.width;
+  const driverX = -W * 0.19;
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.92, metalness: 0.05 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.7, metalness: 0.2 });
+  const faceMat = new THREE.MeshStandardMaterial({ color: 0x0b0e13, roughness: 0.35, metalness: 0.1 });
+  const needleMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a });
+  const ringMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.8 });
+
+  const dash = new THREE.Mesh(GEO.box, dashMat);
+  dash.scale.set(W * 0.94, 0.30, 0.55); dash.position.set(0, 0.98, L * 0.24); grp.add(dash);
+  const cowl = new THREE.Mesh(GEO.box, dashMat);
+  cowl.scale.set(W * 0.56, 0.09, 0.34); cowl.position.set(driverX, 1.16, L * 0.25); cowl.rotation.x = 0.18; grp.add(cowl);
+  const header = new THREE.Mesh(GEO.box, dashMat);
+  header.scale.set(W * 0.86, 0.10, 0.14); header.position.set(0, 1.54, L * 0.21); grp.add(header);
+  for (const sx of [-1, 1]) {
+    const pillar = new THREE.Mesh(GEO.box, dashMat);
+    pillar.scale.set(0.07, 0.62, 0.07); pillar.position.set(sx * W * 0.42, 1.28, L * 0.215); pillar.rotation.x = -0.32; grp.add(pillar);
+  }
+  const mirror = new THREE.Mesh(GEO.box, new THREE.MeshStandardMaterial({ color: 0xb8c4cc, roughness: 0.08, metalness: 0.9 }));
+  mirror.scale.set(0.34, 0.10, 0.03); mirror.position.set(driverX * 0.4, 1.44, L * 0.205); grp.add(mirror);
+
+  const gaugeZ = L * 0.205;
+  const mkGauge = (x, r) => {
+    const face = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.03, 24), faceMat);
+    face.rotation.x = Math.PI / 2; face.position.set(x, 1.06, gaugeZ); grp.add(face);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 8, 24), ringMat);
+    ring.position.set(x, 1.06, gaugeZ - 0.018); grp.add(ring);
+    const pivot = new THREE.Group(); pivot.position.set(x, 1.06, gaugeZ - 0.022); grp.add(pivot);
+    const needle = new THREE.Mesh(GEO.box, needleMat);
+    needle.scale.set(0.014, r * 0.78, 0.006); needle.position.y = r * 0.32; pivot.add(needle);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 12), ringMat);
+    hub.rotation.x = Math.PI / 2; pivot.add(hub);
+    return pivot;
+  };
+  const speedNeedle = mkGauge(driverX - 0.24, 0.115);
+  const rpmNeedle = mkGauge(driverX + 0.24, 0.115);
+
+  // Digital gear/speed display between the gauges (canvas texture, redrawn on change).
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 112;
+  const ctx2d = cv.getContext('2d');
+  const dispTex = new THREE.CanvasTexture(cv);
+  const disp = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.15), new THREE.MeshBasicMaterial({ map: dispTex }));
+  disp.position.set(driverX, 0.92, gaugeZ - 0.02); disp.rotation.y = Math.PI; grp.add(disp);
+
+  // Warning lamps (emissive intensity driven by physics flags).
+  const mkLamp = (x, color) => {
+    const m = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: color, emissiveIntensity: 0 });
+    const lamp = new THREE.Mesh(GEO.box, m);
+    lamp.scale.set(0.09, 0.045, 0.02); lamp.position.set(x, 1.22, gaugeZ - 0.03); grp.add(lamp);
+    return m;
+  };
+  const lamps = {
+    redline: mkLamp(driverX - 0.24, 0xff3524),
+    traction: mkLamp(driverX, 0xffb020),
+    brakeHot: mkLamp(driverX + 0.24, 0xff3524),
+  };
+
+  // Steering column + wheel.
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 10), trimMat);
+  column.position.set(driverX, 1.0, L * 0.185); column.rotation.x = Math.PI / 2 - 0.35; grp.add(column);
+  const wheelGrp = new THREE.Group(); wheelGrp.position.set(driverX, 1.05, L * 0.165); wheelGrp.rotation.x = -0.18; grp.add(wheelGrp);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.024, 10, 28), dashMat); wheelGrp.add(rim);
+  for (const a of [Math.PI / 2, Math.PI / 2 + 2.1, Math.PI / 2 - 2.1]) {
+    const spoke = new THREE.Mesh(GEO.box, trimMat);
+    spoke.scale.set(0.035, 0.19, 0.02);
+    spoke.position.set(Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0);
+    spoke.rotation.z = a - Math.PI / 2;
+    wheelGrp.add(spoke);
+  }
+  const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 14), trimMat);
+  wheelHub.rotation.x = Math.PI / 2; wheelGrp.add(wheelHub);
+
+  // Centre console + gear lever.
+  const console_ = new THREE.Mesh(GEO.box, dashMat);
+  console_.scale.set(0.34, 0.20, L * 0.18); console_.position.set(0, 0.72, L * 0.06); grp.add(console_);
+  const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.20, 8), trimMat);
+  lever.position.set(driverX * -0.35, 0.90, L * 0.10); lever.rotation.x = -0.15; grp.add(lever);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), dashMat);
+  knob.position.set(driverX * -0.35, 1.0, L * 0.10 - 0.015); grp.add(knob);
+
+  grp.visible = false;
+  return { group: grp, speedNeedle, rpmNeedle, wheel: wheelGrp, lamps, display: { canvas: cv, ctx: ctx2d, tex: dispTex, lastKey: '' } };
+}
+
+function updateCockpit(cockpit, inst, speedText) {
+  if (!cockpit) return;
+  cockpit.rpmNeedle.rotation.z = -inst.rpmAngle;
+  cockpit.speedNeedle.rotation.z = -inst.speedAngle;
+  cockpit.wheel.rotation.z = -inst.wheelAngle;
+  cockpit.lamps.redline.emissiveIntensity = inst.warnings.redline ? 2.4 : 0;
+  cockpit.lamps.brakeHot.emissiveIntensity = inst.warnings.brakeHot ? 2.4 : 0;
+  cockpit.lamps.traction.emissiveIntensity = inst.warnings.tractionLoss ? 2.0 : 0;
+  const key = inst.gear + '|' + speedText;
+  if (key !== cockpit.display.lastKey) {
+    cockpit.display.lastKey = key;
+    const c = cockpit.display.ctx;
+    c.fillStyle = '#05080c'; c.fillRect(0, 0, 256, 112);
+    c.strokeStyle = '#22303c'; c.strokeRect(4, 4, 248, 104);
+    c.fillStyle = '#ffb020'; c.font = 'bold 54px monospace'; c.textAlign = 'center';
+    c.fillText(inst.gear, 64, 78);
+    c.fillStyle = '#cfe6ff'; c.font = 'bold 44px monospace';
+    c.fillText(speedText, 168, 74);
+    cockpit.display.tex.needsUpdate = true;
+  }
+}
+
 function buildCarMesh(spec, opts = {}) {
   const g = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color: opts.police ? 0xf4f4f4 : spec.color, roughness: 0.32, metalness: 0.55 });
@@ -488,6 +602,9 @@ function buildCarMesh(spec, opts = {}) {
     g.userData.headlight = head;
     const tailGlow = new THREE.PointLight(0xff3030, 0, 12); tailGlow.position.set(0, 0.8, -L * 0.5); g.add(tailGlow);
     g.userData.tailGlow = tailGlow;
+    const cockpit = buildCockpit(spec);
+    g.add(cockpit.group);
+    g.userData.cockpit = cockpit;
   }
   return g;
 }
@@ -534,6 +651,7 @@ function resetPlayer() {
 function setVehicle(id) {
   bankProgressNow(); // fold current session stats before the state resets
   settings.vehicleId = id; playerSpec = getVehicle(id);
+  if (playerMesh.userData.cockpit) playerMesh.userData.cockpit.display.tex.dispose();
   scene.remove(playerMesh);
   playerMesh.traverse(o => { if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); });
   playerMesh = buildCarMesh(playerSpec, { player: true });
@@ -1066,6 +1184,12 @@ function animate() {
       }
     }
     syncCarMesh(playerMesh, playerSpec, player, inp.steer);
+    // Cockpit instruments from real physics state (task 3.2.2.1).
+    if (playerMesh.userData.cockpit) {
+      const inst = instrumentState(player, playerSpec, { manualShift: settings.manualShift });
+      const spdTxt = String(Math.round(settings.units === 'mph' ? speedMph(Math.abs(player.speed)) : speedKmh(Math.abs(player.speed))));
+      updateCockpit(playerMesh.userData.cockpit, inst, spdTxt);
+    }
     // traffic + police
     for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
     // speeding enforcement

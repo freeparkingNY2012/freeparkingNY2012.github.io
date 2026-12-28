@@ -6,6 +6,7 @@ import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } 
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
 import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION } from '../src/input.js';
 import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
+import { clamp01, rpmFraction, speedFraction, needleAngle, gearLabel, steeringWheelAngle, warningFlags, instrumentState } from '../src/instruments.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
   const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
@@ -364,4 +365,68 @@ test('sim profiles differ in assists coherently', () => {
   assert.equal(profileAssists('arcade').tcs, true);
   assert.equal(profileAssists('simulation').stability, false);
   assert.equal(profileAssists('bogus').autoShift, true);
+});
+
+// ---------- cockpit instruments (task 3.2.2.1, issue #9) ----------
+test('instruments: rpm fraction clamps at idle/redline and beyond', () => {
+  const spec = getVehicle('muscle-rwd');
+  assert.equal(rpmFraction(spec.idleRpm, spec), 0);
+  assert.equal(rpmFraction(spec.redlineRpm, spec), 1);
+  assert.equal(rpmFraction(spec.redlineRpm * 2, spec), 1);
+  assert.equal(rpmFraction(0, spec), 0); // below idle clamps, never negative
+  const mid = rpmFraction((spec.idleRpm + spec.redlineRpm) / 2, spec);
+  assert.ok(Math.abs(mid - 0.5) < 1e-9);
+});
+test('instruments: speed fraction uses magnitude and clamps', () => {
+  assert.equal(speedFraction(0), 0);
+  assert.equal(speedFraction(130, 260), 0.5);
+  assert.equal(speedFraction(-130, 260), 0.5);
+  assert.equal(speedFraction(9999, 260), 1);
+  assert.equal(speedFraction(50, 0), 0);
+});
+test('instruments: needle angle sweeps min->max with the fraction', () => {
+  assert.ok(Math.abs(needleAngle(0) - (-2.094)) < 1e-9);
+  assert.ok(Math.abs(needleAngle(1) - 2.094) < 1e-9);
+  assert.ok(Math.abs(needleAngle(0.5)) < 1e-9);
+  assert.equal(needleAngle(2), needleAngle(1));
+  assert.equal(clamp01(-0.5), 0); assert.equal(clamp01(1.5), 1);
+});
+test('instruments: gear labels cover R/N/D and manual numbers', () => {
+  assert.equal(gearLabel(-1, false), 'R');
+  assert.equal(gearLabel(-1, true), 'R');
+  assert.equal(gearLabel(0, false), 'N');
+  assert.equal(gearLabel(0, true), 'N');
+  assert.equal(gearLabel(null, false), 'N');
+  assert.equal(gearLabel(3, false), 'D3');
+  assert.equal(gearLabel(3, true), '3');
+});
+test('instruments: warning flags are driven by physics state', () => {
+  const spec = getVehicle('muscle-rwd');
+  assert.deepEqual(warningFlags({ rpm: 1000, brakeTemp: 0.2, slip: 0.1, gear: 1 }, spec),
+    { redline: false, brakeHot: false, tractionLoss: false, reversing: false });
+  const hot = warningFlags({ rpm: spec.redlineRpm * 0.95, brakeTemp: 0.9, slip: 0.8, gear: -1 }, spec);
+  assert.equal(hot.redline, true);
+  assert.equal(hot.brakeHot, true);
+  assert.equal(hot.tractionLoss, true);
+  assert.equal(hot.reversing, true);
+});
+test('instruments: steering wheel angle is signed and clamped', () => {
+  assert.equal(steeringWheelAngle(0), 0);
+  assert.ok(steeringWheelAngle(1) > 2.6);
+  assert.ok(steeringWheelAngle(-1) < -2.6);
+  assert.equal(steeringWheelAngle(5), steeringWheelAngle(1));
+});
+test('instruments: instrumentState composes a real snapshot', () => {
+  const spec = getVehicle('daily-awd');
+  const st = createVehicleState(spec);
+  st.rpm = spec.redlineRpm; st.speed = 36.1; st.gear = 4; st.steering = 0.5; st.brakeTemp = 0.8; st.slip = 0.1;
+  const inst = instrumentState(st, spec, { manualShift: false });
+  assert.equal(inst.rpmFraction, 1);
+  assert.ok(Math.abs(inst.speedKph - 129.96) < 0.01);
+  assert.equal(inst.gear, 'D4');
+  assert.equal(inst.warnings.brakeHot, true);
+  assert.equal(inst.warnings.redline, true);
+  assert.ok(inst.wheelAngle > 0);
+  const instM = instrumentState({ ...st, gear: -1 }, spec, { manualShift: true });
+  assert.equal(instM.gear, 'R');
 });

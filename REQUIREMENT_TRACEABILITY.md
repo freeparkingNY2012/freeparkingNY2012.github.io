@@ -39,7 +39,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 ## Vehicles & presentation (SPEC §4)
 | VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js (5 archetypes, conf 0.35) → 3.1.1.1 | catalogue tests ✓ |
 | VEH-002 | Exterior models | Implemented | buildCarMesh → 3.2.1.1 | visual pass owed |
-| VEH-003 | Interior/cockpit/dashboard | Deferred | hood cam interim → 3.2.2.x | limitation |
+| VEH-003 | Interior/cockpit/dashboard | Implemented | cockpit shell+instruments.js → 3.2.2.1 | instrument mapping tests ✓; visual pass owed (#1) |
 | VEH-004 | Functional lights | Implemented | emissive + spot headlight → 3.2.1.2 | night pass owed |
 | VEH-005 | Animated mech./suspension visuals | Implemented (lean proxy) | syncCarMesh → 3.2.1.3 | visual pass owed |
 | VEH-006 | Wheel rotation/steer | Implemented | wheel groups → 3.2.1.4 | visual pass owed |

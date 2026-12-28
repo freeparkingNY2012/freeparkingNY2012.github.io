@@ -49,7 +49,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 3.2.1.3 ✅ Lean/pitch suspension-visual proxy [VEH-005]
   - 3.2.1.4 ✅ Steer/spin wheels [VEH-006]
   - 3.2.1.5 ✅ Paint material per vehicle [VEH-008]
-  - 3.2.2.1 ⬜ Interior/cockpit/dashboard [VEH-003]
+  - 3.2.2.1 ✅ Interior/cockpit/dashboard [VEH-003] (v0.1.8, PR this branch, #9)
   - 3.2.2.2 ⬜ Brake glow + tyre deformation visuals [VEH-007]
   - 3.2.2.3 ⬜ Dirt/damage surface layering [VEH-009]
 

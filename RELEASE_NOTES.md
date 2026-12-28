@@ -114,3 +114,16 @@ Status: built + unit-tested + standalone-gated. Real-browser manual pass owed
 WebGL2 required; no vehicle interiors; traffic is grid-lane following (no
 traffic lights/routing); no post-processing beyond tone mapping; manual
 browser/device pass still owed. See CURRENT_STATE.md.
+
+## v0.1.8 — Vehicle cockpit with live instruments (task 3.2.2.1, issue #9)
+- Hood camera is now a driver-eye camera inside a procedural cockpit:
+  dash + cowl, twin analogue gauges (speed/RPM) with needles driven by
+  real physics state, steering wheel that tracks steer input, centre
+  console + gear lever, warning lamps (redline / brake-hot / traction),
+  and a digital gear+speed display. Visible only in hood camera;
+  chase/cinematic unchanged.
+- Pure mapping helpers in `src/instruments.js` (rpm/speed fractions,
+  needle sweep, gear labels R/N/D/manual, warning flags), unit-tested.
+- Honest limit: one coherent shell scaled per vehicle (not bespoke
+  manufacturer interiors); in-browser visual check still owed under #1.
+- Verification (sandbox): `npm test` 66/66, build + standalone gate pass.

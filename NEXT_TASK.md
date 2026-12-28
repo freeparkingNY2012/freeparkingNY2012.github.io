@@ -1,34 +1,18 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 3.2.2.1 — Vehicle interior/cockpit with dashboard instruments
-- **Requirements:** VEH-003 · **GitHub:** #9 · **Phase:** 3 vehicles
-- **Objective:** A visible cockpit in the hood/first-person camera whose
-  instruments are driven by real physics state (not decorative constants).
-- **Exact scope:**
-  1. Pure instrument mapping helpers (speed/RPM/gear -> gauge fractions +
-     warning flags) in a small module or `src/vehicles.js`-adjacent helper,
-     unit-tested (clamping, redline flag, gear label incl. R/N).
-  2. Cockpit shell + dash + gauge needles/bar meshes attached to the player
-     car, visible only in hood camera (hidden in chase/cinematic), using
-     procedural materials only (no external assets).
-  3. Per-frame update from `player.rpm/speed/gear` (reuse HUD conversions).
-- **Non-goals:** full manufacturer interiors, steering-wheel FFB, interior
-  mirrors/passenger detail, per-vehicle bespoke cabins (one coherent shell
-  scaled per vehicle is acceptable — document as such).
-- **Dependencies:** vehicle mesh builder + hood camera (shipped, v0.1.0).
-- **Expected files:** `src/main.js`, new pure helper module if warranted,
-  `tests/core.test.js`, docs.
-- **Acceptance:** mapping tests pass; hood camera shows instruments moving
-  with RPM/speed in manual browser check (owed under #1 — record honestly,
-  never claim from sandbox); chase camera unchanged; combined `npm test`
-  passes; build + standalone gate pass.
-- **Validation:** `npm test && npm run build && npm run check` + manual
-  hood-camera procedure.
-- **Risk & rollback:** cockpit geometry must not block the hood view or
-  break chase framing; keep it a toggleable subgroup so reverting restores
-  v0.1.7 visuals exactly.
-- **Claim:** comment on #9 with this session branch before starting
-  (AGENT_PROTOCOL §3); remove `status:ready`, add `status:claimed`.
+## 4.2.2.1 — Suspension travel/damping remainder (issue #10, partially claimed)
+- **Status:** partial landing in v0.1.2 (load transfer); remainder open.
+  NOTE: #10 already carries status:claimed from an earlier session — read
+  its comment thread before claiming the remainder to avoid collision.
+- **Objective:** replace the visual lean proxy with a suspension travel /
+  damping model feeding wheel vertical motion + body pitch/roll.
+- **Acceptance:** per-wheel travel state in physics (pure, tested);
+  renderer consumes it; chase/hood framing unchanged otherwise.
+- **Validation:** `npm test && npm run build && npm run check`.
+
+## 7.1.1.1 — UI presets fully realized (issue #261, critical, unclaimed)
+- Six configurable HUD presets (Driving/Casual/Light Racing/Competitive
+  Racing/Performance Monitoring/Debugging) per SPEC §9. Claim via #261.
 
 ### Blocked-on-browser queue (do not fake; run when a real browser exists)
 #1 9.1.1.1 smoke → #2 chunk crossing → #14 feature sweep → #3 police loop →

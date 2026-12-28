@@ -13,11 +13,10 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.1.7 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.1.8 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
-surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **graph-
-routed traffic with district density gating and signal stop/go
+surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **driver cockpit with live instruments (hood camera, v0.1.8), **graph-routed traffic with district density gating and signal stop/go
 behaviour in urban districts **with synced visual signal heads**,
 police pursuit/bust,
 day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,
