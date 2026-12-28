@@ -9,7 +9,7 @@ function fresh() { return createVehicleState(SPEC); }
 
 test('stationary car splits loads statically (weightFront)', () => {
   const s = fresh();
-  stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {}, 0);
+  stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {}, { grade: 0 });
   assert.ok(Math.abs(s.wheelLoads.fl - 0.26) < 1e-9);
   assert.ok(Math.abs(s.wheelLoads.fr - 0.26) < 1e-9);
   assert.ok(Math.abs(s.wheelLoads.rl - 0.24) < 1e-9);
@@ -21,7 +21,7 @@ test('four corner loads sum to 1', () => {
   for (let i = 0; i < 240; i++) {
     s.yawRate = 0.4; // sustained corner (proxy for developed circular motion)
     s.speed = 22;
-    stepVehicle(s, SPEC, { throttle: 0.6, brake: 0, steer: 1 }, 1 / 120, SURFACES.asphalt, {}, 0);
+    stepVehicle(s, SPEC, { throttle: 0.6, brake: 0, steer: 1 }, 1 / 120, SURFACES.asphalt, {}, { grade: 0 });
   }
   const sum = s.wheelLoads.fl + s.wheelLoads.fr + s.wheelLoads.rl + s.wheelLoads.rr;
   assert.ok(Math.abs(sum - 1) < 1e-6, `sum ${sum}`);
@@ -32,9 +32,9 @@ test('cornering: outside loads exceed inside, mirrored by turn direction', () =>
     const s = fresh();
     s.speed = 20; s.yawRate = 0.5 * dir; s.heading = 0;
     // one substep applies yawRate via stepVehicle dynamics (input path); force state instead
-    stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0.9 * dir }, 1 / 120, SURFACES.asphalt, {}, 0);
+    stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0.9 * dir }, 1 / 120, SURFACES.asphalt, {}, { grade: 0 });
     s.yawRate = 0.5 * dir; s.speed = 20;
-    stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0.9 * dir }, 1 / 120, SURFACES.asphalt, {}, 0);
+    stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0.9 * dir }, 1 / 120, SURFACES.asphalt, {}, { grade: 0 });
     return s.wheelLoads;
   };
   const left = mk(1), right = mk(-1);
@@ -46,9 +46,9 @@ test('cornering: outside loads exceed inside, mirrored by turn direction', () =>
 
 test('acceleration shifts load rearward, braking forward', () => {
   const accel = fresh();
-  for (let i = 0; i < 120; i++) stepVehicle(accel, SPEC, { throttle: 1, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {}, 0);
+  for (let i = 0; i < 120; i++) stepVehicle(accel, SPEC, { throttle: 1, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {}, { grade: 0 });
   const brake = fresh();
-  for (let i = 0; i < 120; i++) stepVehicle(brake, SPEC, { throttle: 0, brake: 1, steer: 0 }, 1 / 120, SURFACES.asphalt, {}, 0);
+  for (let i = 0; i < 120; i++) stepVehicle(brake, SPEC, { throttle: 0, brake: 1, steer: 0 }, 1 / 120, SURFACES.asphalt, {}, { grade: 0 });
   const accelRear = accel.wheelLoads.rl + accel.wheelLoads.rr;
   const brakeRear = brake.wheelLoads.rl + brake.wheelLoads.rr;
   assert.ok(accelRear > brakeRear, `accel rear ${accelRear} vs brake rear ${brakeRear}`);
@@ -58,7 +58,7 @@ test('corner loads stay finite and clamped', () => {
   const s = fresh();
   for (let i = 0; i < 300; i++) {
     s.speed = 45; s.yawRate = 1.4;
-    stepVehicle(s, SPEC, { throttle: 1, brake: 0, steer: 1 }, 1 / 120, SURFACES.asphalt, {}, 0);
+    stepVehicle(s, SPEC, { throttle: 1, brake: 0, steer: 1 }, 1 / 120, SURFACES.asphalt, {}, { grade: 0 });
     const sum = s.wheelLoads.fl + s.wheelLoads.fr + s.wheelLoads.rl + s.wheelLoads.rr;
     assert.ok(Math.abs(sum - 1) < 1e-6);
     for (const k of ['fl', 'fr', 'rl', 'rr']) {

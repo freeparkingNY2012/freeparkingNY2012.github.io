@@ -28,7 +28,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 2.2 Roads
   - 2.2.1.1 ✅ 180 m grid + 720 m interstate lines, terrain-following strips [WRL-002]
   - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]
-  - 2.2.2.1 ⬜ Interchange ramps (prototype, measure) [WRL-003] — claimed by PR #341 (other session); #32 parallel-branch leaf also open
+  - 2.2.2.1 ✅ Interchange ramps at-grade prototype (v0.2.0, #11, tested) [WRL-003]
   - 2.2.2.2 ⬜ Bridges/tunnels placement rules [WRL-003]
 - 2.3 Districts
   - 2.3.1.1 ✅ city/suburban/smalltown/rural/desert/forest/mountain [WRL-005] (tests)
@@ -50,12 +50,12 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 3.2.1.4 ✅ Steer/spin wheels [VEH-006]
   - 3.2.1.5 ✅ Paint material per vehicle [VEH-008]
   - 3.2.2.1 ✅ Interior/cockpit/dashboard: instrument mapping (PR #336 src/cockpit.js) + cockpit meshes/steering wheel/warning lamps in hood cam (v0.1.8) [VEH-003]
-  - 3.2.2.2 ⬜ Brake glow + tyre deformation visuals [VEH-007]
-  - 3.2.2.3 ⬜ Dirt/damage surface layering [VEH-009]
+  - 3.2.2.2 ✅ Brake glow + tyre deformation visuals (v0.2.4, tested) [VEH-007]
+  - 3.2.2.3 🔄 Dirt layering landed (v0.2.6) [VEH-009]; damage visuals under 4.10.2.1 ✅ (v0.2.8)
 
 ## 4 Dynamics
 - 4.1 Mass — 4.1.1.1 ✅ spec.mass drives all forces [PHY-001]
-- 4.2 Suspension — 4.2.1.1 🔄 visual lean only + load-based pitch [PHY-002]; 4.2.2.1 🔄 longitudinal load transfer + driven-axle grip (#10, tested); travel/damping model still ⬜
+- 4.2 Suspension — 4.2.1.1 ✅ load-based pitch/roll visuals [PHY-002]; 4.2.2.1 ✅ longitudinal load transfer + driven-axle grip + per-wheel travel/damping + tyre load-sensitivity (#10, v0.2.1–v0.2.2, tested)
 - 4.3 Steering — 4.3.1.1 ✅ bicycle yaw + speed-sensitive lock [PHY-003] (tests)
 - 4.4 Tyres/surfaces — 4.4.1.1 ✅ grip limit + wheelspin loss [PHY-004];
   4.4.1.2 ✅ asphalt/wet/gravel/grass/sand table [PHY-010] (tests)
@@ -63,9 +63,9 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 4.6 Gearbox — 4.6.1.1 ✅ auto/manual/shift/reverse [PHY-006] (tests)
 - 4.7 Brakes — 4.7.1.1 ✅ force + ABS cap [PHY-007] (tests)
 - 4.8 Aero — 4.8.1.1 ✅ Cd·A drag + rolling [PHY-008] (60 s test)
-- 4.9 Thermal — 4.9.1.1 🔄 brakeTemp fade proxy [PHY-009]; 4.9.2.1 ⬜ tyre temp/wear, engine cooling
+- 4.9 Thermal — 4.9.1.1 ✅ brakeTemp fade proxy [PHY-009]; 4.9.2.1 ✅ tyre temp/wear + engine cooling proxies, grip derate (v0.2.3, tested)
 - 4.10 Collision/damage — 4.10.1.1 ✅ circle push-out + speed shed [PHY-011];
-  4.10.2.1 ⬜ damage/failures [PHY-012]
+  4.10.2.1 ✅ impact damage + grip/power derate, garage repair (v0.2.8, tested) [PHY-012]
 - 4.11 Numerics — 4.11.1.1 ✅ 120 Hz substep tests [PHY-013]
 
 ## 5 Rendering & environment
@@ -84,7 +84,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 6.1 Traffic — 6.1.1.1 ✅ graph lane following (src/traffic.js) [WRL-010];
   6.1.1.2 ✅ spawn/recycle by radius + district density gate [WRL-013];
   6.1.2.1 ✅ grid-graph route planning + lane waypoints + follower (Issue #33, tested) [WRL-011];
-  6.1.2.2 🔄 signals/right-of-way/lane changes [WRL-011] — 6.1.2.2.1 ✅ pure signal phase + 6.1.2.2.2 ✅ follower stop-on-red (v0.1.5, tested); 6.1.2.2.3 ✅ visual signal heads synced to phases (v0.1.6, tested mapping/placement); lane changes ⬜
+  6.1.2.2 🔄 signals/right-of-way/lane changes [WRL-011] — 6.1.2.2.1 ✅ pure signal phase + 6.1.2.2.2 ✅ follower stop-on-red (v0.1.5, tested); 6.1.2.2.3 ✅ visual signal heads synced to phases (v0.1.6, tested mapping/placement); lane changes (overtake v1) ✅ (v0.2.10, tested)
 - 6.2 Police — 6.2.1.1 ✅ speeding detection [WRL-012];
   6.2.1.2 ✅ pursuit steering + light bar [WRL-012];
   6.2.1.3 ✅ bust when stopped by patrol; R restart [WRL-012]
@@ -96,16 +96,16 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   7.2.2.1 ⬜ wheel/pedal/shifter adapters where APIs allow [INP-004]
 - 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; key remapping/per-device profiles ⬜ backlog
 - 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
-  7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 ⬜ spatial/interior mix [AUD-003]
+  7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 ✅ spatial/interior-exterior mix by camera (v0.2.5, tested) [AUD-003]
 
 ## 8 UX, saves, performance
 - 8.1 Flow — 8.1.1.1 ✅ boot/menu/garage/settings/how/pause/HUD [UX-001];
-  8.1.1.2 ✅ minimap [UX-003]; 8.1.2.1 ⬜ six UI presets as mixable widgets [UX-002]
+  8.1.1.2 ✅ minimap [UX-003]; 8.1.2.1 ✅ six UI presets as mixable widgets (v0.1.9, #261) [UX-002]
 - 8.2 Saves — 8.2.1.1 ✅ versioned settings/seed/vehicle migration [SAV-001] (tests);
   8.2.2.1 🔄 lifetime distance/top-speed/drives persisted + banked (Issue #16) [SAV-002]; garage collection/unlocks still ⬜
 - 8.3 Performance — 8.3.1.1 ✅ tiers + measured auto + target FPS [PERF-001/002];
   8.3.1.2 ✅ perf overlay (FPS/ms/calls/tris) [PERF-003];
-  8.3.2.1 ⬜ saved benchmark profiles
+  8.3.2.1 ✅ saved benchmark profiles (v0.2.7, tested)
 
 ## 9 Validation & release hardening (NEXT — browser pass owed)
 - 9.1.1.1 ⬜ Browser pass: boot→drive 2 min, zero console errors (TEST_PLAN §Manual 1–2)
@@ -124,16 +124,15 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 10.1.1.2 ⬜ Texture/geometry streaming budgets evaluation [OPT-007]
 
 ## In-flight on branch arena/f03ee632 (pending merge + browser pass)
-- 4.2.6.2 Slope gravity on grades [PHY-RDS] issue #103 (tests/grade.test.js)
-- 4.2.6.1 Per-corner load transfer [PHY] issue #102 (tests/wheelLoads.test.js)
-- 10.1.1.3 Interior/exterior acoustic switch [AUD-003] issue #43
-- 7.1.2.1 Manufacturer-source validation (2020 C8) [VEH] issue #38
+- 4.2.6.2 Slope gravity on grades [PHY-RDS] issue #103 (tests/grade.test.js) — grade flows via env.grade (main's env pattern adopted)
+- 4.2.6.1 Per-corner load transfer [PHY] issue #102 (tests/wheelLoads.test.js) — grip stays axle-level
+- 7.1.2.1 Manufacturer-source validation (2020 C8) [VEH-010] issue #38 — confidence 0.9, rest estimates
 - 3.2.3.2 Distinct elevation regimes per road type [WRL] issue #69
 - 1.2.1.3 WebGPU capability probe [VIS/OPT] issue #25 (probe/webgpu.html; ADR-009)
 - 12.1.1.1 WebHID torque FFB research [INP] issue #45 — no-go, documented
-- 1.2.1.4 Three.js inline-bundle — evidenced by ADR-002/ADR-003; issue #27 ready to close
-- 3.6.1.1 Chunk-streaming seam — superseded: chunk streaming shipped (2.5.1.1 ✅); issue #29 ready to close
-- 6.1.2.2 Signals — stop-on-red/proceed-on-green + heads shipped (v0.1.5/v0.1.6, tested); priority right-of-way not found; issue #35 stays open
+- 7.4.2.1 / #43 interior audio — superseded by main v0.2.5; this branch's variant retired
+- 1.2.1.4 Three.js inline-bundle — closed on GitHub (ADR-002/003) · 3.6.1.1 chunk seam — closed (shipped 2.5.1.1)
+- 6.1.2.2 Signals — stop-on-red/proceed-on-green shipped; lane changes v1 merged (v0.2.10); priority right-of-way not found; issue stays open
 
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):

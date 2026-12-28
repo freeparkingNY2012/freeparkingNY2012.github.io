@@ -10,7 +10,7 @@ function accelerate(grade, seconds, throttle = 1) {
   const s = createVehicleState(SPEC);
   const dt = 1 / 120;
   for (let t = 0; t < seconds; t += dt) {
-    stepVehicle(s, SPEC, { throttle, brake: 0, steer: 0 }, dt, SURFACES.asphalt, { abs: true, tcs: true }, grade);
+    stepVehicle(s, SPEC, { throttle, brake: 0, steer: 0 }, dt, SURFACES.asphalt, { abs: true, tcs: true }, { grade });
   }
   return s;
 }
@@ -26,7 +26,7 @@ test('uphill acceleration is weaker than flat, downhill stronger', () => {
 test('slope force equals m*g*grade when throttle is zero', () => {
   const s = createVehicleState(SPEC);
   const dt = 1 / 120;
-  stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0 }, dt, SURFACES.asphalt, {}, 0.12);
+  stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0 }, dt, SURFACES.asphalt, {}, { grade: 0.12 });
   // one substep from rest: v ≈ -g*grade*dt (creeping downhill)
   assert.ok(s.speed < 0, 'creeps backward downhill slope');
   assert.ok(Math.abs(s.speed - (-GRAV * 0.12) * dt) < 0.02, `expected ≈ g·grade·dt, got ${s.speed}`);
@@ -36,7 +36,7 @@ test('brake holds the car on a grade from standstill', () => {
   const s = createVehicleState(SPEC);
   const dt = 1 / 120;
   for (let t = 0; t < 2; t += dt) {
-    stepVehicle(s, SPEC, { throttle: 0, brake: 0.8, steer: 0 }, dt, SURFACES.asphalt, {}, 0.15);
+    stepVehicle(s, SPEC, { throttle: 0, brake: 0.8, steer: 0 }, dt, SURFACES.asphalt, {}, { grade: 0.15 });
   }
   assert.equal(s.speed, 0, 'brake holds against slope');
 });
@@ -45,16 +45,16 @@ test('handbrake holds the car on a grade from standstill', () => {
   const s = createVehicleState(SPEC);
   const dt = 1 / 120;
   for (let t = 0; t < 2; t += dt) {
-    stepVehicle(s, SPEC, { throttle: 0, brake: 0, handbrake: true, steer: 0 }, dt, SURFACES.asphalt, {}, 0.15);
+    stepVehicle(s, SPEC, { throttle: 0, brake: 0, handbrake: true, steer: 0 }, dt, SURFACES.asphalt, {}, { grade: 0.15 });
   }
   assert.equal(s.speed, 0, 'handbrake holds against slope');
 });
 
 test('climbing shifts static load off the front axle', () => {
   const s = createVehicleState(SPEC);
-  stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {}, 0.12);
+  stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {}, { grade: 0.12 });
   const flatState = createVehicleState(SPEC);
-  stepVehicle(flatState, SPEC, { throttle: 0, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {}, 0);
+  stepVehicle(flatState, SPEC, { throttle: 0, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {}, { grade: 0 });
   assert.ok(s.axleLoadF < flatState.axleLoadF, `uphill front load ${s.axleLoadF} < flat ${flatState.axleLoadF}`);
 });
 
@@ -71,7 +71,7 @@ test('standing on flat ground with no input stays pinned', () => {
   const s = createVehicleState(SPEC);
   const dt = 1 / 120;
   for (let t = 0; t < 1; t += dt) {
-    stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0 }, dt, SURFACES.asphalt, {}, 0);
+    stepVehicle(s, SPEC, { throttle: 0, brake: 0, steer: 0 }, dt, SURFACES.asphalt, {}, { grade: 0 });
   }
   assert.equal(s.speed, 0);
 });

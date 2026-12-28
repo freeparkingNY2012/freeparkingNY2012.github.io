@@ -365,3 +365,613 @@ test('sim profiles differ in assists coherently', () => {
   assert.equal(profileAssists('simulation').stability, false);
   assert.equal(profileAssists('bogus').autoShift, true);
 });
+
+// NOTE (merge reconciliation v0.2.9): my duplicate cockpit helper
+// (src/instruments.js) was removed in favour of main's canonical
+// src/cockpit.js (mapCockpitInstruments, PR #336/#339) with its own
+// tests/cockpit.test.mjs. Instrument mapping coverage lives there.
+
+// ---------- HUD presets (task 7.1.1.1, issue #261) ----------
+test('hud presets: six SPEC presets with expected widget defaults', async () => {
+  const { HUD_PRESETS, HUD_PRESET_ORDER, resolveHudWidgets } = await import('../src/hudPresets.js');
+  assert.deepEqual(HUD_PRESET_ORDER, ['driving', 'casual', 'racing', 'competitive', 'performance', 'debugging']);
+  for (const name of HUD_PRESET_ORDER) assert.ok(HUD_PRESETS[name].widgets.speedo, name);
+  assert.equal(HUD_PRESETS.driving.widgets.minimap, false);
+  assert.equal(HUD_PRESETS.casual.widgets.helpbar, true);
+  assert.equal(HUD_PRESETS.racing.widgets.race, true);
+  assert.equal(HUD_PRESETS.competitive.widgets.race, true);
+  assert.equal(HUD_PRESETS.performance.widgets.perf, true);
+  assert.equal(HUD_PRESETS.debugging.widgets.debug, true);
+  assert.equal(HUD_PRESETS.debugging.widgets.perf, true);
+  const defWidgets = resolveHudWidgets(null);
+  assert.equal(defWidgets.minimap, true); // casual default
+});
+test('hud presets: per-widget overrides win; switching preset resets them', async () => {
+  const { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, sanitizeHudConfig } = await import('../src/hudPresets.js');
+  let hud = hudWithWidgetToggle({ preset: 'casual', widgets: null }, 'minimap', false);
+  assert.equal(resolveHudWidgets(hud).minimap, false);
+  assert.equal(resolveHudWidgets(hud).race, false); // untouched widgets keep preset defaults
+  hud = hudWithPreset(hud, 'racing');
+  assert.equal(hud.widgets, null);
+  assert.equal(resolveHudWidgets(hud).minimap, true);
+  assert.equal(resolveHudWidgets(hud).race, true);
+  // unknown preset/widget values are sanitized away, never trusted
+  const s = sanitizeHudConfig({ preset: 'nope', widgets: { minimap: 'yes', bogus: true } });
+  assert.equal(s.preset, 'casual');
+  assert.equal(s.widgets, null);
+  const s2 = sanitizeHudConfig({ preset: 'driving', widgets: { bogus: true, race: true } });
+  assert.deepEqual(s2.widgets, { race: true });
+  assert.equal(hudWithWidgetToggle(s2, 'bogus', true).widgets.bogus, undefined);
+});
+test('hud presets: save migration carries a valid hud config and defaults bad ones', () => {
+  const good = migrateSave({ hud: { preset: 'debugging', widgets: { minimap: true } } });
+  assert.equal(good.hud.preset, 'debugging');
+  assert.equal(good.hud.widgets.minimap, true);
+  const bad = migrateSave({ hud: { preset: '__proto__', widgets: 'x' } });
+  assert.equal(bad.hud.preset, 'casual');
+  const absent = migrateSave({});
+  assert.equal(absent.hud.preset, 'casual');
+});
+
+// ---------- interchange ramps (task 2.2.3.1, issue #11) ----------
+test('interchanges: four quadrant arcs connect the highway centrelines', async () => {
+  const { rampArcs, RAMP_RADIUS } = await import('../src/interchanges.js');
+  const arcs = rampArcs(720, -720);
+  assert.equal(arcs.length, 4);
+  for (const arc of arcs) {
+    const [x0, z0] = arc.points[0];
+    const [x1, z1] = arc.points[arc.points.length - 1];
+    // one endpoint on the horizontal highway (z = centre), other on the vertical (x = centre)
+    const startOnH = Math.abs(z0 - (-720)) < 1e-6, endOnH = Math.abs(z1 - (-720)) < 1e-6;
+    const startOnV = Math.abs(x0 - 720) < 1e-6, endOnV = Math.abs(x1 - 720) < 1e-6;
+    assert.ok((startOnH && endOnV) || (startOnV && endOnH), `arc endpoints ${x0},${z0} -> ${x1},${z1}`);
+    // every point lies on the quadrant circle
+    const [ccx, ccz] = arc.center;
+    for (const [px, pz] of arc.points) {
+      assert.ok(Math.abs(Math.hypot(px - ccx, pz - ccz) - RAMP_RADIUS) < 1e-6);
+    }
+    // centroid sits in its own quadrant relative to the crossing centre
+    assert.equal(Math.sign(arc.centroid[0] - 720), arc.quadrant[0]);
+    assert.equal(Math.sign(arc.centroid[1] - (-720)), arc.quadrant[1]);
+    // polyline length approximates the quarter circumference
+    let len = 0;
+    for (let i = 1; i < arc.points.length; i++) len += Math.hypot(arc.points[i][0] - arc.points[i - 1][0], arc.points[i][1] - arc.points[i - 1][1]);
+    assert.ok(Math.abs(len - RAMP_RADIUS * Math.PI / 2) < RAMP_RADIUS * 0.06, `arc length ${len}`);
+  }
+});
+test('interchanges: distance queries find ramps and reject far points', async () => {
+  const { distToRamps, isOnRamp, interchangeCentersNear, RAMP_HALF_WIDTH, HIGHWAY_SPACING } = await import('../src/interchanges.js');
+  const centers = interchangeCentersNear(720, -720);
+  assert.equal(centers.length, 4);
+  for (const c of centers) {
+    assert.equal(Math.abs(c.x % HIGHWAY_SPACING), 0);
+    assert.equal(Math.abs(c.z % HIGHWAY_SPACING), 0);
+  }
+  const { rampArcs } = await import('../src/interchanges.js');
+  const mid = rampArcs(720, -720)[0].centroid;
+  assert.ok(distToRamps(mid[0], mid[1]) < 1e-6);
+  assert.equal(isOnRamp(mid[0], mid[1]), true);
+  // the crossing centre itself is on the highways, not on a ramp arc
+  assert.ok(distToRamps(720, -720) > RAMP_HALF_WIDTH);
+  // circle centre (quadrant hub) is one radius from every arc point
+  const arc0 = rampArcs(720, -720)[0];
+  assert.ok(Math.abs(distToRamps(arc0.center[0], arc0.center[1], [{ x: 720, z: -720 }]) - 60) < 1);
+  // far from any crossing: no ramp
+  assert.equal(isOnRamp(720 + 300, -720 + 300), false);
+  assert.ok(!isFinite(distToRamps(720 + 300, -720 + 300)) || distToRamps(720 + 300, -720 + 300) > 100);
+});
+
+test('main.js imports every helper module it uses (missing-import regression guard)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js']) {
+    assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
+  }
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep']) {
+    assert.ok(src.includes(name), `src/main.js should use ${name}`);
+  }
+});
+
+// ---------- suspension travel/damping (task 4.2.2.1 remainder, issue #10) ----------
+test('suspension: settles at static deflection, symmetric at rest', async () => {
+  const { SUSP_REST } = await import('../src/physics.js');
+  const spec = getVehicle('daily-awn');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 240; i++) stepVehicle(s, spec, { throttle: 0, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+  for (const t of s.suspTravel) assert.ok(Math.abs(t - SUSP_REST) < 0.015, `travel ${t}`);
+  assert.ok(Math.abs(s.suspPitch) < 0.01 && Math.abs(s.suspRoll) < 0.01);
+});
+test('suspension: bump compresses one wheel, then decays back', async () => {
+  const { SUSP_REST, SUSP_MAX } = await import('../src/physics.js');
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, {}, 1 / 120, SURFACES.asphalt, {});
+  const baseFL = s.suspTravel[0];
+  for (let i = 0; i < 24; i++) stepVehicle(s, spec, {}, 1 / 120, SURFACES.asphalt, {}, { ground: [0.06, 0, 0, 0] });
+  assert.ok(s.suspTravel[0] > baseFL + 0.02, `FL travel should rise under bump, ${s.suspTravel[0]} vs ${baseFL}`);
+  assert.ok(s.suspTravel.every(t => t >= 0 && t <= SUSP_MAX));
+  for (let i = 0; i < 240; i++) stepVehicle(s, spec, {}, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(Math.abs(s.suspTravel[0] - baseFL) < 0.02, 'travel should settle back after bump');
+});
+test('suspension: acceleration squats rear, braking dives front', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, {});
+  const rearA = (s.suspTravel[2] + s.suspTravel[3]) / 2, frontA = (s.suspTravel[0] + s.suspTravel[1]) / 2;
+  assert.ok(rearA > frontA, `rear ${rearA} should exceed front ${frontA} under acceleration`);
+  assert.ok(s.suspPitch > 0.003, `pitch should squat nose-up, got ${s.suspPitch}`);
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { brake: 1 }, 1 / 120, SURFACES.asphalt, {});
+  const rearB = (s.suspTravel[2] + s.suspTravel[3]) / 2, frontB = (s.suspTravel[0] + s.suspTravel[1]) / 2;
+  assert.ok(frontB > rearB, `front ${frontB} should exceed rear ${rearB} under braking`);
+});
+test('suspension: targets respect bump-stop clamp and old states initialise safely', async () => {
+  const { suspensionTargets, SUSP_MAX } = await import('../src/physics.js');
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  const t = suspensionTargets(s, spec, [9, -9, 0, 0]);
+  assert.equal(t[0], SUSP_MAX);
+  assert.equal(t[1], 0);
+  // legacy state without suspension fields must not crash stepVehicle
+  const legacy = createVehicleState(spec);
+  delete legacy.suspTravel; delete legacy.suspVel;
+  stepVehicle(legacy, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(Array.isArray(legacy.suspTravel) && legacy.suspTravel.length === 4);
+});
+
+// ---------- tyre load sensitivity (task 4.2.2.1 remainder, issue #10) ----------
+test('tyreLoadSensitivity: unity at static load, falls when overloaded', async () => {
+  const { tyreLoadSensitivity } = await import('../src/physics.js');
+  assert.equal(tyreLoadSensitivity(1), 1);
+  assert.ok(tyreLoadSensitivity(1.3) < tyreLoadSensitivity(1.1));
+  assert.ok(tyreLoadSensitivity(1.1) < 1);
+  assert.ok(tyreLoadSensitivity(0.7) > 1);
+  assert.ok(tyreLoadSensitivity(3) >= 0.8);       // clamped band
+  assert.ok(tyreLoadSensitivity(0.2) <= 1.08);
+  assert.equal(tyreLoadSensitivity(NaN), 1);      // garbage-safe
+});
+test('tyre sensitivity feeds grip: rear overloads under power, front under braking', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  stepVehicle(s, spec, {}, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(s.tyreSensF, 1);
+  assert.equal(s.tyreSensR, 1);
+  for (let i = 0; i < 120 * 2; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.tyreSensR < 1, `rear sens should drop under power, got ${s.tyreSensR}`);
+  assert.ok(s.tyreSensF > 1, `front sens should rise as it unloads, got ${s.tyreSensF}`);
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { brake: 1 }, 1 / 120, SURFACES.asphalt, { abs: true });
+  assert.ok(s.tyreSensF < 1, `front sens should drop under braking, got ${s.tyreSensF}`);
+});
+test('tyre sensitivity keeps launch/braking sane (no grip collapse)', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120 * 2; i++) stepVehicle(s, spec, { throttle: 1, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.speed > 8, `should still launch hard, speed ${s.speed}`);
+  const v0 = s.speed;
+  for (let i = 0; i < 120 * 2; i++) stepVehicle(s, spec, { throttle: 0, brake: 1 }, 1 / 120, SURFACES.asphalt, { abs: true });
+  assert.ok(s.speed < v0 * 0.4, `should still brake hard, ${v0} -> ${s.speed}`);
+});
+
+// ---------- tyre temp/wear + engine cooling (task 4.9.2.1) ----------
+test('tyreGripFactor: warm window is unity, cold/hot/worn all cost grip', async () => {
+  const { tyreGripFactor } = await import('../src/physics.js');
+  assert.equal(tyreGripFactor(0.55, 0), 1);
+  assert.equal(tyreGripFactor(0.7, 0), 1);
+  assert.ok(tyreGripFactor(0.1, 0) < 0.95, 'cold tyres should grip less');
+  assert.ok(tyreGripFactor(0.95, 0) < 1, 'overheated tyres should grip less');
+  assert.ok(tyreGripFactor(0.55, 1) < tyreGripFactor(0.55, 0.5));
+  assert.ok(tyreGripFactor(0.55, 0.5) < tyreGripFactor(0.55, 0));
+  assert.ok(tyreGripFactor(0, 1) >= 0.65); // bounded floor
+  assert.equal(tyreGripFactor(NaN, NaN), tyreGripFactor(0.5, 0)); // garbage-safe
+});
+test('engineTempFactor: full power until hot, then derates to a floor', async () => {
+  const { engineTempFactor } = await import('../src/physics.js');
+  assert.equal(engineTempFactor(0.3), 1);
+  assert.equal(engineTempFactor(0.8), 1);
+  assert.ok(engineTempFactor(0.9) < 1);
+  assert.ok(Math.abs(engineTempFactor(1) - 0.7) < 1e-9);
+  assert.ok(engineTempFactor(1) >= 0.7);
+});
+test('thermal model: slip heats tyres, cruise settles warm, idle cools coolant', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  const t0 = s.tyreTemp, c0 = s.coolantTemp;
+  // hard launch with TCS off: wheelspin heats tyres well above cold start
+  for (let i = 0; i < 120 * 3; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, { tcs: false });
+  assert.ok(s.tyreTemp > t0 + 0.08, `tyreTemp ${t0} -> ${s.tyreTemp}`);
+  assert.ok(s.tyreTemp <= 1 && s.coolantTemp <= 1);
+  // steady cruise: tyres settle into/near the operating window, grip healthy
+  for (let i = 0; i < 120 * 10; i++) stepVehicle(s, spec, { throttle: 0.35 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.tyreTemp > 0.4 && s.tyreTemp < 0.85, `cruise tyreTemp ${s.tyreTemp}`);
+  assert.ok(s.tyreGripFactor > 0.9, `cruise grip factor ${s.tyreGripFactor}`);
+  // idle: coolant relaxes back toward cold equilibrium
+  const cHot = s.coolantTemp;
+  for (let i = 0; i < 120 * 15; i++) stepVehicle(s, spec, { throttle: 0, brake: 1 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.coolantTemp < cHot, `coolant should fall at idle ${cHot} -> ${s.coolantTemp}`);
+  assert.ok(Math.abs(s.coolantTemp - 0.3) < 0.15, `idle coolant near 0.3, got ${s.coolantTemp}`);
+});
+test('thermal model: brake-torquing at standstill heat-soaks the engine', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120 * 25; i++) stepVehicle(s, spec, { throttle: 1, brake: 1, handbrake: true }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.speed < 3, `car should stay (nearly) held, speed ${s.speed}`);
+  assert.ok(s.coolantTemp > 0.7, `coolant heat-soak expected, got ${s.coolantTemp}`);
+});
+test('tyre wear accumulates under abuse faster than gentle cruising', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const hard = createVehicleState(spec);
+  for (let i = 0; i < 120 * 30; i++) stepVehicle(hard, spec, { throttle: 1, steer: 0.6 }, 1 / 120, SURFACES.asphalt, { tcs: false });
+  const gentle = createVehicleState(spec);
+  for (let i = 0; i < 120 * 30; i++) stepVehicle(gentle, spec, { throttle: 0.25 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(hard.tyreWear > gentle.tyreWear, `wear hard ${hard.tyreWear} vs gentle ${gentle.tyreWear}`);
+  assert.ok(hard.tyreWear > 0 && hard.tyreWear <= 1 && gentle.tyreWear >= 0);
+  // legacy state without thermal fields initialises safely
+  const legacy = createVehicleState(spec);
+  delete legacy.tyreTemp; delete legacy.tyreWear; delete legacy.coolantTemp;
+  stepVehicle(legacy, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(Number.isFinite(legacy.tyreTemp) && Number.isFinite(legacy.coolantTemp));
+});
+
+// ---------- thermal visuals: brake glow + tyre deform (task 3.2.2.2) ----------
+test('brakeGlowIntensity: cold discs dark, hot braking discs bright', async () => {
+  const { brakeGlowIntensity } = await import('../src/thermalVisuals.js');
+  assert.equal(brakeGlowIntensity(0.2, true, 20), 0);
+  assert.equal(brakeGlowIntensity(0.5, true, 20), 0);
+  const hot = brakeGlowIntensity(0.95, true, 20);
+  assert.ok(hot > 0.9, `hot braking glow ${hot}`);
+  assert.ok(brakeGlowIntensity(0.95, false, 20) < hot, 'rolling hot slightly dimmer than braking');
+  assert.ok(brakeGlowIntensity(0.95, false, 0) < brakeGlowIntensity(0.95, false, 20), 'stationary dims further');
+  assert.ok(brakeGlowIntensity(0.7, true, 10) > 0 && brakeGlowIntensity(0.7, true, 10) < hot, 'mid-heat partial glow');
+  assert.equal(brakeGlowIntensity(NaN, false, NaN), 0); // garbage-safe
+});
+test('glowColorRGB: black -> dull red -> orange ramp, bounded', async () => {
+  const { glowColorRGB } = await import('../src/thermalVisuals.js');
+  assert.deepEqual(glowColorRGB(0), [0, 0, 0]);
+  const mid = glowColorRGB(0.5);
+  assert.ok(Math.abs(mid[0] - 0.45) < 1e-9 && mid[1] < 0.1 && mid[2] === 0);
+  const top = glowColorRGB(1);
+  assert.ok(Math.abs(top[0] - 1) < 1e-9 && top[1] > 0.3 && top[2] === 0);
+  for (const v of [-1, 0.3, 1, 5]) for (const c of glowColorRGB(v)) assert.ok(c >= 0 && c <= 1);
+});
+test('tyreDeform: rest near unit, hard compression squashes and bulges (bounded)', async () => {
+  const { tyreDeform } = await import('../src/thermalVisuals.js');
+  const rest = tyreDeform(0.07);
+  assert.ok(rest.scaleY < 1 && rest.scaleY > 0.95, `rest scaleY ${rest.scaleY}`);
+  assert.ok(rest.scaleXZ > 1);
+  const hard = tyreDeform(0.24);
+  assert.ok(hard.scaleY < rest.scaleY, 'more travel = more squash');
+  assert.ok(hard.scaleXZ > rest.scaleXZ, 'more travel = more bulge');
+  assert.ok(tyreDeform(9).scaleY >= 0.88, 'squash bounded');
+  assert.deepEqual(tyreDeform(undefined), tyreDeform(0.07)); // garbage-safe default
+});
+test('thermalVisualState bundles glow + per-wheel deform from a physics state', async () => {
+  const { thermalVisualState } = await import('../src/thermalVisuals.js');
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120 * 3; i++) stepVehicle(s, spec, { throttle: 1, brake: 1, handbrake: true }, 1 / 120, SURFACES.asphalt, {});
+  const tv = thermalVisualState(s);
+  assert.equal(tv.deform.length, 4);
+  assert.ok(tv.deform.every(d => d.scaleY >= 0.88 && d.scaleY <= 1));
+  assert.ok(tv.glowRGB.every(c => c >= 0 && c <= 1));
+  // legacy/traffic-like state without thermal/travel fields is safe
+  const bare = thermalVisualState({ speed: 3 });
+  assert.equal(bare.glow, 0);
+  assert.equal(bare.deform.length, 4);
+});
+
+// ---------- interior/exterior audio mix (task 7.4.2.1) ----------
+test('interiorForCamera: hood is interior, chase near, cinematic exterior', async () => {
+  const { interiorForCamera } = await import('../src/audio.js');
+  assert.equal(interiorForCamera('hood'), 1);
+  assert.equal(interiorForCamera('chase'), 0.15);
+  assert.equal(interiorForCamera('cinematic'), 0);
+  assert.equal(interiorForCamera('nonsense'), 0);
+  assert.equal(interiorForCamera(undefined), 0);
+});
+test('audioMix: interior muffles filter/wind/rain, lifts engine; all bounded', async () => {
+  const { audioMix } = await import('../src/audio.js');
+  const ext = audioMix(0, 20, 0.5);
+  const int = audioMix(1, 20, 0.5);
+  const mid = audioMix(0.5, 20, 0.5);
+  assert.ok(int.filterHz < ext.filterHz, 'interior lowpass must muffle');
+  assert.ok(Math.abs(int.filterHz - 650) < 1e-9 && Math.abs(ext.filterHz - 2400) < 1e-9);
+  assert.ok(mid.filterHz > int.filterHz && mid.filterHz < ext.filterHz, 'monotone in interior');
+  assert.ok(int.windScale < ext.windScale, 'cabin damps wind');
+  assert.ok(int.rainScale < ext.rainScale, 'cabin damps rain');
+  assert.ok(int.engineGainScale > ext.engineGainScale, 'cabin lifts engine presence');
+  assert.ok(Math.abs(int.engineBase - (0.05 + 0.5 * 0.16)) < 1e-12, 'engine base curve unchanged');
+  for (const m of [ext, int, mid]) {
+    assert.ok(m.engineGainScale >= 0 && m.engineGainScale <= 2);
+    assert.ok(m.windScale >= 0 && m.windScale <= 2);
+    assert.ok(m.rainScale >= 0 && m.rainScale <= 1);
+    assert.ok(m.filterHz >= 300 && m.filterHz <= 4000);
+  }
+  // garbage-safe + clamped interior
+  assert.equal(audioMix(NaN, NaN, NaN).interior, 0);
+  assert.equal(audioMix(9, 0, 0).interior, 1);
+  assert.equal(audioMix(-9, 0, 0).interior, 0);
+  // wind scale grows slightly with speed (exterior rush), still bounded
+  assert.ok(audioMix(0, 60, 0).windScale > audioMix(0, 0, 0).windScale);
+  assert.ok(audioMix(0, 600, 0).windScale <= 1.1 * 1.0001);
+});
+test('GameAudio without a context is a safe no-op (headless/Node)', async () => {
+  const { GameAudio } = await import('../src/audio.js');
+  const a = new GameAudio();
+  a.update({ rpm: 3000, load: 0.8, speed: 25, interior: 1 }); // must not throw
+  a.update({ rpm: 3000, load: 0.8, speed: 25 });              // legacy shape (no interior)
+  a.thud(0.5);
+  a.setMuted(true); a.setVolume(0.5);
+  assert.equal(a.started, false);
+});
+
+// ---------- dirt layering (task 3.2.2.3, dirt part; damage deferred) ----------
+test('dirtStep: offroad accumulates, asphalt cleans, rain washes faster', async () => {
+  const { dirtStep, dirtRateForSurface } = await import('../src/dirtVisuals.js');
+  const run = (from, key, secs, speed, rain) => {
+    let d = from;
+    for (let t = 0; t < secs; t += 1 / 60) d = dirtStep(d, key, speed, 1 / 60, rain);
+    return d;
+  };
+  assert.ok(dirtRateForSurface('desert') > dirtRateForSurface('grass'));
+  assert.ok(dirtRateForSurface('grass') > dirtRateForSurface('gravel'));
+  assert.ok(dirtRateForSurface('gravel') > 0);
+  assert.ok(dirtRateForSurface('asphalt') < 0);
+  assert.equal(dirtRateForSurface('__proto__'), 0);
+  assert.equal(dirtRateForSurface('nope'), 0);
+  const dirty = run(0, 'grass', 20, 15, false);
+  assert.ok(dirty > 0.05, `20 s on grass at speed should dirty visibly, got ${dirty}`);
+  assert.ok(run(0, 'grass', 20, 15, false) > run(0, 'grass', 20, 2, false), 'faster = dirtier');
+  const cleaned = run(dirty, 'asphalt', 20, 15, false);
+  assert.ok(cleaned < dirty, `asphalt miles should clean ${dirty} -> ${cleaned}`);
+  const rained = run(dirty, 'asphalt', 20, 15, true);
+  assert.ok(rained < cleaned, `rain should wash faster ${cleaned} -> ${rained}`);
+  // stationary on asphalt: no polishing; parked in rain: still washes
+  assert.equal(run(0.5, 'asphalt', 5, 0, false), 0.5);
+  assert.ok(run(0.5, 'desert', 5, 0, true) < 0.5, 'rain wash beats slow deposition when parked');
+  // bounds + garbage safety
+  assert.equal(run(0, 'desert', 600, 30, false), 1);
+  assert.equal(dirtStep(NaN, 'grass', NaN, NaN, false), 0);
+  assert.ok(dirtStep(2, 'asphalt', 10, 1, false) <= 1);
+  assert.ok(dirtStep(-1, 'grass', 10, 1, false) >= 0);
+  assert.ok(Number.isFinite(dirtStep(0.5, 'grass', 10, 99, false))); // dt clamped
+});
+test('dirtTint/dirtRoughness: clean = base paint, filthy = dusty but recognisable', async () => {
+  const { dirtTint, dirtRoughness, surfaceKeyOf } = await import('../src/dirtVisuals.js');
+  const { SURFACES } = await import('../src/physics.js');
+  const base = [0.8, 0.1, 0.1]; // red car
+  assert.deepEqual(dirtTint(0, base), base);
+  const filthy = dirtTint(1, base);
+  assert.ok(filthy[0] < base[0] && filthy[1] > base[1] && filthy[2] > base[2], `tint should move toward dust brown: ${filthy}`);
+  assert.ok(filthy[0] > 0.4, 'red channel retained (blend capped at 55%)');
+  assert.ok(dirtTint(0.5, base)[0] > filthy[0] && dirtTint(0.5, base)[0] < base[0], 'monotone in dirt');
+  assert.ok(dirtRoughness(0) === 0.32);
+  assert.ok(dirtRoughness(1) > dirtRoughness(0.5) && dirtRoughness(0.5) > dirtRoughness(0));
+  assert.ok(dirtRoughness(1) <= 1);
+  assert.equal(surfaceKeyOf(SURFACES.grass), 'grass');
+  assert.equal(surfaceKeyOf(SURFACES.asphalt), 'asphalt');
+  assert.equal(surfaceKeyOf({}), 'asphalt');
+  assert.equal(surfaceKeyOf(undefined), 'asphalt');
+});
+
+// ---------- saved benchmark profiles (task 8.3.2.1) ----------
+test('benchmark profiles: sanitize drops garbage, clamps numbers, caps count', async () => {
+  const { sanitizeBenchmarkProfiles, sanitizeBenchmarkProfile, MAX_BENCHMARK_PROFILES } = await import('../src/benchmarkProfiles.js');
+  assert.deepEqual(sanitizeBenchmarkProfiles(null), []);
+  assert.deepEqual(sanitizeBenchmarkProfiles('nope'), []);
+  assert.deepEqual(sanitizeBenchmarkProfiles([null, 42, {}, { msPerFrame: -1, fps: 60 }, { msPerFrame: 16, fps: NaN }]), []);
+  const [p] = sanitizeBenchmarkProfiles([{ id: 'x', tier: 'ultra', msPerFrame: 99999, fps: 99999, targetFps: -5, calls: 1e9, at: -3, label: '  My Rig  ', deviceLabel: 'pc' }]);
+  assert.equal(p.tier, 'medium'); // unknown tier falls back, entry kept
+  assert.equal(p.msPerFrame, 1000);
+  assert.equal(p.fps, 1000);
+  assert.equal(p.targetFps, 1);
+  assert.equal(p.calls, 100000);
+  assert.equal(p.at, 0);
+  assert.equal(p.label, 'My Rig');
+  assert.equal(sanitizeBenchmarkProfile(null), null);
+  const many = Array.from({ length: 30 }, (_, i) => ({ id: 'p' + i, tier: 'high', msPerFrame: 10, fps: 100, at: i }));
+  assert.equal(sanitizeBenchmarkProfiles(many).length, MAX_BENCHMARK_PROFILES);
+  // hostile keys must not leak through
+  const hostile = sanitizeBenchmarkProfiles([{ msPerFrame: 10, fps: 100, __proto__: { polluted: 1 } }]);
+  assert.equal({}.polluted, undefined);
+  assert.equal(hostile.length, 1);
+});
+test('benchmark profiles: make/add/remove/apply round-trip', async () => {
+  const { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } = await import('../src/benchmarkProfiles.js');
+  const p1 = makeBenchmarkProfile({ tier: 'low', msPerFrame: 33.3, fps: 30, targetFps: 60, calls: 120, at: 1700000000000, deviceLabel: 'laptop' });
+  assert.ok(p1 && p1.tier === 'low' && p1.id.includes('bench-'));
+  assert.equal(makeBenchmarkProfile(null), null);
+  assert.equal(makeBenchmarkProfile({ tier: 'low' }), null); // no measurements
+  let list = addBenchmarkProfile([], p1);
+  assert.equal(list.length, 1);
+  const p2 = makeBenchmarkProfile({ tier: 'high', msPerFrame: 8, fps: 125, targetFps: 60, at: 1700000001000 });
+  list = addBenchmarkProfile(list, p2);
+  assert.equal(list.length, 2);
+  // re-adding same id replaces, does not duplicate
+  list = addBenchmarkProfile(list, { ...p2, fps: 120 });
+  assert.equal(list.length, 2);
+  assert.equal(list.find(p => p.id === p2.id).fps, 120);
+  // cap: oldest dropped
+  let big = [];
+  for (let i = 0; i < 15; i++) big = addBenchmarkProfile(big, makeBenchmarkProfile({ tier: 'medium', msPerFrame: 10, fps: 100, at: 1000 + i, id: 'b' + i }));
+  assert.equal(big.length, 12);
+  assert.equal(big[0].id, 'b3');
+  list = removeBenchmarkProfile(list, p1.id);
+  assert.deepEqual(list.map(p => p.id), [p2.id]);
+  assert.equal(applyProfileTier(p2), 'high');
+  assert.equal(applyProfileTier(null), 'medium');
+  assert.equal(applyProfileTier({ tier: 'auto', msPerFrame: 10, fps: 60 }), 'medium'); // auto never applied blindly
+  const line = formatProfileLine(p1);
+  assert.ok(line.includes('low') && line.includes('33.30 ms') && line.includes('laptop') && line.includes('2023-11-14'));
+  assert.equal(formatProfileLine(null), '');
+});
+test('benchmark profiles survive save migration round-trip', async () => {
+  const { migrateSave, DEFAULT_SETTINGS } = await import('../src/save.js');
+  const { makeBenchmarkProfile } = await import('../src/benchmarkProfiles.js');
+  const prof = makeBenchmarkProfile({ tier: 'medium', msPerFrame: 12.5, fps: 80, targetFps: 60, calls: 200, at: 1700000000000, label: 'Desktop' });
+  const out = migrateSave({ ...DEFAULT_SETTINGS, benchmarkProfiles: [prof, { junk: true }, null] });
+  assert.equal(out.benchmarkProfiles.length, 1);
+  assert.equal(out.benchmarkProfiles[0].label, 'Desktop');
+  const fresh = migrateSave(null);
+  assert.deepEqual(fresh.benchmarkProfiles, []);
+  // mutating the migrated copy must not pollute defaults
+  fresh.benchmarkProfiles.push(prof);
+  assert.equal(DEFAULT_SETTINGS.benchmarkProfiles.length, 0);
+});
+
+// ---------- impact damage (task 4.10.2.1) ----------
+test('impactDamageStep: taps free, fast hits costly, single hit capped, bounded', async () => {
+  const { impactDamageStep } = await import('../src/damage.js');
+  assert.equal(impactDamageStep(0, 0), 0);
+  assert.equal(impactDamageStep(0, 1.9), 0);
+  assert.equal(impactDamageStep(0, 2), 0);
+  const tap = impactDamageStep(0, 4);
+  assert.ok(tap > 0 && tap < 0.03, `slow tap should be near-free, got ${tap}`);
+  const hit = impactDamageStep(0, 15);
+  assert.ok(hit > tap && hit <= 0.35, `fast hit ${hit}`);
+  assert.equal(impactDamageStep(0, 60), 0.35); // single-hit cap
+  assert.ok(impactDamageStep(hit, 15) > hit, 'repeat hits accumulate');
+  assert.equal(impactDamageStep(0.99, 40), 1); // saturates, never exceeds
+  assert.equal(impactDamageStep(NaN, NaN), 0);
+  assert.ok(impactDamageStep(2, 10) <= 1);
+});
+test('damageFactors/damageTint: unity/clean at 0, bounded derate and darkening', async () => {
+  const { damageFactors, damageTint } = await import('../src/damage.js');
+  assert.deepEqual(damageFactors(0), { grip: 1, power: 1 });
+  const full = damageFactors(1);
+  assert.equal(full.grip, 0.75);
+  assert.ok(Math.abs(full.power - 0.7) < 1e-12);
+  assert.ok(damageFactors(0.5).grip > full.grip && damageFactors(0.5).grip < 1);
+  assert.deepEqual(damageTint(0, [0.8, 0.1, 0.1]), [0.8, 0.1, 0.1]);
+  const dark = damageTint(1, [0.8, 0.1, 0.1]);
+  assert.ok(dark[0] < 0.8 && dark[0] > 0.3, `blend capped at 50%: ${dark}`);
+  assert.ok(dark.every(c => c >= 0 && c <= 1));
+  assert.deepEqual(damageTint(undefined, undefined), [1, 1, 1]); // garbage-safe (d=0)
+});
+test('damage derates physics via env.damage (launch + braking), never negative', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const run = (dmg, input, secs, assists = {}) => {
+    const s = createVehicleState(spec);
+    for (let i = 0; i < 120 * secs; i++) stepVehicle(s, spec, input, 1 / 120, SURFACES.asphalt, assists, { damage: dmg });
+    return s;
+  };
+  const clean = run(0, { throttle: 1 }, 2);
+  const bent = run(1, { throttle: 1 }, 2);
+  assert.ok(bent.distance < clean.distance * 0.92, `damaged launch should lag: ${bent.distance} vs ${clean.distance}`);
+  assert.ok(clean.speed > 0 && bent.speed > 0);
+  const brakeClean = run(0, { throttle: 0, brake: 1 }, 2, { abs: true });
+  // start both from speed: set speed directly, then brake
+  // On asphalt the raw brake force binds below the ABS cap, so damage
+  // grip derate shows where grip actually limits: low-mu gravel.
+  const fromSpeed = (dmg, secs) => {
+    const s = createVehicleState(spec); s.speed = 25;
+    for (let i = 0; i < 120 * secs; i++) stepVehicle(s, spec, { throttle: 0, brake: 1 }, 1 / 120, SURFACES.gravel, { abs: true }, { damage: dmg });
+    return s;
+  };
+  const bc = fromSpeed(0, 2), bb = fromSpeed(1, 2);
+  assert.ok(bb.speed > bc.speed, `damaged car brakes longer: ${bb.speed} vs ${bc.speed}`);
+  assert.ok(brakeClean.speed >= 0 && bb.speed >= 0);
+  // no env at all = undamaged (legacy callers incl. traffic/police)
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(s.damageGripFactor, 1);
+});
+
+// ---------- lane changes / overtaking (task 6.1.2.2.3) ----------
+function laneTestAgent(x, z, heading, speed, targetSpeed, route) {
+  return { x, z, heading, speed, targetSpeed, route, waypointIndex: 1 };
+}
+test('laneChange decide: initiates only for slower leader with clear opposing lane', async () => {
+  const { decideLaneChange } = await import('../src/traffic.js');
+  const me = laneTestAgent(-3.1, 0, 0, 11, 12); // own lane for +z travel, heading 0
+  const leader = laneTestAgent(-3.1, 20, 0, 6, 6);
+  const oncoming = laneTestAgent(3.1, 55, Math.PI, 8, 8); // opposing lane (x=+3.1), 55 m ahead
+  assert.equal(decideLaneChange(me, [leader]), 'out');
+  assert.equal(decideLaneChange(me, [leader, oncoming]), 'in', 'oncoming must block');
+  assert.equal(decideLaneChange(me, [leader], { headingError: 0.9 }), 'in', 'turning suppresses');
+  assert.equal(decideLaneChange(me, [leader], { atRouteEnd: true }), 'in', 'route end suppresses');
+  const slow = { ...me, speed: 2 };
+  assert.equal(decideLaneChange(slow, [leader]), 'in', 'low speed suppresses');
+  const fastLeader = laneTestAgent(-3.1, 20, 0, 13, 13);
+  assert.equal(decideLaneChange(me, [fastLeader]), 'in', 'no overtake when leader is not slower');
+  const farLeader = laneTestAgent(-3.1, 60, 0, 6, 6);
+  assert.equal(decideLaneChange(me, [farLeader]), 'in', 'leader beyond corridor ignored');
+  assert.equal(decideLaneChange(me, null), 'in');
+  assert.equal(decideLaneChange(me, []), 'in');
+  assert.equal(decideLaneChange(me, [null, 42]), 'in');
+});
+test('laneChange decide: state machine transitions out/passing/returning/in', async () => {
+  const { decideLaneChange } = await import('../src/traffic.js');
+  const leader = laneTestAgent(-3.1, 20, 0, 6, 6);
+  const oncoming = laneTestAgent(3.1, 55, Math.PI, 8, 8);
+  const mk = (state, lateral, z = 0) => ({ ...laneTestAgent(-3.1, z, 0, 11, 12), lane: { state, lateral } });
+  assert.equal(decideLaneChange(mk('out', 6.2), [leader]), 'passing');
+  assert.equal(decideLaneChange(mk('out', 3), [leader]), 'out');
+  assert.equal(decideLaneChange(mk('out', 3), [leader, oncoming]), 'returning', 'abort on oncoming while still behind');
+  // passing: leader alongside in own lane (agent displaced to opposing lane x=+3.1)
+  const passing = mk('passing', 6.2);
+  passing.x = 3.1;
+  const alongside = laneTestAgent(-3.1, 2, 0, 6, 6);
+  assert.equal(decideLaneChange(passing, [alongside]), 'passing', 'hold while alongside');
+  const gone = laneTestAgent(-3.1, -30, 0, 6, 6);
+  assert.equal(decideLaneChange(passing, [gone]), 'returning', 'return once clear behind');
+  assert.equal(decideLaneChange(passing, []), 'returning');
+  assert.equal(decideLaneChange(mk('returning', 3), [leader]), 'returning');
+  assert.equal(decideLaneChange(mk('returning', 0), [leader]), 'in');
+  // garbage lane state does not throw
+  assert.equal(decideLaneChange({ ...mk('in', 0), lane: { state: 'bogus', lateral: NaN } }, [leader]), 'out');
+});
+test('laneChange integration: follower overtakes slower leader and returns', async () => {
+  const { advanceRouteFollower, lateralOffsetFor } = await import('../src/traffic.js');
+  const route = [];
+  for (let z = -50; z <= 450; z += 50) route.push({ x: -3.1, z }); // own lane for +z travel
+  const leader = laneTestAgent(-3.1, 25, 0, 6, 6, route);
+  const follower = laneTestAgent(-3.1, 0, 0, 11, 12, route);
+  const agents = [leader, follower];
+  let maxLat = 0, passed = false;
+  for (let i = 0; i < 60 * 14; i++) {
+    advanceRouteFollower(leader, 1 / 60, { agents });
+    advanceRouteFollower(follower, 1 / 60, { agents });
+    maxLat = Math.max(maxLat, lateralOffsetFor(follower));
+    if (follower.z > leader.z + 6 && lateralOffsetFor(follower) > 5) passed = true;
+    assert.ok(Number.isFinite(follower.x) && Number.isFinite(follower.z) && Number.isFinite(leader.z));
+  }
+  assert.ok(maxLat > 5.5, `follower should move out to opposing lane, maxLat ${maxLat}`);
+  assert.ok(passed, 'follower should get alongside/past the leader while out');
+  assert.ok(follower.z > leader.z + 20, `follower should end well ahead: ${follower.z} vs ${leader.z}`);
+  assert.equal(follower.lane.state, 'in', 'should return to own lane after passing');
+  assert.ok(lateralOffsetFor(follower) < 0.05);
+  assert.equal(leader.lane.state, 'in');
+  assert.equal(lateralOffsetFor(leader), 0, 'leader never lane-changes');
+});
+test('laneChange integration: oncoming traffic blocks the overtake', async () => {
+  const { advanceRouteFollower, lateralOffsetFor } = await import('../src/traffic.js');
+  const routeF = [];
+  for (let z = -50; z <= 400; z += 50) routeF.push({ x: -3.1, z });
+  const routeO = [];
+  for (let z = 150; z >= -300; z -= 50) routeO.push({ x: 3.1, z });
+  const leader = laneTestAgent(-3.1, 20, 0, 6, 6, routeF);
+  const follower = laneTestAgent(-3.1, 0, 0, 11, 12, routeF);
+  const oncoming = laneTestAgent(3.1, 62, Math.PI, 8, 8, routeO);
+  oncoming.waypointIndex = 3; // next waypoint at z=0, ahead in -z travel direction
+  const agents = [leader, follower, oncoming];
+  let maxLat = 0;
+  for (let i = 0; i < 60 * 3; i++) {
+    advanceRouteFollower(follower, 1 / 60, { agents });
+    advanceRouteFollower(oncoming, 1 / 60, { agents });
+    maxLat = Math.max(maxLat, lateralOffsetFor(follower));
+  }
+  assert.ok(maxLat < 0.1, `oncoming within corridor must block lane change, maxLat ${maxLat}`);
+});
+test('laneChange legacy: without options.agents behaviour is unchanged', async () => {
+  const { advanceRouteFollower, lateralOffsetFor } = await import('../src/traffic.js');
+  const route = [];
+  for (let z = -50; z <= 400; z += 50) route.push({ x: -3.1, z });
+  const a = laneTestAgent(-3.1, 0, 0, 10, 12, route);
+  const b = laneTestAgent(-3.1, 0, 0, 10, 12, route);
+  for (let i = 0; i < 60 * 5; i++) {
+    advanceRouteFollower(a, 1 / 60);
+    advanceRouteFollower(b, 1 / 60, { agents: [] });
+  }
+  assert.equal(a.x, b.x); assert.equal(a.z, b.z); assert.equal(a.heading, b.heading); assert.equal(a.speed, b.speed);
+  assert.equal(lateralOffsetFor(a), 0);
+  assert.equal(a.lane, undefined, 'no lane state created without agents option');
+});

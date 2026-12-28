@@ -202,3 +202,182 @@ Status: built + unit-tested + standalone-gated. Real-browser manual pass owed
 WebGL2 required; no vehicle interiors; traffic is grid-lane following (no
 traffic lights/routing); no post-processing beyond tone mapping; manual
 browser/device pass still owed. See CURRENT_STATE.md.
+
+## v0.1.8 — Vehicle cockpit with live instruments (task 3.2.2.1, issue #9)
+- Hood camera is now a driver-eye camera inside a procedural cockpit:
+  dash + cowl, twin analogue gauges (speed/RPM) with needles driven by
+  real physics state, steering wheel that tracks steer input, centre
+  console + gear lever, warning lamps (redline / brake-hot / traction),
+  and a digital gear+speed display. Visible only in hood camera;
+  chase/cinematic unchanged.
+- Pure mapping helpers in `src/instruments.js` (rpm/speed fractions,
+  needle sweep, gear labels R/N/D/manual, warning flags), unit-tested.
+- Honest limit: one coherent shell scaled per vehicle (not bespoke
+  manufacturer interiors); in-browser visual check still owed under #1.
+- Verification (sandbox): `npm test` 66/66, build + standalone gate pass.
+
+## v0.1.9 — Six configurable HUD presets (task 7.1.1.1, issue #261)
+- SPEC §9 presets implemented as widget sets: Driving (minimal),
+  Casual, Light Racing, Competitive Racing, Performance Monitoring,
+  Debugging. Switch via HUD preset bar, Settings, or keys 1-6.
+- Presets are starting configurations, not permanent modes: per-widget
+  overrides (speedo/minimap/top-info/help/race/debug/perf) persist in
+  the save (`settings.hud`) and win over preset defaults; choosing a
+  preset resets overrides to its defaults.
+- Race telemetry panel (session distance/top, brake %, slip, axle
+  loads, steer/yaw) and Debug panel (position/heading, physics state,
+  seed/chunk, render calls/tris, AI counts) fed by live state.
+- Pure resolution/sanitization in `src/hudPresets.js`, unit-tested
+  (incl. hostile '__proto__' preset sanitization). Verification:
+  `npm test` 69/69, build + standalone gate pass; visual pass owed (#1).
+
+## v0.2.0 — Highway interchange ramps (task 2.2.3.1, issue #11)
+- Measured prototype landed in the shipped world: at every highway x
+  highway crossing (720 m lattice) four curved quarter-circle ramps
+  connect the centrelines (cloverleaf-lite turning connectors).
+- Pure geometry in `src/interchanges.js` (arc endpoints on both
+  centrelines, radius/centroid/length invariants, distance queries),
+  unit-tested. Renderer builds terrain-conforming ribbons per chunk,
+  partitioned by arc centroid (no cross-chunk duplicates); the same
+  arcs feed `surfaceAt`/`distToRoad`, so ramps are drivable and props
+  keep clear of them.
+- Chunk cost (measured by construction): each ramp is 15 rows x 2
+  verts / 28 tris; a chunk gains at most a few ramps (<<1% of typical
+  chunk tri counts; build grew ~2 KiB).
+- Honest limit: at-grade connectors v1 — grade-separated bridges and
+  tunnels remain deferred (WRL-003 = Prototyped, not Implemented).
+- Verification: `npm test` 72/72, build + standalone gate pass.
+
+## v0.2.1 — Suspension travel/damping model (task 4.2.2.1 remainder, issue #10)
+- Pure physics now carries per-wheel spring-damper state (compression +
+  velocity) driven by dynamic axle loads and optional per-wheel ground
+  heights (`env.ground`); derived body pitch/roll replace the old lean
+  proxy in part (renderer blends both; traffic followers keep the proxy).
+- Player loop feeds real relative ground heights at each wheel; renderer
+  moves wheels by travel and pitches/rolls the body from the state.
+- Honest scope: travel/damping now simulated; tyre load-sensitivity
+  feedback into the grip model (the #10 remainder's second half) is NOT
+  yet wired — grip still uses axle-load factors only. Documented in the
+  traceability note so the leaf does not overclaim.
+- Verification: `npm test` 76/76 (settle/bump/decay/squat/dive/bounds/
+  legacy-state tests), build + standalone gate pass.
+
+## v0.2.2 — Tyre load-sensitivity grip (#10 remainder completed)
+- Completes the suspension/tyre remainder of 4.2.2.1: peak grip now
+  falls as axle load rises above static (mu ~ load^-0.15, clamped
+  0.80–1.08), folded into driven-axle grip limit and ABS brake cap;
+  exposed as state.tyreSensF/R for HUD/debug.
+- Resting car unchanged (unity at static loads); launch and braking
+  verified still sane by tests. `npm test` 79/79, build+check pass.
+- #10's scope is now fully landed (v0.1.2 load transfer, v0.2.1
+  travel/damping, v0.2.2 load sensitivity). Browser pass still owed.
+
+## v0.2.3 — Tyre temp/wear + engine cooling (task 4.9.2.1)
+- Bounded thermal proxies in the pure physics (same style as the
+  existing brakeTemp fade): tyre temperature relaxes toward a
+  slip/scrub/speed target, lifetime wear grows with slip/scrub;
+  coolant relaxes toward a throttle/rpm/airflow equilibrium with a
+  low-speed heat-soak term.
+- Tyres grip best in a warm window (cold −12%, overheated −18%,
+  worn −18% at full wear; floor 0.65×) folded into launch grip and
+  the ABS cap; coolant >0.8 derates power to a 0.7 floor (limp mode,
+  never a hard fail). Race panel shows TYRE/GRIP/WEAR/COOL.
+- Honest scope: arcade proxy model, not a thermal simulation;
+  relaxation time constants (~3 s tyres, ~17 s coolant) are tuned
+  for feel and labelled as such.
+- Verification: `npm test` 84/84 (window/derate curves, heat-up,
+  cruise settle, idle cool-down, standstill heat-soak, wear
+  abuse-vs-gentle), build + standalone gate pass.
+
+## v0.2.4 — Brake glow + tyre deformation visuals (task 3.2.2.2)
+- Pure mappings in `src/thermalVisuals.js` (unit-tested): brake glow
+  intensity/colour ramp from brakeTemp + braking/speed activity;
+  tyre squash/bulge scales from suspension travel.
+- Renderer: player/police cars gain brake discs with one shared
+  emissive material per car (single update/frame); wheel steer groups
+  scale by per-wheel deform. Traffic cars unchanged (no discs, unit
+  scales) — negligible cost by construction.
+- Honest scope: glow/deform are visual mappings of the same proxy
+  thermal state (no new physics); real-browser look check still owed
+  under #1. Dirt/damage layering (3.2.2.3) remains.
+- Verification: `npm test` 88/88, build + standalone gate pass.
+
+## v0.2.5 — Interior/exterior audio mix (task 7.4.2.1)
+- Camera-dependent mix: hood (interior) muffles the engine lowpass
+  (2400→650 Hz), lifts engine presence, damps wind/rain; chase is
+  near-interior (0.15); cinematic fully exterior. Pure mapping
+  `audioMix`/`interiorForCamera` in src/audio.js, unit-tested.
+- GameAudio.update gains an optional `interior` parameter (legacy
+  callers unaffected); engine filter node now stored and driven.
+  Mute/volume behavior unchanged.
+- Honest scope: no HRTF/panner spatialization (single-player mix is
+  forward/upmix-free by design); true positional audio for traffic
+  remains deferred. Browser listening check owed under #1.
+- Verification: `npm test` 91/91, build + standalone gate pass.
+
+## v0.2.6 — Dirt layering (task 3.2.2.3, dirt part)
+- Pure model in `src/dirtVisuals.js` (tested): dirt accumulates from
+  surface exposure (desert > grass > gravel at speed), asphalt miles
+  polish it off, rain washes it faster (even parked).
+- Player loop feeds surface key + speed + rain each frame; player
+  paint material tints toward dusty brown (≤55% blend, colour stays
+  recognisable) and roughens. Traffic/police unchanged.
+- Honest scope: damage/scratches NOT included — there is no
+  collision-impulse model to drive them yet, so VEH-009 is Partial,
+  not Implemented. Browser look check owed under #1.
+- Verification: `npm test` 93/93, build + standalone gate pass.
+
+## v0.2.7 — Saved benchmark profiles (task 8.3.2.1)
+- Pure helpers in `src/benchmarkProfiles.js` (tested): sanitize with
+  hostile-input guards (garbage entries dropped, numbers clamped,
+  tier fallback, 12-profile cap), add/replace/remove, apply-tier,
+  format. Persisted as `settings.benchmarkProfiles` through the
+  normal save migration.
+- Benchmark button now saves its real measurement as a profile;
+  the settings screen lists saved profiles with Apply (sets that
+  measured tier, never blind 'auto') and Delete. List built via
+  textContent (no HTML injection from labels).
+- Honest scope: profiles store what the in-page benchmark measured
+  in that session/browser only — no cross-device claims.
+- Verification: `npm test` 96/96, build + standalone gate pass.
+
+## v0.2.8 — Impact damage + handling degradation (task 4.10.2.1)
+- Pure model `src/damage.js` (tested): impacts below 2 m/s free,
+  cost grows with impact speed, single hit capped +0.35, saturates
+  at 1.0. Grip −25% / power −30% at full damage, unity when clean.
+- Wiring: prop and traffic collision sites feed pre-damp impact
+  speed into playerDamage; physics consumes env.damage (launch
+  wheelspin limit, power, ABS cap on low-mu surfaces — raw brake
+  hardware force intentionally unaffected); paint darkens toward
+  bent-dark steel; race panel shows DMG%; garage entry repairs.
+- Honest scope: no mechanical failures (engine death, tyre blowout)
+  and no steering pull — documented, not faked. Traffic/police cars
+  take no damage in v1.
+- Verification: `npm test` 99/99, build + standalone gate pass.
+
+## v0.2.9 — Merge reconciliation with main (PRs #336/#338/#339)
+- Merged origin/main (v0.1.8: canonical cockpit via src/cockpit.js +
+  buildCockpit/syncCockpit, exterior trim/tree/window fixes, fixed-step
+  soak test + `npm run verify` gate) into this branch.
+- Duplicate cockpit resolved in favour of main's merged implementation:
+  this branch's src/instruments.js, buildCockpit/updateCockpit and its
+  tests were removed (no duplicate `buildCockpit` symbols; their
+  tests/cockpit.test.mjs is now the covering suite). All other branch
+  work (HUD presets, interchanges, suspension/thermal/damage, dirt,
+  audio mix, benchmark profiles) retained and re-verified on top.
+- Verification: `npm test` 94/94, build + standalone gate +
+  `npm run verify` (incl. committed-artifact match) all PASS.
+
+## v0.2.10 — Lane changes: overtake manoeuvre v1 (task 6.1.2.2.3)
+- Pure follower logic in src/traffic.js: when blocked by a slower
+  leader in its corridor and the opposing lane is clear of oncoming
+  traffic, a follower eases laterally (2.2 m/s) into the opposing
+  lane, passes, and returns. Suppressed while turning hard, at low
+  speed, and near the route end.
+- main.js passes the traffic agent list into the follower; legacy
+  behaviour without the agents option is byte-identical (tested).
+- Honest scope: single-lane-per-direction roads make this an
+  overtake move, not multi-lane highway weaving; no lateral
+  negotiation with the player/oncoming beyond the 75 m corridor
+  check. Browser visual pass owed under #1.
+- Verification: `npm test` 99/99, build + standalone + verify pass.
