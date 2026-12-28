@@ -130,7 +130,11 @@
       if (!positions.length) return null;
       return { positions: positions, normals: normals, indices: indices, color: 0x3a3f47 };
     }
-    const carBuf = DA.meshes.upload(gl, DA.meshes.unitBox());
+    // Vehicle body/wheels/glass meshes (vehicle-local space, scaled by car transform).
+    const vehicleMeshes = DA.vehiclemesh.buildVehicleMeshes(spec);
+    const carBodyBuf = DA.meshes.upload(gl, vehicleMeshes.body);
+    const carGlassBuf = DA.meshes.upload(gl, vehicleMeshes.glass);
+    const carWheelsBuf = DA.meshes.upload(gl, vehicleMeshes.wheels);
 
     // Per-chunk terrain mesh buffers: key -> {buf}. Built from the chunk heightfield
     // with distance-based LOD. Rebuilt when chunks load/unload.
@@ -352,7 +356,10 @@
       drawMesh(groundBuf, 0x3b6b3b, 0);
       for (const entry of chunkRoadInstances.values()) drawRoadInstances(entry);
       // vehicle (mode 1), scaled box
-      drawMesh(carBuf, 0xcc3333, 1, st.yaw, spec.wheelbase * 1.4);
+      const carScale = spec.wheelbase * 1.4;
+      drawMesh(carBodyBuf, 0xcc3333, 1, st.yaw, carScale);
+      drawMesh(carGlassBuf, 0x88aacc, 1, st.yaw, carScale);
+      drawMesh(carWheelsBuf, 0x222222, 1, st.yaw, carScale);
     }
 
     // --- Flow wiring ---

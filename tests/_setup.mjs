@@ -15,6 +15,7 @@ import '../src/world/determinism.js';
 import '../src/world/terrain.js';
 import '../src/render/terrainmesh.js';
 import '../src/render/instance.js';
+import '../src/render/vehiclemesh.js';
 import '../src/vehicle/specs.js';
 import '../src/vehicle/tire.js';
 import '../src/vehicle/transmission.js';
