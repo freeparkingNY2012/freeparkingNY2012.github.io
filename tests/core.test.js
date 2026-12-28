@@ -6,6 +6,7 @@ import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } 
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
 import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION } from '../src/input.js';
 import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
+import { clamp01, formatGearLabel, mapDashboardInstruments } from '../src/instruments.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
   const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
@@ -364,4 +365,23 @@ test('sim profiles differ in assists coherently', () => {
   assert.equal(profileAssists('arcade').tcs, true);
   assert.equal(profileAssists('simulation').stability, false);
   assert.equal(profileAssists('bogus').autoShift, true);
+});
+test('instruments: clamping, redline flag, gear labels (Task 3.2.2.1)', () => {
+  assert.equal(clamp01(-0.5), 0);
+  assert.equal(clamp01(1.8), 1);
+  assert.equal(clamp01(NaN), 0);
+  assert.equal(formatGearLabel(-1), 'R');
+  assert.equal(formatGearLabel(0), 'N');
+  assert.equal(formatGearLabel(null), 'N');
+  assert.equal(formatGearLabel(3.7), '3');
+  const dash = mapDashboardInstruments(
+    { speed: 44.704, rpm: 6500, gear: 4, absActive: true, tcsActive: false },
+    { maxSpeedMph: 200, redline: 7000 }
+  );
+  assert.ok(Math.abs(dash.speedMph - 100) < 0.05);
+  assert.ok(Math.abs(dash.speedFrac - 0.5) < 0.01);
+  assert.equal(dash.gearLabel, '4');
+  assert.equal(dash.redline, true);
+  assert.equal(dash.absWarning, true);
+  assert.equal(dash.tcsWarning, false);
 });
