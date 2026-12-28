@@ -154,6 +154,14 @@
     function controlOf(id) { return controls.get(id); }
     function conflictsOf(id) { return conflicts.get(id) || new Set(); }
 
+    // Update control assignments at runtime (e.g. sync from a traffic signal).
+    function setControls(map) {
+      for (const a of approaches) {
+        const c = map && map.get ? map.get(a.id) : (map && map[a.id]);
+        if (c) controls.set(a.id, c);
+      }
+    }
+
     function decide(id) {
       const control = controlOf(id);
       if (zone.has(id)) return 'go';
@@ -176,6 +184,7 @@
       enter: enter,
       exit: exit,
       markStopped: markStopped,
+      setControls: setControls,
       reset: reset,
       inZone: inZone,
       zoneCount: zoneCount,
