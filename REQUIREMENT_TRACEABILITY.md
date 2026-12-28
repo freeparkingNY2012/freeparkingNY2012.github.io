@@ -1634,7 +1634,7 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | UX-0003 | Garage. | Implemented | 6.1.3.1 | unit test tests/unit/ui/garage.test.js (16); full suite 559/559 | Vehicle catalog with categories and provenance/confidence markers; garage browsing by category, selection persistence via save system |  |
 | UX-0004 | Vehicle selection. | Implemented | 6.1.3.1 | unit test tests/unit/ui/garage.test.js (16); full suite 559/559 | Vehicle catalog with categories and provenance/confidence markers; garage browsing by category, selection persistence via save system |  |
 | UX-0005 | World entry. | Implemented | 6.1.4.1 | unit test tests/unit/ui/world_entry.test.js (11); full suite 570/570 | Session creation from a seed, deterministic road-class spawn node, chunk streaming warm-up around spawn, repeatable entry |  |
-| UX-0006 | Driving HUD. | Implemented | 3.8.1.1 | node --test tests/unit/render/hud.test.js | Canvas HUD drawing primitives, DOM overlay management, and frame-budget aware widget update pipeline implemented and unit-tested. |  |
+| UX-0006 | Driving HUD. | Implemented | 6.1.5.1 | unit test tests/unit/ui/hud.test.js (13); full suite 583/583 | UI HUD controller: telemetry-to-widget conversion, changed-widget detection, frame-budget draw policy, DOM overlay updates |  |  |
 | UX-0007 | Pause menu. | Proposed | — | — | — |
 | UX-0008 | Settings. | Proposed | — | — | — |
 | UX-0009 | Input configuration. | Proposed | — | — | — |
