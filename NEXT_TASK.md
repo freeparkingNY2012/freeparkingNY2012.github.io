@@ -17,8 +17,8 @@
   signalized intersections (shipped v0.1.5/v0.1.6); unsignalized
   priority is a design-risk leaf for after browser playtesting.
 - **GitHub housekeeping:** follow-up PR #345 (v0.2.11–v0.2.23) is OPEN
-  against main. Issue closes #9/#261/#11 still owed (anti-spam refused
-  repeatedly 2026-12-28; retry spaced, one at a time).
+  against main (mergeable at creation). Issues #9/#261/#11 closed
+  2026-12-28 after the anti-spam limit lifted.
 
 ## Done since this file was written
 - 3.2.2.1 cockpit (#9) v0.1.8 (main PR #339; this branch's duplicate
