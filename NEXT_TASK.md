@@ -1,45 +1,39 @@
 # DRIVE AMERICA — NEXT TASK
 
-**Exact next actionable task (as of 2026-12-28):**
+**As of 2026-12-28: all 100 leaf tasks in TASKS.md are complete.** Phases
+1–8 are implemented, tested (795/795), deployed live, and released
+(`v0.1.4`). There is no remaining leaf task in the current task list.
 
-## Task 8.1.1.1 — Final build pipeline and artifact (Issue 329)
+## What is done
 
-- **Task ID:** 8.1.1.1
-- **Requirement IDs:** SYS-00001, SYS-0003, SYS-0004
-- **Objective:** Finalize the build pipeline producing the verified standalone artifact.
-- **Exact scope:** Complete `tools/build.js` for all modules; integrate the artifact
-  validator into the build; **document the build process**.
-- **Explicit non-goals:** No gameplay changes; packaging only.
-- **Dependencies:** 6.1.4.1, 1.3.1.1, 1.3.3.1
-- **Expected files or modules:** `tools/build.js`, `dist/drive-america.html`
-- **Acceptance criteria:**
-  - Build produces one self-contained HTML file — **DONE** (`npm run build` →
-    `dist/drive-america.html`, 398 KB, 76 modules)
-  - Artifact validator passes on the build — **DONE** (`npm run validate` OK)
-  - The file runs the game offline — **DONE** (jsdom smoke test; deployed live)
-- **Remaining for this task:** document the build process (build/validate/deploy
-  steps) — the documentation half of the task.
-- **Validation:** `node tools/build.js && node tools/validate_artifact.js`; manual
-  smoke check.
+- Phases 1–7: specification, core, world, vehicle physics, render modules,
+  UI, audio, performance system (detection, benchmark, recommend, adaptive
+  controller, tier presets).
+- Phase 8: build pipeline (`BUILD.md`), deployment check (`DEPLOYMENT.md`,
+  live on GitHub Pages), regression gate (`npm run gate`,
+  `QUALITY_GATES.md`), release workflow (`RELEASE_NOTES.md`, release
+  `v0.1.4`), and the limitations registry (`LIMITATIONS.md`).
+- Live site: `https://freeparkingny2012.github.io/` serves the playable
+  Canvas 2D driving game (WebGL-free). `main` tip `bd212d7`.
 
-## Then: Task 8.1.2.1 — GitHub Pages deployment check (Issue 330)
+## Recommended next work (not in the current 100-task list)
 
-- **Objective:** Verify the artifact deploys and runs under static GitHub Pages
-  hosting. Document and validate the deployment path (artifact placement, no
-  server dependencies, offline behavior). Expected file: `DEPLOYMENT.md`.
-- **Status:** deployment itself is **done** (main @ `9fe75d0`, Pages `built`,
-  live at `https://freeparkingny2012.github.io/`); remaining work is the
-  `DEPLOYMENT.md` documentation.
+1. **3D renderer integration** (the deferred item in `LIMITATIONS.md` §1):
+   assemble the existing `src/render/` modules into the game loop, replacing
+   or supplementing the Canvas 2D view. This also unlocks runtime wiring of
+   the hardware-tier system (SYS-0008, `LIMITATIONS.md` §2) and audio
+   (`LIMITATIONS.md` §3).
+2. **Resilient deploys:** another session periodically pushes 3D builds to
+   `main` that grey-screen without WebGL2. Once the 3D renderer works
+   end-to-end (with a WebGL-availability fallback to the 2D view), the
+   overwrite race resolves naturally.
+3. **Release asset upload** from an environment with `uploads.github.com`
+   access, to attach `dist/drive-america.html` to the `v0.1.4` release
+   (`LIMITATIONS.md` §4).
 
-## Then: Phase 8.2 tasks (issues ready)
+## Procedure (for any future task)
 
-- 8.2.1.1 → Issue 332
-- 8.2.2.1 → Issue 333
-- 8.2.3.1 → Issue 335
-
-## Procedure
-
-Claim via `gh issue edit <N> --add-label "status:claimed"`, implement, validate
-with `npm test`, commit with the task ID in the message, label `status:done`,
-update `REQUIREMENT_TRACEABILITY.md` via
+Claim via `gh issue edit <N> --add-label "status:claimed"`, implement,
+validate with `npm run gate`, commit with the task ID in the message, label
+`status:done`, update `REQUIREMENT_TRACEABILITY.md` via
 `python3 tools/update_traceability.py <REQ...> --status Implemented --task <id>`.
