@@ -4,14 +4,14 @@ import { VEHICLES, getVehicle } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
-import { GameAudio } from './audio.js';
+import { GameAudio, interiorForCamera } from './audio.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 import { instrumentState } from './instruments.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 import { thermalVisualState } from './thermalVisuals.js';
 
-const BUILD = '0.2.4';
+const BUILD = '0.2.5';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -1356,7 +1356,7 @@ function animate() {
       stepPolice(rawDt, inp);
       if (!policeActive && !over) { /* cooldown handled in stepPolice distance check */ }
     }
-    audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm' });
+    audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm', interior: interiorForCamera(settings.camera) });
     bankTimer += rawDt; if (bankTimer > 5) { bankTimer = 0; bankProgressNow(); }
     ensureChunks(player.x, player.z);
   } else {

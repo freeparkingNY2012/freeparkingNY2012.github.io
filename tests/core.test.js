@@ -717,3 +717,48 @@ test('thermalVisualState bundles glow + per-wheel deform from a physics state', 
   assert.equal(bare.glow, 0);
   assert.equal(bare.deform.length, 4);
 });
+
+// ---------- interior/exterior audio mix (task 7.4.2.1) ----------
+test('interiorForCamera: hood is interior, chase near, cinematic exterior', async () => {
+  const { interiorForCamera } = await import('../src/audio.js');
+  assert.equal(interiorForCamera('hood'), 1);
+  assert.equal(interiorForCamera('chase'), 0.15);
+  assert.equal(interiorForCamera('cinematic'), 0);
+  assert.equal(interiorForCamera('nonsense'), 0);
+  assert.equal(interiorForCamera(undefined), 0);
+});
+test('audioMix: interior muffles filter/wind/rain, lifts engine; all bounded', async () => {
+  const { audioMix } = await import('../src/audio.js');
+  const ext = audioMix(0, 20, 0.5);
+  const int = audioMix(1, 20, 0.5);
+  const mid = audioMix(0.5, 20, 0.5);
+  assert.ok(int.filterHz < ext.filterHz, 'interior lowpass must muffle');
+  assert.ok(Math.abs(int.filterHz - 650) < 1e-9 && Math.abs(ext.filterHz - 2400) < 1e-9);
+  assert.ok(mid.filterHz > int.filterHz && mid.filterHz < ext.filterHz, 'monotone in interior');
+  assert.ok(int.windScale < ext.windScale, 'cabin damps wind');
+  assert.ok(int.rainScale < ext.rainScale, 'cabin damps rain');
+  assert.ok(int.engineGainScale > ext.engineGainScale, 'cabin lifts engine presence');
+  assert.ok(Math.abs(int.engineBase - (0.05 + 0.5 * 0.16)) < 1e-12, 'engine base curve unchanged');
+  for (const m of [ext, int, mid]) {
+    assert.ok(m.engineGainScale >= 0 && m.engineGainScale <= 2);
+    assert.ok(m.windScale >= 0 && m.windScale <= 2);
+    assert.ok(m.rainScale >= 0 && m.rainScale <= 1);
+    assert.ok(m.filterHz >= 300 && m.filterHz <= 4000);
+  }
+  // garbage-safe + clamped interior
+  assert.equal(audioMix(NaN, NaN, NaN).interior, 0);
+  assert.equal(audioMix(9, 0, 0).interior, 1);
+  assert.equal(audioMix(-9, 0, 0).interior, 0);
+  // wind scale grows slightly with speed (exterior rush), still bounded
+  assert.ok(audioMix(0, 60, 0).windScale > audioMix(0, 0, 0).windScale);
+  assert.ok(audioMix(0, 600, 0).windScale <= 1.1 * 1.0001);
+});
+test('GameAudio without a context is a safe no-op (headless/Node)', async () => {
+  const { GameAudio } = await import('../src/audio.js');
+  const a = new GameAudio();
+  a.update({ rpm: 3000, load: 0.8, speed: 25, interior: 1 }); // must not throw
+  a.update({ rpm: 3000, load: 0.8, speed: 25 });              // legacy shape (no interior)
+  a.thud(0.5);
+  a.setMuted(true); a.setVolume(0.5);
+  assert.equal(a.started, false);
+});

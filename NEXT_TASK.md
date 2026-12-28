@@ -1,17 +1,18 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 7.4.2.1 — Spatial/interior-exterior audio mix (next leaf)
+## 3.2.2.3 — Dirt/damage surface layering (next leaf, partial honest scope)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
   were anti-spam-refused 2026-12-28 — spaced single mutations only.
-- **Objective:** camera-dependent audio mix in src/audio.js: interior
-  (hood/cockpit camera) = muffled lowpass + forward engine/wind balance;
-  exterior (chase/cinematic) = brighter, wind/wetter rain presence.
-  Pure helper (e.g. `audioMixForCamera(mode, speedKmh, load)`) returning
-  {engineGain, windGain, rainGain, filterHz} consumed by GameAudio.update
-  via an `interior` 0..1 parameter; main.js passes camera mode each frame.
-- **Acceptance:** helper unit-tested (interior muffles vs exterior,
-  gains bounded 0..1, filter monotone in interior amount, garbage-safe);
-  no API break for existing update() callers; mute/volume behavior unchanged.
+- **Objective:** dirt layering part: pure helper (new src/dirtVisuals.js
+  or thermalVisuals section) accumulating a dirt level from surface
+  exposure (grass/gravel/desert add dirt at speed; asphalt slowly
+  cleans; rain washes faster) + tint/roughness mapping; renderer tints
+  player (and police) paint material toward dusty brown by dirt level.
+  Damage part is DEFERRED honestly: no collision-impulse model exists
+  yet — document, do not fake scratches.
+- **Acceptance:** helper unit-tested (accumulates offroad, decays on
+  asphalt, rain wash-off, bounded 0..1, garbage-safe); player-loop
+  integration; chase/hood framing unchanged; traffic unaffected.
 - **Validation:** `npm test && npm run build && npm run check`.
 
 ## Done since this file was written
@@ -19,7 +20,8 @@
   2.2.3.1 interchange ramps (#11) v0.2.0 · 4.2.2.1 suspension
   travel/damping (#10) v0.2.1 · tyre load-sensitivity v0.2.2 ·
   4.9.2.1 tyre temp/wear + engine cooling v0.2.3 ·
-  3.2.2.2 brake glow + tyre deformation v0.2.4.
+  3.2.2.2 brake glow + tyre deformation v0.2.4 ·
+  7.4.2.1 interior/exterior audio mix v0.2.5.
   All on PR #341 (pending review/merge on main). Issues #9/#261/#11
   closes were anti-spam-refused 2026-12-28 — retry spaced, once each.
 

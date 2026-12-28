@@ -213,3 +213,16 @@ browser/device pass still owed. See CURRENT_STATE.md.
   thermal state (no new physics); real-browser look check still owed
   under #1. Dirt/damage layering (3.2.2.3) remains.
 - Verification: `npm test` 88/88, build + standalone gate pass.
+
+## v0.2.5 — Interior/exterior audio mix (task 7.4.2.1)
+- Camera-dependent mix: hood (interior) muffles the engine lowpass
+  (2400→650 Hz), lifts engine presence, damps wind/rain; chase is
+  near-interior (0.15); cinematic fully exterior. Pure mapping
+  `audioMix`/`interiorForCamera` in src/audio.js, unit-tested.
+- GameAudio.update gains an optional `interior` parameter (legacy
+  callers unaffected); engine filter node now stored and driven.
+  Mute/volume behavior unchanged.
+- Honest scope: no HRTF/panner spatialization (single-player mix is
+  forward/upmix-free by design); true positional audio for traffic
+  remains deferred. Browser listening check owed under #1.
+- Verification: `npm test` 91/91, build + standalone gate pass.
