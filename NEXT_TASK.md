@@ -1,5 +1,12 @@
 # Drive America — Next Task (exact, claimable cold)
 
+## 4.2.6.2 — DONE in PR (this branch, pending merge): slope gravity on grades
+stepVehicle now takes an optional grade (rise/run along heading, clamped
+±0.35, NaN-safe): downhill slope force m·g·grade, standstill creep with
+brake/handbrake hold, axle static load shift on climbs. Player car in main.js
+samples terrainHeight ahead/behind along heading. tests/grade.test.js (7
+tests). Browser pass still owed under #1.
+
 ## 4.2.2.1-remainder — Suspension travel/damping model
 - **Requirements:** PHY-002 · **GitHub:** #10 (remainder) · **Phase:** 4 dynamics
 - **Objective:** Replace the visual lean proxy with per-axle spring/damper

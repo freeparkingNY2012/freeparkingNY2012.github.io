@@ -1129,7 +1129,10 @@ function animate() {
     // stability assist: damp yawRate influence by trimming steering at speed
     const sub = 4;
     for (let i = 0; i < sub; i++) {
-      stepVehicle(player, playerSpec, inp, rawDt / sub, surf, assists);
+      // PHY-RDS: grade of the road under the car along its heading
+      const gr = (groundHeight(player.x + Math.sin(player.heading) * 2.5, player.z + Math.cos(player.heading) * 2.5)
+                - groundHeight(player.x - Math.sin(player.heading) * 2.5, player.z - Math.cos(player.heading) * 2.5)) / 5;
+      stepVehicle(player, playerSpec, inp, rawDt / sub, surf, assists, gr);
       if (prof.stability && settings.assists) { /* modelled via steer smoothing in physics */ }
     }
     // Collisions (buildings/trees)

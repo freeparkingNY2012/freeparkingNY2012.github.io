@@ -62,6 +62,17 @@
   build + standalone gate pass.
 
 
+## Unreleased (branch arena/f03ee632) — Slope gravity on grades (PHY-RDS, #103)
+
+- `stepVehicle` accepts an optional road grade (rise/run, + uphill, clamped
+  ±0.35, NaN treated as flat): slope force m·g·grade always acts downhill;
+  brake/handbrake hold from standstill; uphill slopes shift static load off
+  the front axle. Player car in main.js samples terrain 2.5 m ahead/behind
+  along heading to feed it (roads follow the terrain heightfield).
+- tests/grade.test.js: up/downhill acceleration asymmetry, creep vs hold,
+  load shift, clamp/NaN safety. Combined suites 68/68; build + gate pass.
+- **Browser pass still owed under #1.**
+
 ## v0.1.3 — Parallel-branch reconciliation (PR #66)
 Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
 based on `5a19739`) into the v0.1.2 line. Shipped game unchanged

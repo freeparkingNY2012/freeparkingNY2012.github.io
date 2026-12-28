@@ -52,8 +52,10 @@ export function rpmForSpeed(spec, gearIdx, speedAbs) {
  * assists: {abs, tcs, autoShift}
  * surface: SURFACES entry. dt seconds (caller substeps at 120 Hz).
  */
-export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
+export function stepVehicle(state, spec, input, dt, surface, assists = {}, grade = 0) {
   const abs = assists.abs !== false, tcs = assists.tcs !== false, auto = assists.autoShift !== false;
+  // PHY-RDS: road grade (rise/run along travel, + = uphill), clamped sane.
+  const gradeC = Number.isFinite(grade) ? Math.max(-0.35, Math.min(0.35, grade)) : 0;
   state.throttle = input.throttle || 0;
   state.brake = input.brake || 0;
 
@@ -91,7 +93,8 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
   const cgHeight = 0.42 + spec.height * 0.25;
   const staticF = spec.weightFront ?? (spec.drivetrain === 'FWD' ? 0.58 : spec.drivetrain === 'RWD' ? 0.50 : 0.54);
   const lonTransfer = Math.max(-0.28, Math.min(0.28, (state.prevAccel * cgHeight) / (9.81 * wheelbasePre)));
-  state.axleLoadF = Math.max(0.2, Math.min(0.8, staticF - lonTransfer));
+  const gradeLoad = (cgHeight * gradeC) / wheelbasePre; // climbing shifts load rearward
+  state.axleLoadF = Math.max(0.2, Math.min(0.8, staticF - lonTransfer - gradeLoad));
   state.axleLoadR = 1 - state.axleLoadF;
   const drivenFactor = spec.drivetrain === 'FWD' ? state.axleLoadF * 2
     : spec.drivetrain === 'RWD' ? state.axleLoadR * 2 : 1.0;
@@ -126,19 +129,23 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
   if (input.handbrake) brakeForce += spec.brakeForce * 0.55;
   if (abs) brakeForce = Math.min(brakeForce, surface.mu * spec.grip * spec.mass * 9.81 * 0.95);
 
-  // Resistances: aero drag + rolling + grade ignored (flat follow terrain in renderer).
+  // Resistances: aero drag + rolling + slope (PHY-RDS: m·g·grade along travel).
   const v = state.speed;
   const aero = 0.5 * 1.225 * spec.dragCd * spec.frontalArea * v * Math.abs(v);
   const rolling = surface.rolling * spec.mass * 9.81 * Math.sign(v || 1) * (v !== 0 ? 1 : 0);
-  let net = driveForce - aero - rolling;
+  let net = driveForce - aero - rolling - spec.mass * 9.81 * gradeC;
   // Brake opposes motion (or prevents reverse creep when in D).
   if (v > 0.05) net -= brakeForce;
   else if (v < -0.05) net += brakeForce;
-  else if (state.throttle < 0.05) net = 0;
+  else if (state.throttle < 0.05) {
+    // Standstill: brakes/handbrake hold on a grade; otherwise creep downhill.
+    const holding = input.handbrake || (state.brake > 0.25);
+    if (holding || Math.abs(gradeC) < 5e-4) net = 0;
+  }
 
   state.prevAccel = net / spec.mass;
   state.speed += (net / spec.mass) * dt;
-  if (Math.abs(state.speed) < 0.06 && state.throttle < 0.05 && state.gear !== -1) state.speed = 0;
+  if (Math.abs(state.speed) < 0.06 && state.throttle < 0.05 && state.gear !== -1 && Math.abs(gradeC) < 5e-4) state.speed = 0;
   if (state.speed > 0 && state.gear === -1 && state.brake < 0.05 && state.throttle < 0.05) state.speed = Math.max(0, state.speed - 4 * dt);
 
   // Bicycle yaw: yawRate from road-wheel angle & wheelbase.
