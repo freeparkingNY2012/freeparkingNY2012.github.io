@@ -28,7 +28,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 2.2 Roads
   - 2.2.1.1 ✅ 180 m grid + 720 m interstate lines, terrain-following strips [WRL-002]
   - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]
-  - 2.2.2.1 ⬜ Interchange ramps (prototype, measure) [WRL-003]
+  - 2.2.2.1 🔄 Interchange ramps prototyped + geometry measured (Issue #11; renderer/drivable integration deferred to #32) [WRL-003]
   - 2.2.2.2 ⬜ Bridges/tunnels placement rules [WRL-003]
 - 2.3 Districts
   - 2.3.1.1 ✅ city/suburban/smalltown/rural/desert/forest/mountain [WRL-005] (tests)
@@ -49,7 +49,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 3.2.1.3 ✅ Lean/pitch suspension-visual proxy [VEH-005]
   - 3.2.1.4 ✅ Steer/spin wheels [VEH-006]
   - 3.2.1.5 ✅ Paint material per vehicle [VEH-008]
-  - 3.2.2.1 ⬜ Interior/cockpit/dashboard [VEH-003] — next after #47 (Issue #9)
+  - 3.2.2.1 ⬜ Interior/cockpit/dashboard [VEH-003] — concurrent session plan (Issue #9)
   - 3.2.2.2 ⬜ Brake glow + tyre deformation visuals [VEH-007]
   - 3.2.2.3 ⬜ Dirt/damage surface layering [VEH-009]
 
@@ -67,7 +67,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 4.10 Collision/damage — 4.10.1.1 ✅ circle push-out + speed shed [PHY-011];
   4.10.2.1 ⬜ damage/failures [PHY-012]
 - 4.11 Numerics — 4.11.1.1 ✅ 120 Hz substep tests [PHY-013];
-  2.3.1.2 ✅ fixed-step frame-chunk soak (Issue #28; 60/60 combined tests)
+  2.3.1.2 ✅ fixed-step frame-chunk soak (Issue #28; 63/63 combined tests)
 
 ## 5 Rendering & environment
 - 5.1 Renderer — 5.1.1.1 ✅ three WebGL2, ACES, MSAA [VIS-006]; 5.1.1.2 🔄 benchmark = live-render timing [SYS-007]
@@ -127,7 +127,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):
 WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ✅ complete ·
-hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
+interchange prototype #11 ✅ researched/deferred renderer integration · hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
 interior audio switch #43 · WebHID FFB research #45 · verify script #47 ✅ local gate implemented.

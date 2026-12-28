@@ -32,6 +32,31 @@
 - **Claim:** comment on #9 with the claiming session branch before starting
   (AGENT_PROTOCOL §3); remove `status:ready`, add `status:claimed`.
 
+## Next independent ready task for this session
+
+## 3.2.1.6 — Interchange-grade highway connectors (Issue #32)
+- **Requirements:** WRL · **Status:** ready, unclaimed at the last audit.
+- **Objective:** Replace nearest-node highway connectors with seeded curved
+  connectors between ring and arterial roads.
+- **Scope:** curved connector polylines, graph edges, and road ribbons while
+  keeping the existing graph connectivity test green.
+- **Non-goals:** grade-separated junction physics beyond surface/contour
+  conformance; do not treat the #11 research ribbon as already drivable.
+- **Dependencies:** #11's pure prototype is available for geometry research;
+  the shipped renderer/surface/collision path still needs integration.
+- **Expected files:** world/graph and renderer modules, focused connectivity and
+  surface tests, and updated traceability/validation docs.
+- **Acceptance:** connectors render and are drivable with `surfaceAt = road` on
+  centerlines; graph remains fully connected; combined tests and standalone
+  build pass. Manual ring↔arterial drive validation is owed and must not be
+  claimed from the Node sandbox.
+- **Validation:** `npm run verify` plus a real-browser drive/chunk pass when
+  available. Re-check issue labels before claiming; #9 is the other session's
+  plan and #10 is already claimed.
+- **Risk/rollback:** keep changes additive and preserve the existing grid
+  connectivity and physics behavior; revert the focused connector change if
+  navigation or surface consistency regresses.
+
 ## Completed by this session
 
 ### 11.1.1.2 — Verify build reproducibility locally (Issue #47) ✅
@@ -40,12 +65,20 @@
 - A deliberate stale-artifact probe failed with the expected error and restored
   the original artifacts. #28's fixed-step soak remains in `tests/physics.test.mjs`.
 
+### 2.2.2.1 — Interchange prototype (Issue #11) ✅ researched
+- Added pure four-ramp geometry, 3 focused tests, and
+  `tools/interchange-benchmark.mjs`; combined suite is 63/63.
+- Recorded the measured geometry-generation result in `INTERCHANGE_PROTOTYPE.md`
+  and ADR-009. Decision: defer shipped-renderer/drivable integration to #32;
+  full rendered chunk cost and browser validation remain owed.
+
 ### Blocked-on-browser queue (do not fake; run when a real browser exists)
 #1 9.1.1.1 smoke → #2 chunk crossing → #14 feature sweep → #3 police loop →
 #5 save/pause → #6 low-tier → #7 Pages in-browser confirmation → #4 devices.
 
-### Other ready leaves after 3.2.2.1
-#10 suspension travel remainder (already claimed) · #11/#32 interchanges ·
-#12 post-processing probe · #28 framerate soak test ✅ complete · #25 WebGPU probe ·
-#45 WebHID FFB research · #38 manufacturer-spec validation · key remapping
-+ per-device profiles (7.3 backlog). Reconcile duplicates (#19-#95).
+### Other ready leaves
+#12 post-processing probe (browser measurement owed) · #25 WebGPU probe
+(browser/device evidence owed) · #45 WebHID FFB research · #38 manufacturer-spec
+validation (requires precise per-field provenance) · key remapping + per-device
+profiles (7.3 backlog). #10 is already claimed; #28 is complete. Reconcile
+duplicates (#19–#95) against this file and GitHub labels before claiming.

@@ -11,6 +11,7 @@ Policy (SPEC §15): public assets must be cleared for redistribution.
 | Terrain heightfield, districts | Procedural (`src/rng.js`) | Original code | Public | Seeded; seed in save |
 | Vehicle meshes, traffic, police | Procedural boxes/cylinders (`src/main.js`) | Original code | Public | Archetypes only — no manufacturer models/badges (ADR-005) |
 | Vehicle data table | Gameplay parameters (`src/vehicles.js`) | Original, labelled unverified | Public | `confidence: 0.35`; UI states figures are not factory data |
+| Interchange prototype geometry | Original pure code (`src/interchange.js`) | Original code, this repo | Research only; not bundled | No external assets; rendered integration deferred (#11/#32) |
 | Audio (engine/tyre/rain/thud) | Procedural WebAudio (`src/audio.js`) | Original code | Public | No samples |
 | Fonts/icons | System font stack + unicode glyphs | OS/browser fonts | — | No webfont downloads |
 | Box geometry shared | `THREE.BoxGeometry` unit box scaled | three.js MIT | Public | Instancing keeps memory low |

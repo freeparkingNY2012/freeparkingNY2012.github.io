@@ -6,6 +6,10 @@
 - **11.1.1.2 / Issue #47:** `npm run verify` adds tests, build, standalone,
   stale-artifact, and committed-artifact checks. The normal command passes;
   a deliberate stale-artifact probe fails loudly and restores original files.
+- **2.2.2.1 / Issue #11:** added a pure four-ramp interchange prototype,
+  focused tests, and a Node geometry-generation benchmark. The combined suite
+  is 63/63. Rendered chunk cost and drivable integration remain deferred to
+  #32 and real-browser validation; WRL-003 is not marked implemented.
 
 ## v0.1.7 — Input calibration (task 7.3.1.1, Issue #13)
 - Pure helpers in `src/input.js`: rescaled symmetric dead-zone, sign-preserving

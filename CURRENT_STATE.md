@@ -5,12 +5,10 @@
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
 - `npm run verify` ✅ tests + build + standalone + stale/artifact-match gate;
   an intentional stale-artifact probe failed loudly and restored the originals.
-- `npm test` ✅ **60/60 pass** combined suites: 28 shipped-line core tests
-  (determinism, physics, load transfer, saves/progress, and traffic routing:
-  adjacent-node shortest paths, right-hand lane offsets, sampled on-road
-  routes, seeded goals, multi-turn follower completion, signal phases +
-  stop-on-red/proceed-on-green, signal lamp mapping/placement) + 31 retained
-  pure-core tests from `tests/*.test.mjs` (32 total), including the #28 frame-chunk soak.
+- `npm test` ✅ **63/63 pass** combined suites: 28 shipped-line core tests
+  (determinism, physics, load transfer, saves/progress, traffic routing, and
+  signals), 32 retained pure-core tests from `tests/*.test.mjs` (including the
+  #28 frame-chunk soak), and 3 interchange prototype tests.
 - GitHub Pages API reported `status: built` for main `/` before this merge
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
@@ -40,7 +38,8 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 
 ## Known limitations
 WebGL2 required · no interiors · lane changes / full priority
-negotiation not modelled (signal compliance only) ·
+negotiation not modelled (signal compliance only) · interchanges remain a
+pure prototype with rendered chunk/browser validation owed ·
 no post chain beyond ACES · suspension
 travel/damping model pending (#10 remainder) · vehicle figures are labelled
 gameplay archetypes, not verified factory data.
@@ -61,10 +60,12 @@ gameplay archetypes, not verified factory data.
 
 ## Current session branch
 - `arena/344f3c61-freeparkingny2012-github-io` retains the independent #28 soak
-  test and the #47 one-command verification gate while merging `origin/main`
-  through `1e678f0` (v0.1.7 input calibration).
+  test, #47 verification gate, and #11 pure interchange prototype while merging
+  `origin/main` through `1e678f0` (v0.1.7 input calibration).
 - The concurrent session's detailed #9 cockpit plan is preserved in
   `NEXT_TASK.md`; this session does not claim or duplicate that work.
 - The alternate pre-reconciliation draft remains in Git stash
   `alternate-foundation-before-v0.1.3-reconcile`; it is not shipped source.
+- #11 records a geometry-generation measurement and defers renderer/drivable
+  integration to #32; it is not a shipped interchange or browser performance pass.
 - Browser/device validation and live Pages playability remain owed.

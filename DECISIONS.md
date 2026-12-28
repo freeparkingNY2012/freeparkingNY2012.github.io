@@ -45,6 +45,21 @@
 - Browser Gamepad API offers vibration actuators only. We expose rumble and
   document that torque-based FFB is platform-limited (SPEC §8), not faked.
 
+## ADR-009 — Interchange ramps prototyped, renderer integration deferred
+- **Task / requirement:** Issue #11, 2.2.2.1, WRL-003 (SPEC §18).
+- **Benefit:** curved, connected ramp geometry at one interstate/arterial
+  crossing; the pure samples can later feed rendering, collision, and routing.
+- **Compatibility and complexity:** `src/interchange.js` is DOM/three-free and
+  deterministic, but the shipped grid renderer has no interchange collision or
+  navigation path. Grade separation and full network redesign are non-goals.
+- **Measurement:** `node tools/interchange-benchmark.mjs 120` measured pure
+  geometry generation (200 vertices, 192 triangles; median 0.038414 ms in the
+  recorded Node 22.22.3 run). This is not rendered chunk cost or FPS evidence.
+- **Decision:** defer shipped-renderer/drivable integration. Keep #32 separate
+  and require real browser chunk/visual/drive validation before implementation.
+  WRL-003 remains open; see `INTERCHANGE_PROTOTYPE.md`.
+- Status: Prototyped; integration Deferred.
+
 ## Parallel-branch reconciliation (v0.1.3)
 Two sessions built from `5a19739` concurrently. Decision: ship the
 chunk-streamed three.js line already on `main` (v0.1.2) as the game; keep the

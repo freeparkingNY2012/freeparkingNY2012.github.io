@@ -28,4 +28,4 @@ npm run dev       # build + serve on 0.0.0.0:8080
 ```
 Docs: SPEC.md (requirements) · MASTER_PROMPT.md · AGENT_PROTOCOL.md ·
 ARCHITECTURE.md · TASKS.md / NEXT_TASK.md · REQUIREMENT_TRACEABILITY.md · REQUIREMENT_TRACEABILITY_FULL.md (complete generated inventory) ·
-TEST_PLAN.md · QUALITY_GATES.md · ASSET_MANIFEST.md.
+TEST_PLAN.md · QUALITY_GATES.md · ASSET_MANIFEST.md · INTERCHANGE_PROTOTYPE.md.

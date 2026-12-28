@@ -14,6 +14,18 @@ The combined Node suite covers the pure core and shipped-line integration tests:
   steering yaw integration, wet-vs-dry grip difference, torque/rpm sanity.
 - Save: v1→v2 migration, garbage clamping; sim-profile assist tables.
 - Vehicles: catalogue sanity + "unverified" labelling present.
+- Interchange prototype: deterministic cubic ramps, road-aligned endpoints,
+  finite/indexed ribbon geometry, and research-only surface lookup
+  (`tests/interchange.test.js`).
+
+The #11 geometry-generation benchmark is separate from rendered performance:
+
+```bash
+node tools/interchange-benchmark.mjs 120
+```
+
+Its output is CPU geometry generation only, not chunk FPS or GPU evidence;
+see `INTERCHANGE_PROTOTYPE.md` for the recorded run and defer decision.
 
 Gates (`tools/check-standalone.mjs`): single file exists; no `.wasm`; no
 external `<script src>`/stylesheet/`src|href` URLs; sane size; game marker.
@@ -38,6 +50,8 @@ with a browser must run and record honestly (never fabricate results):
 - In-game benchmark = real timed renders of live scene (no synthetic claims).
 - Perf overlay FPS/ms/calls/tris come from `renderer.info` + clock (measured).
 - Regression watch: build size, chunk build hitches, auto-tier oscillation.
+- Interchange prototype timings in `INTERCHANGE_PROTOTYPE.md` are geometry-only;
+  a real rendered chunk benchmark remains required before #32 integration.
 
 ## Distinguish value kinds (SPEC §16)
 Measured (FPS, benchmark) vs simulated (physics) vs estimated (none claimed)
