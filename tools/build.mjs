@@ -41,6 +41,7 @@ const MODULES = [
   'src/game/persist.js',
   'src/game/config.js',
   'src/game/save.js',
+  'src/game/telemetry.js',
   'src/game/main.js',
 ];
 

@@ -112,6 +112,9 @@
     chunkManager.update(sp[0], sp[2]);
     // auto-save progress periodically during play
     let saveTimer = 0;
+    // telemetry: collect + validate each simulation step
+    const telemetry = DA.telemetry.createTelemetry();
+    let lastValidState = null;
 
     // --- Renderer state ---
     const prog = DA.gl.createProgram(gl, VS, FS);
@@ -311,6 +314,15 @@
           vehicle.step({ throttle: input.state.throttle, brake: input.state.brake, steer: input.state.steer, dt: DT });
           // resolve collisions with nearby roadside props (damage + response)
           vehicle.resolveCollisions(nearbyProps(vehicle.state.x, vehicle.state.z, 25));
+          // telemetry: collect the step and validate physics sanity
+          telemetry.sample(vehicle.state, DT, { damage: vehicle.damage || 0 });
+          const violations = DA.telemetry.validateState(vehicle.state, lastValidState, { damage: vehicle.damage || 0 });
+          if (violations.length) {
+            // clamp the vehicle back into sane bounds on a physics blowup
+            vehicle.state.vx = Math.max(-120, Math.min(120, vehicle.state.vx));
+            vehicle.state.vz = Math.max(-120, Math.min(120, vehicle.state.vz));
+          }
+          lastValidState = { x: vehicle.state.x, z: vehicle.state.z, vx: vehicle.state.vx, vz: vehicle.state.vz, yaw: vehicle.state.yaw };
           acc -= DT; steps++;
         }
         hud.update(vehicle);
