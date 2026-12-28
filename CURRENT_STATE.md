@@ -9,9 +9,9 @@
   cockpit tests, retained pure-core tests including the #28 frame-chunk soak,
   3 interchange prototype tests, 3 camera-acoustic tests, provenance tests,
   signed-grade dynamics tests, and expanded-roster physics smoke tests.
-- Issue #38 is claimed: the roster includes one Ford-backed 2026 Mustang GT
-  record with source URL and per-field confidence; the other five remain
-  explicitly estimated archetypes.
+- Issue #38 is in review: the roster includes one Ford-backed 2026 Mustang GT
+  record with source URL, source tables, conversions, and per-field confidence;
+  all other archetypes remain explicitly estimated.
 - Issue #43 is in review with manual audible/browser acceptance still owed.
 - Issue #103 is in review: signed terrain grade feeds the shipped longitudinal
   physics model for player and police vehicles. Brake holding and rolling

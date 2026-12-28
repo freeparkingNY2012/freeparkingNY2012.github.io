@@ -1,9 +1,25 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## Next independent implementation task
+## Current review queue
+- **#38 / 7.1.2.1:** Ford-backed Mustang record with per-field provenance;
+  implementation and Node verification complete, review pending.
+- **#40 / 7.2.1.2:** three estimated roster body variants with physics smoke
+  tests; browser visual inspection remains owed.
+- **#103 / 4.2.6.2:** signed grade gravity and brake-holding tests complete;
+  browser/device acceptance remains owed.
+- **#43 / 10.1.1.3:** smoothed camera audio implemented; manual listening,
+  click/pop, and console-error acceptance remains owed.
+- Latest verified code checkpoint: `bb04385`; `npm run verify` passed 70/70 plus
+  build, standalone gate, and artifact match.
+
+## Coordinated task — do not duplicate PR #341
+PR #341 is still owned by its contributor and is actively changing. It overlaps
+integrated cockpit/interchange work; leave it untouched and coordinate before
+starting the connector integration below.
 
 ## 3.2.1.6 — Interchange-grade highway connectors (Issue #32)
-- **Requirements:** WRL · **Status:** ready; re-check labels before claiming.
+- **Requirements:** WRL · **Status:** ready, but coordinated/blocked pending
+  PR #341 reconciliation; re-check labels before claiming.
 - **Objective:** Replace nearest-node highway connectors with seeded curved
   connectors between ring and arterial roads.
 - **Exact scope:** curved connector polylines, graph edges, and road ribbons;
@@ -44,7 +60,5 @@ Node tests are not a browser pass.
 ### Other ready leaves
 
 #12 post-processing probe (browser measurement owed) · #25 WebGPU probe
-(browser/device evidence owed) · #45 WebHID FFB research · #38 manufacturer-spec
-validation (requires precise per-field provenance) · key remapping and
-per-device profiles. Reconcile duplicate issue IDs against this file and
-GitHub labels before claiming.
+(browser/device evidence owed) · #45 WebHID FFB research · key remapping and per-device profiles. Reconcile
+duplicate issue IDs against this file and GitHub labels before claiming.
