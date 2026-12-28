@@ -78,17 +78,33 @@
       return ch;
     }
 
-    // Update: given a focal world position, ensure chunks within loadRadius are
-    // loaded and evict chunks outside the radius + an unload buffer.
-    function update(worldX, worldZ) {
+    // Update: given a focal world position (and optional velocity), ensure chunks
+    // within loadRadius are loaded and evict chunks outside the radius + a buffer.
+    // Predictive loading: when a velocity is supplied, the load area is extended
+    // ahead of the vehicle in its travel direction so chunks are ready before arrival.
+    function update(worldX, worldZ, vx, vz) {
       focalX = worldX; focalZ = worldZ;
       const fcx = Math.floor(worldX / size);
       const fcz = Math.floor(worldZ / size);
+
+      // Predictive lead: extend the load radius ahead of travel direction.
+      let leadX = 0, leadZ = 0;
+      if (vx !== undefined && vz !== undefined) {
+        const speed = Math.hypot(vx, vz);
+        if (speed > 0.5) {
+          // chunks of lead distance ahead, scaled by speed but capped
+          const leadChunks = Math.min(Math.ceil(speed / (size * 0.5)), 3);
+          leadX = Math.round((vx / speed) * leadChunks);
+          leadZ = Math.round((vz / speed) * leadChunks);
+        }
+      }
+
       const desired = new Set();
-      for (let dx = -loadRadius; dx <= loadRadius; dx++) {
-        for (let dz = -loadRadius; dz <= loadRadius; dz++) {
-          // diamond radius to keep active count bounded
-          if (Math.abs(dx) + Math.abs(dz) <= loadRadius) {
+      for (let dx = -loadRadius - Math.abs(leadX); dx <= loadRadius + Math.abs(leadX); dx++) {
+        for (let dz = -loadRadius - Math.abs(leadZ); dz <= loadRadius + Math.abs(leadZ); dz++) {
+          // diamond radius (offset by the predictive lead) to keep active count bounded
+          const off = Math.abs(dx - leadX) + Math.abs(dz - leadZ);
+          if (off <= loadRadius) {
             desired.add(chunkKey(fcx + dx, fcz + dz));
           }
         }

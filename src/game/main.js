@@ -195,7 +195,7 @@
         let steps = 0;
         while (acc >= DT && steps < 8) {
           // stream chunks around the vehicle (update before sampling)
-          chunkManager.update(vehicle.state.x, vehicle.state.z);
+          chunkManager.update(vehicle.state.x, vehicle.state.z, vehicle.state.vx, vehicle.state.vz);
           // reconcile chunk buffers: ensure loaded chunks have buffers, drop unloaded
           const activeKeys = new Set(chunkManager.activeChunks().map(function (c) { return DA.chunks.chunkKey(c.cx, c.cz); }));
           for (const k of Array.from(chunkRoadBufs.keys())) {
