@@ -77,11 +77,14 @@
     }
     const gl = ctx.gl;
 
+    // --- Config (loaded + validated against the schema) ---
+    const config = DA.config.load();
+
     // --- Seed + world (chunked streaming) ---
-    const seed = DA.main.seed || 'drive-america-seed';
+    const seed = DA.main.seed || config.world.seed;
     const prng = DA.prng.createPRNG(seed);
     const network = DA.network.generate(prng, { half: 1500, spacing: 350, cell: 200 });
-    const CHUNK_SIZE = 500;
+    const CHUNK_SIZE = config.world.chunkSize;
     const chunkManager = DA.chunks.createChunkManager({
       size: CHUNK_SIZE, seed: seed, half: 1500, spacing: 350, avenueCount: 16, loadRadius: 2,
     });
@@ -323,7 +326,8 @@
       const sun = sunState();
       gl.uniform3f(prog.loc.uLightDir, sun.dir[0], sun.dir[1], sun.dir[2]);
       gl.uniform3f(prog.loc.uCarPos, st.x, st.y, st.z);
-      gl.uniform1i(prog.loc.uTonemap, 1); // Reinhard tonemapping
+      const tmMap = { none: 0, reinhard: 1, aces: 2 };
+      gl.uniform1i(prog.loc.uTonemap, tmMap[config.render.tonemap] || 1);
 
       function drawMesh(buf, color, mode, yaw, scale) {
         gl.uniform3f(prog.loc.uColor, ((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255);
