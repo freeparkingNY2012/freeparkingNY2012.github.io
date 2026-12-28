@@ -1,0 +1,16 @@
+{
+  "name": "drive-america",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Drive America - procedural American driving simulator (standalone HTML build).",
+  "scripts": {
+    "build": "node tools/build/build.js",
+    "check:standalone": "node tools/checks/standalone.js",
+    "test:standalone": "node tools/checks/standalone.test.js",
+    "requirements": "node tools/requirements/extract.js",
+    "requirements:check": "node tools/requirements/extract.js --check",
+    "test": "npm run requirements:check && npm run test:standalone && npm run test:rng && npm run build && npm run check:standalone",
+    "test:rng": "node tests/rng.test.js"
+  },
+  "license": "UNLICENSED"
+}
