@@ -1,6 +1,181 @@
-// Drive America — module placeholder for DA.ui_presets.
-// Implemented in its tracked atomic task (TASKS.md); temporary placeholder until then.
+// Drive America — HUD preset system (task 6.2.1.1).
+// Preset definitions, a widget registry, and per-widget visibility
+// overrides so presets are not mutually exclusive. Preset selection
+// persists through the save system. DOM-free.
 DA.ui_presets = (function () {
   "use strict";
-  return {};
+
+  // The widgets a preset can control (mirrors the render HUD widgets).
+  const WIDGETS = ["speed", "gear", "rpm", "fuel", "time"];
+
+  // Preset definitions: which widgets each preset shows by default.
+  // Presets are not exclusive: per-widget overrides can add or hide
+  // any widget on top of any preset.
+  const PRESETS = {
+    driving: {
+      id: "driving",
+      name: "Driving",
+      visible: ["speed", "gear", "rpm", "fuel", "time"],
+    },
+    casual: {
+      id: "casual",
+      name: "Casual",
+      visible: ["speed", "gear", "fuel"],
+    },
+    racing: {
+      id: "racing",
+      name: "Racing",
+      visible: ["speed", "gear", "rpm"],
+    },
+    debug: {
+      id: "debug",
+      name: "Debug",
+      visible: ["speed", "gear", "rpm", "fuel", "time"],
+    },
+    minimal: {
+      id: "minimal",
+      name: "Minimal",
+      visible: ["speed"],
+    },
+  };
+
+  const DEFAULTS = {
+    defaultPreset: "driving",
+  };
+
+  // Create the preset controller.
+  // opts: { saveSystem, params, onPresetChange }
+  function createPresets(opts) {
+    const p = Object.assign({}, DEFAULTS, (opts && opts.params) || {});
+    const saveSystem = (opts && opts.saveSystem) || null;
+    const callbacks = {
+      onPresetChange: (opts && opts.onPresetChange) || null,
+    };
+
+    const state = {
+      preset: p.defaultPreset,
+      overrides: {},   // widget -> { visible: bool }
+      history: [],
+    };
+
+    // Resolve the effective visibility for a widget: the user
+    // override wins over the preset.
+    function isVisible(widget) {
+      if (Object.prototype.hasOwnProperty.call(state.overrides, widget)) {
+        return state.overrides[widget].visible;
+      }
+      const preset = PRESETS[state.preset];
+      if (!preset) return true;
+      return preset.visible.includes(widget);
+    }
+
+    // The effective widget set: widgets visible under the current
+    // preset plus overrides.
+    function effectiveWidgets() {
+      return WIDGETS.filter(isVisible);
+    }
+
+    function setPreset(id) {
+      if (!PRESETS[id]) return false;
+      if (state.preset === id) return false;
+      state.preset = id;
+      state.history.push(id);
+      if (callbacks.onPresetChange) callbacks.onPresetChange(id);
+      return true;
+    }
+
+    // Set a per-widget visibility override.
+    function setOverride(widget, visible) {
+      if (!WIDGETS.includes(widget)) return false;
+      state.overrides[widget] = { visible: !!visible };
+      return true;
+    }
+
+    // Clear a per-widget override so the preset value applies again.
+    function clearOverride(widget) {
+      if (!Object.prototype.hasOwnProperty.call(state.overrides, widget)) return false;
+      delete state.overrides[widget];
+      return true;
+    }
+
+    // Reset all overrides (preset values apply everywhere).
+    function clearAllOverrides() {
+      state.overrides = {};
+    }
+
+    // Persist the preset selection and overrides.
+    function persist() {
+      if (!saveSystem || typeof saveSystem.save !== "function") return false;
+      const data = saveSystem.load() || {};
+      data.ui = Object.assign({}, data.ui, {
+        preset: state.preset,
+        overrides: JSON.parse(JSON.stringify(state.overrides)),
+      });
+      saveSystem.save(data);
+      return true;
+    }
+
+    // Restore persisted preset selection and overrides.
+    function restore() {
+      if (!saveSystem || typeof saveSystem.load !== "function") return false;
+      const data = saveSystem.load();
+      if (!data || !data.ui) return false;
+      if (PRESETS[data.ui.preset]) state.preset = data.ui.preset;
+      if (data.ui.overrides && typeof data.ui.overrides === "object") {
+        state.overrides = {};
+        for (const widget of WIDGETS) {
+          if (data.ui.overrides[widget] && typeof data.ui.overrides[widget].visible === "boolean") {
+            state.overrides[widget] = { visible: data.ui.overrides[widget].visible };
+          }
+        }
+      }
+      return true;
+    }
+
+    // Build the view model: the preset, its default widgets, and the
+    // effective visibility with override annotations.
+    function buildView() {
+      const preset = PRESETS[state.preset];
+      return {
+        preset: state.preset,
+        widgets: WIDGETS.map((w) => ({
+          widget: w,
+          presetVisible: preset ? preset.visible.includes(w) : true,
+          override: Object.prototype.hasOwnProperty.call(state.overrides, w)
+            ? state.overrides[w].visible
+            : null,
+          visible: isVisible(w),
+        })),
+      };
+    }
+
+    function reset() {
+      state.preset = p.defaultPreset;
+      state.overrides = {};
+      state.history = [];
+    }
+
+    return {
+      state,
+      WIDGETS,
+      PRESETS,
+      isVisible,
+      effectiveWidgets,
+      setPreset,
+      setOverride,
+      clearOverride,
+      clearAllOverrides,
+      persist,
+      restore,
+      buildView,
+      reset,
+    };
+  }
+
+  return {
+    WIDGETS,
+    PRESETS,
+    DEFAULTS,
+    createPresets,
+  };
 })();

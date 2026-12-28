@@ -1,0 +1,197 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+const vm = require("node:vm");
+const fs = require("node:fs");
+const path = require("node:path");
+
+function loadPresets() {
+  const DA = {};
+  const sandbox = { DA, Math, console };
+  vm.createContext(sandbox);
+  const code = fs.readFileSync(path.join(__dirname, "..", "..", "..", "src", "ui", "presets.js"), "utf8");
+  vm.runInContext(code, sandbox, { filename: "presets.js" });
+  return DA.ui_presets;
+}
+
+function fakeSave(data) {
+  return { load: () => data, save: (d) => { data = d; } };
+}
+
+test("presets: registry covers the render HUD widgets", () => {
+  const mod = loadPresets();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(mod.WIDGETS)),
+    JSON.parse(JSON.stringify(["speed", "gear", "rpm", "fuel", "time"])));
+});
+
+test("presets: definitions exist for the core presets", () => {
+  const mod = loadPresets();
+  for (const id of ["driving", "casual", "racing", "debug", "minimal"]) {
+    const preset = mod.PRESETS[id];
+    assert.ok(preset, "preset exists: " + id);
+    assert.strictEqual(preset.id, id);
+    assert.ok(preset.visible.length > 0);
+    for (const w of preset.visible) {
+      assert.ok(mod.WIDGETS.includes(w), "widget known: " + w);
+    }
+  }
+});
+
+test("presets: switching presets changes widget visibility", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  assert.strictEqual(c.state.preset, "driving");
+  assert.ok(c.isVisible("rpm"), "driving shows rpm");
+  assert.ok(c.isVisible("speed"));
+  c.setPreset("minimal");
+  assert.strictEqual(c.state.preset, "minimal");
+  assert.ok(!c.isVisible("rpm"), "minimal hides rpm");
+  assert.ok(c.isVisible("speed"), "minimal keeps speed");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c.effectiveWidgets())), ["speed"]);
+});
+
+test("presets: individual widgets override any preset", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  // minimal hides rpm; an override re-shows it.
+  c.setPreset("minimal");
+  assert.ok(!c.isVisible("rpm"));
+  assert.strictEqual(c.setOverride("rpm", true), true);
+  assert.ok(c.isVisible("rpm"), "override re-shows rpm");
+  // And an override can hide a widget the preset shows.
+  assert.strictEqual(c.setOverride("speed", false), true);
+  assert.ok(!c.isVisible("speed"), "override hides speed");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c.effectiveWidgets())), ["rpm"]);
+});
+
+test("presets: overrides apply across preset switches", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setOverride("fuel", true);
+  c.setPreset("minimal");
+  assert.ok(c.isVisible("fuel"), "override survives preset switch");
+  c.setPreset("racing");
+  assert.ok(c.isVisible("fuel"), "override survives another switch");
+});
+
+test("presets: clearOverride restores the preset value", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setPreset("minimal");
+  c.setOverride("rpm", true);
+  assert.ok(c.isVisible("rpm"));
+  assert.strictEqual(c.clearOverride("rpm"), true);
+  assert.ok(!c.isVisible("rpm"), "preset value restored");
+  assert.strictEqual(c.clearOverride("rpm"), false, "no-op when absent");
+});
+
+test("presets: clearAllOverrides restores pure preset visibility", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setPreset("minimal");
+  c.setOverride("rpm", true);
+  c.setOverride("fuel", true);
+  c.clearAllOverrides();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c.effectiveWidgets())), ["speed"]);
+});
+
+test("presets: unknown widgets and presets are rejected", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  assert.strictEqual(c.setOverride("warpDrive", true), false);
+  assert.strictEqual(c.setPreset("nonexistent"), false);
+  assert.strictEqual(c.state.preset, "driving", "preset unchanged");
+});
+
+test("presets: setting the same preset is a no-op", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  assert.strictEqual(c.setPreset("driving"), false);
+  assert.strictEqual(c.state.history.length, 0);
+  c.setPreset("minimal");
+  assert.strictEqual(c.state.history.length, 1);
+});
+
+test("presets: onPresetChange fires on switch", () => {
+  const mod = loadPresets();
+  const changes = [];
+  const c = mod.createPresets({ onPresetChange: (id) => changes.push(id) });
+  c.setPreset("casual");
+  c.setPreset("racing");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(changes)), ["casual", "racing"]);
+});
+
+test("presets: preset selection persists", () => {
+  const mod = loadPresets();
+  const save = fakeSave(null);
+  const c = mod.createPresets({ saveSystem: save });
+  c.setPreset("racing");
+  c.setOverride("fuel", true);
+  assert.strictEqual(c.persist(), true);
+  const data = save.load();
+  assert.strictEqual(data.ui.preset, "racing");
+  assert.strictEqual(data.ui.overrides.fuel.visible, true);
+});
+
+test("presets: persisted preset and overrides restore", () => {
+  const mod = loadPresets();
+  const save = fakeSave({ ui: { preset: "minimal", overrides: { rpm: { visible: true } } } });
+  const c = mod.createPresets({ saveSystem: save });
+  assert.strictEqual(c.restore(), true);
+  assert.strictEqual(c.state.preset, "minimal");
+  assert.ok(c.isVisible("rpm"), "override restored");
+  assert.ok(!c.isVisible("gear"), "minimal hides gear");
+});
+
+test("presets: restore without save data keeps defaults", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({ saveSystem: fakeSave(null) });
+  assert.strictEqual(c.restore(), false);
+  assert.strictEqual(c.state.preset, "driving");
+  assert.strictEqual(c.state.overrides, undefined ? null : c.state.overrides);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c.state.overrides)), {});
+});
+
+test("presets: restore ignores malformed overrides", () => {
+  const mod = loadPresets();
+  const save = fakeSave({ ui: { preset: "casual", overrides: { speed: "yes", bogus: 1 } } });
+  const c = mod.createPresets({ saveSystem: save });
+  assert.strictEqual(c.restore(), true);
+  assert.strictEqual(c.state.preset, "casual");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c.state.overrides)), {}, "bad overrides ignored");
+});
+
+test("presets: buildView annotates preset vs override visibility", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setPreset("minimal");
+  c.setOverride("rpm", true);
+  const view = c.buildView();
+  assert.strictEqual(view.preset, "minimal");
+  const rpm = view.widgets.find((w) => w.widget === "rpm");
+  assert.strictEqual(rpm.presetVisible, false);
+  assert.strictEqual(rpm.override, true);
+  assert.strictEqual(rpm.visible, true);
+  const speed = view.widgets.find((w) => w.widget === "speed");
+  assert.strictEqual(speed.override, null, "no override annotation");
+  assert.strictEqual(speed.visible, true);
+});
+
+test("presets: reset returns to the default preset without overrides", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setPreset("minimal");
+  c.setOverride("rpm", true);
+  c.reset();
+  assert.strictEqual(c.state.preset, "driving");
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c.state.overrides)), {});
+  assert.strictEqual(c.state.history.length, 0);
+});
+
+test("presets: custom default preset is respected", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({ params: { defaultPreset: "casual" } });
+  assert.strictEqual(c.state.preset, "casual");
+  assert.ok(c.isVisible("fuel"));
+  assert.ok(!c.isVisible("rpm"));
+});
