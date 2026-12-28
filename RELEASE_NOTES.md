@@ -1,0 +1,39 @@
+# Drive America — Release Notes
+
+## v0.1.0 — First playable procedural drive (single HTML)
+Status: built + unit-tested + standalone-gated. Real-browser manual pass owed
+(see TEST_PLAN.md); do not treat as fully validated.
+
+### Added
+- Single self-contained HTML deliverable (three.js inlined, **no WASM**, no
+  network, no external assets) — works from GitHub Pages or `file://`.
+- Deterministic procedural infinite world: seeded terrain, road grid with
+  wider interstate lines, district rings (city/suburban/smalltown/rural/
+  desert/forest/mountain), chunk streaming (3×3), procedural canvas textures
+  (asphalt+markings, grass, sand, buildings, houses).
+- Driveable car with pure-model physics: torque curve, auto/manual gearbox +
+  reverse, ABS brakes w/ heat fade, aero+rolling drag, bicycle steering,
+  surface grip (asphalt/wet/gravel/grass/sand), wheelspin + TCS, sim-depth
+  profiles (arcade/assisted/simulation/hardcore).
+- 5 vehicle archetypes in a garage (labelled stylised, not verified specs),
+  lane-following traffic, speeding police pursuit with bust/restart.
+- Day/night cycle, weather (clear/rain/fog/storm) with wet roads + rain
+  particles, headlights/lamps at night, chase/hood/cinematic cameras.
+- Full game flow: boot → main menu → garage/settings/how-to → driving HUD
+  (speed/gear/RPM/minimap/odometer) → pause. Keyboard + gamepad (rumble) +
+  touch controls. Procedural WebAudio engine/tyre/rain/collision sounds.
+- Settings + versioned localStorage save (seed, vehicle, quality, assists,
+  weather/time, units, audio, traffic). Quality tiers + measured-FPS auto
+  mode + real-render benchmark + perf overlay.
+- Bootstrap docs per MASTER_PROMPT §4, hierarchical task tree (TASKS.md),
+  requirement traceability, ADRs (incl. Godot rejected: WASM-only export).
+
+### Verification
+- `npm test`: 13/13 pass. `npm run build` + `npm run check`: pass (~800 KiB).
+- One real bug caught by tests pre-release: wheelspin didn't cost acceleration
+  without TCS — fixed in physics model, test kept.
+
+### Known limitations
+WebGL2 required; no vehicle interiors; traffic is grid-lane following (no
+traffic lights/routing); no post-processing beyond tone mapping; manual
+browser/device pass still owed. See CURRENT_STATE.md.
