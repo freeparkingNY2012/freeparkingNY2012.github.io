@@ -31,6 +31,7 @@ test("presets: definitions exist for the core presets", () => {
     assert.ok(preset, "preset exists: " + id);
     assert.strictEqual(preset.id, id);
     assert.ok(preset.visible.length > 0);
+    assert.ok(preset.description, "preset has description: " + id);
     for (const w of preset.visible) {
       assert.ok(mod.WIDGETS.includes(w), "widget known: " + w);
     }
@@ -41,13 +42,49 @@ test("presets: switching presets changes widget visibility", () => {
   const mod = loadPresets();
   const c = mod.createPresets({});
   assert.strictEqual(c.state.preset, "driving");
-  assert.ok(c.isVisible("rpm"), "driving shows rpm");
-  assert.ok(c.isVisible("speed"));
+  assert.ok(c.isVisible("speed"), "driving keeps speed");
+  assert.ok(c.isVisible("gear"), "driving keeps gear");
+  assert.ok(!c.isVisible("rpm"), "driving hides rpm (minimal HUD)");
   c.setPreset("minimal");
   assert.strictEqual(c.state.preset, "minimal");
-  assert.ok(!c.isVisible("rpm"), "minimal hides rpm");
+  assert.ok(!c.isVisible("gear"), "minimal hides gear");
   assert.ok(c.isVisible("speed"), "minimal keeps speed");
   assert.deepStrictEqual(JSON.parse(JSON.stringify(c.effectiveWidgets())), ["speed"]);
+});
+
+test("presets: driving preset shows only essential information", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c.effectiveWidgets())), ["speed", "gear"]);
+});
+
+test("presets: casual preset adds approachable information", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setPreset("casual");
+  const widgets = c.effectiveWidgets();
+  assert.ok(widgets.includes("speed"));
+  assert.ok(widgets.includes("gear"));
+  assert.ok(widgets.includes("fuel"), "casual shows fuel");
+  assert.ok(widgets.includes("rpm"), "casual shows rpm");
+});
+
+test("presets: both driving and casual are selectable and persisted", () => {
+  const mod = loadPresets();
+  const save = fakeSave(null);
+  const c = mod.createPresets({ saveSystem: save });
+  assert.strictEqual(c.setPreset("casual"), true);
+  assert.strictEqual(c.persist(), true);
+  const data = save.load();
+  assert.strictEqual(data.ui.preset, "casual");
+  const c2 = mod.createPresets({ saveSystem: save });
+  assert.strictEqual(c2.restore(), true);
+  assert.strictEqual(c2.state.preset, "casual");
+  c2.setPreset("driving");
+  c2.persist();
+  const c3 = mod.createPresets({ saveSystem: save });
+  c3.restore();
+  assert.strictEqual(c3.state.preset, "driving");
 });
 
 test("presets: individual widgets override any preset", () => {
@@ -193,5 +230,5 @@ test("presets: custom default preset is respected", () => {
   const c = mod.createPresets({ params: { defaultPreset: "casual" } });
   assert.strictEqual(c.state.preset, "casual");
   assert.ok(c.isVisible("fuel"));
-  assert.ok(!c.isVisible("rpm"));
+  assert.ok(c.isVisible("rpm"));
 });

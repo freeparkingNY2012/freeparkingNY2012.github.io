@@ -12,29 +12,36 @@ DA.ui_presets = (function () {
   // Presets are not exclusive: per-widget overrides can add or hide
   // any widget on top of any preset.
   const PRESETS = {
+    // Driving: minimal HUD — only essential driving information.
     driving: {
       id: "driving",
       name: "Driving",
-      visible: ["speed", "gear", "rpm", "fuel", "time"],
+      description: "Minimal HUD with essential driving information",
+      visible: ["speed", "gear"],
     },
+    // Casual: approachable information and aids for relaxed driving.
     casual: {
       id: "casual",
       name: "Casual",
-      visible: ["speed", "gear", "fuel"],
+      description: "Approachable information and assists for relaxed driving",
+      visible: ["speed", "gear", "fuel", "rpm"],
     },
     racing: {
       id: "racing",
       name: "Racing",
+      description: "Focused racing readouts",
       visible: ["speed", "gear", "rpm"],
     },
     debug: {
       id: "debug",
       name: "Debug",
+      description: "Full instrument readout for monitoring",
       visible: ["speed", "gear", "rpm", "fuel", "time"],
     },
     minimal: {
       id: "minimal",
       name: "Minimal",
+      description: "Only the speed readout",
       visible: ["speed"],
     },
   };
