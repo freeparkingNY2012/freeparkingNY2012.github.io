@@ -94,11 +94,24 @@
     // --- Vehicle ---
     const spec = DA.specs.get('citycar') || DA.specs.VEHICLES[0];
     const vehicle = DA.physics.createVehicle(spec);
-    // place on a road centerline
+    // place on a road centerline (restored from a saved save-state if present)
     const startRoad = network.roads[0];
     const sp = startRoad.points[Math.floor(startRoad.points.length / 2)];
     vehicle.reset(sp[0], sp[2], 0);
+    // restore persisted progress, then stream chunks around the start
+    DA.save.load().then(function (saved) {
+      if (saved && saved.vehicleId) {
+        const savedSpec = DA.specs.get(saved.vehicleId);
+        if (savedSpec && savedSpec.id !== spec.id) {
+          // a different vehicle was saved; just restore position, keep current spec
+          DA.save.applyTo(vehicle, saved);
+          chunkManager.update(vehicle.state.x, vehicle.state.z);
+        }
+      }
+    });
     chunkManager.update(sp[0], sp[2]);
+    // auto-save progress periodically during play
+    let saveTimer = 0;
 
     // --- Renderer state ---
     const prog = DA.gl.createProgram(gl, VS, FS);
@@ -301,6 +314,12 @@
           acc -= DT; steps++;
         }
         hud.update(vehicle);
+        // auto-save every ~10s of play time
+        saveTimer += DT;
+        if (saveTimer >= 10) {
+          saveTimer = 0;
+          DA.save.save(DA.save.capture(vehicle, { seed: seed }));
+        }
       }
 
       resize();

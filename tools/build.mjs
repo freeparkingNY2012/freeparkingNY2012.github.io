@@ -40,6 +40,7 @@ const MODULES = [
   'src/ui/hud.js',
   'src/game/persist.js',
   'src/game/config.js',
+  'src/game/save.js',
   'src/game/main.js',
 ];
 
