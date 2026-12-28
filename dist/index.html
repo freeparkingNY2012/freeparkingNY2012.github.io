@@ -503,6 +503,75 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 });
 
 
+// ===== src/world/props.js =====
+// DRIVE AMERICA — world/props.js
+// Deterministic roadside object placement per chunk (SPEC §3.2 roadside objects,
+// §5.10 environmental objects). Objects are placed off the roadway on a seeded grid
+// so placement is deterministic and seam-consistent across chunk boundaries.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DA = root.DA || {}, root.DA.props = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  // Object types with collision radius (m) and visual scale.
+  const TYPES = {
+    TREE: { radius: 1.2, scale: 4, color: 0x2f5d2f },
+    SIGN: { radius: 0.6, scale: 3, color: 0x8a8f96 },
+    BARRIER: { radius: 0.8, scale: 2, color: 0xc9ccd1 },
+    BUILDING: { radius: 6, scale: 6, color: 0x6b7280 },
+    POLELIGHT: { radius: 0.4, scale: 5, color: 0x4a4f57 },
+  };
+
+  // Generate roadside objects for a chunk. Objects are placed on a deterministic
+  // jittered grid, excluding positions too close to road centerlines (so they don't
+  // sit on the drivable road). Returns [{x, z, type, radius, scale, color}].
+  function generateProps(chunk, options) {
+    options = options || {};
+    const seed = options.seed || 'drive-america';
+    const spacing = options.propSpacing || 40;   // grid spacing for prop placement
+    const roadClear = options.roadClear || 12;   // min distance from road centerline
+    const b = chunk.bounds;
+    const size = chunk.size;
+
+    const prng = DA.prng.createPRNG(seed + ':props:' + chunk.cx + ',' + chunk.cz);
+    const objs = [];
+    const typeKeys = Object.keys(TYPES);
+
+    // Determine road centerlines near this chunk for exclusion testing.
+    const roads = chunk.roads;
+
+    function tooCloseToRoad(x, z) {
+      for (const r of roads) {
+        const c = DA.network.closestOnPolyline(r.points, x, z);
+        if (c.dist < roadClear + r.width / 2) return true;
+      }
+      return false;
+    }
+
+    for (let gx = Math.floor(b.minX / spacing); gx * spacing < b.maxX; gx++) {
+      for (let gz = Math.floor(b.minZ / spacing); gz * spacing < b.maxZ; gz++) {
+        const jx = gx * spacing + prng.range(-spacing * 0.3, spacing * 0.3);
+        const jz = gz * spacing + prng.range(-spacing * 0.3, spacing * 0.3);
+        if (jx < b.minX || jx > b.maxX || jz < b.minZ || jz > b.maxZ) continue;
+        if (tooCloseToRoad(jx, jz)) continue;
+        // deterministic type choice, weighted toward trees/signs
+        const roll = prng.next();
+        const type = roll < 0.5 ? 'TREE' : roll < 0.7 ? 'SIGN' : roll < 0.85 ? 'BARRIER' : roll < 0.95 ? 'POLELIGHT' : 'BUILDING';
+        const def = TYPES[type];
+        objs.push({
+          x: jx, z: jz, type: type,
+          radius: def.radius, scale: def.scale, color: def.color,
+        });
+      }
+    }
+    return objs;
+  }
+
+  return { TYPES: TYPES, generateProps: generateProps };
+});
+
+
 // ===== src/world/terrain.js =====
 // DRIVE AMERICA — world/terrain.js
 // Terrain height + sampleSurface() — the single source of truth for rendering,
@@ -944,6 +1013,110 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 });
 
 
+// ===== src/vehicle/collision.js =====
+// DRIVE AMERICA — vehicle/collision.js
+// Collision detection, response, and damage (SPEC §6.12). Circle-vs-circle collision
+// between the vehicle and roadside objects, with velocity response and progressive
+// damage that degrades handling/performance. Deterministic and fixed-step (#287).
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DA = root.DA || {}, root.DA.collision = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const DEFAULTS = {
+    vehicleRadius: 2.0,     // collision radius (m)
+    restitution: 0.3,       // bounce coefficient (0=dead, 1=perfect bounce)
+    damageScale: 0.05,      // damage per unit of impact speed
+    maxDamage: 1.0,         // 0..1 damage ceiling
+    damageGripLoss: 0.6,    // grip multiplier at full damage
+  };
+
+  function createCollision(params) {
+    const p = Object.assign({}, DEFAULTS, params || {});
+    const state = {
+      damage: 0,          // 0..1 overall damage
+      lastImpact: 0,      // magnitude of the most recent impact
+      impactCount: 0,     // number of collisions
+    };
+
+    // Detect and resolve collisions with a list of objects.
+    // vehicle: {x, z, vx, vz, yaw, speed}
+    // objects: [{x, z, radius}]
+    // Returns {impact, collided, damageDelta}
+    function resolve(vehicle, objects) {
+      const vr = p.vehicleRadius;
+      let impact = 0;
+      let collided = false;
+
+      for (const obj of objects) {
+        const dx = vehicle.x - obj.x;
+        const dz = vehicle.z - obj.z;
+        const dist = Math.hypot(dx, dz);
+        const minDist = vr + obj.radius;
+        if (dist < minDist && dist > 1e-6) {
+          collided = true;
+          // collision normal (from object to vehicle)
+          const nx = dx / dist, nz = dz / dist;
+          // relative velocity along the normal
+          const rvx = vehicle.vx, rvz = vehicle.vz;
+          const relVel = rvx * nx + rvz * nz;
+          // only respond if moving toward the object
+          if (relVel < 0) {
+            const impactMag = Math.abs(relVel);
+            if (impactMag > impact) impact = impactMag;
+            // resolve: push vehicle out and reflect velocity with restitution
+            const overlap = minDist - dist;
+            vehicle.x += nx * overlap;
+            vehicle.z += nz * overlap;
+            // reflect and dampen the normal component
+            const j = -(1 + p.restitution) * relVel;
+            vehicle.vx += j * nx;
+            vehicle.vz += j * nz;
+            // also reduce tangential velocity (friction on impact)
+            const tx = -nz, tz = nx;
+            const tang = vehicle.vx * tx + vehicle.vz * tz;
+            vehicle.vx -= tang * 0.2 * tx;
+            vehicle.vz -= tang * 0.2 * tz;
+          }
+        }
+      }
+
+      // Accumulate damage from the impact.
+      const damageDelta = impact > 0 ? Math.min(p.damageScale * impact, p.maxDamage - state.damage) : 0;
+      state.damage = Math.min(p.maxDamage, state.damage + damageDelta);
+      if (impact > 0) {
+        state.lastImpact = impact;
+        state.impactCount++;
+      }
+      return { impact: impact, collided: collided, damageDelta: damageDelta };
+    }
+
+    // Damage-dependent grip multiplier (SPEC §6.12 damage-dependent handling).
+    function gripMultiplier() {
+      return 1 - p.damageGripLoss * state.damage;
+    }
+
+    // Damage-dependent performance multiplier (max power/speed).
+    function performanceMultiplier() {
+      return 1 - 0.4 * state.damage;
+    }
+
+    function reset() {
+      state.damage = 0; state.lastImpact = 0; state.impactCount = 0;
+    }
+
+    return {
+      state: state, params: p,
+      resolve: resolve, gripMultiplier: gripMultiplier, performanceMultiplier: performanceMultiplier,
+      reset: reset,
+    };
+  }
+
+  return { createCollision: createCollision, DEFAULTS: DEFAULTS };
+});
+
+
 // ===== src/vehicle/physics.js =====
 // DRIVE AMERICA — vehicle/physics.js
 // Fixed-timestep vehicle simulation driven by a per-corner tire model (SPEC §6).
@@ -969,6 +1142,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       DA.tire.createTire(spec.tireParams), // RR
     ];
     const transmission = DA.transmission.createTransmission(spec.transmissionParams);
+    const collision = DA.collision.createCollision(spec.collisionParams);
 
     const state = {
       x: 0, z: 0, y: 0,
@@ -1007,6 +1181,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       state.lateralAccel = 0; state.longAccel = 0; state.slip = 0;
       tires.forEach(function (t) { t.reset(); });
       transmission.reset();
+      collision.reset();
     }
 
     // Resolve current velocity into longitudinal (along heading) and lateral (left).
@@ -1143,13 +1318,20 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 
     function setSurface(onRoad, surfaceType, speedLimit) {
       state.onRoad = onRoad; state.surfaceType = surfaceType; state.speedLimit = speedLimit;
-      // surface grip affects tire base mu (off-road reduces grip)
+      // surface grip + damage affects tire base mu (off-road reduces grip, damage reduces grip)
+      const damageGrip = collision.gripMultiplier();
       for (const t of tires) {
-        t.params.muBase = (spec.tireGrip || 1.0) * (onRoad ? 1 : 0.6);
+        t.params.muBase = (spec.tireGrip || 1.0) * (onRoad ? 1 : 0.6) * damageGrip;
       }
     }
 
-    return { state: state, tires: tires, transmission: transmission, step: step, reset: reset, setSurface: setSurface, DT: DT };
+    // Resolve collisions with nearby objects. objects: [{x,z,radius}].
+    // Modifies vehicle position/velocity and accumulates damage.
+    function resolveCollisions(objects) {
+      return collision.resolve(state, objects);
+    }
+
+    return { state: state, tires: tires, transmission: transmission, collision: collision, resolveCollisions: resolveCollisions, step: step, reset: reset, setSurface: setSurface, DT: DT };
   }
 
   return { createVehicle: createVehicle, DT: DT };
@@ -1790,6 +1972,34 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     }
     const carBuf = DA.meshes.upload(gl, DA.meshes.unitBox());
 
+    // Per-chunk roadside props cache (for collision + rendering).
+    const chunkProps = new Map();
+    function propsForChunk(ch) {
+      const k = DA.chunks.chunkKey(ch.cx, ch.cz);
+      if (chunkProps.has(k)) return chunkProps.get(k);
+      const props = DA.props.generateProps(ch, { seed: seed, propSpacing: 40, roadClear: 12 });
+      chunkProps.set(k, props);
+      return props;
+    }
+    function dropChunkProps(cx, cz) {
+      chunkProps.delete(DA.chunks.chunkKey(cx, cz));
+    }
+    function nearbyProps(x, z, radius) {
+      const size = chunkManager.size;
+      const fcx = Math.floor(x / size), fcz = Math.floor(z / size);
+      const out = [];
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const ch = chunkManager.get(fcx + dx, fcz + dz);
+          for (const o of propsForChunk(ch)) {
+            const d = Math.hypot(o.x - x, o.z - z);
+            if (d < radius) out.push(o);
+          }
+        }
+      }
+      return out;
+    }
+
     const cam = DA.camera.createChaseCamera();
     const sky = DA.sky.create(gl, DA.gl);
 
@@ -1842,6 +2052,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
             if (!activeKeys.has(k)) {
               const parts = k.split(',');
               dropChunkBuffer(Number(parts[0]), Number(parts[1]));
+              dropChunkProps(Number(parts[0]), Number(parts[1]));
             }
           }
           for (const ch of chunkManager.activeChunks()) ensureChunkBuffer(ch);
@@ -1850,6 +2061,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
           vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
           vehicle.state.y = s.height + vehicle.state.rideHeight;
           vehicle.step({ throttle: input.state.throttle, brake: input.state.brake, steer: input.state.steer, dt: DT });
+          // resolve collisions with nearby roadside props (damage + response)
+          vehicle.resolveCollisions(nearbyProps(vehicle.state.x, vehicle.state.z, 25));
           acc -= DT; steps++;
         }
         hud.update(vehicle);

@@ -22,6 +22,7 @@
       DA.tire.createTire(spec.tireParams), // RR
     ];
     const transmission = DA.transmission.createTransmission(spec.transmissionParams);
+    const collision = DA.collision.createCollision(spec.collisionParams);
 
     const state = {
       x: 0, z: 0, y: 0,
@@ -60,6 +61,7 @@
       state.lateralAccel = 0; state.longAccel = 0; state.slip = 0;
       tires.forEach(function (t) { t.reset(); });
       transmission.reset();
+      collision.reset();
     }
 
     // Resolve current velocity into longitudinal (along heading) and lateral (left).
@@ -196,13 +198,20 @@
 
     function setSurface(onRoad, surfaceType, speedLimit) {
       state.onRoad = onRoad; state.surfaceType = surfaceType; state.speedLimit = speedLimit;
-      // surface grip affects tire base mu (off-road reduces grip)
+      // surface grip + damage affects tire base mu (off-road reduces grip, damage reduces grip)
+      const damageGrip = collision.gripMultiplier();
       for (const t of tires) {
-        t.params.muBase = (spec.tireGrip || 1.0) * (onRoad ? 1 : 0.6);
+        t.params.muBase = (spec.tireGrip || 1.0) * (onRoad ? 1 : 0.6) * damageGrip;
       }
     }
 
-    return { state: state, tires: tires, transmission: transmission, step: step, reset: reset, setSurface: setSurface, DT: DT };
+    // Resolve collisions with nearby objects. objects: [{x,z,radius}].
+    // Modifies vehicle position/velocity and accumulates damage.
+    function resolveCollisions(objects) {
+      return collision.resolve(state, objects);
+    }
+
+    return { state: state, tires: tires, transmission: transmission, collision: collision, resolveCollisions: resolveCollisions, step: step, reset: reset, setSurface: setSurface, DT: DT };
   }
 
   return { createVehicle: createVehicle, DT: DT };

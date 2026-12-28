@@ -122,6 +122,34 @@
     }
     const carBuf = DA.meshes.upload(gl, DA.meshes.unitBox());
 
+    // Per-chunk roadside props cache (for collision + rendering).
+    const chunkProps = new Map();
+    function propsForChunk(ch) {
+      const k = DA.chunks.chunkKey(ch.cx, ch.cz);
+      if (chunkProps.has(k)) return chunkProps.get(k);
+      const props = DA.props.generateProps(ch, { seed: seed, propSpacing: 40, roadClear: 12 });
+      chunkProps.set(k, props);
+      return props;
+    }
+    function dropChunkProps(cx, cz) {
+      chunkProps.delete(DA.chunks.chunkKey(cx, cz));
+    }
+    function nearbyProps(x, z, radius) {
+      const size = chunkManager.size;
+      const fcx = Math.floor(x / size), fcz = Math.floor(z / size);
+      const out = [];
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const ch = chunkManager.get(fcx + dx, fcz + dz);
+          for (const o of propsForChunk(ch)) {
+            const d = Math.hypot(o.x - x, o.z - z);
+            if (d < radius) out.push(o);
+          }
+        }
+      }
+      return out;
+    }
+
     const cam = DA.camera.createChaseCamera();
     const sky = DA.sky.create(gl, DA.gl);
 
@@ -174,6 +202,7 @@
             if (!activeKeys.has(k)) {
               const parts = k.split(',');
               dropChunkBuffer(Number(parts[0]), Number(parts[1]));
+              dropChunkProps(Number(parts[0]), Number(parts[1]));
             }
           }
           for (const ch of chunkManager.activeChunks()) ensureChunkBuffer(ch);
@@ -182,6 +211,8 @@
           vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
           vehicle.state.y = s.height + vehicle.state.rideHeight;
           vehicle.step({ throttle: input.state.throttle, brake: input.state.brake, steer: input.state.steer, dt: DT });
+          // resolve collisions with nearby roadside props (damage + response)
+          vehicle.resolveCollisions(nearbyProps(vehicle.state.x, vehicle.state.z, 25));
           acc -= DT; steps++;
         }
         hud.update(vehicle);
