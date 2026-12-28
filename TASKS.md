@@ -13,7 +13,8 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 1.2 Build pipeline
   - 1.2.1.1 ✅ esbuild bundle three inline → single HTML [SYS-001]
   - 1.2.1.2 ✅ Standalone gate: no .wasm/external refs (`tools/check-standalone.mjs`) [SYS-002/003]
-  - 1.2.1.3 ✅ Canvas-procedural textures — zero asset files [SYS-010]
+  - 1.2.1.3 ✅ Canvas-procedural textures — zero asset files [SYS-010];
+  - 1.2.1.3.1 🔄 WebGPU capability probe page + opt-in triangle implemented (v0.2.20, Issue #25); browser adapter/limits/triangle evidence and go/no-go pending [SYS-007/SYS-0007 alias]
   - 1.2.2.1 ✅ Root `index.html` = Pages deliverable; .gitignore dist/node_modules [SYS-004]
   - 1.2.2.2 🔄 Dev server (`tools/dev.mjs`, 0.0.0.0:8080) — used for preview
 - 1.3 Documentation set (MASTER_PROMPT §4)
@@ -125,7 +126,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):
-WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ✅ integrated (fixed-step chunking soak in tests/physics.test.mjs) ·
+WebGPU probe #25 🔄 (dev probe + ADR-009; browser evidence pending) · three.js-vs-custom revisit #27 · framerate soak test #28 ✅ integrated (fixed-step chunking soak in tests/physics.test.mjs) ·
 hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·

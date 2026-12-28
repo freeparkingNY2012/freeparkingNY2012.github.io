@@ -45,6 +45,24 @@
 - Browser Gamepad API offers vibration actuators only. We expose rumble and
   document that torque-based FFB is platform-limited (SPEC §8), not faked.
 
+## ADR-009 — WebGPU is a dev probe; WebGL2 remains the game baseline
+- Issue #25 / task 1.2.1.3.1 (distinct from the canvas-texture leaf) adds
+  `tools/webgpu-probe.html` and `tools/webgpu-probe.js`. The probe is served
+  by the dev server and is not imported by `src/main.js` or the single-file
+  game. It runs only with the explicit `?run=1` flag.
+- The probe requests an adapter/device, reports adapter info and selected
+  limits, queries the preferred canvas format, and submits a one-triangle
+  render. Unsupported browsers and probe errors are reported cleanly.
+- **Evidence status:** Node helper/shader tests pass (124/124 total suite)
+  and the dev server returns the probe page with HTTP 200. No real browser
+  or GPU adapter was available in this sandbox, so adapter details, limits,
+  canvas format, triangle completion, and a WebGPU go/no-go decision are
+  **pending real-browser evidence**. No measurement is invented here.
+- **Decision:** keep the existing three.js/WebGL2 renderer as the shipped
+  baseline. A future WebGPU renderer prototype requires the measured ADR
+  evidence above; detection alone is not validation. Revert the probe/ADR
+  commit if it ever affects the shipped artifact or offline gate.
+
 ## Parallel-branch reconciliation (v0.1.3)
 Two sessions built from `5a19739` concurrently. Decision: ship the
 chunk-streamed three.js line already on `main` (v0.1.2) as the game; keep the

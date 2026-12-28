@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Drive America — WebGPU capability probe (dev only)</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #10151d; color: #e7edf5; }
+    body { margin: 0; padding: 2rem; }
+    main { max-width: 760px; margin: 0 auto; }
+    h1 { font-size: 1.5rem; }
+    p, li { line-height: 1.5; color: #b9c7d8; }
+    a.button { display: inline-block; padding: .65rem 1rem; border-radius: .4rem; background: #2864a8; color: white; text-decoration: none; }
+    canvas { display: block; width: 320px; max-width: 100%; height: auto; margin: 1rem 0; background: #0b0e14; border: 1px solid #33445a; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; background: #171f2b; border-radius: .4rem; color: #d7e4f2; }
+    .note { font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>WebGPU capability probe</h1>
+    <p class="note">Dev-only diagnostic for Issue #25. This page is served by the local development server and is not part of the single-file game. WebGL2 remains the game baseline.</p>
+    <p>The probe makes no GPU request until explicitly enabled with <code>?run=1</code>. It reports adapter information, selected device limits, the preferred canvas format, and whether a one-triangle render completed.</p>
+    <p><a class="button" href="?run=1">Run WebGPU probe</a></p>
+    <p id="probe-status">Probe disabled. Open this page with ?run=1 to run it.</p>
+    <canvas id="probe-canvas" width="320" height="180" aria-label="WebGPU triangle probe output"></canvas>
+    <pre id="probe-report">No probe run yet.</pre>
+  </main>
+  <script type="module" src="./webgpu-probe.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- `npm test` ✅ **121/121 pass** across shipped-line core tests and the
+- `npm test` ✅ **124/124 pass** across shipped-line core tests and the
   retained pure-core suites (determinism, physics, saves/progress, traffic,
   cockpit helpers, and fixed-step soak coverage).
 - `npm run build` ✅ (~866 KiB single file; no WASM or external runtime refs)
@@ -10,7 +10,7 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.19 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.20 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 8 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, including
@@ -34,6 +34,9 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 - Real-browser/device play pass (#1–#6, #14): visuals, console errors,
   gamepad, touch, chunk-crossing feel, low-end performance.
 - In-browser boot/drive confirmation on the live Pages URL (#7 remainder).
+- WebGPU adapter/limits/triangle/go-no-go evidence remains pending (#25);
+  ADR-009 records the dev-only probe and WebGL2 fallback without inventing
+  browser measurements.
 
 ## Known limitations
 WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·

@@ -1,7 +1,7 @@
 # Drive America — Test Plan
 
 ## Automated (Node, runs anywhere) — `npm test`, `npm run build`, `npm run check`
-13 unit tests in `tests/core.test.js` cover the pure core:
+Automated Node suites in `tests/core.test.js` and `tests/webgpu-probe.test.js` cover the pure core and dev-only probe helpers:
 - Determinism: `mulberry32` repeatability/seed divergence; `terrainHeight`,
   `districtAt`, chunk tiling (`ROAD_SPACING*2 = CHUNK_SIZE`, negative coords).
 - Physics invariants: launch acceleration, auto-shift, braking to standstill
@@ -30,6 +30,10 @@ with a browser must run and record honestly (never fabricate results):
 7. Pause/resume; mute M; reload ⇒ save restored; Reset save ⇒ defaults.
 8. Perf overlay on: numbers correlate with Settings→Run benchmark output.
 9. Low-end sanity: quality Low still drives; Auto steps down under load.
+10. Dev-only WebGPU probe: with the repo dev server running, open
+   `/tools/webgpu-probe.html?run=1`; record adapter/limits/format/triangle
+   or a clean unsupported/error result in ADR-009. This is not a game
+   playability or renderer-migration validation.
 
 ## Performance validation
 - In-game benchmark = real timed renders of live scene (no synthetic claims).

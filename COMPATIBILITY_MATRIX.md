@@ -7,6 +7,7 @@ real-browser validation is owed (see TEST_PLAN.md "Manual browser pass").
 | Area | Requirement | Behaviour / fallback |
 |---|---|---|
 | WebGL | WebGL2 + three r188 (bundled) | No WebGL ⇒ explanatory `#nogl` screen, no crash-blank page. WebGL1-only devices unsupported in v0.1.0 |
+| WebGPU (dev probe only) | `navigator.gpu`, adapter/device, canvas format | Opt-in `tools/webgpu-probe.html?run=1`; unsupported/error is reported cleanly. Game remains WebGL2; no renderer migration or support claim without browser evidence (ADR-009) |
 | Browser (target) | Current Chrome/Edge/Firefox/Safari w/ WebGL2 | Full game; `powerPreference: high-performance` |
 | HTML file | Runs from `file://` or any static host / GitHub Pages | No modules/fetch of siblings ⇒ works from `file://`; localStorage may be in-memory-only there (handled) |
 | Audio | WebAudio (`AudioContext`) | Absent/blocked ⇒ silent game, no crash. Starts on user gesture (Enter/Drive) |

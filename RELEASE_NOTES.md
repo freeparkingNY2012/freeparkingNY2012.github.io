@@ -293,6 +293,18 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.20 — Dev-only WebGPU capability probe (1.2.1.3.1, Issue #25)
+- Added `tools/webgpu-probe.html` + `tools/webgpu-probe.js`: explicit
+  `?run=1` gating, adapter/device detection, selected limits, preferred
+  canvas format, clean unsupported/error reporting, and a one-triangle
+  WebGPU submission. The probe is not imported by the game bundle.
+- Added pure flag/report sanitization and shader-contract tests; suite
+  **124/124**, game build + standalone gate pass (about 866 KiB). The dev
+  server serves the probe page with HTTP 200.
+- ADR-009 keeps WebGL2 as the baseline and records that real-browser
+  adapter/limits/triangle evidence and the go/no-go decision are still
+  pending. No WebGPU support or performance claim is made from Node.
+
 ## v0.2.19 — Smooth interior/exterior acoustic transitions (10.1.1.3, Issue #43)
 - Added pure `approachInterior` exponential smoothing in `src/audio.js`:
   bounded, monotonic, frame-rate-independent, and safe for invalid/zero/negative
