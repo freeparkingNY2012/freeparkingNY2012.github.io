@@ -114,6 +114,18 @@
   terrain. Pure function of (line, coordinate, seed) — renderer and physics
   agree. Origin flatten unchanged. Browser ride pass owed under #1.
 
+## Unreleased (branch arena/f03ee632) — WebGPU probe (dev-only) + ADR-009 (VIS, #25)
+
+- probe/webgpu.html: standalone diagnostic — feature-detects navigator.gpu,
+  acquires adapter/device, logs adapter info/features/limits, submits one
+  triangle, or cleanly reports unsupported with the reason. Not imported by
+  the game bundle; no network refs.
+- ADR-009 (DECISIONS.md): WebGL2 remains the baseline renderer; no runtime
+  WebGPU numbers claimed (no browser in sandbox); go/no-go explicitly gated
+  on a real-browser probe run (#25 / #1).
+- tests/webgpuProbe.test.js: static checks (probe guarded, self-contained,
+  ADR present). Combined suites 75/75.
+
 ## v0.1.3 — Parallel-branch reconciliation (PR #66)
 Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
 based on `5a19739`) into the v0.1.2 line. Shipped game unchanged
