@@ -1,6 +1,17 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/4c62d6b1) — GitHub Pages deployment check (8.1.2.1, #330)
+
+- DEPLOYMENT.md: artifact = root index.html on main; static host, no
+  build step/server/backend/cookies; offline runtime (gate proves no
+  external refs/WASM); smoke-check recipe; rollback = revert merge;
+  honest caveat — live stamp shows 0.2.11-rc.1 while serving post-rc.1
+  content (deliberate, to avoid colliding with the v0.2.24 line in open
+  PR #345). Live markup fetch 2026-12-28 recorded (build banner, garage
+  incl. half-ton pickup, key-bindings section, ANGLE/OpenGL ES 3.2).
+  Browser boot/play pass owed under #1 — never claimed.
+
 ## Unreleased (branch arena/4c62d6b1) — Traffic LOD policy (5.1.4.1, #294)
 
 - New `src/traffic/lod.js` (DOM-free policy): per-frame traffic LOD —
