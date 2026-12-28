@@ -13,7 +13,12 @@
   `src/world/chunks.js` with seed/bounds loader context, targeted `regenerate`,
   `regenerateAll`, and `clearCache`. Added integration tests proving serialized
   chunk snapshots are byte-identical after regeneration and after a full cache
-  clear and reload. Focused tests: **4/4**; current full suite: **128/128**.
+  clear and reload. Focused tests: **4/4**; its checkpoint full suite: **128/128**.
+- **2.3.2.1 / Issue #242 — Predictive chunk policy:** added the DOM-free
+  `src/world/streaming.js` radius neighborhood, distant-chunk release,
+  directional predictive loading, duplicate-load prevention, and deterministic
+  snapshots. Focused tests: **5/5**; current full suite: **133/133**. Scene and
+  renderer integration are not claimed.
 - **12.1.1.1 / Issue #45 — WebHID torque-FFB research:** recorded a conditional
   exact-device prototype path and safety/evidence gates in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`. Gamepad effects remain rumble, not torque FFB.

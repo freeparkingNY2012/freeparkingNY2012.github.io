@@ -28,30 +28,33 @@
   `regenerateAll`, and `clearCache` are implemented in `src/world/chunks.js`.
   Focused integration tests are **4/4**, including byte-identical snapshots
   after regeneration and cache clearing; current full suite **128/128**.
+- **#242 / 2.3.2.1:** DOM-free radius loading, distant release, directional
+  predictive policy, duplicate-load prevention, and deterministic snapshots
+  are implemented in `src/world/streaming.js`. Focused tests **5/5**, current
+  full suite **133/133**; scene management remains caller-owned.
 - **#45 WebHID research:** ADR-010 and `WEBHID_FFB_RESEARCH.md` record a
   conditional exact-device path and evidence requirements. Documentation only;
   no WebHID implementation, wheel compatibility, or hardware/browser test is
   claimed. Review pending.
 
-## Next engineering task — #242 predictive chunk loading
+## Next engineering task — #245 deterministic vegetation placement
 
-## 2.3.2.1 — Predictive chunk loading (Issue #242)
-- **Requirements:** WRL-0033/0035 · **Status:** ready; the dedicated
-  `src/world/streaming.js` policy layer is still missing.
-- **Objective:** implement DOM-free neighborhood loading, distant-chunk
-  release, and predictive prefetching along the expected travel direction.
-- **Acceptance:** chunks within the radius are present, distant chunks are
-  released, and predictive loading prefetches chunks ahead of travel.
-- **Validation:** `node --test tests/unit/world/streaming.test.js`, then
-  `npm run verify`. Keep this policy layer separate from scene management and
-  from #244's deterministic regeneration helper.
+## 2.4.1.3 — Deterministic vegetation placement (Issue #245)
+- **Requirements:** WRL-0006/0041 · **Status:** ready; inspect the existing
+  placement implementation before choosing the smallest additive increment.
+- **Objective:** establish deterministic per-chunk vegetation placement data
+  with road-aware exclusion and stable seed-derived results.
+- **Acceptance:** same seed/chunk produce the same placements, road exclusions
+  are honored, and results remain independent of DOM and render iteration order.
+- **Validation:** focused pure-world tests followed by `npm run verify`. Do not
+  claim rendered-scene validation or a driving pass.
 
 ## Completed data-only tasks — do not duplicate
-- **#232 intersection generation:** GitHub now labels the issue `status:done`.
+- **#232 intersection generation:** GitHub labels the issue `status:done`.
   No local implementation or PR was found in this checkout; reconcile any
   upstream implementation before starting it again.
-- **#244 deterministic regeneration:** implemented and tested as described
-  above; do not recreate the helper or its integration tests.
+- **#244 deterministic regeneration** and **#242 predictive streaming policy**:
+  implemented and tested as described above; do not recreate either helper.
 
 ## Deferred coordinated implementation — #32 rendered integration
 
@@ -117,6 +120,8 @@ must be reconciled with the upstream ramps rather than duplicated.
   complete and tested; do not recreate the module or confuse it with rendering.
 - **2.3.3.1 / Issue #244:** deterministic chunk regeneration and cache-clear
   integration tests are complete; do not duplicate the helper.
+- **2.3.2.1 / Issue #242:** radius/release/predictive streaming policy and its
+  focused tests are complete; do not duplicate the policy layer.
 - **6.1.2.2 / Issue #35:** traffic signal behavior and visual heads shipped.
 - **#38/#40/#103/#43:** provenance, estimated roster expansion, grade dynamics,
   and camera audio are implemented and in review as listed above.
@@ -135,7 +140,7 @@ IDs against this file and GitHub labels before claiming.
 - Ordinary upstream merge `0249ca0` (PR #341), keyboard remapping `478252e`,
   and pure connector `7567957` commits are on this branch; no force-push was
   used. The WebHID research documents are a docs-only follow-up. The latest
-  gate passes **128/128** tests, build, standalone gate, and artifact match.
+  gate passes **133/133** tests, build, standalone gate, and artifact match.
 - No open PR for this branch was present when checked. A PR-creation attempt
   after `8d162ab` failed with `GraphQL: was submitted too quickly
   (createPullRequest)`; no new PR was created. Earlier attempts also received

@@ -29,7 +29,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-005 | City/town/district variation | Implemented | districtAt rings → 2.3.1.1 | tests ✓; visual pass owed |
 | WRL-006 | Roadside objects/vegetation placement | Implemented | instanced per chunk → 2.4.x | visual pass owed |
 | WRL-007 | Procedural markings/signs | Implemented (markings; signs=poles/lamps) | road canvas tex → 2.2.1.2 | visual pass owed |
-| WRL-008 | Chunk generation/streaming + predictive(3×3) | Implemented | ensureChunks → 2.5.1.1; #244 seeded regenerate/clearCache helpers in `src/world/chunks.js` | drive test owed; #244 byte-identical regeneration/cache-clear integration tests ✓ |
+| WRL-008 | Chunk generation/streaming + predictive(3×3) | Implemented | ensureChunks → 2.5.1.1; #244 seeded regenerate/clearCache helpers in `src/world/chunks.js`; #242 `src/world/streaming.js` policy | drive test owed; #244 byte-identical regeneration/cache-clear tests ✓; #242 radius/release/prefetch policy tests ✓ |
 | WRL-009 | Consistent render/collision/surface data | Implemented | groundHeight/surfaceAt/colliders share fns → 2.5.1.2 | physics tests ✓ |
 | WRL-010 | Civilian traffic lane following | Implemented | advanceRouteFollower + stepTraffic → 6.1.1.1/6.1.2.1 | follower simulation test ✓; manual pass owed |
 | WRL-011 | Lane changes/intersections/lights/routing | Implemented in part (routing + signal behaviour) | planGridRoute/buildLaneRoute/chooseRouteGoal → 6.1.2.1 (#33); signalStateAt/upcomingSignal + follower stop cap → 6.1.2.2.1/.2 (#35, v0.1.5) | sampled-route/follower tests ✓; phase determinism + stop-on-red/proceed-on-green tests ✓; visual signal heads Implemented (signalHeadPlacements/signalLampPlacements + instanced heads/lamps in buildChunk, 6.1.2.2.3 v0.1.6) | lane changes Implemented (overtake v1, decideLaneChange/advanceRouteFollower lateral shift → 6.1.2.2.3 lane-change leaf, v0.2.10) tests ✓; manual in-browser observation owed #1/#14 |
@@ -100,4 +100,4 @@ SAV-002 progress/garage-state — Implemented in part (lifetime distance/top-spe
 ## Testing requirements (SPEC §16) status: see TEST_PLAN.md.
 Determinism ✓ · connectivity-by-construction ✓ · physics invariants ✓ ·
 fixed-timestep ✓ incl. #28 frame-chunk soak · save/load ✓ (logic) · fallback (WebGL screen) ✓ code ·
-standalone/no-WASM/no-remote ✓ gates · interchange pure prototype ✓ (#11; rendered chunk cost owed) · #234 data-only interchange/elevation validation ✓ · #244 deterministic cache regeneration ✓ · Pages — owed 9.x · perf regression — owed 9.x.
+standalone/no-WASM/no-remote ✓ gates · interchange pure prototype ✓ (#11; rendered chunk cost owed) · #234 data-only interchange/elevation validation ✓ · #244 deterministic cache regeneration ✓ · #242 predictive streaming policy ✓ · Pages — owed 9.x · perf regression — owed 9.x.

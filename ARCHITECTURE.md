@@ -17,6 +17,7 @@ zero runtime dependencies (enforced by `tools/check-standalone.mjs`).
 | `src/audio.js` | Procedural WebAudio engine/tyre/rain/collision synthesis | WebAudio |
 | `src/main.js` | Three.js scene, chunk streaming, traffic/police AI, cameras, HUD/menus, quality adaptation, environment | all above |
 | `src/world/interchanges.js` | Deterministic data-only interchange templates, bridge/tunnel elevation profiles, and topology validation | seeded RNG; optional road-graph elevation input; no DOM/three |
+| `src/world/streaming.js` | DOM-free 2D radius loading, distant release, and directional predictive chunk policy | caller-provided pose and load/unload callbacks; no scene management |
 
 PNG-free: every texture is a canvas texture generated at runtime
 (`src/main.js`): asphalt w/ markings, grass, sand, building windows, houses.
@@ -34,6 +35,8 @@ PNG-free: every texture is a canvas texture generated at runtime
   The pure `src/world/chunks.js` policy manager also supports seeded
   `regenerate`/`regenerateAll` and `clearCache`; its loader receives seed and
   chunk bounds so deterministic factories can reproduce byte-identical data.
+  `src/world/streaming.js` separately computes 2D radius and directional
+  predictive neighborhoods for callers that own their scene/chunk handles.
 - Districts by radius+noise: city → suburban/smalltown → rural/desert/forest/
   mountain. Same seed ⇒ identical world (verified by tests on the pure core).
 - `src/world/interchanges.js` is a separate data-only generator for grade-separated

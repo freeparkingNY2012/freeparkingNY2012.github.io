@@ -30,7 +30,12 @@
   `src/world/chunks.js`: seeded loader context, targeted `regenerate`,
   `regenerateAll`, and `clearCache`. The focused integration suite is **4/4**,
   including byte-identical snapshots after regeneration and cache clearing;
-  the current complete suite is **128/128** tests.
+  its checkpoint complete suite was **128/128** tests.
+- Issue #242 predictive streaming policy is implemented in
+  `src/world/streaming.js`: radius neighborhoods, distant release, directional
+  prefetching, duplicate-load prevention, and deterministic snapshots. The
+  focused suite is **5/5** and the current complete suite is **133/133** tests.
+  This is a policy layer only; scene management remains caller-owned.
 - Issue #45 WebHID research is documented in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`: conditional exact-device prototype only, with
   security, protocol, fail-to-zero, and hardware-evidence gates. No WebHID
@@ -92,8 +97,8 @@ hardware evidence remain required (ADR-010) · #234 interchange structures are
 
 ## Branch / repo coordination
 - Recent pushed commits include `7567957` (pure #32 connectors), `8d162ab`
-  (#45 WebHID research), `ddef241` (PR-blocker handoff), and `a9b9a14`
-  (#234 data-only interchanges); see `git log` for
+  (#45 WebHID research), `ddef241` (PR-blocker handoff), `a9b9a14`
+  (#234 data-only interchanges), and #244/#242 checkpoints; see `git log` for
   the current tip. A PR-creation attempt after `8d162ab` was rejected by GitHub
   with `GraphQL: was submitted too quickly (createPullRequest)`; no new PR was
   created. Retry only after the temporary limit clears and check for an existing

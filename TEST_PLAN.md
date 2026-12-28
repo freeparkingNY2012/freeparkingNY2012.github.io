@@ -67,8 +67,9 @@ vs externally verified (none claimed for vehicle data) — labelled as such.
 
 Suite note: `npm test` also runs `tests/*.test.mjs` (retained pure-core RNG,
 world, physics, save, vehicle, and fixed-step validation suites) and the
-`tests/unit/world/*.test.js` data-only world tests and
+`tests/unit/world/*.test.js` data-only world/streaming-policy tests and
 `tests/integration/world/*.test.js` regeneration integration tests. The #234
 interchange tests validate deterministic topology and elevation/clearance data
-only; #244 tests validate byte-identical cache regeneration. Neither is a
-rendered-structure or driving validation.
+only; #244 tests validate byte-identical cache regeneration; #242 tests validate
+policy radius, release, and prefetch behavior. None is a rendered-structure,
+scene-management, or driving validation.
