@@ -49,6 +49,12 @@
   Focused tests are **5/5**, including malformed geometry and blocked-road
   regressions; the current complete suite is **149/149** tests. No building
   rendering or browser validation is claimed.
+- Issue #264 DOM-free terrain mesh/LOD data is implemented in
+  `src/render/terrain_mesh.js`: heightfield positions, smooth normals, triangle
+  indices, deterministic chunk meshes, and distance-based LOD selection. Focused
+  tests are **4/4**, including reduced far-LOD triangle counts; the current
+  complete suite is **153/153** tests. No materials, shaders, or browser render
+  validation is claimed.
 - Issue #45 WebHID research is documented in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`: conditional exact-device prototype only, with
   security, protocol, fail-to-zero, and hardware-evidence gates. No WebHID

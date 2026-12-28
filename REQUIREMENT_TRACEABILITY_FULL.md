@@ -60,7 +60,7 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | WRL-0020 | WRL | SPEC §3.2 Procedural generation | Highway and interchange generation. | Implemented | #234 deterministic junction placement and interchange templates in `src/world/interchanges.js` | seeded regeneration and road-graph elevation tests ✓; rendering integration separate |
 | WRL-0021 | WRL | SPEC §3.2 Procedural generation | Arterial, collector, and local road generation. | Proposed | — | — |
 | WRL-0022 | WRL | SPEC §3.2 Procedural generation | Intersection generation. | Proposed | — | — |
-| WRL-0023 | WRL | SPEC §3.2 Procedural generation | Terrain generation. | Proposed | — | — |
+| WRL-0023 | WRL | SPEC §3.2 Procedural generation | Terrain generation. | Implemented | #264 `src/render/terrain_mesh.js` DOM-free heightfield mesh, normals, and LOD data | `tests/unit/render/terrain_mesh.test.js` heightfield, normal, determinism, and LOD tests ✓; no materials/shaders |
 | WRL-0024 | WRL | SPEC §3.2 Procedural generation | Elevation and grade generation. | Proposed | — | — |
 | WRL-0025 | WRL | SPEC §3.2 Procedural generation | Bridge and tunnel placement. | Implemented | #234 bridge/tunnel segments with sampled elevation and grade profiles in `src/world/interchanges.js` | finite elevation/grade, clearance, and invalid-input tests ✓; no rendering claim |
 | WRL-0026 | WRL | SPEC §3.2 Procedural generation | City and town layout generation. | Implemented | #250 seeded district cells, settlement types, and per-district RNG streams | `tests/unit/world/districts.test.js` repeatability, context, density, and validation tests ✓ |

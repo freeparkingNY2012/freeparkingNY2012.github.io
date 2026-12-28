@@ -31,6 +31,11 @@
   with per-district seed streams, density controls, terrain-context zoning, and
   conservative road-corridor exclusion. Focused tests: **5/5**; current full
   suite: **149/149**. This is placement data only, not building rendering.
+- **3.3.1.1 / Issue #264 — Terrain mesh data and LOD:** added DOM-free
+  heightfield mesh generation, smooth normals, triangle indices, deterministic
+  chunk meshes, and distance-based LOD in `src/render/terrain_mesh.js`.
+  Focused tests: **4/4**; current full suite: **153/153**. This is mesh data
+  only; materials, shaders, and browser rendering remain separate.
 - **12.1.1.1 / Issue #45 — WebHID torque-FFB research:** recorded a conditional
   exact-device prototype path and safety/evidence gates in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`. Gamepad effects remain rumble, not torque FFB.
