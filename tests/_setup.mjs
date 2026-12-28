@@ -30,6 +30,7 @@ import '../src/game/save.js';
 import '../src/game/telemetry.js';
 import '../src/ui/presets.js';
 import '../src/audio/core.js';
+import '../src/audio/engine.js';
 import '../src/vehicle/specs.js';
 import '../src/vehicle/profiles.js';
 import '../src/vehicle/assists.js';
