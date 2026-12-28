@@ -51,6 +51,7 @@ const MODULES = [
   'src/audio/engine.js',
   'src/audio/environment.js',
   'src/perf/detect.js',
+  'src/perf/benchmark.js',
   'src/game/persist.js',
   'src/game/config.js',
   'src/game/save.js',
