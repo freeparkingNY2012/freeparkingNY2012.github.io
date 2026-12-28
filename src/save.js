@@ -1,5 +1,5 @@
 // Versioned browser persistence (SPEC §13). Pure helpers + localStorage adapter.
-import { sanitizeCalibration, DEFAULT_CALIBRATION } from './input.js';
+import { sanitizeCalibration, DEFAULT_CALIBRATION, sanitizeWheelProfile, DEFAULT_WHEEL_PROFILE } from './input.js';
 export const SAVE_KEY = 'drive-america-save';
 export const SAVE_VERSION = 2;
 
@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS = {
   // distance; topSpeedMph is the all-time max; drives counts drive entries.
   progress: { distanceMi: 0, topSpeedMph: 0, drives: 0 },
   inputCalibration: { ...DEFAULT_CALIBRATION },
+  wheelProfile: { ...DEFAULT_WHEEL_PROFILE },
 };
 
 export function sanitizeProgress(p) {
@@ -53,7 +54,7 @@ export function bankProgress(progress, segmentMi, sessionTopSpeedMph) {
 }
 
 export function migrateSave(raw) {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: sanitizeProgress(null), inputCalibration: sanitizeCalibration(null) };
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: sanitizeProgress(null), inputCalibration: sanitizeCalibration(null), wheelProfile: sanitizeWheelProfile(null) };
   const out = { ...DEFAULT_SETTINGS, ...raw, assists: { ...DEFAULT_SETTINGS.assists, ...(raw.assists || {}) } };
   // v1 -> v2: rename qualityPreset, add minimap/showPerf defaults.
   if (raw.version === 1 && raw.qualityPreset) out.quality = raw.qualityPreset;
@@ -68,6 +69,7 @@ export function migrateSave(raw) {
   out.trafficDensity = Math.max(0, Math.min(1, Number(out.trafficDensity) ?? 0.6));
   out.progress = sanitizeProgress(raw.progress);
   out.inputCalibration = sanitizeCalibration(raw.inputCalibration);
+  out.wheelProfile = sanitizeWheelProfile(raw.wheelProfile);
   return out;
 }
 

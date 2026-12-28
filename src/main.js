@@ -8,7 +8,7 @@ import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
 import { GameAudio } from './audio.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.9';
+const BUILD = '0.1.10';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -16,7 +16,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // ---------- settings ----------
 let settings = loadSave();
 const save = () => persistSave(settings);
-const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration);
+const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile);
 bindTouchButtons(document, input);
 const audio = new GameAudio();
 
@@ -922,8 +922,8 @@ $('btn-how').addEventListener('click', () => setMode('how'));
 $('btn-enter').addEventListener('click', () => { audio.start(settings.volume, settings.muted); setMode('main'); syncSettingsUI(); });
 $('btn-reset-save').addEventListener('click', () => {
   try { localStorage.removeItem('drive-america-save'); } catch {}
-  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration } };
-  input.setCalibration(settings.inputCalibration);
+  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, wheelProfile: { ...DEFAULT_SETTINGS.wheelProfile } };
+  input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile);
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
 });
 $('btn-resume').addEventListener('click', () => setMode('driving'));

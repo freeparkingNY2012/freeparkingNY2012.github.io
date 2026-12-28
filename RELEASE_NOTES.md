@@ -1,5 +1,20 @@
 # Drive America — Release Notes
 
+## v0.1.10 — Wheel/pedal/shifter adapters (task 7.2.2.1, INP-004)
+- `src/input.js`: `classifyGamepadId` (conservative wheel-id heuristic),
+  `sanitizeWheelProfile` (clamped axis/button indices + invert flags),
+  `mapWheelDevice` (bounded steer/throttle/brake/handbrake/shift levels,
+  axis pedals -1 rest..+1 pressed with invert, pedal/steer calibration
+  reused). `InputState.pollGamepad` prefers a connected wheel-like pad
+  and otherwise keeps the exact legacy standard-pad mapping; wheel
+  values are pre-calibrated so `snapshot()` never double-calibrates.
+- `src/save.js`: `wheelProfile` (v0.1.10 defaults = today's mapping)
+  sanitised through migration; reset-save restores it too.
+- Verified: combined `npm test` 82/82 (classification, clamping,
+  inversion, calibration reuse, wheel-wins/edge/fallback behaviour,
+  save migration), build + standalone gate pass. Physical wheel check
+  owed under #4; WebHID/true torque FFB stays research under #45.
+
 ## v0.1.9 — Spatial / interior-exterior audio (task 7.4.2.1, AUD-003)
 Stacked on the v0.1.8 condition/cloud increment below (same branch/PR
 while GitHub write rate limits blocked PR creation).

@@ -40,6 +40,78 @@ export function calibratePedal(v, cal) {
   return applyCurve(applyDeadzone(x, c.pedalDeadzone), c.pedalExpo);
 }
 
+// ---------- wheel/pedal/shifter adapters (task 7.2.2.1, INP-004) ----------
+// Many racing wheels present through the Gamepad API. Detection is a
+// conservative id heuristic; mapping is profile-driven (axis/button indices
+// + invert flags) and sanitised. No WebHID, no torque FFB claim (see #45).
+export const DEFAULT_WHEEL_PROFILE = {
+  steerAxis: 0, steerInvert: false,
+  throttleAxis: -1, throttleButton: 7, throttleInvert: false,
+  brakeAxis: -1, brakeButton: 6, brakeInvert: false,
+  handbrakeButton: 0, shiftUpButton: 5, shiftDownButton: 4,
+};
+const clampIndex = (v, dflt) => (Number.isInteger(v) && v >= -1 && v <= 15 ? v : dflt);
+export function sanitizeWheelProfile(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const D = DEFAULT_WHEEL_PROFILE;
+  return {
+    steerAxis: clampIndex(src.steerAxis, D.steerAxis),
+    steerInvert: src.steerInvert === true,
+    throttleAxis: clampIndex(src.throttleAxis, D.throttleAxis),
+    throttleButton: clampIndex(src.throttleButton, D.throttleButton),
+    throttleInvert: src.throttleInvert === true,
+    brakeAxis: clampIndex(src.brakeAxis, D.brakeAxis),
+    brakeButton: clampIndex(src.brakeButton, D.brakeButton),
+    brakeInvert: src.brakeInvert === true,
+    handbrakeButton: clampIndex(src.handbrakeButton, D.handbrakeButton),
+    shiftUpButton: clampIndex(src.shiftUpButton, D.shiftUpButton),
+    shiftDownButton: clampIndex(src.shiftDownButton, D.shiftDownButton),
+  };
+}
+export function classifyGamepadId(id) {
+  if (typeof id !== 'string' || !id) return false;
+  const s = id.toLowerCase();
+  return /wheel|racing|driving force|direct drive|\bdd\d\b|fanatec|simagic|moza|thrustmaster|\bt300\b|\bt500\b|\btgt\b|ts-pc|ts-xw|csl\s*(dd|elite)|g29|g920|g923/.test(s);
+}
+const padAxis = (pad, idx) => {
+  if (!pad || idx < 0 || !Array.isArray(pad.axes)) return null;
+  const v = pad.axes[idx];
+  return Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0;
+};
+const padButtonValue = (pad, idx) => {
+  if (!pad || idx < 0 || !Array.isArray(pad.buttons)) return 0;
+  const b = pad.buttons[idx];
+  if (typeof b === 'number') return Math.max(0, Math.min(1, b));
+  if (b && typeof b === 'object') return Number.isFinite(b.value) ? Math.max(0, Math.min(1, b.value)) : (b.pressed ? 1 : 0);
+  return 0;
+};
+const padButtonPressed = (pad, idx) => padButtonValue(pad, idx) > 0.3;
+// Pedal axes convention: raw -1 = released, +1 = fully pressed (invert flips).
+const pedalFromAxis = (raw, invert) => {
+  const v = invert ? -raw : raw;
+  return Math.max(0, Math.min(1, (v + 1) / 2));
+};
+export function mapWheelDevice(pad, profile, calibration) {
+  const p = sanitizeWheelProfile(profile);
+  const zero = { steer: 0, throttle: 0, brake: 0, handbrake: false, shiftUp: false, shiftDown: false, isWheel: false };
+  if (!pad) return zero;
+  let steerRaw = padAxis(pad, p.steerAxis);
+  if (steerRaw === null) steerRaw = 0;
+  if (p.steerInvert) steerRaw = -steerRaw;
+  const steer = calibrateSteer(steerRaw, calibration);
+  const tAxis = padAxis(pad, p.throttleAxis);
+  const throttle = tAxis !== null ? calibratePedal(pedalFromAxis(tAxis, p.throttleInvert), calibration) : calibratePedal(padButtonValue(pad, p.throttleButton), calibration);
+  const bAxis = padAxis(pad, p.brakeAxis);
+  const brake = bAxis !== null ? calibratePedal(pedalFromAxis(bAxis, p.brakeInvert), calibration) : calibratePedal(padButtonValue(pad, p.brakeButton), calibration);
+  return {
+    steer, throttle, brake,
+    handbrake: padButtonPressed(pad, p.handbrakeButton),
+    shiftUp: padButtonPressed(pad, p.shiftUpButton),
+    shiftDown: padButtonPressed(pad, p.shiftDownButton),
+    isWheel: classifyGamepadId(pad.id),
+  };
+}
+
 export class InputState {
   constructor() {
     this.keys = new Set();
@@ -47,11 +119,16 @@ export class InputState {
     this.padSteer = 0; this.padThrottle = 0; this.padBrake = 0;
     this.shiftUpPressed = false; this.shiftDownPressed = false;
     this._lastShiftUp = false; this._lastShiftDown = false;
+    this._keyShiftUpEdge = false; this._keyShiftDownEdge = false;
     this.handbrake = false;
+    this.wheelProfile = sanitizeWheelProfile(null);
+    this.wheelActive = false;
+    this._padPreCalibrated = false;
     this._attached = false;
     this.calibration = sanitizeCalibration(null);
   }
   setCalibration(cal) { this.calibration = sanitizeCalibration(cal); return this.calibration; }
+  setWheelProfile(profile) { this.wheelProfile = sanitizeWheelProfile(profile); return this.wheelProfile; }
   attach(el) {
     if (this._attached || typeof window === 'undefined') return;
     this._attached = true;
@@ -70,11 +147,26 @@ export class InputState {
   pollGamepad() {
     this.padSteer = 0; this.padThrottle = 0; this.padBrake = 0;
     this.shiftUpPressed = false; this.shiftDownPressed = false;
+    this.wheelActive = false; this._padPreCalibrated = false;
     if (typeof navigator === 'undefined' || !navigator.getGamepads) return null;
     const pads = navigator.getGamepads();
     let pad = null;
-    for (const p of pads) if (p && p.connected) { pad = p; break; }
+    // A connected wheel-like device wins over a standard pad; otherwise the
+    // first connected pad keeps the exact pre-existing behaviour.
+    for (const p of pads) if (p && p.connected && classifyGamepadId(p.id)) { pad = p; break; }
+    if (!pad) for (const p of pads) if (p && p.connected) { pad = p; break; }
     if (!pad) return null;
+    if (classifyGamepadId(pad.id)) {
+      const mapped = mapWheelDevice(pad, this.wheelProfile, this.calibration);
+      this.wheelActive = true; this._padPreCalibrated = true;
+      this.padSteer = mapped.steer; this.padThrottle = mapped.throttle; this.padBrake = mapped.brake;
+      this.shiftUpPressed = mapped.shiftUp && !this._lastShiftUp;
+      this.shiftDownPressed = mapped.shiftDown && !this._lastShiftDown;
+      this._lastShiftUp = mapped.shiftUp; this._lastShiftDown = mapped.shiftDown;
+      if (mapped.handbrake) this.handbrake = true;
+      else if (!this.keys.has('Space')) this.handbrake = false;
+      return pad;
+    }
     const ax = pad.axes && pad.axes[0] ? pad.axes[0] : 0;
     this.padSteer = Math.max(-1, Math.min(1, Number.isFinite(ax) ? ax : 0)); // raw; snapshot calibrates
     this.padThrottle = pad.buttons[7] ? pad.buttons[7].value : 0;
@@ -101,17 +193,19 @@ export class InputState {
   snapshot() {
     const k = this.keys;
     const cal = this.calibration || DEFAULT_CALIBRATION;
+    const padThrottle = this._padPreCalibrated ? this.padThrottle : calibratePedal(this.padThrottle, cal);
+    const padBrake = this._padPreCalibrated ? this.padBrake : calibratePedal(this.padBrake, cal);
     const throttle = Math.max(
       (k.has('KeyW') || k.has('ArrowUp')) ? 1 : 0,
-      calibratePedal(this.padThrottle, cal), this.touch.throttle);
+      padThrottle, this.touch.throttle);
     const brake = Math.max(
       (k.has('KeyS') || k.has('ArrowDown')) ? 1 : 0,
-      calibratePedal(this.padBrake, cal), this.touch.brake);
+      padBrake, this.touch.brake);
     let steer = 0;
     if (k.has('KeyA') || k.has('ArrowLeft')) steer -= 1;
     if (k.has('KeyD') || k.has('ArrowRight')) steer += 1;
     if (steer === 0) {
-      const padSteer = calibrateSteer(this.padSteer, cal);
+      const padSteer = this._padPreCalibrated ? this.padSteer : calibrateSteer(this.padSteer, cal);
       steer = padSteer !== 0 ? padSteer : this.touch.steer;
     }
     // Keyboard shift edges tracked in consumeShift()
