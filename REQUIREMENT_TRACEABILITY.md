@@ -24,7 +24,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 ## World (SPEC §3)
 | WRL-001 | Deterministic seeds | Validated | rng mulberry32 → 2.1.1.1 | unit tests ✓ |
 | WRL-002 | Road hierarchy/connected network | Implemented | 180 m grid + 720 m interstate → 2.2.1.1 | connectivity by construction; minimap |
-| WRL-003 | Interchanges/bridges/tunnels | Prototyped; shipped integration Deferred | pure four-ramp cubic prototype `src/interchange.js` → 2.2.2.1 (#11); renderer/collision/navigation implementation remains #32 | 3 focused tests ✓; geometry-generation benchmark recorded in `INTERCHANGE_PROTOTYPE.md`; rendered chunk/browser validation owed |
+| WRL-003 | Interchanges/bridges/tunnels | Implemented (at-grade ramps from PR #341); bridges/tunnels Deferred | upstream `src/interchanges.js` ramps → 2.2.3.1; this branch also retains the pure #11 prototype `src/interchange.js` | arc/distance and pure-geometry tests ✓; further #32 connector reconciliation and browser drive validation owed |
 | WRL-004 | Terrain/elevation/grade | Implemented | value-noise + road flattening → 2.1.2.1 | tests (origin flat) ✓ |
 | WRL-005 | City/town/district variation | Implemented | districtAt rings → 2.3.1.1 | tests ✓; visual pass owed |
 | WRL-006 | Roadside objects/vegetation placement | Implemented | instanced per chunk → 2.4.x | visual pass owed |
@@ -32,34 +32,34 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-008 | Chunk generation/streaming + predictive(3×3) | Implemented | ensureChunks → 2.5.1.1 | drive test owed |
 | WRL-009 | Consistent render/collision/surface data | Implemented | groundHeight/surfaceAt/colliders share fns → 2.5.1.2 | physics tests ✓ |
 | WRL-010 | Civilian traffic lane following | Implemented | advanceRouteFollower + stepTraffic → 6.1.1.1/6.1.2.1 | follower simulation test ✓; manual pass owed |
-| WRL-011 | Lane changes/intersections/lights/routing | Implemented in part (routing + signal behaviour) | planGridRoute/buildLaneRoute/chooseRouteGoal → 6.1.2.1 (#33); signalStateAt/upcomingSignal + follower stop cap → 6.1.2.2.1/.2 (#35, v0.1.5) | sampled-route/follower tests ✓; phase determinism + stop-on-red/proceed-on-green tests ✓; visual signal heads Implemented (signalHeadPlacements/signalLampPlacements + instanced heads/lamps in buildChunk, 6.1.2.2.3 v0.1.6) | lane changes Deferred (backlog); manual in-browser observation owed #1/#14 |
+| WRL-011 | Lane changes/intersections/lights/routing | Implemented in part (routing + signal behaviour) | planGridRoute/buildLaneRoute/chooseRouteGoal → 6.1.2.1 (#33); signalStateAt/upcomingSignal + follower stop cap → 6.1.2.2.1/.2 (#35, v0.1.5) | sampled-route/follower tests ✓; phase determinism + stop-on-red/proceed-on-green tests ✓; visual signal heads Implemented (signalHeadPlacements/signalLampPlacements + instanced heads/lamps in buildChunk, 6.1.2.2.3 v0.1.6) | lane changes Implemented (overtake v1, decideLaneChange/advanceRouteFollower lateral shift → 6.1.2.2.3 lane-change leaf, v0.2.10) tests ✓; manual in-browser observation owed #1/#14 |
 | WRL-012 | Police + pursuit + interaction | Implemented | stepPolice/busted → 6.2.1.1 | manual pass owed |
 | WRL-013 | Traffic spawning/despawn/LOD | Implemented (radius recycle + district density gate) | respawnTraffic + districtTrafficWeightAt → 6.1.1.2/6.1.2.1 | weights test ✓; manual density pass owed |
 
 ## Vehicles & presentation (SPEC §4)
 | VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js: 8 estimated archetypes + Ford-backed 2026 Mustang GT record with per-field provenance (#38/#40) → 3.1.1.1 | catalogue/provenance/physics-smoke tests ✓; unsourced fields remain estimated |
 | VEH-002 | Exterior models | Implemented | buildCarMesh → 3.2.1.1 | visual pass owed |
-| VEH-003 | Interior/cockpit/dashboard | Implemented | mapCockpitInstruments (src/cockpit.js, PR #336) + buildCockpit/syncCockpit in src/main.js → 3.2.2.1 (#9, v0.1.8) | cockpit mapping tests ✓; manual hood-cam observation owed #1 |
+| VEH-003 | Interior/cockpit/dashboard | Implemented | mapCockpitInstruments (src/cockpit.js, PR #336) + buildCockpit/syncCockpit in src/main.js → 3.2.2.1 (#9, v0.1.8) | cockpit mapping tests ✓; manual hood-cam observation owed #1; duplicate instruments.js implementation removed in v0.2.9 reconciliation |
 | VEH-004 | Functional lights | Implemented | emissive + spot headlight → 3.2.1.2 | night pass owed |
 | VEH-005 | Animated mech./suspension visuals | Implemented (lean proxy) | syncCarMesh → 3.2.1.3 | visual pass owed |
 | VEH-006 | Wheel rotation/steer | Implemented | wheel groups → 3.2.1.4 | visual pass owed |
-| VEH-007 | Brake-disc glow/tyre deformation | Deferred | — → 3.2.2.2 | limitation; brake *fade* simulated (PHY-009) |
+| VEH-007 | Brake-disc glow/tyre deformation | Implemented | brake discs emissive from brakeGlowIntensity + tyreDeform scales → 3.2.2.2 (v0.2.4) | mapping tests ✓; browser visual pass owed (#1) |
 | VEH-008 | Paint finishes/reflections | Implemented (standard material metalness) | paint mat → 3.2.1.5 | visual pass owed |
-| VEH-009 | Dirt/scratches/damage visuals | Deferred | — → 3.2.2.3 | limitation |
+| VEH-009 | Dirt/scratches/damage visuals | Partial | dirt tint/roughness → 3.2.2.3 (v0.2.6); damage deferred | dirt tests ✓; no collision impulses to drive damage yet |
 
 ## Physics (SPEC §6) — pure core, unit-validated
 | PHY-001 | Mass/chassis/weight | Implemented | mass in stepVehicle → 4.1.1.1 | tests ✓ |
-| PHY-002 | Suspension | Implemented (load transfer + visual) | axleLoadF/R from prevAccel, drivenFactor grip, load pitch → 4.2.2.1 (#10) | load-transfer test ✓; limitation: no travel/damping model yet |
+| PHY-002 | Suspension | Implemented | per-wheel spring-damper travel + load/bump targets, suspPitch/Roll, tyre load-sensitivity grip → 4.2.2.1 (#10, v0.2.1–v0.2.2) | settle/bump/squat/dive + sensitivity tests ✓ |
 | PHY-003 | Steering (speed-sensitive lock) | Implemented | bicycle yaw → 4.3.1.1 | steering test ✓ |
 | PHY-004 | Tyres/grip/slip | Implemented | slip vs gripLimit → 4.4.1.1 | wet/dry test ✓ |
 | PHY-005 | Engine torque curve | Implemented | torqueFactor → 4.5.1.1 | bounded test ✓ |
 | PHY-006 | Gearbox/drivetrain (auto/manual/reverse) | Implemented | → 4.6.1.1 | shift test ✓ |
 | PHY-007 | Braking + ABS | Implemented | ABS cap → 4.7.1.1 | stop test ✓ |
-| PHY-008 | Aerodynamics + rolling resistance + grade | Implemented | dragCd/frontalArea + signed terrain grade → 4.2.6.2/4.8.1.1 (#103) | uphill/downhill, brake holding, and bounded-speed tests ✓ |
-| PHY-009 | Brake fade/thermal proxy | Implemented (proxy) | brakeTemp → 4.9.1.1 | limitation: full thermal 4.9.2.x |
+| PHY-008 | Aerodynamics + rolling resistance + grade | Implemented | dragCd/frontalArea + signed terrain grade → 4.2.6.2/4.8.1.1 (#103) | uphill/downhill, brake holding, coasting, and bounded-speed tests ✓ |
+| PHY-009 | Brake fade/thermal proxy | Implemented (proxy) | brakeTemp fade + tyreTemp/wear + coolant derate → 4.9.2.1 (v0.2.3) | thermal tests ✓; proxy model, not FEA |
 | PHY-010 | Road surfaces affect dynamics | Implemented | SURFACES → 4.4.1.2 | wet test ✓ |
 | PHY-011 | Collision response | Implemented (circle colliders) | main loop → 4.10.1.1 | manual pass owed |
-| PHY-012 | Damage/failures/reliability | Deferred | — → 4.10.2.x | limitation |
+| PHY-012 | Damage/failures/reliability | Implemented (impact damage) | src/damage.js + env.damage derates → 4.10.2.1 (v0.2.8) | damage tests ✓; mechanical failures not modelled (documented) |
 | PHY-013 | Fixed-substep stability | Implemented | 120 Hz tests, 4×/frame runtime → 4.11.1.1 | tests ✓ |
 
 ## Rendering (SPEC §5) — catalog preserved in SPEC.md; per-technique:
@@ -89,11 +89,11 @@ OPT-007 shader/texture streaming budgets — Deferred 10.x · profiling overlay 
 
 ## UX / profiles / persistence / audio / perf (SPEC §§9–14)
 UX-001 Boot/main/garage/settings/pause/HUD/save-resume ✓ 8.1.x ·
-UX-002 Six UI presets — Deferred (profile+widgets now) 8.1.2.x ·
-UX-003 Minimap ✓ · PERF-001 target-FPS + real benchmark ✓ 8.3.1.1 ·
+UX-002 Six UI presets ✓ src/hudPresets.js → 7.1.1.1 (visual pass owed) ·
+UX-003 Minimap ✓ · PERF-001 target-FPS + real benchmark ✓ 8.3.1.1 + saved profiles ✓ 8.3.2.1 (v0.2.7) ·
 PERF-002 manual overrides + tier independence ✓ · PERF-003 perf overlay measured ✓ ·
 AUD-001 engine by RPM/load ✓ 7.4.1.1 · AUD-002 tyre/wind/rain/collision ✓ ·
-AUD-003 interior/exterior camera mix Implemented in part (`GameAudio.update` camera/interior blend + filters, #43); spatial audio Deferred 7.4.2.x; manual listening owed ·
+AUD-003 interior/exterior camera mix Implemented (`audioMix` + smoothed `GameAudio.update` blend/filters, #43/#341); spatial audio Deferred 7.4.2.x; manual listening owed ·
 SAV-001 versioned settings/vehicle/seed/profiles ✓ 8.2.1.1 (migration tested ✓) ·
 SAV-002 progress/garage-state — Implemented in part (lifetime distance/top-speed/drives banked to save, main.js + save.js bankProgress, Issue #16, unit-tested); garage collection/unlocks Deferred 8.2.2.x.
 

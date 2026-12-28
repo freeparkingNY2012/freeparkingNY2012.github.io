@@ -3,12 +3,11 @@
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~822 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm run verify` ✅ tests + build + standalone + stale/artifact-match gate
-  (the deliberate stale-artifact probe also failed safely).
-- `npm test` ✅ **70/70 pass** combined suites: the v0.1.8 shipped-line and
-  cockpit tests, retained pure-core tests including the #28 frame-chunk soak,
-  3 interchange prototype tests, 3 camera-acoustic tests, provenance tests,
-  signed-grade dynamics tests, and expanded-roster physics smoke tests.
+- `npm test` ✅ **108/108 pass** after the ordinary PR #341 merge: shipped-line
+  core tests (HUD presets, interchange ramps, thermal, damage), canonical
+  cockpit helper tests, fixed-step soak, retained pure-core tests, plus
+  provenance, signed-grade, expanded-roster, and camera-acoustic coverage.
+- `npm run build` + `npm run check` ✅ standalone gate (~841 KiB single file).
 - Issue #38 is in review: the roster includes one Ford-backed 2026 Mustang GT
   record with source URL, source tables, conversions, and per-field confidence;
   all other archetypes remain explicitly estimated.
@@ -23,11 +22,14 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.1.8 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.10 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
-7 district types), 8 estimated archetypes + 1 Ford-backed 2026 GT record, pure-model physics with
-surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **graph-
-routed traffic with district density gating and signal stop/go
+7 district types), 9 driveable vehicles (8 estimated archetypes + 1 Ford-backed
+2026 GT record), pure-model physics with surfaces/ABS/TCS/manual+auto gears,
+longitudinal load transfer, per-wheel suspension travel, thermal/damage proxies,
+**driver cockpit with live instruments (hood camera, v0.1.8), six configurable
+HUD presets (v0.1.9, keys 1-6), at-grade interchange ramps (PR #341), and
+**graph-routed traffic with district density gating and signal stop/go
 behaviour in urban districts **with synced visual signal heads**,
 police pursuit/bust,
 day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,
@@ -50,9 +52,9 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
 lane changes / full priority
 negotiation not modelled (signal compliance only) ·
-no post chain beyond ACES · suspension
-travel/damping model pending (#10 remainder) · vehicle figures are labelled by
-provenance; unsourced gameplay values remain estimated.
+no post chain beyond ACES · vehicle figures are labelled by provenance;
+unsourced gameplay values remain estimated · spatial audio and full mechanical
+failure simulation remain deferred.
 
 ## Branch / repo coordination
 - Main merged PR #66 (parallel bootstrap reconciliation, v0.1.3) at
@@ -69,10 +71,12 @@ provenance; unsourced gameplay values remain estimated.
   Next: NEXT_TASK.md.
 
 ## Current session branch
-- `arena/344f3c61-freeparkingny2012-github-io` synchronizes with main through
-  v0.1.8 (PR #339), including the cockpit and the integrated #28/#47 gates.
+- `arena/344f3c61-freeparkingny2012-github-io` ordinarily merges main through
+  v0.2.10, including PR #341's HUD, suspension, thermal, damage, benchmark, and
+  at-grade ramp systems. No force-push or history rewrite was used.
 - This session retains the #11 pure interchange prototype and its measurement;
-  rendered/drivable integration remains separate (#32), not a shipped feature.
+  upstream also contains the separately reviewed at-grade ramp integration.
+  Further #32 connector work must be reconciled rather than duplicated.
 - #43 adds smoothed hood/chase engine, wind, and rain mixing in the shipped
   audio path; manual listening and spatial audio remain separate/owed.
 - Browser/device validation and live Pages playability remain owed.
