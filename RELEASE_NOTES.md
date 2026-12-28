@@ -1,6 +1,6 @@
 # Drive America — Release Notes
 
-## v0.1.3 — Graph-routed traffic (task 6.1.2.1, Issue #33)
+## v0.1.4 — Graph-routed traffic (task 6.1.2.1, Issue #33)
 - Replaced random-turn lane following with deterministic grid-graph routing:
   seeded district-crossing goals, Manhattan node paths, right-hand lane
   waypoints (approach+exit points at intersections), and a pure waypoint
@@ -9,8 +9,21 @@
 - Spawn/recycle now rolls against district traffic density (city busy,
   desert sparse) with seeded retries; spawn RNG derives from world seed +
   car id + spawn serial.
-- Verified: `npm test` 21/21 (adjacent-node paths, lane offsets, sampled
-  on-road routes, multi-turn follower completion), build + standalone gate.
+- Verified: combined `npm test` 52/52 after merging PR #66 reconciliation
+  (21 shipped-line core tests incl. routing + 31 retained pure-core tests),
+  build + standalone gate pass.
+
+
+## v0.1.3 — Parallel-branch reconciliation (PR #66)
+Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
+based on `5a19739`) into the v0.1.2 line. Shipped game unchanged
+(chunk-streamed three.js build). Added: complete generated requirement
+inventory `REQUIREMENT_TRACEABILITY_FULL.md` (1,669 rows,
+`tools/gen_traceability.py`), tested pure core `src/js/` + suites
+(`tests/*.test.mjs`; combined `npm test` runs both suites), CI workflow,
+and merged bootstrap decisions. The duplicate custom-WebGL2 shell from the
+parallel branch was removed in favour of the shipped renderer.
+Verification: combined `npm test`, `npm run build`, `npm run check` (see PR #66).
 
 ## v0.1.2 — Longitudinal load transfer (task 4.2.2.1, Issue #10)
 - Dynamic axle loads from previous-substep acceleration (per-vehicle
