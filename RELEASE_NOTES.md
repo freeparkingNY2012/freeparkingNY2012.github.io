@@ -1,5 +1,11 @@
 # Drive America — Release Notes
 
+## v0.1.2 — Longitudinal load transfer (task 4.2.2.1, Issue #10)
+- Dynamic axle loads from previous-substep acceleration (per-vehicle
+  weightFront in catalogue): launch squats onto the rear axle, braking dives
+  forward. Driven-axle load modulates grip limit (RWD gains bite, FWD loses
+  it) and body pitch uses the loads. Unit-tested; 15/15 pass.
+
 ## v0.1.1 — Hotfix + lifetime progress (task 8.2.2.1, Issue #16)
 - Fixed: v0.1.0 `startDrive` referenced `settings.progress` before the save
   schema defined it (Drive button would throw for fresh saves). Caught by

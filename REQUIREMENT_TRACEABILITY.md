@@ -49,7 +49,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 
 ## Physics (SPEC §6) — pure core, unit-validated
 | PHY-001 | Mass/chassis/weight | Implemented | mass in stepVehicle → 4.1.1.1 | tests ✓ |
-| PHY-002 | Suspension | Implemented (visual proxy only) | lean → 4.2.1.1 | limitation: no travel model yet 4.2.2.x |
+| PHY-002 | Suspension | Implemented (load transfer + visual) | axleLoadF/R from prevAccel, drivenFactor grip, load pitch → 4.2.2.1 (#10) | load-transfer test ✓; limitation: no travel/damping model yet |
 | PHY-003 | Steering (speed-sensitive lock) | Implemented | bicycle yaw → 4.3.1.1 | steering test ✓ |
 | PHY-004 | Tyres/grip/slip | Implemented | slip vs gripLimit → 4.4.1.1 | wet/dry test ✓ |
 | PHY-005 | Engine torque curve | Implemented | torqueFactor → 4.5.1.1 | bounded test ✓ |
