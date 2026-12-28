@@ -1,22 +1,25 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 5.5.2.2 — Volumetric fog-shafts evaluation probe (next leaf)
-- **Status:** unclaimed. Re-check GitHub before starting; mutations
-  were anti-spam-refused 2026-12-28 — spaced single mutations only.
-  NOTE: follow-up PR for v0.2.11+ still needs creating when the
-  anti-spam limit lifts (branch pushed; main@120c002 merged back in).
-- **Objective:** pure evaluator src/volumetricProbe.js:
-  evaluateShafts({hour, weather, quality, sunOccluded}) ->
-  {tier:'none'|'ambient'|'shafts', intensity} where shafts need
-  low sun elevation (reuse src/skyEnv.js duskFactor/daylightFactor),
-  fog/rain weather, and high/medium quality; storm suppresses.
-  main.js debug panel shows VOL line. PROBE/program-input only:
-  may gently modulate existing scene.fog density near dusk+fog,
-  no fake god-ray geometry.
-- **Acceptance:** unit tests (dusk+fog+high => shafts; noon => none;
-  storm => none; low quality caps at ambient; garbage-safe);
-  debug line wired; VIS-007 note updated.
-- **Validation:** `npm test && npm run build && npm run check && npm run verify`.
+## Browser/device evidence queue — 9.1.1.x / #1 / #4 / #8 (next, gated)
+- **Status:** BLOCKED on a real browser/device — cannot be completed
+  from the sandbox. Do NOT fake results. When a human/agent with a
+  browser picks this up, run in order: 9.1.1.1 boot→drive 2 min zero
+  console errors · 9.1.1.2 chunk-crossing ×4 districts · 9.1.1.3
+  garage/settings/weather/night sweep · 9.1.1.4 police loop ·
+  9.1.1.5 gamepad+touch · 9.1.1.6 pause/save/reset · 9.1.1.7 perf
+  overlay vs benchmark · 9.1.1.8 low-tier sanity · 9.2.1.1 Pages URL
+  · 9.2.1.2 record results honestly. Feed findings into the
+  technique ledger measures (TECHNIQUE_EVALUATIONS.md).
+- **Code backlog state:** exhausted pending browser evidence.
+  Remaining ⬜: 2.2.2.2 bridges/tunnels (blocked — no road-grade
+  model exists; do not fake placement-only output) and the browser
+  queue above. Signal phases already implement junction ROW at
+  signalized intersections (shipped v0.1.5/v0.1.6); unsignalized
+  priority is a design-risk leaf for after browser playtesting.
+- **GitHub housekeeping owed:** follow-up PR for v0.2.11+ still needs
+  creating when anti-spam lifts (branch pushed; PR creation refused
+  repeatedly 2026-12-28 — spaced single mutations only). Issue
+  closes #9/#261/#11 likewise.
 
 ## Done since this file was written
 - 3.2.2.1 cockpit (#9) v0.1.8 (main PR #339; this branch's duplicate

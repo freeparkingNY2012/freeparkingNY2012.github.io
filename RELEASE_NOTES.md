@@ -450,3 +450,16 @@ browser/device pass still owed. See CURRENT_STATE.md.
   panel shows `VOL <tier> <intensity>`. No god-ray geometry exists —
   honest evaluation/program-input, visual pass owed in-browser #1.
 - Verification: `npm test` 127/127, build + standalone + verify pass.
+
+## v0.2.22 — Technique evaluation ledger (task 10.1.1.1, SPEC §18)
+- New `TECHNIQUE_EVALUATIONS.md`: per-technique benefit → compat →
+  prototype → measure → decide records for post chain (VIS-008),
+  environment reflections (VIS-007), volumetric shafts (VIS-007),
+  and streaming budgets (PERF-001) — reflecting exactly what shipped
+  in v0.2.17–v0.2.21, with honest "measure pending in-browser"
+  states (#1/#4/#8). No behaviour change.
+- Honest backlog state: remaining ⬜ leaves are browser-gated
+  (9.1.1.x manual pass, 9.2.1.x Pages verify) or blocked pending a
+  road-grade model (2.2.2.2 bridges/tunnels). No new code leaves
+  are invented to look busy; next progress needs browser evidence.
+- Verification: `npm test` 127/127, build + standalone + verify pass.

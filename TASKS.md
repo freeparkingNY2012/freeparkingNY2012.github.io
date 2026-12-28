@@ -120,7 +120,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 9.2.1.2 ⬜ Record results honestly in RELEASE_NOTES/CURRENT_STATE; bump gates
 
 ## 10 Advanced technique research (SPEC §§5/7 catalog)
-- 10.1.1.1 ⬜ Per-technique: benefit → compat → prototype → measure → decide (§18)
+- 10.1.1.1 ✅ Per-technique ledger benefit → compat → prototype → measure → decide (§18) — TECHNIQUE_EVALUATIONS.md (v0.2.22); measures pending in-browser #1/#4/#8
 - 10.1.1.2 ✅ Texture/geometry streaming budgets vs tier, debug BUDGET line (v0.2.19, tested; numbers are starting points to calibrate in-browser #8) [OPT-007]
 
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
