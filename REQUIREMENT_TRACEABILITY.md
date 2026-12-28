@@ -1667,7 +1667,7 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | PERF-0013 | Shadow distance and resolution. | Proposed | — | — | — |
 | PERF-0014 | Reflection quality. | Proposed | — | — | — |
 | PERF-0015 | Lighting quality. | Proposed | — | — | — |
-| PERF-0016 | Ambient occlusion. | Implemented | 5.1.4.1 | unit test tests/unit/traffic/lod.test.js (11); full suite 498/498 | Distance-based update-rate and detail scaling per quality tier, deterministic shouldUpdate, population budgets and applyBudget |  |
+| PERF-0016 | Ambient occlusion. | Implemented | 7.2.1.1 | unit test tests/unit/perf/adaptive.test.js (13); full suite 784/784 | Frame-time-driven quality adjustment with windowed evaluation, consecutive-window hysteresis, cooldown anti-oscillation, one-tier steps, and manual lock |  |  |
 | PERF-0017 | Volumetrics. | Proposed | — | — | — |
 | PERF-0018 | Particle density. | Proposed | — | — | — |
 | PERF-0019 | Vegetation density. | Proposed | — | — | — |
