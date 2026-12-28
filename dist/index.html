@@ -4367,6 +4367,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       name: 'Competitive Racing',
       widgets: { speedo: true, hud: false, map: true, compass: false, assists: false, telemetry: true, gear: true, timing: true, route: true, tire: true },
     },
+    performance: {
+      name: 'Performance Monitoring',
+      widgets: { speedo: false, hud: false, map: false, compass: false, assists: false, telemetry: false, gear: false, timing: false, route: false, tire: false, fps: true, frameTime: true, diagnostics: true, coords: false, seed: false, physics: false, ai: false, logs: false, devControls: false },
+    },
+    debugging: {
+      name: 'Debugging',
+      widgets: { speedo: false, hud: false, map: false, compass: false, assists: false, telemetry: false, gear: false, timing: false, route: false, tire: false, fps: true, frameTime: true, diagnostics: true, coords: true, seed: true, physics: true, ai: true, logs: true, devControls: true },
+    },
   };
 
   // Racing-specific widgets (SPEC §6.2.3.1). Widget configuration only — no
@@ -4376,6 +4384,20 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     { id: 'timing', label: 'Timing', defaultVisible: false },
     { id: 'route', label: 'Route / next checkpoint', defaultVisible: false },
     { id: 'tire', label: 'Tire / vehicle info', defaultVisible: false },
+  ];
+
+  // Diagnostic widgets (SPEC §6.2.4.1). Widget configuration only — no new
+  // profiling sources; values come from real measurements.
+  const DIAGNOSTIC_WIDGETS = [
+    { id: 'fps', label: 'FPS', defaultVisible: false },
+    { id: 'frameTime', label: 'Frame time', defaultVisible: false },
+    { id: 'diagnostics', label: 'Diagnostics', defaultVisible: false },
+    { id: 'coords', label: 'Coordinates', defaultVisible: false },
+    { id: 'seed', label: 'Seed / chunks', defaultVisible: false },
+    { id: 'physics', label: 'Physics state', defaultVisible: false },
+    { id: 'ai', label: 'AI state', defaultVisible: false },
+    { id: 'logs', label: 'Logs', defaultVisible: false },
+    { id: 'devControls', label: 'Developer controls', defaultVisible: false },
   ];
 
   // Register the standard widgets and the Driving/Casual presets on a system.
@@ -4401,14 +4423,29 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     return system;
   }
 
+  // Register the diagnostic widgets and the Performance/Debugging presets.
+  // Assumes the standard (and optionally racing) widgets are already
+  // registered so the presets can reference them.
+  function registerDiagnosticPresets(system) {
+    for (const w of DIAGNOSTIC_WIDGETS) {
+      if (!system.widgets.find((x) => x.id === w.id)) system.registerWidget(w.id, w);
+    }
+    for (const id of ['performance', 'debugging']) {
+      system.registerPreset(id, PRESET_DEFINITIONS[id]);
+    }
+    return system;
+  }
+
   return {
     PERSIST_KEY: PERSIST_KEY,
     STANDARD_WIDGETS: STANDARD_WIDGETS,
     RACING_WIDGETS: RACING_WIDGETS,
+    DIAGNOSTIC_WIDGETS: DIAGNOSTIC_WIDGETS,
     PRESET_DEFINITIONS: PRESET_DEFINITIONS,
     createPresetSystem: createPresetSystem,
     registerStandardPresets: registerStandardPresets,
     registerRacingPresets: registerRacingPresets,
+    registerDiagnosticPresets: registerDiagnosticPresets,
   };
 });
 
