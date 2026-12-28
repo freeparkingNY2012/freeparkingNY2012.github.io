@@ -3,7 +3,7 @@
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm test` ✅ **88/88 pass** combined suites (incl. cockpit helper, fixed-step chunking soak from PRs #336/#159, thermal/tyre/damage + cloud placement suites added v0.1.8, spatial/interior audio suite added v0.1.9, wheel-adapter suite added v0.1.10, benchmark-profile suite added v0.1.11)
+- `npm test` ✅ **91/91 pass** combined suites (incl. cockpit helper, fixed-step chunking soak from PRs #336/#159, thermal/tyre/damage + cloud placement suites added v0.1.8, spatial/interior audio suite added v0.1.9, wheel-adapter suite added v0.1.10, benchmark-profile suite added v0.1.11, key-remap tests added v0.1.12)
   (determinism, physics, load transfer, saves/progress, and traffic routing:
   adjacent-node shortest paths, right-hand lane offsets, sampled on-road
   routes, seeded goals, multi-turn follower completion, signal phases +
@@ -13,7 +13,7 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.1.11 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.1.12 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **graph-

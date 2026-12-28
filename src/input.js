@@ -40,6 +40,39 @@ export function calibratePedal(v, cal) {
   return applyCurve(applyDeadzone(x, c.pedalDeadzone), c.pedalExpo);
 }
 
+// ---------- remappable driving keys (task 7.3.2.1, INP-006 remainder) ----------
+// Defaults reproduce the shipped layout exactly (WASD + arrows). Arrow keys
+// stay active as legacy alternates for throttle/brake/steer even after a
+// remap; camera/shift/pause keys in main.js are intentionally not remappable.
+export const REMAPPABLE_KEY_CODES = [
+  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyI', 'KeyJ', 'KeyK', 'KeyL',
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+  'Space', 'KeyR', 'KeyH', 'KeyF', 'KeyG', 'KeyT', 'KeyY', 'KeyU', 'KeyO',
+  'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'ShiftLeft', 'ShiftRight',
+];
+export const DEFAULT_KEY_BINDINGS = {
+  throttle: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD',
+  handbrake: 'Space', reverse: 'KeyR',
+};
+export const KEY_BINDING_ACTIONS = ['throttle', 'brake', 'left', 'right', 'handbrake', 'reverse'];
+const LEGACY_KEY_ALTERNATES = { throttle: 'ArrowUp', brake: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+export function sanitizeKeyBindings(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const used = new Set();
+  const out = {};
+  for (const action of KEY_BINDING_ACTIONS) {
+    const candidates = [src[action], DEFAULT_KEY_BINDINGS[action], ...REMAPPABLE_KEY_CODES];
+    let picked = null;
+    for (const c of candidates) {
+      if (typeof c === 'string' && REMAPPABLE_KEY_CODES.includes(c) && !used.has(c)) { picked = c; break; }
+    }
+    if (!picked) picked = REMAPPABLE_KEY_CODES.find((c) => !used.has(c)) || DEFAULT_KEY_BINDINGS[action];
+    out[action] = picked;
+    used.add(picked);
+  }
+  return out;
+}
+
 // ---------- wheel/pedal/shifter adapters (task 7.2.2.1, INP-004) ----------
 // Many racing wheels present through the Gamepad API. Detection is a
 // conservative id heuristic; mapping is profile-driven (axis/button indices
@@ -121,6 +154,7 @@ export class InputState {
     this._lastShiftUp = false; this._lastShiftDown = false;
     this._keyShiftUpEdge = false; this._keyShiftDownEdge = false;
     this.handbrake = false;
+    this.bindings = sanitizeKeyBindings(null);
     this.wheelProfile = sanitizeWheelProfile(null);
     this.wheelActive = false;
     this._padPreCalibrated = false;
@@ -129,18 +163,19 @@ export class InputState {
   }
   setCalibration(cal) { this.calibration = sanitizeCalibration(cal); return this.calibration; }
   setWheelProfile(profile) { this.wheelProfile = sanitizeWheelProfile(profile); return this.wheelProfile; }
+  setKeyBindings(bindings) { this.bindings = sanitizeKeyBindings(bindings); return this.bindings; }
   attach(el) {
     if (this._attached || typeof window === 'undefined') return;
     this._attached = true;
     const target = el || window;
     target.addEventListener('keydown', (e) => {
-      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code) || e.code === this.bindings.handbrake) e.preventDefault();
       this.keys.add(e.code);
-      if (e.code === 'Space') this.handbrake = true;
+      if (e.code === this.bindings.handbrake) this.handbrake = true;
     });
     target.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
-      if (e.code === 'Space') this.handbrake = false;
+      if (e.code === this.bindings.handbrake) this.handbrake = false;
     });
     window.addEventListener('blur', () => { this.keys.clear(); this.handbrake = false; });
   }
@@ -164,7 +199,7 @@ export class InputState {
       this.shiftDownPressed = mapped.shiftDown && !this._lastShiftDown;
       this._lastShiftUp = mapped.shiftUp; this._lastShiftDown = mapped.shiftDown;
       if (mapped.handbrake) this.handbrake = true;
-      else if (!this.keys.has('Space')) this.handbrake = false;
+      else if (!this.keys.has(this.bindings.handbrake)) this.handbrake = false;
       return pad;
     }
     const ax = pad.axes && pad.axes[0] ? pad.axes[0] : 0;
@@ -177,7 +212,7 @@ export class InputState {
     this.shiftDownPressed = dn && !this._lastShiftDown;
     this._lastShiftUp = up; this._lastShiftDown = dn;
     if (pad.buttons[0] && pad.buttons[0].pressed) this.handbrake = true;
-    else if (!this.keys.has('Space')) this.handbrake = false;
+    else if (!this.keys.has(this.bindings.handbrake)) this.handbrake = false;
     return pad;
   }
   // Rumble adapter (feedback != torque FFB). Safe no-op where unsupported.
@@ -192,26 +227,28 @@ export class InputState {
   }
   snapshot() {
     const k = this.keys;
+    const b = this.bindings || DEFAULT_KEY_BINDINGS;
+    const keyDown = (action) => k.has(b[action]) || (LEGACY_KEY_ALTERNATES[action] ? k.has(LEGACY_KEY_ALTERNATES[action]) : false);
     const cal = this.calibration || DEFAULT_CALIBRATION;
     const padThrottle = this._padPreCalibrated ? this.padThrottle : calibratePedal(this.padThrottle, cal);
     const padBrake = this._padPreCalibrated ? this.padBrake : calibratePedal(this.padBrake, cal);
     const throttle = Math.max(
-      (k.has('KeyW') || k.has('ArrowUp')) ? 1 : 0,
+      keyDown('throttle') ? 1 : 0,
       padThrottle, this.touch.throttle);
     const brake = Math.max(
-      (k.has('KeyS') || k.has('ArrowDown')) ? 1 : 0,
+      keyDown('brake') ? 1 : 0,
       padBrake, this.touch.brake);
     let steer = 0;
-    if (k.has('KeyA') || k.has('ArrowLeft')) steer -= 1;
-    if (k.has('KeyD') || k.has('ArrowRight')) steer += 1;
+    if (keyDown('left')) steer -= 1;
+    if (keyDown('right')) steer += 1;
     if (steer === 0) {
       const padSteer = this._padPreCalibrated ? this.padSteer : calibrateSteer(this.padSteer, cal);
       steer = padSteer !== 0 ? padSteer : this.touch.steer;
     }
     // Keyboard shift edges tracked in consumeShift()
-    return { throttle, brake, steer, handbrake: this.handbrake || k.has('Space'),
+    return { throttle, brake, steer, handbrake: this.handbrake || k.has(b.handbrake),
       shiftUp: this.shiftUpPressed || this._keyShiftUpEdge, shiftDown: this.shiftDownPressed || this._keyShiftDownEdge,
-      reverse: k.has('KeyR') };
+      reverse: k.has(b.reverse) };
   }
   markKeyShiftEdge(up) { if (up) this._keyShiftUpEdge = true; else this._keyShiftDownEdge = true; }
   consumeShiftEdges() { this._keyShiftUpEdge = false; this._keyShiftDownEdge = false; }

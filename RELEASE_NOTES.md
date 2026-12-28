@@ -1,5 +1,21 @@
 # Drive America — Release Notes
 
+## v0.1.12 — Remappable driving keys (task 7.3.2.1, INP-006 remainder)
+- `src/input.js`: `REMAPPABLE_KEY_CODES`, `DEFAULT_KEY_BINDINGS`,
+  `KEY_BINDING_ACTIONS`, `sanitizeKeyBindings` (allow-list check,
+  duplicate-code fallback to defaults, distinct assignments).
+  `InputState` gains `bindings` + `setKeyBindings()`; `snapshot()` reads
+  remapped throttle/brake/left/right/handbrake/reverse while keeping
+  arrow keys as legacy alternates. Handbrake keydown/keyup and gamepad
+  release respect the remapped binding. Camera/shift/pause keys in
+  `src/main.js` remain fixed.
+- `src/save.js` + `index.template.html` + `src/main.js`: `keyBindings`
+  persisted and sanitised through migration; settings UI adds one
+  `<select>` per remappable action; reset-save restores defaults.
+- Verified: combined `npm test` 91/91 (3 new key-remap tests incl.
+  duplicate resolution, snapshot behaviour, save migration), build +
+  standalone gate pass. Physical keyboard check owed under #4/#1.
+
 ## v0.1.11 — Saved benchmark profiles (task 8.3.2.1, PERF-002)
 - New pure `src/perf.js`: `sanitizeBenchmarkProfiles/Entry` (tier-valid,
   bounded, fps derived from ms when absent), immutable

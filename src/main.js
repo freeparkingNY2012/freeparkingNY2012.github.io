@@ -4,12 +4,12 @@ import { VEHICLES, getVehicle } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph, applyImpactDamage, conditionSummary } from './physics.js';
 import { generateCloudPlacements, cloudCoverageForWeather, cloudWorldPosition, CLOUD_WIND } from './clouds.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
-import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
+import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeyBindings, REMAPPABLE_KEY_CODES, KEY_BINDING_ACTIONS, DEFAULT_KEY_BINDINGS } from './input.js';
 import { GameAudio } from './audio.js';
 import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } from './perf.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.11';
+const BUILD = '0.1.12';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -17,7 +17,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // ---------- settings ----------
 let settings = loadSave();
 const save = () => persistSave(settings);
-const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile);
+const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile); input.setKeyBindings(settings.keyBindings);
 bindTouchButtons(document, input);
 const audio = new GameAudio();
 
@@ -836,6 +836,10 @@ function applyQuality(q) {
 
 // ---------- UI wiring ----------
 function fmtClock(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+for (const action of KEY_BINDING_ACTIONS) {
+  const sel = $(`set-key-${action}`);
+  if (sel) for (const code of REMAPPABLE_KEY_CODES) { const o = document.createElement('option'); o.value = code; o.textContent = code; sel.appendChild(o); }
+}
 function syncSettingsUI() {
   $('set-seed').value = settings.seed;
   $('set-profile').value = settings.simProfile;
@@ -852,6 +856,8 @@ function syncSettingsUI() {
   $('set-cal-steer-expo').value = cal.steerExpo; $('calSteerExpoVal').textContent = cal.steerExpo.toFixed(2);
   $('set-cal-pedal-dz').value = cal.pedalDeadzone; $('calPedalDzVal').textContent = cal.pedalDeadzone.toFixed(2);
   $('set-cal-pedal-expo').value = cal.pedalExpo; $('calPedalExpoVal').textContent = cal.pedalExpo.toFixed(2);
+  const kb = settings.keyBindings || DEFAULT_KEY_BINDINGS;
+  for (const action of KEY_BINDING_ACTIONS) { const el = $(`set-key-${action}`); if (el) el.value = kb[action]; }
   $('mainMeta').textContent = `Vehicle: ${getVehicle(settings.vehicleId).name} · Seed ${settings.seed} · ${settings.simProfile} · ${settings.quality}`;
   $('mainMeta').textContent += ` · renderer: WebGL · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
@@ -874,12 +880,18 @@ function readSettingsUI() {
     pedalExpo: parseFloat($('set-cal-pedal-expo').value),
   });
   input.setCalibration(settings.inputCalibration);
+  settings.keyBindings = sanitizeKeyBindings({
+    throttle: $('set-key-throttle')?.value, brake: $('set-key-brake')?.value,
+    left: $('set-key-left')?.value, right: $('set-key-right')?.value,
+    handbrake: $('set-key-handbrake')?.value, reverse: $('set-key-reverse')?.value,
+  });
+  input.setKeyBindings(settings.keyBindings);
   audio.setMuted(settings.muted); audio.setVolume(settings.volume);
   $('trafficVal').textContent = Math.round(settings.trafficDensity * 100) + '%';
   $('timeVal').textContent = fmtClock(settings.timeOfDay);
   save();
 }
-for (const id of ['set-seed','set-profile','set-abs','set-tcs','set-manual','set-units','set-camera','set-traffic','set-quality','set-targetfps','set-time','set-weather','set-showperf','set-mute','set-volume','set-cal-steer-dz','set-cal-steer-expo','set-cal-pedal-dz','set-cal-pedal-expo']) {
+for (const id of ['set-seed','set-profile','set-abs','set-tcs','set-manual','set-units','set-camera','set-traffic','set-quality','set-targetfps','set-time','set-weather','set-showperf','set-mute','set-volume','set-cal-steer-dz','set-cal-steer-expo','set-cal-pedal-dz','set-cal-pedal-expo','set-key-throttle','set-key-brake','set-key-left','set-key-right','set-key-handbrake','set-key-reverse']) {
   $(id).addEventListener('input', () => {
     const seedBefore = settings.seed, qBefore = settings.quality, densBefore = traffic.length;
     readSettingsUI(); syncSettingsUI();
@@ -923,8 +935,8 @@ $('btn-how').addEventListener('click', () => setMode('how'));
 $('btn-enter').addEventListener('click', () => { audio.start(settings.volume, settings.muted); setMode('main'); syncSettingsUI(); });
 $('btn-reset-save').addEventListener('click', () => {
   try { localStorage.removeItem('drive-america-save'); } catch {}
-  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, wheelProfile: { ...DEFAULT_SETTINGS.wheelProfile }, benchmarkProfiles: { ...DEFAULT_SETTINGS.benchmarkProfiles } };
-  input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile);
+  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, wheelProfile: { ...DEFAULT_SETTINGS.wheelProfile }, benchmarkProfiles: { ...DEFAULT_SETTINGS.benchmarkProfiles }, keyBindings: { ...DEFAULT_SETTINGS.keyBindings } };
+  input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile); input.setKeyBindings(settings.keyBindings);
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
 });
 $('btn-resume').addEventListener('click', () => setMode('driving'));

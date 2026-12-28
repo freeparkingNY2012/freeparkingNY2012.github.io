@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { InputState, classifyGamepadId, sanitizeWheelProfile, mapWheelDevice, DEFAULT_WHEEL_PROFILE } from '../src/input.js';
+import { InputState, classifyGamepadId, sanitizeWheelProfile, mapWheelDevice, DEFAULT_WHEEL_PROFILE, DEFAULT_KEY_BINDINGS, sanitizeKeyBindings } from '../src/input.js';
 import { migrateSave, DEFAULT_SETTINGS } from '../src/save.js';
 
 const btn = (value = 0) => ({ value, pressed: value > 0.3 });
@@ -102,4 +102,44 @@ test('save migration carries a sanitised wheelProfile with safe defaults', () =>
   assert.equal(migrated.wheelProfile.steerInvert, true);
   assert.equal(migrated.wheelProfile.throttleButton, DEFAULT_WHEEL_PROFILE.throttleButton);
   assert.deepEqual(migrateSave(null).wheelProfile, DEFAULT_SETTINGS.wheelProfile);
+});
+
+test('sanitizeKeyBindings: defaults identity, allow-list rejection, duplicate resolution', () => {
+  assert.deepEqual(sanitizeKeyBindings(null), DEFAULT_KEY_BINDINGS);
+  assert.deepEqual(sanitizeKeyBindings('junk'), DEFAULT_KEY_BINDINGS);
+  const bad = sanitizeKeyBindings({ throttle: 'Escape', brake: 'KeyI', left: 'KeyI', right: 'NotAKey' });
+  assert.equal(bad.throttle, DEFAULT_KEY_BINDINGS.throttle, 'disallowed key falls back to default');
+  assert.equal(bad.brake, 'KeyI');
+  assert.equal(bad.left, DEFAULT_KEY_BINDINGS.left, 'duplicate falls back to default');
+  assert.equal(bad.right, DEFAULT_KEY_BINDINGS.right);
+  assert.equal(new Set(Object.values(bad)).size, 6, 'all 6 actions remain distinct');
+});
+
+test('InputState: remapped driving keys flow through snapshot and preserve arrow alternates', () => {
+  const input = new InputState();
+  input.setKeyBindings({ throttle: 'KeyI', brake: 'KeyK', left: 'KeyJ', right: 'KeyL', handbrake: 'KeyH', reverse: 'KeyB' });
+  input.keys.add('KeyI');
+  input.keys.add('KeyJ');
+  input.keys.add('KeyH');
+  input.keys.add('KeyB');
+  let snap = input.snapshot();
+  assert.equal(snap.throttle, 1);
+  assert.equal(snap.steer, -1);
+  assert.equal(snap.handbrake, true);
+  assert.equal(snap.reverse, true);
+  // Default KeyW no longer triggers throttle after remap.
+  input.keys.clear();
+  input.keys.add('KeyW');
+  assert.equal(input.snapshot().throttle, 0);
+  // Arrow alternates stay active.
+  input.keys.add('ArrowUp');
+  assert.equal(input.snapshot().throttle, 1);
+});
+
+test('save migration carries sanitised keyBindings with safe defaults', () => {
+  const migrated = migrateSave({ keyBindings: { throttle: 'KeyI', brake: 'KeyI', left: 'Invalid' } });
+  assert.equal(migrated.keyBindings.throttle, 'KeyI');
+  assert.equal(migrated.keyBindings.brake, DEFAULT_KEY_BINDINGS.brake);
+  assert.equal(migrated.keyBindings.left, DEFAULT_KEY_BINDINGS.left);
+  assert.deepEqual(migrateSave(null).keyBindings, DEFAULT_KEY_BINDINGS);
 });
