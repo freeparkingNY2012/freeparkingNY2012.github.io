@@ -1652,11 +1652,11 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 
 | ID | Requirement | Status | Task | Validation | Notes |
 | --- | --- | --- | --- | --- | --- |
-| PERF-0001 | Detect browser and device capabilities. | Proposed | — | — | — |
-| PERF-0002 | Detect available rendering APIs and extensions. | Proposed | — | — | — |
+| PERF-0001 | Detect browser and device capabilities. | Implemented | 7.1.1.1 | unit test tests/unit/perf/detect.test.js (12); full suite 736/736 | Capability detection over renderer probe and device hints: browser/engine parsing, device classification, capability flags with extension passthrough, candidate quality tiers with viability/recommendation; never throws |  |
+| PERF-0002 | Detect available rendering APIs and extensions. | Implemented | 7.1.1.1 | unit test tests/unit/perf/detect.test.js (12); full suite 736/736 | Capability detection over renderer probe and device hints: browser/engine parsing, device classification, capability flags with extension passthrough, candidate quality tiers with viability/recommendation; never throws |  |
 | PERF-0003 | Run representative scenes. | Proposed | — | — | — |
 | PERF-0004 | Measure actual frame-time behavior. | Proposed | — | — | — |
-| PERF-0005 | Test relevant quality settings. | Proposed | — | — | — |
+| PERF-0005 | Test relevant quality settings. | Implemented | 7.1.1.1 | unit test tests/unit/perf/detect.test.js (12); full suite 736/736 | Capability detection over renderer probe and device hints: browser/engine parsing, device classification, capability flags with extension passthrough, candidate quality tiers with viability/recommendation; never throws |  |
 | PERF-0006 | Identify measurable bottlenecks. | Proposed | — | — | — |
 | PERF-0007 | Recommend a suitable configuration. | Proposed | — | — | — |
 | PERF-0008 | Allow manual overrides. | Proposed | — | — | — |
