@@ -701,11 +701,127 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 });
 
 
+// ===== src/vehicle/tire.js =====
+// DRIVE AMERICA — vehicle/tire.js
+// Tire model (SPEC §6.4): slip angle/ratio, grip curves, load sensitivity, combined
+// slip (friction circle), peak grip + progressive loss, temperature warm-up/overheat,
+// and wear. Deterministic and fixed-step integrable (issue #280).
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DA = root.DA || {}, root.DA.tire = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  // Default tire parameters. Values are engineering-style estimates (flagged estimated).
+  const DEFAULTS = {
+    refLoad: 4000,          // N reference vertical load for grip calibration
+    muBase: 1.15,           // peak grip coefficient at optimal temperature (dry)
+    loadSensitivity: 0.42,  // mu scales as (load/refLoad)^loadSensitivity
+    slipRatioPeak: 0.16,    // longitudinal slip at peak grip
+    slipAnglePeak: 0.21,    // rad lateral slip at peak grip
+    slipRatioSaturate: 0.9, // progressive loss begins beyond this slip ratio
+    slipAngleSaturate: 1.1, // progressive loss beyond this slip angle (rad)
+    warmTime: 6.0,          // seconds to reach optimal temperature (simplified)
+    overheatTemp: 1.6,      // temperature factor above which grip degrades
+    coolRate: 0.15,         // per-second cooling rate when not under load
+    wearRate: 0.02,         // wear accumulation scale
+  };
+
+  function createTire(params) {
+    const p = Object.assign({}, DEFAULTS, params || {});
+    const state = {
+      slipAngle: 0,    // rad: angle between velocity vector and wheel heading
+      slipRatio: 0,    // 0..1: longitudinal slip (driven wheel)
+      temperature: 0,  // 0..~2: warm-up factor (0 cold, 1 optimal)
+      wear: 0,         // 0..1 degradation
+      normalLoad: 0,   // N vertical load (set by suspension)
+      Fx: 0,           // longitudinal force (N)
+      Fy: 0,           // lateral force (N)
+    };
+
+    // Peak grip coefficient accounting for load sensitivity, temperature, and wear.
+    function muMax() {
+      const loadFactor = Math.pow(Math.max(state.normalLoad, 1) / p.refLoad, p.loadSensitivity);
+      const tempFactor = tempGripFactor();
+      const wearFactor = 1 - 0.5 * state.wear; // up to 50% grip loss at full wear
+      return p.muBase * loadFactor * tempFactor * wearFactor;
+    }
+
+    function tempGripFactor() {
+      // Warm-up ramp to 1, then overheating degrades grip.
+      if (state.temperature < 1) return 0.7 + 0.3 * state.temperature; // cold has less grip
+      const over = state.temperature - 1;
+      return Math.max(0.4, 1 - 0.6 * over);
+    }
+
+    // Grip curve: parabolic rise to peak, then progressive loss (SPEC §6.4 peak grip,
+    // progressive grip loss, saturation and recovery).
+    function gripCurve(s, peak, sat) {
+      const r = s / peak;
+      if (r <= 1) return 2 * r - r * r;          // rising to peak (value 1 at peak)
+      const excess = (s - peak) / (sat - peak);  // 0..1+ beyond peak
+      return Math.max(0, 1 - 0.7 * Math.min(excess, 1.5)); // progressive loss
+    }
+
+    // Update the tire with current conditions. Returns {Fx, Fy}.
+    function update(dt, input) {
+      state.slipAngle = input.slipAngle || 0;
+      state.slipRatio = clamp(input.slipRatio || 0, -1, 1);
+      state.normalLoad = input.normalLoad || 0;
+
+      const mu = muMax();
+      const Fz = state.normalLoad;
+
+      // Longitudinal and lateral force from grip curves, capped by friction circle.
+      let Fx = mu * Fz * gripCurve(Math.abs(state.slipRatio), p.slipRatioPeak, p.slipRatioSaturate);
+      Fx *= Math.sign(state.slipRatio || 1);
+      let Fy = mu * Fz * gripCurve(Math.abs(state.slipAngle), p.slipAnglePeak, p.slipAngleSaturate);
+      Fy *= Math.sign(state.slipAngle || 1);
+
+      // Combined-slip: friction circle constraint (SPEC §6.4 combined-slip behavior).
+      const mag = Math.hypot(Fx, Fy);
+      const limit = mu * Fz;
+      if (mag > limit) {
+        const s = limit / mag;
+        Fx *= s; Fy *= s;
+      }
+
+      state.Fx = Fx;
+      state.Fy = Fy;
+
+      // Temperature: warms under slip load, cools otherwise.
+      const slipLoad = Math.abs(state.slipRatio) + Math.abs(state.slipAngle);
+      const heat = slipLoad * 0.8 * dt;
+      state.temperature += heat - p.coolRate * dt * (1 - Math.min(state.temperature, 1));
+      state.temperature = clamp(state.temperature, 0, p.overheatTemp * 1.5);
+
+      // Wear: accumulates with slip load.
+      state.wear += p.wearRate * slipLoad * dt;
+      state.wear = clamp(state.wear, 0, 1);
+
+      return { Fx: Fx, Fy: Fy };
+    }
+
+    function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+    function reset() {
+      state.slipAngle = 0; state.slipRatio = 0; state.temperature = 0;
+      state.wear = 0; state.normalLoad = 0; state.Fx = 0; state.Fy = 0;
+    }
+
+    return { state: state, update: update, reset: reset, params: p };
+  }
+
+  return { createTire: createTire, DEFAULTS: DEFAULTS };
+});
+
+
 // ===== src/vehicle/physics.js =====
 // DRIVE AMERICA — vehicle/physics.js
-// Fixed-timestep vehicle simulation: longitudinal, lateral, suspension. (DEC-003)
-// Deterministic for given inputs. Real but simplified; detailed systems (full tire
-// thermal, powertrain, etc.) are later-phase tasks (SPEC §6).
+// Fixed-timestep vehicle simulation driven by a per-corner tire model (SPEC §6).
+// Longitudinal and lateral forces come from the tire model (slip ratio / slip angle,
+// load sensitivity, friction circle). Suspension provides per-corner normal loads.
+// Deterministic for given inputs (DEC-003).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.DA = root.DA || {}, root.DA.physics = factory();
@@ -714,25 +830,33 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 
   const DT = 1 / 120; // fixed simulation step (DEC-003)
   const GRAVITY = 9.81;
+  const WHEEL_RADIUS = 0.33; // m
 
   // Create a vehicle sim instance from a spec object.
   function createVehicle(spec) {
+    const tires = [
+      DA.tire.createTire(spec.tireParams), // FL
+      DA.tire.createTire(spec.tireParams), // FR
+      DA.tire.createTire(spec.tireParams), // RL
+      DA.tire.createTire(spec.tireParams), // RR
+    ];
+
     const state = {
-      // position (world units, x/z horizontal, y up), heading (yaw), speed (m/s)
       x: 0, z: 0, y: 0,
       yaw: 0,
-      speed: 0,            // scalar speed along heading
-      vx: 0, vz: 0,        // velocity components (world)
-      steer: 0,            // current steering angle (rad)
-      throttle: 0,         // 0..1
-      brake: 0,            // 0..1
-      // suspension: compression per corner (m), 0 = full extension
+      speed: 0,
+      vx: 0, vz: 0,
+      steer: 0,
+      throttle: 0,
+      brake: 0,
+      wheelAngularVel: 0,   // shared driven-wheel angular velocity (simplified v1)
       susp: [0, 0, 0, 0],
       suspVel: [0, 0, 0, 0],
       rideHeight: 0,
-      // diagnostics
-      lateralAccel: 0,
-      longAccel: 0,
+      // tire aggregate diagnostics (latest step)
+      tireFx: 0, tireFy: 0,
+      slipRatio: 0, slipAngle: 0,
+      lateralAccel: 0, longAccel: 0,
       slip: 0,
       onRoad: true,
       surfaceType: 'asphalt',
@@ -742,10 +866,23 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     function reset(x, z, yaw) {
       state.x = x || 0; state.z = z || 0; state.y = 0; state.yaw = yaw || 0;
       state.speed = 0; state.vx = 0; state.vz = 0;
-      state.steer = 0; state.throttle = 0; state.brake = 0;
+      state.steer = 0; state.throttle = 0; state.brake = 0; state.wheelAngularVel = 0;
       state.susp = [0, 0, 0, 0]; state.suspVel = [0, 0, 0, 0]; state.rideHeight = 0;
+      state.tireFx = 0; state.tireFy = 0; state.slipRatio = 0; state.slipAngle = 0;
       state.lateralAccel = 0; state.longAccel = 0; state.slip = 0;
+      tires.forEach(function (t) { t.reset(); });
     }
+
+    // Resolve current velocity into longitudinal (along heading) and lateral (left).
+    function resolveVel() {
+      const fdx = Math.sin(state.yaw), fdz = Math.cos(state.yaw);
+      const ldx = Math.cos(state.yaw), ldz = -Math.sin(state.yaw);
+      const vLong = state.vx * fdx + state.vz * fdz;
+      const vLat = state.vx * ldx + state.vz * ldz;
+      return { fdx: fdx, fdz: fdz, ldx: ldx, ldz: ldz, vLong: vLong, vLat: vLat };
+    }
+
+    function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
     // One fixed step. inputs = {throttle, brake, steer, dt}
     function step(inputs) {
@@ -757,90 +894,113 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       st.brake = clamp(inputs.brake || 0, 0, 1);
       st.steer = clamp(inputs.steer || 0, -s.steerMax, s.steerMax) / s.steerRatio;
 
-      // forward direction from yaw
-      const fdx = Math.sin(st.yaw), fdz = Math.cos(st.yaw);
-
-      // --- Longitudinal forces (along heading) ---
-      // engine force scales with throttle and falls off with speed (simplified curve)
+      const vel = resolveVel();
+      const vLong = vel.vLong, vLat = vel.vLat;
       const speed = Math.hypot(st.vx, st.vz);
-      const speedFactor = Math.max(0, 1 - speed / (s.enginePower / (s.dragCoef * s.frontArea * 0.5) * 0.6));
-      const engineForce = s.enginePower / Math.max(speed, 2.0) * st.throttle * speedFactor * 0.02;
 
-      // rolling + aerodynamic drag (opposes motion)
-      const drag = 0.5 * s.dragCoef * s.frontArea * speed * speed;
-      const rollRes = s.mass * GRAVITY * 0.012 * (st.onRoad ? 1 : 1.8); // higher off-road
+      // --- Wheel angular velocity: engine torque accelerates, brake decelerates ---
+      const engineTorque = s.engineTorque * st.throttle;
+      const brakeTorque = s.brakeForce * st.brake * WHEEL_RADIUS;
+      // simplified: wheel inertia ~ mass/4 * r^2
+      const wheelInertia = (s.mass * 0.25) * WHEEL_RADIUS * WHEEL_RADIUS;
+      st.wheelAngularVel += (engineTorque - brakeTorque) / wheelInertia * dt;
+      st.wheelAngularVel = Math.max(0, st.wheelAngularVel);
 
-      // braking force
-      const brakeForce = s.brakeForce * st.brake;
+      // --- Slip ratio: driven wheel surface speed vs ground speed ---
+      // When starting from rest, allow slip to generate launch force (no zero guard).
+      const wheelSpeed = st.wheelAngularVel * WHEEL_RADIUS;
+      const denom = Math.max(Math.abs(vLong), 0.5);
+      let slipRatio = (wheelSpeed - vLong) / denom;
+      st.slipRatio = clamp(slipRatio, -1, 1);
 
-      let fLong = engineForce - drag - rollRes;
-      if (st.brake > 0 && speed > 0.01) {
-        fLong -= brakeForce * Math.sign(st.vx * fdx + st.vz * fdz > 0 ? 1 : -1);
-      }
-      st.longAccel = fLong / s.mass;
+      // --- Slip angle: lateral velocity vs wheel heading (front wheels steer) ---
+      // Front wheels steer; rear wheels are aligned with heading.
+      const baseSlipAngle = -Math.atan2(vLat, Math.max(Math.abs(vLong), 0.1));
+      const frontSlip = baseSlipAngle + st.steer;
+      const rearSlip = baseSlipAngle;
+      st.slipAngle = frontSlip;
 
-      // apply longitudinal acceleration along heading
-      st.vx += fdx * st.longAccel * dt;
-      st.vz += fdz * st.longAccel * dt;
-
-      // --- Lateral / steering (bicycle-model-ish lateral force with grip limit) ---
-      // lateral direction (left of heading)
-      const ldx = Math.cos(st.yaw), ldz = -Math.sin(st.yaw);
-      const lateralDesired = (st.speed / s.wheelbase) * Math.tan(st.steer) * s.wheelbase;
-      // lateral velocity component
-      let latVel = st.vx * ldx + st.vz * ldz;
-      // desired lateral velocity from steering at current speed
-      const latTarget = st.speed * Math.tan(st.steer) * 0.5;
-      const grip = (s.tireGrip * GRAVITY) * (st.onRoad ? 1 : 0.6);
-      let latForce = (latTarget - latVel) * s.mass * 6.0;
-      // cap lateral force to grip limit (no unrealistic sliding)
-      const latAccelLimit = grip;
-      st.lateralAccel = latForce / s.mass;
-      if (Math.abs(st.lateralAccel) > latAccelLimit) {
-        st.lateralAccel = Math.sign(st.lateralAccel) * latAccelLimit;
-        latForce = st.lateralAccel * s.mass;
-      }
-      st.vx += ldx * st.lateralAccel * dt;
-      st.vz += ldz * st.lateralAccel * dt;
-
-      st.slip = clamp(Math.abs(latVel) / Math.max(st.speed, 1), 0, 1);
-
-      // --- Suspension (vertical) ---
-      // Simple quarter-car: spring + damper against gravity; load transfer from accel.
-      const loadTransfer = (st.longAccel * s.mass * s.cgHeight / s.wheelbase) * 0.5;
+      // --- Suspension: compute per-corner normal loads ---
+      // load transfer from longitudinal accel (estimated pre-tire for normal load)
+      const prevLongAccel = st.longAccel;
+      const loadTransfer = (prevLongAccel * s.cgHeight / s.wheelbase) / GRAVITY; // dimensionless fraction
       const frontLoad = 0.5 + loadTransfer;
       const rearLoad = 0.5 - loadTransfer;
+      const cornerLoads = [frontLoad, frontLoad, rearLoad, rearLoad]; // FL,FR,RL,RR
+      const cornerSusp = [0, 1, 2, 3];
       for (let i = 0; i < 4; i++) {
-        const cornerLoad = (i < 2 ? frontLoad : rearLoad);
-        const gravityForce = s.mass * GRAVITY * cornerLoad * 0.25;
+        const gravityForce = s.mass * GRAVITY * cornerLoads[i] * 0.25;
         const target = gravityForce / s.springRate;
         const k = s.springRate, c = s.damperRate;
         const f = -k * st.susp[i] - c * st.suspVel[i] + gravityForce;
         st.suspVel[i] += f / (s.mass * 0.25) * dt;
         st.susp[i] += st.suspVel[i] * dt;
-        // bump stops
         if (st.susp[i] < 0) { st.susp[i] = 0; st.suspVel[i] = 0; }
         if (st.susp[i] > s.suspensionTravel) { st.susp[i] = s.suspensionTravel; st.suspVel[i] = 0; }
+        // set normal load for this tire (spring force at this corner)
+        tires[cornerSusp[i]].state.normalLoad = Math.max(0, k * st.susp[i] + gravityForce * 0.5);
       }
       st.rideHeight = s.cgHeight - (st.susp[0] + st.susp[1] + st.susp[2] + st.susp[3]) * 0.25;
+
+      // --- Tire forces (per corner) ---
+      let totalFx = 0, totalFy = 0;
+      const slipAngles = [frontSlip, frontSlip, rearSlip, rearSlip];
+      for (let i = 0; i < 4; i++) {
+        const tireInput = {
+          slipAngle: slipAngles[i],
+          slipRatio: (i < 2 ? st.slipRatio : 0), // only driven (front) wheels have longitudinal slip here
+          normalLoad: tires[i].state.normalLoad,
+        };
+        const f = tires[i].update(dt, tireInput);
+        totalFx += f.Fx;
+        totalFy += f.Fy;
+      }
+      st.tireFx = totalFx; st.tireFy = totalFy;
+
+      // --- Rolling + aerodynamic drag (opposes motion), applied along velocity ---
+      const drag = 0.5 * s.dragCoef * s.frontArea * speed * speed;
+      const rollRes = s.mass * GRAVITY * 0.012 * (st.onRoad ? 1 : 1.8);
+      // drag/roll oppose the direction of motion
+      let dragFx = 0, dragFz = 0;
+      if (speed > 0.001) {
+        const ux = st.vx / speed, uz = st.vz / speed;
+        dragFx = (drag + rollRes) * ux;
+        dragFz = (drag + rollRes) * uz;
+      }
+
+      // --- Apply tire forces in world space, then extract accel components ---
+      // Tire Fx is along the wheel heading (heading direction); Fy is left of heading.
+      const Fx_world = totalFx * vel.fdx + totalFy * vel.ldx;
+      const Fz_world = totalFx * vel.fdz + totalFy * vel.ldz;
+      const ax = (Fx_world - dragFx) / s.mass;
+      const az = (Fz_world - dragFz) / s.mass;
+      st.vx += ax * dt;
+      st.vz += az * dt;
+
+      // diagnostics: longitudinal (along heading) and lateral (left of heading) accel
+      st.longAccel = ax * vel.fdx + az * vel.fdz;
+      st.lateralAccel = ax * vel.ldx + az * vel.ldz;
+
+      st.slip = clamp(Math.abs(vLat) / Math.max(speed, 1), 0, 1);
 
       // --- Integrate position & yaw ---
       st.x += st.vx * dt;
       st.z += st.vz * dt;
-      // yaw rate from steering at speed
-      const yawRate = (st.speed / s.wheelbase) * Math.tan(st.steer);
+      const yawRate = (speed / s.wheelbase) * Math.tan(st.steer);
       st.yaw += yawRate * dt;
 
       st.speed = Math.hypot(st.vx, st.vz);
     }
 
-    function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-
     function setSurface(onRoad, surfaceType, speedLimit) {
-      st.onRoad = onRoad; st.surfaceType = surfaceType; st.speedLimit = speedLimit;
+      state.onRoad = onRoad; state.surfaceType = surfaceType; state.speedLimit = speedLimit;
+      // surface grip affects tire base mu (off-road reduces grip)
+      for (const t of tires) {
+        t.params.muBase = (spec.tireGrip || 1.0) * (onRoad ? 1 : 0.6);
+      }
     }
 
-    return { state: state, step: step, reset: reset, setSurface: setSurface, DT: DT };
+    return { state: state, tires: tires, step: step, reset: reset, setSurface: setSurface, DT: DT };
   }
 
   return { createVehicle: createVehicle, DT: DT };

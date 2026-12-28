@@ -16,6 +16,7 @@ const MODULES = [
   'src/world/terrain.js',
   'src/world/build.js',
   'src/vehicle/specs.js',
+  'src/vehicle/tire.js',
   'src/vehicle/physics.js',
   'src/render/gl.js',
   'src/render/meshes.js',
