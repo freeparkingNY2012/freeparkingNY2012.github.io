@@ -16,11 +16,9 @@
   queue above. Signal phases already implement junction ROW at
   signalized intersections (shipped v0.1.5/v0.1.6); unsignalized
   priority is a design-risk leaf for after browser playtesting.
-- **GitHub housekeeping owed:** follow-up PR for v0.2.11+ still needs
-  creating when anti-spam lifts (branch pushed; PR creation refused
-  repeatedly 2026-12-28 — spaced single mutations only). Issue
-  closes #9/#261/#11 likewise. v0.2.23 folds main PRs #342/#343
-  (their v0.2.11-rc.1 consolidation) into this branch's v0.2.22 line.
+- **GitHub housekeeping:** follow-up PR #345 (v0.2.11–v0.2.23) is OPEN
+  against main. Issue closes #9/#261/#11 still owed (anti-spam refused
+  repeatedly 2026-12-28; retry spaced, one at a time).
 
 ## Done since this file was written
 - 3.2.2.1 cockpit (#9) v0.1.8 (main PR #339; this branch's duplicate
