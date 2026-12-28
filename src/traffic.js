@@ -2,9 +2,11 @@
 // Pure module (no three/DOM): nodes are intersection indices, and routes are
 // converted to right-hand-lane waypoints the renderer-side follower can steer
 // toward. Roads run along x = i*ROAD_SPACING and z = j*ROAD_SPACING.
-import { ROAD_SPACING, districtAt } from './rng.js';
+import { ROAD_SPACING, districtAt, hash2 } from './rng.js';
 
 export const LANE_OFFSET = 3.1; // metres from road centreline to travel lane
+export const SIGNAL_CYCLE_SEC = 28;
+export const STOP_LINE_OFFSET = 7; // metres before intersection centreline
 const MAX_ROUTE_NODES = 24;
 const MAX_GOAL_DELTA_NODES = 10;
 
@@ -140,6 +142,54 @@ export function chooseRouteGoal(start, rng) {
   if (Math.abs(goal.i - start.i) + Math.abs(goal.j - start.j) < 3) goal.i += 3;
   return goal;
 }
+
+// ---------- intersection signals (task 6.1.2.2.1) ----------
+// Fixed-time two-phase signals. The 28 s cycle is, in phase time:
+//   0-10 NS green | 10-12 NS amber | 12-14 all-red |
+//  14-24 EW green | 24-26 EW amber | 26-28 all-red
+// Each intersection gets a deterministic offset from (seed, i, j), so phases
+// are reproducible for a world seed but not synchronised grid-wide.
+export function signalInfoAt(node, approachAxis, timeSec = 0, seed = 1) {
+  if (approachAxis !== 'x' && approachAxis !== 'z') throw new Error(`unknown signal approach axis: ${approachAxis}`);
+  const cycle = SIGNAL_CYCLE_SEC;
+  const offsetSec = hash2(node.i, node.j, (seed ^ 0x51ab3f) >>> 0) * cycle;
+  const phaseTime = ((timeSec + offsetSec) % cycle + cycle) % cycle;
+  let state;
+  if (approachAxis === 'z') state = phaseTime < 10 ? 'green' : phaseTime < 12 ? 'amber' : 'red';
+  else state = phaseTime < 14 ? 'red' : phaseTime < 24 ? 'green' : phaseTime < 26 ? 'amber' : 'red';
+  return { state, phaseTime, offsetSec, cycleSec: cycle, approachAxis, node: { i: node.i, j: node.j } };
+}
+export function signalStateAt(node, approachAxis, timeSec = 0, seed = 1) {
+  return signalInfoAt(node, approachAxis, timeSec, seed).state;
+}
+/**
+ * The next intersection ahead of an agent steering at `target`, if any:
+ * travel axis from the dominant target delta, node = next grid crossing on
+ * that axis snapped to the current road line on the other axis. The stop
+ * line sits STOP_LINE_OFFSET before the centreline; distances go negative
+ * once inside the intersection box (committed, signal no longer applies).
+ */
+export function upcomingSignal(agent, target, seed = 1, timeSec = 0) {
+  if (!target) return null;
+  const dx = target.x - agent.x;
+  const dz = target.z - agent.z;
+  if (Math.hypot(dx, dz) < 0.01) return null;
+  let axis, dir, node, distanceToStopLine;
+  if (Math.abs(dz) >= Math.abs(dx)) {
+    axis = 'z'; dir = Math.sign(dz);
+    const j = dir > 0 ? Math.floor(agent.z / ROAD_SPACING) + 1 : Math.ceil(agent.z / ROAD_SPACING) - 1;
+    node = { i: Math.round(agent.x / ROAD_SPACING), j };
+    distanceToStopLine = (j * ROAD_SPACING - dir * STOP_LINE_OFFSET - agent.z) * dir;
+  } else {
+    axis = 'x'; dir = Math.sign(dx);
+    const i = dir > 0 ? Math.floor(agent.x / ROAD_SPACING) + 1 : Math.ceil(agent.x / ROAD_SPACING) - 1;
+    node = { i, j: Math.round(agent.z / ROAD_SPACING) };
+    distanceToStopLine = (i * ROAD_SPACING - dir * STOP_LINE_OFFSET - agent.x) * dir;
+  }
+  if (distanceToStopLine < -STOP_LINE_OFFSET) return null; // already crossed
+  const info = signalInfoAt(node, axis, timeSec, seed);
+  return { ...info, dir, distanceToStopLine };
+}
 /**
  * Advance an agent along lane waypoints by one dt. Mutates
  * {x,z,heading,speed,targetSpeed,route,waypointIndex}. Returns:
@@ -173,7 +223,27 @@ export function advanceRouteFollower(agent, dt, options = {}) {
   agent.heading += diff * Math.min(1, stepDt * 3.4);
 
   const bendFactor = 1 - 0.45 * Math.min(1, Math.abs(diff) / 1.1);
-  agent.speed += (agent.targetSpeed * bendFactor - agent.speed) * Math.min(1, stepDt * 0.8);
+  let desiredSpeed = agent.targetSpeed * bendFactor;
+
+  // Signal compliance (task 6.1.2.2.2): brake to the stop line on red/amber.
+  // Amber is treated as committed only when already fast and very close.
+  agent.signalState = null; agent.signalNode = null; agent.signalDistance = null;
+  if (options.signalsEnabled && Number.isFinite(options.signalSeed) && Number.isFinite(options.signalTimeSec)) {
+    const signal = upcomingSignal(agent, target, options.signalSeed, options.signalTimeSec);
+    if (signal) {
+      agent.signalState = signal.state;
+      agent.signalNode = signal.node;
+      agent.signalDistance = signal.distanceToStopLine;
+      const committed = signal.state === 'amber' && signal.distanceToStopLine < 6 && agent.speed > 6;
+      if (!committed && signal.state !== 'green' && signal.distanceToStopLine >= -0.5) {
+        const cap = signal.distanceToStopLine <= 0.5 ? 0 : Math.sqrt(2 * 3.0 * Math.max(0, signal.distanceToStopLine - 0.4));
+        desiredSpeed = Math.min(desiredSpeed, cap);
+        if (cap === 0) agent.speed = 0; // held at the line until green
+      }
+    }
+  }
+  const speedRate = desiredSpeed < agent.speed ? 5 : 0.8;
+  agent.speed += (desiredSpeed - agent.speed) * Math.min(1, stepDt * speedRate);
   if (options.obstacleSlow) agent.speed = Math.max(0, agent.speed - stepDt * 14);
 
   agent.x += Math.sin(agent.heading) * agent.speed * stepDt;
