@@ -84,6 +84,41 @@ test('route loops are closed, positive-length, and continuous', () => {
   }
 });
 
+test('ring/arterial connectors are deterministic curved road and graph chains', () => {
+  const w = createWorld('connector-seed');
+  const same = createWorld('connector-seed');
+  assert.equal(w.connectors.length, 20);
+  assert.deepEqual(w.connectors.map((c) => c.points), same.connectors.map((c) => c.points));
+  assert.notDeepEqual(w.connectors.map((c) => c.bend), createWorld('different-connector-seed').connectors.map((c) => c.bend));
+  for (const c of w.connectors) {
+    const a = w.nodes[c.arterialNode], b = w.nodes[c.ringNode];
+    assert.deepEqual(c.points[0], { x: a.x, z: a.z });
+    assert.deepEqual(c.points.at(-1), { x: b.x, z: b.z });
+    assert.ok(c.points.length > 2 && c.road.total > 0);
+    assert.ok(c.points.every((p) => Number.isFinite(p.x) && Number.isFinite(p.z)));
+    assert.ok(c.nodeIds.length > 2, 'connector must contain intermediate graph nodes');
+    for (let i = 0; i + 1 < c.nodeIds.length; i++) {
+      const [aId, bId] = [c.nodeIds[i], c.nodeIds[i + 1]];
+      assert.ok(w.edges.some(([x, y]) => (x === aId && y === bId) || (x === bId && y === aId)),
+        `${c.id} graph chain is missing edge ${aId}-${bId}`);
+    }
+  }
+});
+
+test('connector centerlines are on-road in the shared surface index', () => {
+  const w = createWorld('connector-surface-seed');
+  let probes = 0;
+  for (const c of w.connectors) {
+    for (const p of c.road.samples) {
+      const surface = w.surfaceAt(p.x, p.z);
+      assert.equal(surface.onRoad, true, `${c.id} centerline left road at ${p.x},${p.z}`);
+      assert.ok(Number.isFinite(surface.y));
+      probes++;
+    }
+  }
+  assert.ok(probes > 100, `expected dense connector surface probes, got ${probes}`);
+});
+
 test('prop placement is deterministic and road-aware', () => {
   const w = createWorld('props-seed');
   const p1 = w.propPlacement();

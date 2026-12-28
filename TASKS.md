@@ -28,7 +28,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 2.2 Roads
   - 2.2.1.1 ✅ 180 m grid + 720 m interstate lines, terrain-following strips [WRL-002]
   - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]
-  - 2.2.2.1 🔄 At-grade ramps integrated upstream (PR #341, tested); pure #11 prototype retained; bridges/tunnels and further #32 reconciliation ⬜ [WRL-003]
+  - 2.2.2.1 🔄 At-grade ramps integrated upstream (PR #341, tested); pure #11 prototype retained; #32 pure ring/arterial curved connectors implemented and tested in the retained World, shipped renderer integration and bridges/tunnels ⬜ [WRL-003]
   - 2.2.2.2 ⬜ Bridges/tunnels placement rules [WRL-003]
 - 2.3 Districts
   - 2.3.1.1 ✅ city/suburban/smalltown/rural/desert/forest/mountain [WRL-005] (tests)

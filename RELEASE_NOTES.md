@@ -17,6 +17,13 @@
 - **7.2.1.2 / Issue #40:** added estimated full-size pickup, classic muscle,
   and family wagon archetypes with procedural body variants and physics smoke
   tests; their provenance remains unverified.
+- **3.2.1.6 / Issue #32 — Pure ring/arterial connectors:** replaced the pure
+  World's straight nearest-node boundary links with 20 seeded cubic road
+  centerlines and graph chains. Added shared spatial/surface coverage for every
+  dense centerline sample, deterministic geometry tests, and a pure connector
+  helper. Full Node suite: **119/119**; standalone artifact remains **847 KiB**.
+  This is not a shipped-renderer or browser-drive validation claim; that
+  integration remains owed.
 - **7.3.2.1 — Primary keyboard remapping:** added sanitized per-action key
   lists (up to three, first-action-wins conflicts), primary/alternate rebinding,
   friendly key labels, captured-key InputState snapshots, save migration, and

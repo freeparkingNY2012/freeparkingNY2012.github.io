@@ -14,6 +14,11 @@
   focused remapping tests cover defaults, malformed data, conflicts/caps,
   rebinding/labels, custom snapshots, input-source handbrake separation, and
   save round-trips. Browser capture/UI and driving validation remain owed.
+- Pure-world #32 increment: **119/119 tests** pass, including 20 deterministic
+  curved ring/arterial connector road/graph chains and dense shared-`surfaceAt`
+  centerline probes. `npm run verify` also passes build, standalone gate, and
+  artifact match (~**847 KiB**). This is pure-core coverage only; shipped
+  three.js rendering and a real ring↔arterial drive remain owed.
 - Issue #38 is in review: the roster includes one Ford-backed 2026 Mustang GT
   record with source URL, source tables, conversions, and per-field confidence;
   all other archetypes remain explicitly estimated.
@@ -44,7 +49,9 @@ remapping (reverse/shift fixed in v1), procedural WebAudio, versioned
 localStorage save with lifetime progress, quality tiers + measured-FPS
 auto mode + real-render benchmark.
 Retained alongside the shipped game: the parallel branch's tested pure-core
-library `src/js/{rng,math3d,vehicles,world,physics,traffic,save}.js`, the
+library `src/js/{rng,math3d,vehicles,world,physics,traffic,save}.js`, including
+the #32 pure curved ring/arterial connector increment (renderer integration
+still separate), the
 generated 1,669-row `REQUIREMENT_TRACEABILITY_FULL.md`, and CI workflow
 (from PR #66 reconciliation on main). The shipped renderer/game remains the
 three.js line in `src/*.js`; consolidating the two pure cores is future work.
@@ -60,7 +67,8 @@ lane changes / full priority
 negotiation not modelled (signal compliance only) ·
 no post chain beyond ACES · vehicle figures are labelled by provenance;
 unsourced gameplay values remain estimated · spatial audio and full mechanical
-failure simulation remain deferred.
+failure simulation remain deferred · #32 curved connectors are pure-core only
+until the shipped renderer integration and browser drive pass are completed.
 
 ## Branch / repo coordination
 - Main merged PR #66 (parallel bootstrap reconciliation, v0.1.3) at
@@ -83,6 +91,9 @@ failure simulation remain deferred.
 - This session retains the #11 pure interchange prototype and its measurement;
   upstream also contains the separately reviewed at-grade ramp integration.
   Further #32 connector work must be reconciled rather than duplicated.
+- #32 adds 20 seeded cubic ring/arterial connectors to the retained pure World:
+  road ribbons, graph chains, deterministic geometry, and shared surface
+  queries are tested; the shipped renderer remains a separate integration.
 - #43 adds smoothed hood/chase engine, wind, and rain mixing in the shipped
   audio path; manual listening and spatial audio remain separate/owed.
 - Primary keyboard remapping is implemented in `src/input.js`, `src/save.js`,

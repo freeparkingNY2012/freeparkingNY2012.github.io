@@ -3,6 +3,7 @@
 // surface physics data, traffic routes, and prop placement (MASTER §11).
 
 import { RNG, hashSeed, makeValueNoise, fbm, clamp, lerp, smoothstep } from './rng.js';
+import { makeCurvedConnector } from './connectors.js';
 
 export const WORLD_HALF = 1300; // world spans [-1300, 1300] in x/z
 export const ROAD_TYPES = {
@@ -140,8 +141,10 @@ export class World {
   _buildRoads(rng) {
     this.roads = [];
     // Highway ring
-    const ringPts = this._ellipsePoints(1030, 890, 72);
+    const ringRx = 1030, ringRz = 890;
+    const ringPts = this._ellipsePoints(ringRx, ringRz, 72);
     this.ringPoints = ringPts;
+    this.ringRadii = { rx: ringRx, rz: ringRz };
     this._addRoad('highway', ringPts, 10, true);
     // Arterial grid
     const lines = [-1000, -600, -200, 200, 600, 1000];
@@ -206,10 +209,11 @@ export class World {
       }
     }
     // ring nodes every 3rd ellipse point (24 nodes), cycle edges
-    const ringIds = [];
+    const ringIds = [], ringPointByNode = new Map(), boundaryConnections = [];
     for (let i = 0; i < this.ringPoints.length; i += 3) {
       const [x, z] = this.ringPoints[i];
-      ringIds.push(addNode(x, z, 'highway', `r:${i}`));
+      const id = addNode(x, z, 'highway', `r:${i}`);
+      ringIds.push(id); ringPointByNode.set(id, i);
     }
     for (let i = 0; i < ringIds.length; i++) addEdge(ringIds[i], ringIds[(i + 1) % ringIds.length]);
     this.ringNodeIds = ringIds;
@@ -228,12 +232,18 @@ export class World {
     for (const n of this.nodes.filter((n) => n.kind === 'town')) {
       addEdge(n.id, nearest(n.x, n.z, (m) => m.kind === 'arterial'));
     }
-    // arterial boundary -> ring
+    // Record arterial boundary -> ring links now. Their straight nearest-node
+    // edges are replaced below by curved roads and graph chains (#32).
     for (const n of this.nodes.filter((n) => n.kind === 'arterial')) {
       if (Math.abs(n.x) >= 1000 || Math.abs(n.z) >= 1000) {
-        addEdge(n.id, nearest(n.x, n.z, (m) => m.kind === 'highway'));
+        const ringId = nearest(n.x, n.z, (m) => m.kind === 'highway');
+        if (ringId >= 0) boundaryConnections.push({
+          arterial: n, ring: this.nodes[ringId], arterialId: n.id, ringId,
+          ringPointIndex: ringPointByNode.get(ringId),
+        });
       }
     }
+    this.connectors = [];
     // rural road sample chains (last 3 roads built before connector — use rural roads list)
     for (const road of this.roads.filter((r) => r.type === 'rural')) {
       const ids = [];
@@ -247,6 +257,47 @@ export class World {
       addEdge(ids[0], nearest(road.samples[0].x, road.samples[0].z, (m) => m.kind !== 'rural'));
       addEdge(ids[ids.length - 1], nearest(last.x, last.z, (m) => m.kind !== 'rural'));
     }
+    // Replace the old straight boundary->ring links with seeded cubic roads.
+    // Generate these after rural links so their nearest-node behavior remains
+    // unchanged; the spatial index is built later and includes every road.
+    const dot = (a, b) => a.x * b.x + a.z * b.z;
+    const chooseTangent = (candidates, chord) => candidates.reduce((best, candidate) =>
+      dot(candidate, chord) > dot(best, chord) ? candidate : best, candidates[0]);
+    for (let ci = 0; ci < boundaryConnections.length; ci++) {
+      const link = boundaryConnections[ci], a = link.arterial, b = link.ring;
+      const dx = b.x - a.x, dz = b.z - a.z, distance = Math.hypot(dx, dz);
+      if (distance < 1) { addEdge(link.arterialId, link.ringId); continue; }
+      const chord = { x: dx / distance, z: dz / distance };
+      const startCandidates = [];
+      if (Math.abs(Math.abs(a.x) - 1000) < 1e-6) startCandidates.push({ x: 0, z: 1 }, { x: 0, z: -1 });
+      if (Math.abs(Math.abs(a.z) - 1000) < 1e-6) startCandidates.push({ x: 1, z: 0 }, { x: -1, z: 0 });
+      if (!startCandidates.length) startCandidates.push(chord);
+      const startTangent = chooseTangent(startCandidates, chord);
+      const angle = (link.ringPointIndex / this.ringPoints.length) * Math.PI * 2;
+      let endTangent = {
+        x: -this.ringRadii.rx * Math.sin(angle), z: this.ringRadii.rz * Math.cos(angle),
+      };
+      const tangentLength = Math.hypot(endTangent.x, endTangent.z) || 1;
+      endTangent = { x: endTangent.x / tangentLength, z: endTangent.z / tangentLength };
+      if (dot(endTangent, chord) < 0) endTangent = { x: -endTangent.x, z: -endTangent.z };
+      const bend = rng.range(-0.16, 0.16);
+      const curve = makeCurvedConnector(a, b, { startTangent, endTangent, bend });
+      const road = this._addRoad('arterial', curve.points.map((p) => [p.x, p.z]), 8);
+      const ids = [link.arterialId];
+      // Use the cubic's own samples for graph edges; the road's denser
+      // resampling remains available to the spatial/surface index.
+      for (let i = 1; i < curve.points.length - 1; i++) {
+        const point = curve.points[i];
+        ids.push(addNode(point.x, point.z, 'connector', `c:${ci}:${i}`));
+      }
+      ids.push(link.ringId);
+      for (let i = 0; i + 1 < ids.length; i++) addEdge(ids[i], ids[i + 1]);
+      this.connectors.push({
+        id: `connector-${ci}`, arterialNode: link.arterialId, ringNode: link.ringId,
+        road, bend, points: curve.points, nodeIds: [...ids],
+      });
+    }
+
     // adjacency for BFS/tests/routing
     this.adjacency = this.nodes.map(() => []);
     for (const [a, b] of this.edges) { this.adjacency[a].push(b); this.adjacency[b].push(a); }
