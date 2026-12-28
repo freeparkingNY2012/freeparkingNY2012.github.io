@@ -1,52 +1,65 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- `npm ci` restored the locked development dependencies; `npm run build` passes
-  (~806 KiB single file).
-- `npm run check` passes the standalone gate (no WASM, no external runtime refs).
-- `npm test` passes **55/55** combined tests, including traffic routing/signals and
-  the #28 fixed-step frame-chunk soak test.
-- GitHub Pages API reported `status: built` for main `/` before this merge. That is
-  deployment configuration evidence only, not in-browser playability validation.
+- Baseline restored with `npm ci`; `npm run build` ✅ (~809 KiB single file)
+- `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
+- `npm test` ✅ **57/57 pass** combined suites: 25 shipped-line core tests
+  (determinism, physics, load transfer, saves/progress, and traffic routing:
+  adjacent-node shortest paths, right-hand lane offsets, sampled on-road
+  routes, seeded goals, multi-turn follower completion, signal phases +
+  stop-on-red/proceed-on-green, signal lamp mapping/placement) + 32 retained
+  pure-core tests from `tests/*.test.mjs`, including the #28 frame-chunk soak.
+- GitHub Pages API reported `status: built` for main `/` before this merge
+  (https://freeparkingny2012.github.io/) — deployment configuration only,
+  **not** in-browser playability.
 
-## Shipped through v0.1.5 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
-Procedural chunk-streamed world (seeded terrain, grid+interstate roads, 7 district
-types), driveable archetype vehicles, pure-model physics with surfaces/ABS/TCS,
-manual+auto gears and longitudinal load transfer, graph-routed traffic with district
-density gating and signal stop/go behaviour in urban districts, police pursuit/bust,
+## Shipped through v0.1.6 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
+7 district types), 5 driveable archetype vehicles, pure-model physics with
+surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **graph-
+routed traffic with district density gating and signal stop/go
+behaviour in urban districts **with synced visual signal heads**,
+police pursuit/bust,
 day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,
-keyboard/gamepad(rumble)/touch input, procedural WebAudio, versioned localStorage
-save with lifetime progress, quality tiers + measured-FPS auto mode + real-render
-benchmark.
-
-Retained alongside the shipped game: the tested pure-core library
-`src/js/{rng,math3d,vehicles,world,physics,traffic,save}.js`, the generated
-1,669-row `REQUIREMENT_TRACEABILITY_FULL.md`, and CI workflow from PR #66. The
-shipped renderer/game remains the three.js line in `src/*.js`; consolidating the two
-pure cores is future work.
-
-## Session branch and reconciliation
-- Current session branch: `arena/344f3c61-freeparkingny2012-github-io`.
-- This branch includes the latest `origin/main` traffic work through `dd1fb6a` and
-  the independent #28 soak-test commit. No alternate branch was created or pushed.
-- The alternate pre-reconciliation draft is preserved locally in Git stash
-  `alternate-foundation-before-v0.1.3-reconcile`; it is not part of the shipped artifact.
-- The duplicate issues created from that alternate backlog were closed with a
-  reconciliation comment. Canonical issues and the other contributor's claims were
-  left intact. Issue #35 is claimed by the other session and is not taken by this one.
+keyboard/gamepad(rumble)/touch input, procedural WebAudio, versioned
+localStorage save with lifetime progress, quality tiers + measured-FPS
+auto mode + real-render benchmark.
+Retained alongside the shipped game: the parallel branch's tested pure-core
+library `src/js/{rng,math3d,vehicles,world,physics,traffic,save}.js`, the
+generated 1,669-row `REQUIREMENT_TRACEABILITY_FULL.md`, and CI workflow
+(from PR #66 reconciliation on main). The shipped renderer/game remains the
+three.js line in `src/*.js`; consolidating the two pure cores is future work.
 
 ## NOT yet verified (owed, Phase 9 — never claim otherwise)
-- Real-browser/device play pass (#1–#6, #14): visuals, console errors, gamepad,
-  touch, chunk-crossing feel, low-end performance.
+- Real-browser/device play pass (#1–#6, #14): visuals, console errors,
+  gamepad, touch, chunk-crossing feel, low-end performance.
 - In-browser boot/drive confirmation on the live Pages URL (#7 remainder).
 
 ## Known limitations
-WebGL2 required · no interiors · no *visual* traffic-light heads yet
-(6.1.2.2.3; phase+stop behaviour shipped) · lane changes not modelled · no post
-chain beyond ACES · suspension travel/damping model pending (#10 remainder) ·
-vehicle figures are labelled gameplay archetypes, not verified factory data.
+WebGL2 required · no interiors · lane changes / full priority
+negotiation not modelled (signal compliance only) ·
+no post chain beyond ACES · suspension
+travel/damping model pending (#10 remainder) · vehicle figures are labelled
+gameplay archetypes, not verified factory data.
 
-## Live task records
-Canonical validation/feature issues #1–#14 remain as recorded in `NEXT_TASK.md`.
-#28 is complete in this session; #47 is the next independent ready task. #35 remains
-claimed by the other contributor. See `TASKS.md` for the hierarchical tree.
+## Branch / repo coordination
+- Main merged PR #66 (parallel bootstrap reconciliation, v0.1.3) at
+  `60db74a` while this routing increment was in flight; this branch merges
+  that reconciliation and ships routing as v0.1.4. Work branch:
+  `arena/52e20a82-freeparkingny2012-github-io`. Pages deliverable: root
+  `index.html`. Source: `src/`, build: `tools/`.
+- Duplicate backlog issues #19–#95 from the parallel session must be
+  reconciled against TASKS.md before claiming work from them (several map
+  to the same leaves as #1–#16). Canonical: #1–#14 validation/features;
+  #16 closed by v0.1.1; #33 completed by v0.1.4; #35 signal leaves by
+  v0.1.5/v0.1.6 (lane changes/right-of-way remainder in 6.1.2.2 backlog).
+  Next: NEXT_TASK.md.
+
+## Current session branch
+- `arena/344f3c61-freeparkingny2012-github-io` includes the latest `origin/main`
+  through `dcab92a` and retains the independent #28 soak-test commit.
+- The alternate pre-reconciliation draft is preserved locally in Git stash
+  `alternate-foundation-before-v0.1.3-reconcile`; it is not part of the shipped artifact.
+- Duplicate issues from that alternate backlog were closed with reconciliation comments.
+  The other contributor's #13 and #35 claims remain untouched. #47 is the next
+  independent ready task in this session.

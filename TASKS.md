@@ -67,7 +67,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 4.10 Collision/damage — 4.10.1.1 ✅ circle push-out + speed shed [PHY-011];
   4.10.2.1 ⬜ damage/failures [PHY-012]
 - 4.11 Numerics — 4.11.1.1 ✅ 120 Hz substep tests [PHY-013];
-  2.3.1.2 ✅ fixed-step frame-chunk soak (Issue #28; 47/47 combined tests)
+  2.3.1.2 ✅ fixed-step frame-chunk soak (Issue #28; 57/57 combined tests)
 
 ## 5 Rendering & environment
 - 5.1 Renderer — 5.1.1.1 ✅ three WebGL2, ACES, MSAA [VIS-006]; 5.1.1.2 🔄 benchmark = live-render timing [SYS-007]
@@ -85,7 +85,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 6.1 Traffic — 6.1.1.1 ✅ graph lane following (src/traffic.js) [WRL-010];
   6.1.1.2 ✅ spawn/recycle by radius + district density gate [WRL-013];
   6.1.2.1 ✅ grid-graph route planning + lane waypoints + follower (Issue #33, tested) [WRL-011];
-  6.1.2.2 🔄 signals/right-of-way/lane changes [WRL-011] — 6.1.2.2.1 ✅ pure signal phase + 6.1.2.2.2 ✅ follower stop-on-red (v0.1.5, tested); 6.1.2.2.3 ⬜ visual signal heads; lane changes ⬜
+  6.1.2.2 🔄 signals/right-of-way/lane changes [WRL-011] — 6.1.2.2.1 ✅ pure signal phase + 6.1.2.2.2 ✅ follower stop-on-red (v0.1.5, tested); 6.1.2.2.3 ✅ visual signal heads synced to phases (v0.1.6, tested mapping/placement); lane changes ⬜
 - 6.2 Police — 6.2.1.1 ✅ speeding detection [WRL-012];
   6.2.1.2 ✅ pursuit steering + light bar [WRL-012];
   6.2.1.3 ✅ bust when stopped by patrol; R restart [WRL-012]
@@ -126,7 +126,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):
-WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ·
+WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ✅ complete ·
 hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·

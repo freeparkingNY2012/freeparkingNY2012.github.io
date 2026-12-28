@@ -7,7 +7,7 @@
   standalone + artifact-match.
 - **Scope:** `tools/verify.mjs`, `npm run verify`, README/TEST_PLAN documentation.
 - **Non-goals:** CI changes beyond calling the same script; gameplay changes.
-- **Dependencies:** the v0.1.5 build and standalone gate.
+- **Dependencies:** the v0.1.6 build and standalone gate.
 - **Expected files:** `tools/verify.mjs`, `package.json`, `README.md`, `TEST_PLAN.md`.
 - **Acceptance:** `npm run verify` passes on a clean tree and fails loudly when the
   artifact is stale.
@@ -15,16 +15,24 @@
 - **Risk/rollback:** revert the focused tooling change if verification is misleading.
 - **Status:** ready
 
-## Claimed or manual work — do not duplicate
-- **#35 / 6.1.2.2.3 visual traffic-signal heads:** claimed by the other contributor
-  on `arena/52e20a82-freeparkingny2012-github-io`; leave it to that session.
-- **#1–#7, #14 manual/browser validation:** ready but not validated in this sandbox;
-  no real browser is available. Do not infer a pass from Node tests.
+## Claimed by the other session — do not duplicate
 
-### Follow-on queue
+## 7.3.1.1 — Input calibration (Issue #13)
+- Claimed on `arena/52e20a82-freeparkingny2012-github-io` after v0.1.6.
+- Scope: dead-zone rescaling, exponential response curves, calibration sanitisation,
+  save migration, gamepad/pedal application, and settings sliders.
+- This session leaves #13 and #35 to that contributor.
 
-After #47, select another unclaimed ready leaf such as #9 interiors, #13 input
-calibration UI, #10 suspension remainder, #11/#32 interchanges, #12 post-processing
-probe, #25 WebGPU probe, #38 manufacturer-spec validation, or #45 WebHID FFB research.
-#28 fixed-step framerate-independence soak is complete: `tests/physics.test.mjs`
-passes within the 55/55 combined suite and no physics model change was needed.
+## Blocked-on-browser queue (do not fake)
+
+#1 smoke → #2 chunk crossing → #14 feature sweep → #3 police loop →
+#5 save/pause → #6 low-tier → #7 Pages in-browser confirmation → #4 devices.
+No real browser is available in this sandbox; Node tests are not a browser pass.
+
+### Other ready leaves
+
+#9 interiors · #10 suspension travel remainder · #11/#32 interchanges ·
+#12 post-processing probe · #25 WebGPU probe · #45 WebHID FFB research ·
+#38 manufacturer-spec validation. Reconcile duplicate IDs against `TASKS.md` before
+claiming. #28 fixed-step framerate-independence soak is complete and retained in
+`tests/physics.test.mjs`; the merged combined suite is 57/57.
