@@ -1106,7 +1106,8 @@ function animate() {
   if (mode === 'driving' || mode === 'paused') {
     if (settings.camera === 'hood') {
       const fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
-      camera.position.copy(playerMesh.position).add(fwd.clone().multiplyScalar(playerSpec.length * 0.18)).add(new THREE.Vector3(0, 1.12, 0));
+      // Driver's-seat first-person view: instruments at reach, wheel in lower frame
+      camera.position.copy(playerMesh.position).add(fwd.clone().multiplyScalar(playerSpec.length * 0.02)).add(new THREE.Vector3(0, 1.22, 0));
       camera.lookAt(camera.position.clone().add(fwd.multiplyScalar(10)));
       camera.fov = lerp(camera.fov, 66 + Math.abs(player.speed) * 0.12, 0.05); camera.updateProjectionMatrix();
     } else if (settings.camera === 'cinematic') {
