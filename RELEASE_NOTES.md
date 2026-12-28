@@ -1,6 +1,23 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/4c62d6b1) — Pursuit interaction policy (5.2.2.1, #296)
+
+- New `src/traffic/pursuit.js` (DOM-free state machine, no radio/UI):
+  states inactive → alerted → pursuit → busted|escaped → inactive (cooldown);
+  v1 constants encoded exactly (13.5/29 m/s limits, rural exempt, 2.2 s
+  sustain, 8 m bust distance, 2.2 m/s bust speed, 1.6 s bust hold with
+  0.5/s decay, NEW explicit termination: police >250 m behind for 8 s ⇒
+  escaped; 6 s cooldown before re-engagement). `updateSpeedingAccumulator`
+  + `shouldEngagePursuit` exported; stable under oscillation (holds reset,
+  cooldowns gate re-engagement; unknown stage throws).
+  NOT wired into src/main.js yet — blocked on PR #345; the shipped v1
+  constants are encoded as the defaults so wiring can adopt 1:1.
+- tests/unit/traffic/pursuit.test.js: limits/rural, accumulator decay,
+  sustained-over engage, bust/escape/partial-hold/dip-reset cases, machine
+  stability (30 s wobble never alerts; busted→inactive reset; full
+  lifecycle), validation — 7 tests. Combined 158/158.
+
 ## Unreleased (branch arena/4c62d6b1) — Police patrol behavior policy (5.2.1.1, #295)
 
 - New `src/traffic/police.js` (DOM-free, policy-only): `createPatrolCar`

@@ -28,7 +28,8 @@ _Reconciled 2026-12-28 against live Git/GitHub state._
    detail-1 agents skip lane-change/per-corner work; measure frame time
    in a real browser before claiming any numbers (#8 owes measurement).
 2. **Police patrol wiring (5.2.1.1, #295)** — stepPatrol/patrolSpawnOk are merged as policy; wiring `createPatrolCar` into the traffic spawn/step loop follows the same post-#345 sequencing as the resolver.
-3. **Intersection resolver wiring (5.1.3.1, WRL-0039)** — feed
+3. **Pursuit policy adoption (5.2.2.1, #296)** — pursuit.js encodes the shipped v1 constants + explicit termination; adopting it in src/main.js (replace the inline speeding/bustTimer block) follows the post-#345 sequencing.
+4. **Intersection resolver wiring (5.1.3.1, WRL-0039)** — feed
    `approachId`/`turn` derived from route nodes into
    `src/traffic/intersections.js`; supplant (or reconcile with) the
    `junctionYieldAgent` v1 in `src/traffic.js`; keep the scenario test
