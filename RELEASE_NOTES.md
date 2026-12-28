@@ -293,6 +293,23 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.18 — Roster expansion: pickup, classic muscle, wagon (7.2.1.2, Issue #40)
+- Added three shipped archetypes: `full-size-pickup`, `classic-muscle`, and
+  `wagon-suv`. All eight entries remain `confidence: 0.35` and explicitly
+  labelled as stylised, unverified gameplay data; no manufacturer-spec
+  confidence upgrade is claimed (#38 remains separate).
+- `buildCarMesh` now supports cheap `bodyStyle` variants: an open pickup
+  bed with a forward cab, a classic-muscle hood scoop/supported spoiler,
+  and an extended wagon roof with rails. Existing vehicle geometry is
+  unchanged; variants reuse the existing geometry/material lifecycle.
+- Added shipped-catalogue schema/provenance tests and a four-second
+  `stepVehicle` smoke drive for every new entry; preserved the original
+  five-car regression assertions. Suite **120/120**; build + standalone
+  gate pass. Bundle is about 866 KiB (about 2 KiB larger than v0.2.17).
+- No new unlock thresholds were invented: catalogue ids without an
+  explicit requirement retain the existing fail-open behavior. Browser
+  garage/drive and draw-call checks remain owed under #1/#6.
+
 ## v0.2.17 — Opt-in post-processing prototype (5.5.2.1 remainder, Issue #12)
 - Added a settings-gated EffectComposer chain: RenderPass + OutputPass,
   custom vignette/grain ShaderPass, and optional FXAA. Modes are `off`

@@ -37,7 +37,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-013 | Traffic spawning/despawn/LOD | Implemented (radius recycle + district density gate) | respawnTraffic + districtTrafficWeightAt → 6.1.1.2/6.1.2.1 | weights test ✓; manual density pass owed |
 
 ## Vehicles & presentation (SPEC §4)
-| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js (5 archetypes, conf 0.35) → 3.1.1.1 | catalogue tests ✓ |
+| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented as estimated archetypes; manufacturer sourcing remains open | `src/vehicles.js` (8 archetypes, conf 0.35; pickup/classic-muscle/wagon variants, v0.2.18) → 3.1.1.1 / 7.2.1.2 (#40) | shipped schema + physics smoke tests ✓; #38 source validation remains |
 | VEH-002 | Exterior models | Implemented | buildCarMesh → 3.2.1.1 | visual pass owed |
 | VEH-003 | Interior/cockpit/dashboard | Implemented | mapCockpitInstruments (src/cockpit.js, PR #336) + buildCockpit/syncCockpit in src/main.js → 3.2.2.1 (#9, v0.1.8) | cockpit mapping tests ✓; manual hood-cam observation owed #1; duplicate instruments.js implementation removed in v0.2.9 reconciliation |
 | VEH-004 | Functional lights | Implemented | emissive + spot headlight → 3.2.1.2 | night pass owed |

@@ -1,19 +1,20 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- `npm test` ✅ **118/118 pass** across shipped-line core tests and the
+- `npm test` ✅ **120/120 pass** across shipped-line core tests and the
   retained pure-core suites (determinism, physics, saves/progress, traffic,
   cockpit helpers, and fixed-step soak coverage).
-- `npm run build` ✅ (~864 KiB single file; no WASM or external runtime refs)
+- `npm run build` ✅ (~866 KiB single file; no WASM or external runtime refs)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
 - GitHub Pages API reported `status: built` for main `/` before this merge
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.17 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.18 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
-7 district types), 5 driveable archetype vehicles, pure-model physics with
-surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), **graph-routed traffic with district density gating and signal stop/go
+7 district types), 8 driveable archetype vehicles, pure-model physics with
+surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, including
+pickup, classic-muscle, and wagon body variants (v0.2.18, estimated), **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), **graph-routed traffic with district density gating and signal stop/go
 behaviour in urban districts **with synced visual signal heads**,
 police pursuit/bust,
 day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,
@@ -54,7 +55,7 @@ are labelled gameplay archetypes, not verified factory data.
   #13 calibration by v0.1.7; #9 cockpit visuals by v0.1.8 (helper via #336).
   Next: NEXT_TASK.md.
 
-## Module inventory — shipped vs parallel (v0.2.17)
+## Module inventory — shipped vs parallel (v0.2.18)
 - **Shipped bundle** (transitive imports of `src/main.js`, what `index.html`
   actually runs; guarded by the module-boundary test in tests/core.test.js):
   - `src/audio.js`

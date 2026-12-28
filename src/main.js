@@ -23,7 +23,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 
-const BUILD = '0.2.17';
+const BUILD = '0.2.18';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -630,20 +630,30 @@ function buildCarMesh(spec, opts = {}) {
   const accent = new THREE.MeshStandardMaterial({ color: opts.police ? 0x1b3a6b : spec.accent, roughness: 0.5, metalness: 0.3 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x141c24, roughness: 0.12, metalness: 0.7 });
   const L = spec.length, W = spec.width;
+  const bodyStyle = spec.bodyStyle || 'standard';
+  const isPickup = bodyStyle === 'pickup';
+  const isWagon = bodyStyle === 'wagon';
+  const isClassic = bodyStyle === 'classic-muscle';
   const bodyH = spec.height * 0.52;
   const body = new THREE.Mesh(GEO.box, paint);
-  body.scale.set(W, bodyH, L); body.position.y = 0.32 + bodyH / 2;
+  const bodyLength = isPickup ? L * 0.58 : L;
+  const bodyZ = isPickup ? L * 0.20 : 0;
+  body.scale.set(W, bodyH, bodyLength); body.position.set(0, 0.32 + bodyH / 2, bodyZ);
   body.castShadow = true; body.receiveShadow = true;
   g.add(body);
   const nose = new THREE.Mesh(GEO.box, paint);
   nose.scale.set(W * 0.92, bodyH * 0.62, L * 0.2); nose.position.set(0, 0.32 + bodyH * 0.55, L * 0.48);
   nose.castShadow = true; g.add(nose);
   const cab = new THREE.Mesh(GEO.box, glass);
-  cab.scale.set(W * 0.86, spec.height * 0.42, L * (opts.police ? 0.44 : 0.4));
-  cab.position.set(0, 0.32 + bodyH + spec.height * 0.2, -L * 0.03);
+  const cabHeight = isClassic ? spec.height * 0.36 : spec.height * 0.42;
+  const cabLength = isPickup ? L * 0.30 : isWagon ? L * 0.52 : L * (opts.police ? 0.44 : 0.4);
+  const cabZ = isPickup ? L * 0.14 : isWagon ? -L * 0.10 : -L * 0.03;
+  cab.scale.set(W * 0.86, cabHeight, cabLength);
+  cab.position.set(0, 0.32 + bodyH + (isClassic ? cabHeight * 0.48 : spec.height * 0.2), cabZ);
   cab.castShadow = true; g.add(cab);
   const roof = new THREE.Mesh(GEO.box, accent);
-  roof.scale.set(W * 0.8, 0.07, L * 0.36); roof.position.set(0, cab.position.y + spec.height * 0.22, cab.position.z);
+  roof.scale.set(W * 0.8, 0.07, isWagon ? L * 0.50 : isPickup ? L * 0.28 : L * 0.36);
+  roof.position.set(0, cab.position.y + (isClassic ? spec.height * 0.18 : spec.height * 0.22), cab.position.z);
   g.add(roof);
   if (opts.police) {
     const stripe = new THREE.Mesh(GEO.box, accent); stripe.scale.set(W + 0.02, 0.22, L * 0.96); stripe.position.y = 0.62; g.add(stripe);
@@ -665,12 +675,27 @@ function buildCarMesh(spec, opts = {}) {
   for (const sx of [-1, 1]) addBox(paint, 0.16, 0.09, 0.05, sx * (W * 0.5 + 0.06), cab.position.y + 0.02, L * 0.16); // mirrors
   const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.2, 10), MAT.hub);
   exhaust.rotation.x = Math.PI / 2; exhaust.position.set(W * 0.3, 0.28, -L * 0.53); g.add(exhaust);
-  if (spec.id === 'supercar-rwd' || spec.id === 'hot-hatch') {      // rear wing
+  if (spec.id === 'supercar-rwd' || spec.id === 'hot-hatch' || isClassic) {      // rear wing
     for (const sx of [-1, 1]) addBox(trim, 0.06, 0.24, 0.06, sx * W * 0.32, 0.32 + bodyH + 0.12, -L * 0.46);
     addBox(accent, W * 0.85, 0.05, 0.26, 0, 0.32 + bodyH + 0.28, -L * 0.47);
   }
   if (spec.id === 'muscle-rwd') addBox(accent, W * 0.28, 0.09, L * 0.18, 0, 0.32 + bodyH + 0.04, L * 0.34); // hood scoop
   if (spec.id === 'patrol-suv') for (const sx of [-1, 1]) addBox(trim, 0.06, 0.05, L * 0.3, sx * W * 0.3, cab.position.y + spec.height * 0.28, cab.position.z); // roof rails
+
+  // Roster body variants (task 7.2.1.2, #40): cheap procedural silhouettes,
+  // not manufacturer models. The pickup cab moves forward and its bed gets
+  // side walls/tailgate; the wagon extends the roof; classic muscle gets a
+  // hood scoop and a small rear spoiler.
+  if (isPickup) {
+    const bedFloorY = 0.32 + bodyH * 0.35;
+    const bedWallH = bodyH * 0.65;
+    const bedWallY = bedFloorY + bedWallH / 2;
+    addBox(trim, W * 0.86, 0.06, L * 0.42, 0, bedFloorY, -L * 0.30); // bed floor
+    for (const sx of [-1, 1]) addBox(paint, 0.08, bedWallH, L * 0.44, sx * W * 0.44, bedWallY, -L * 0.30);
+    addBox(paint, W * 0.88, bedWallH, 0.08, 0, bedWallY, -L * 0.51); // tailgate
+  }
+  if (isWagon) for (const sx of [-1, 1]) addBox(trim, 0.06, 0.05, L * 0.46, sx * W * 0.3, cab.position.y + spec.height * 0.28, cab.position.z);
+  if (isClassic) addBox(accent, W * 0.28, 0.09, L * 0.18, 0, 0.32 + bodyH + 0.04, L * 0.34); // hood scoop
 
   // Lights
   const lampMat = new THREE.MeshStandardMaterial({ color: 0x444444, emissive: 0xffe9b0, emissiveIntensity: 0.4 });

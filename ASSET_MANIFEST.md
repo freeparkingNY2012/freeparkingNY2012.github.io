@@ -9,8 +9,8 @@ Policy (SPEC §15): public assets must be cleared for redistribution.
 | esbuild (build tool only) | npm | MIT | Not shipped | Dev dependency, not in output |
 | Road/ground/sand/building/house textures | Procedural canvas (`src/main.js`) | Original code, this repo | Public | Generated per-load, deterministic speckle via seeded helpers where world-facing |
 | Terrain heightfield, districts | Procedural (`src/rng.js`) | Original code | Public | Seeded; seed in save |
-| Vehicle meshes, traffic, police | Procedural boxes/cylinders (`src/main.js`) | Original code | Public | Archetypes only — no manufacturer models/badges (ADR-005) |
-| Vehicle data table | Gameplay parameters (`src/vehicles.js`) | Original, labelled unverified | Public | `confidence: 0.35`; UI states figures are not factory data |
+| Vehicle meshes, traffic, police | Procedural boxes/cylinders (`src/main.js`) | Original code | Public | Archetypes only — no manufacturer models/badges (ADR-005); pickup bed, classic-muscle, and wagon variants are procedural (v0.2.18) |
+| Vehicle data table | Gameplay parameters (`src/vehicles.js`) | Original, labelled unverified | Public | Eight estimated archetypes; `confidence: 0.35`; UI states figures are not factory data; no manufacturer-source upgrade claimed |
 | Audio (engine/tyre/rain/thud) | Procedural WebAudio (`src/audio.js`) | Original code | Public | No samples |
 | Fonts/icons | System font stack + unicode glyphs | OS/browser fonts | — | No webfont downloads |
 | Box geometry shared | `THREE.BoxGeometry` unit box scaled | three.js MIT | Public | Instancing keeps memory low |

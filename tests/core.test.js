@@ -327,9 +327,10 @@ test('keymap: save migration defaults, preserves, and sanitizes bindings', () =>
   assert.deepEqual(hostile.keymap.brake, ['ArrowDown']); // conflict resolved in migration too
   assert.deepEqual(DEFAULT_SETTINGS.keymap, DEFAULT_KEYMAP);
 });
-test('vehicle catalogue: 5 archetypes, all labelled unverified, sane', () => {
-  assert.equal(VEHICLES.length, 5);
-  for (const v of VEHICLES) {
+test('vehicle catalogue: original 5 archetypes remain labelled unverified and sane', () => {
+  const original = VEHICLES.slice(0, 5); // expansion entries are appended below
+  assert.equal(original.length, 5);
+  for (const v of original) {
     assert.ok(v.confidence < 1, v.id);
     assert.ok(v.mass > 900 && v.mass < 3000);
     assert.ok(v.gears.length >= 4);
@@ -1317,4 +1318,44 @@ test('postfx: save defaults, valid persistence, and garbage fallback', () => {
   assert.equal(migrateSave({ version: 2, postFx: 'not-a-mode' }).postFx, 'off');
   const saved = migrateSave({ version: 2, postFx: 'full' });
   assert.equal(migrateSave(saved).postFx, 'full', 'valid mode survives migration');
+});
+
+// ---------- roster expansion (task 7.2.1.2, #40) ----------
+test('shipped roster: expanded archetypes have unique ids, sane data, and honest provenance', () => {
+  const expanded = ['full-size-pickup', 'classic-muscle', 'wagon-suv'];
+  assert.ok(VEHICLES.length >= 8, 'pickup, classic muscle, and wagon join the roster');
+  const ids = new Set(VEHICLES.map(v => v.id));
+  assert.equal(ids.size, VEHICLES.length, 'roster ids are unique');
+  for (const v of VEHICLES) {
+    assert.ok(v.id && v.name && v.category, `${v.id} has identity fields`);
+    assert.equal(v.confidence, 0.35, `${v.id} remains explicitly estimated`);
+    assert.match(v.note, /not verified factory data/, `${v.id} provenance label`);
+    for (const key of ['mass', 'powerKw', 'torqueNm', 'redlineRpm', 'idleRpm', 'finalDrive', 'wheelRadius', 'brakeForce', 'grip', 'dragCd', 'frontalArea', 'length', 'width', 'height']) {
+      assert.ok(Number.isFinite(v[key]) && v[key] > 0, `${v.id}.${key} is finite and positive`);
+    }
+    assert.ok(v.weightFront > 0.3 && v.weightFront < 0.7, `${v.id} weight distribution`);
+    assert.ok(v.gears.length >= 1 && v.gears.every(g => Number.isFinite(g) && g > 0), `${v.id} gears`);
+    for (let i = 1; i < v.gears.length; i++) assert.ok(v.gears[i] < v.gears[i - 1], `${v.id} gears descend`);
+    assert.ok(v.length > 3.8 && v.length < 6.2 && v.width > 1.5 && v.height > 1, `${v.id} dimensions`);
+    assert.ok(['RWD', 'FWD', 'AWD'].includes(v.drivetrain), `${v.id} drivetrain`);
+  }
+  assert.equal(getVehicle('full-size-pickup').bodyStyle, 'pickup');
+  assert.equal(getVehicle('classic-muscle').bodyStyle, 'classic-muscle');
+  assert.equal(getVehicle('wagon-suv').bodyStyle, 'wagon');
+  for (const id of expanded) assert.ok(ids.has(id), `${id} is in the shipped catalogue`);
+});
+test('shipped roster expansion: every new archetype completes a physics smoke drive', () => {
+  for (const id of ['full-size-pickup', 'classic-muscle', 'wagon-suv']) {
+    const spec = getVehicle(id);
+    assert.equal(spec.id, id, 'test must not silently use the fallback vehicle');
+    const state = createVehicleState(spec);
+    for (let i = 0; i < 240; i++) {
+      stepVehicle(state, spec, { throttle: 1, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+    }
+    for (const key of ['speed', 'rpm', 'yawRate', 'heading', 'x', 'z', 'distance']) {
+      assert.ok(Number.isFinite(state[key]), `${id}.${key} stays finite`);
+    }
+    assert.ok(state.speed > 0.5, `${id} accelerates under throttle (speed=${state.speed})`);
+    assert.ok(state.distance > 0, `${id} accumulates distance`);
+  }
 });
