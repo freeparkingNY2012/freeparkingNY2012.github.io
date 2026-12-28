@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Game-first UI layer: Main Menu, Pause/Settings, 6 HUD Presets, Touch Controls.
  * Emits intents; never mutates physics directly.

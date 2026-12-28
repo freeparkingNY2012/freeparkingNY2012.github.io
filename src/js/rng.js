@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 // Deterministic seeded RNG + value noise. Pure module (no DOM) — Node-testable (Task 2.1.x).
 
 export function hashSeed(seed) {

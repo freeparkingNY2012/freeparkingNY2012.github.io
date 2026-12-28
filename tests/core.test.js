@@ -1152,6 +1152,38 @@ test('priority fail-open: frozen rival in box blocks only until timeout', async 
 });
 
 // ---------- garage unlocks (task 8.2.2.1 remainder, #16) ----------
+test('module boundary: src/main.js bundle imports only the shipped line', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const { dirname, resolve } = await import('node:path');
+  const srcDir = resolve(dirname(fileURLToPath(import.meta.url)), '../src');
+  const entry = resolve(srcDir, 'main.js');
+  const seen = new Set();
+  const stack = [entry];
+  const specRe = /(?:from\s+|import\s+)['"](\.[^'"]+)['"]/g;
+  while (stack.length) {
+    const f = stack.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    const text = readFileSync(f, 'utf8');
+    for (const m of text.matchAll(specRe)) {
+      const tgt = resolve(dirname(f), m[1]);
+      if (tgt.endsWith('.js') && existsSync(tgt)) stack.push(tgt);
+    }
+  }
+  const rel = (f) => f.replace(srcDir + '/', '');
+  const parallelDirs = ['js/', 'core/', 'render/', 'ui/', 'vehicle/', 'world/', 'audio/', 'input/'];
+  for (const f of seen) {
+    const r = rel(f);
+    for (const d of parallelDirs) {
+      assert.ok(!r.startsWith(d), `shipped bundle must not import parallel module ${r} (via ${d})`);
+    }
+  }
+  // Sanity: the walk really reached the known shipped core.
+  for (const must of ['physics.js', 'traffic.js', 'input.js', 'save.js', 'vehicles.js', 'rng.js']) {
+    assert.ok(seen.has(resolve(srcDir, must)), `expected shipped module ${must} in bundle graph`);
+  }
+});
 test('unlocks: default vehicle always open; others gated by lifetime progress', async () => {
   const { isVehicleUnlocked, unlockStatus } = await import('../src/unlocks.js');
   const zero = { distanceMi: 0, topSpeedMph: 0, drives: 0 };

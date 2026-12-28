@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Procedural Web Audio synthesizer for Drive America:
  * - Engine harmonics (RPM + throttle reactive)

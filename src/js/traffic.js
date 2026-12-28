@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 // Traffic + police agents (Phase 6 v1). Traffic follows route loops derived from the road
 // network with gap keeping; full graph routing is task 6.1.2.1. Police pursuit is kinematic.
 // Deterministic: seeded spawn choices, fixed-step friendly (dt supplied by caller).

@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 // Procedural world: seeded terrain, road graph, surface lookup, prop placement (Phase 3).
 // Pure module — deterministic for a given seed. One source of truth for road geometry,
 // surface physics data, traffic routes, and prop placement (MASTER §11).

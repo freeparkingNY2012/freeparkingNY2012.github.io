@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Procedural chunk mesh builder (road ribbon, lane markings, terrain, instanced pine trees).
  * Reads exclusively from roadGraph & terrain (single source of truth).

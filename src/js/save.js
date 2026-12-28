@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 // Versioned save schema + migration (Task 2.4.x, SPEC §13). Pure core; storage injected.
 
 export const SAVE_VERSION = 1;

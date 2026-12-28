@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Deterministic AI traffic following the single-source-of-truth road graph.
  * Supports 4 lanes (2 forward along -Z, 2 oncoming along +Z) and player collision.

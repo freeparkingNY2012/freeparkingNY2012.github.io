@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Browser capability detection with honest reporting.
  * Never claims WebGPU/WASM/FFB availability unless actually present.

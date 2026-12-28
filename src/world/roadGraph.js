@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Single source of truth for the deterministic procedural American highway.
  * Rendering, collision, navigation, and surface physics all query this graph.

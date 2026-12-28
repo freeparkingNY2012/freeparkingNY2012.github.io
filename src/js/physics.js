@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 // Fixed-timestep vehicle simulation (Phase 4, ADR-003).
 // Planar bicycle model + per-wheel loads/suspension vs world surface. Pure + deterministic:
 // no RNG, no wall-clock. Pacejka-inspired saturated tire curve with friction-circle limits.

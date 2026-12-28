@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Deterministic seeded PRNG & stream splitting (mulberry32 + FNV-1a string hash).
  * Pure JS, zero dependencies. Same seed + stream key => identical sequence.

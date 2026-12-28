@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 // Vehicle roster + data schema (Tasks 7.1.x, 7.2.x, ADR-005).
 // IMPORTANT (MASTER §12): every entry below is `confidence: "estimated"` — plausible class-level
 // figures pending manufacturer-source validation (task 7.1.2.1). Nothing here is presented as

@@ -13,7 +13,7 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.14 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.15 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), **graph-routed traffic with district density gating and signal stop/go
@@ -55,3 +55,56 @@ gameplay archetypes, not verified factory data.
   v0.1.5/v0.1.6 (lane changes/right-of-way remainder in 6.1.2.2 backlog);
   #13 calibration by v0.1.7; #9 cockpit visuals by v0.1.8 (helper via #336).
   Next: NEXT_TASK.md.
+
+## Module inventory — shipped vs parallel (v0.2.15)
+- **Shipped bundle** (transitive imports of `src/main.js`, what `index.html`
+  actually runs; guarded by the module-boundary test in tests/core.test.js):
+  - `src/audio.js`
+  - `src/benchmarkProfiles.js`
+  - `src/bridges.js`
+  - `src/cockpit.js`
+  - `src/damage.js`
+  - `src/dirtVisuals.js`
+  - `src/hudPresets.js`
+  - `src/input.js`
+  - `src/interchanges.js`
+  - `src/main.js`
+  - `src/physics.js`
+  - `src/rng.js`
+  - `src/save.js`
+  - `src/thermalVisuals.js`
+  - `src/traffic.js`
+  - `src/unlocks.js`
+  - `src/vehicles.js`
+- **Unshipped parallel line** (reference implementations from parallel
+  agent branches; exercised by tests/rng|world|physics|save|vehicles.test.mjs
+  and core.test.js's fixed-loop tests, but NOT in the bundle; each file
+  carries an UNSHIPPED header banner):
+  - `src/audio/engine.js`
+  - `src/core/benchmark.js`
+  - `src/core/capability.js`
+  - `src/core/fixedLoop.js`
+  - `src/core/rng.js`
+  - `src/core/storage.js`
+  - `src/input/manager.js`
+  - `src/js/math3d.js`
+  - `src/js/physics.js`
+  - `src/js/rng.js`
+  - `src/js/save.js`
+  - `src/js/traffic.js`
+  - `src/js/vehicles.js`
+  - `src/js/world.js`
+  - `src/render/renderer.js`
+  - `src/render/trafficMesh.js`
+  - `src/render/vehicleMesh.js`
+  - `src/render/worldMesh.js`
+  - `src/ui/app.js`
+  - `src/ui/minimap.js`
+  - `src/vehicle/physics.js`
+  - `src/vehicle/state.js`
+  - `src/world/chunks.js`
+  - `src/world/roadGraph.js`
+  - `src/world/terrain.js`
+  - `src/world/traffic.js`
+- Decision rule: new shipped features land in the shipped line only.
+  Merging either physics model into the other is its own future leaf.

@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Fixed-step bicycle-model vehicle physics (longitudinal + lateral).
  * Pure JS, unit-testable in Node. Coupled to roadGraph for surface grip & elevation.

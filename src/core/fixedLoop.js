@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Fixed-timestep simulation accumulator decoupled from rendering.
  * Default 120 Hz (dt = 1/120). Clamps frame delta to prevent spiral of death.

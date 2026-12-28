@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Deterministic terrain heightfield coupled to the road corridor.
  * Flattens cleanly onto the road & shoulders, then rises into rolling hills.

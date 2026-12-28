@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Three.js WebGL2 renderer wrapper (ADR-002).
  * Handles scene, lighting, fog, quality tiers, and chase/hood/cockpit cameras.

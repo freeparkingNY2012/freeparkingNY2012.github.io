@@ -293,6 +293,17 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.15 — Module-line reconciliation (Phase 10 integrity, no behaviour change)
+- Inventory in CURRENT_STATE.md: 17 shipped modules (transitive imports of
+  src/main.js) vs 26 unshipped parallel-line files, each now carrying an
+  UNSHIPPED header banner.
+- Guard test walks the bundle import graph and fails if any parallel
+  module (src/js/, src/core/, src/render/, src/ui/, src/vehicle/,
+  src/world/, src/audio/, src/input/) is ever pulled into the shipped
+  bundle. Proven both ways (temp parallel import -> red; reverted).
+- No runtime behaviour change; bundle content identical apart from the
+  version string.
+
 ## v0.2.14 — Garage unlocks (task 8.2.2.1 remainder, Issue #16)
 - Vehicle collection gated on lifetime progress: muscle after 1 drive,
   hot hatch at 5 lifetime miles, supercar at 110 mph lifetime top speed,

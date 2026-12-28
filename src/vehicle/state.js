@@ -1,3 +1,4 @@
+// UNSHIPPED parallel line — not imported by the src/main.js bundle; exercised by tests only. See CURRENT_STATE.md module inventory.
 /**
  * Vehicle specifications and runtime state.
  * Every spec is honestly tagged: 'verified' | 'estimated' | 'procedural' (ADR-007).
