@@ -78,15 +78,15 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | WRL-0033 | Predictive chunk loading. | Implemented | 2.3.1.1, 2.3.2.1, 2.3.3.1 | node --test tests/integration/world/determinism.test.js | Chunk generation, predictive streaming, and deterministic regeneration verified; streaming rendering integration pending (Phase 3). |  |
 | WRL-0034 | Deterministic regeneration. | Implemented | 2.3.1.1, 2.3.2.1, 2.3.3.1 | node --test tests/integration/world/determinism.test.js | Chunk generation, predictive streaming, and deterministic regeneration verified; streaming rendering integration pending (Phase 3). |  |
 | WRL-0035 | Consistent rendering, collision, navigation, and road-surface data. | Implemented | 2.3.1.1, 2.3.2.1, 2.3.3.1 | node --test tests/integration/world/determinism.test.js | Chunk generation, predictive streaming, and deterministic regeneration verified; streaming rendering integration pending (Phase 3). |  |  |
-| WRL-0036 | Civilian traffic. | Proposed | — | — | — |
+| WRL-0036 | Civilian traffic. | Implemented | 5.1.1.1 | unit test tests/unit/traffic/traffic.test.js (12); full suite 445/445 | Traffic manager: class-weighted spawn nodes, BFS routing, route-bounded destinations, advance/despawn |  |
 | WRL-0037 | Lane following. | Proposed | — | — | — |
 | WRL-0038 | Lane changes. | Proposed | — | — | — |
 | WRL-0039 | Intersections and right-of-way. | Proposed | — | — | — |
 | WRL-0040 | Traffic lights and signs. | Proposed | — | — | — |
 | WRL-0041 | Merging and yielding. | Proposed | — | — | — |
-| WRL-0042 | Traffic density variation. | Proposed | — | — | — |
-| WRL-0043 | Vehicle routing. | Proposed | — | — | — |
-| WRL-0044 | Traffic spawning and despawning. | Proposed | — | — | — |
+| WRL-0042 | Traffic density variation. | Implemented | 5.1.1.1 | unit test tests/unit/traffic/traffic.test.js (12); full suite 445/445 | Traffic manager: class-weighted spawn nodes, BFS routing, route-bounded destinations, advance/despawn |  |
+| WRL-0043 | Vehicle routing. | Implemented | 5.1.1.1 | unit test tests/unit/traffic/traffic.test.js (12); full suite 445/445 | Traffic manager: class-weighted spawn nodes, BFS routing, route-bounded destinations, advance/despawn |  |
+| WRL-0044 | Traffic spawning and despawning. | Implemented | 5.1.1.1 | unit test tests/unit/traffic/traffic.test.js (12); full suite 445/445 | Traffic manager: class-weighted spawn nodes, BFS routing, route-bounded destinations, advance/despawn |  |
 | WRL-0045 | Police vehicles. | Proposed | — | — | — |
 | WRL-0046 | Police driving behavior. | Implemented | 2.4.1.1, 2.4.2.1, 2.4.3.1, 2.4.4.1 | node --test tests/unit/world/ | Environment data generation implemented: vegetation, roadside, districts/buildings, weather state. Rendering of these pending (Phase 3). |  |
 | WRL-0047 | Law-enforcement interactions. | Implemented | 2.4.1.1, 2.4.2.1, 2.4.3.1, 2.4.4.1 | node --test tests/unit/world/ | Environment data generation implemented: vegetation, roadside, districts/buildings, weather state. Rendering of these pending (Phase 3). |  |
