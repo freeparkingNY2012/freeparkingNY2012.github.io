@@ -1,0 +1,43 @@
+// DRIVE AMERICA — ui/hud.js
+// In-drive heads-up display: speedometer, throttle/brake, surface/speed limit. (UX-003)
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DA = root.DA || {}, root.DA.hud = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  function createHUD(rootEl) {
+    const el = document.createElement('div');
+    el.className = 'hud';
+    el.style.display = 'none';
+    rootEl.appendChild(el);
+    el.innerHTML =
+      '<div class="hud-speed"><span id="hudSpeed">0</span><small>mph</small></div>' +
+      '<div class="hud-limit" id="hudLimit"></div>' +
+      '<div class="hud-bars"><div class="bar throttle" id="hudThr"></div><div class="bar brake" id="hudBrk"></div></div>' +
+      '<div class="hud-hint">W/S throttle & brake · A/D steer · Esc pause</div>';
+
+    const speedEl = el.querySelector('#hudSpeed');
+    const limitEl = el.querySelector('#hudLimit');
+    const thrEl = el.querySelector('#hudThr');
+    const brkEl = el.querySelector('#hudBrk');
+
+    const mpsToMph = 2.23694;
+    function update(veh) {
+      const st = veh.state;
+      speedEl.textContent = Math.round(st.speed * mpsToMph);
+      limitEl.textContent = st.speedLimit != null ? (st.speedLimit + ' mph limit') : '';
+      thrEl.style.width = Math.round(st.throttle * 100) + '%';
+      brkEl.style.width = Math.round(st.brake * 100) + '%';
+    }
+
+    return {
+      el: el,
+      show: function () { el.style.display = 'block'; },
+      hide: function () { el.style.display = 'none'; },
+      update: update,
+    };
+  }
+
+  return { createHUD: createHUD };
+});

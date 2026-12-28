@@ -1,0 +1,12 @@
+// DRIVE AMERICA — tests/_setup.mjs
+// Loads all source modules into the shared global DA namespace (UMD attaches to
+// globalThis when run under ESM, since `module` is undefined). Order matters for
+// cross-module references resolved at call time.
+import '../src/core/prng.js';
+import '../src/core/math.js';
+import '../src/world/network.js';
+import '../src/world/terrain.js';
+import '../src/vehicle/specs.js';
+import '../src/vehicle/physics.js';
+
+export const DA = globalThis.DA;

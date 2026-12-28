@@ -1,0 +1,205 @@
+// DRIVE AMERICA — game/main.js
+// Entry point: builds the world, vehicle, renderer, camera, input, and UI, then runs
+// the fixed-step simulation + render loop. (SYS-001, DEC-003)
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DA = root.DA || {}, root.DA.main = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const VS = `#version 300 es
+  in vec3 aPos;
+  in vec3 aNormal;
+  uniform mat4 uProj;
+  uniform mat4 uView;
+  uniform vec3 uCarPos;
+  uniform float uCarScale;
+  uniform float uCarYaw;
+  uniform int uMode; // 0 = world, 1 = car
+  out vec3 vN;
+  out vec3 vWorld;
+  void main(){
+    vec3 p = aPos;
+    if (uMode == 1) {
+      // transform into car space (scale + yaw) around car position
+      float c = cos(uCarYaw), s = sin(uCarYaw);
+      vec3 local = vec3(p.x * uCarScale, p.y * uCarScale, p.z * uCarScale);
+      p = vec3(local.x * c - local.z * s, local.y, local.x * s + local.z * c) + uCarPos;
+    }
+    vec4 wp = vec4(p, 1.0);
+    gl_Position = uProj * uView * wp;
+    vN = aNormal;
+    vWorld = p;
+  }`;
+
+  const FS = `#version 300 es
+  precision highp float;
+  in vec3 vN;
+  in vec3 vWorld;
+  uniform vec3 uLightDir;
+  uniform vec3 uColor;
+  uniform vec3 uCarPos;
+  out vec4 frag;
+  void main(){
+    vec3 n = normalize(vN);
+    float diff = max(dot(n, normalize(uLightDir)), 0.0);
+    float ambient = 0.35;
+    // distance fog
+    float d = length(vWorld - uCarPos);
+    float fog = clamp(1.0 - d / 3500.0, 0.0, 1.0);
+    vec3 c = uColor * (ambient + diff * 0.75) * fog + vec3(0.18, 0.22, 0.30) * (1.0 - fog);
+    frag = vec4(c, 1.0);
+  }`;
+
+  function start(canvas, container) {
+    const ctx = DA.gl.createContext(canvas);
+    if (!ctx.ok) {
+      container.innerHTML = '<div class="panel"><h2>WebGL2 not supported</h2><p>This game requires WebGL2.</p></div>';
+      return;
+    }
+    const gl = ctx.gl;
+
+    // --- Seed + world ---
+    const seed = DA.main.seed || 'drive-america-seed';
+    const prng = DA.prng.createPRNG(seed);
+    const network = DA.network.generate(prng, { half: 1500, spacing: 350, cell: 200 });
+    const terrain = DA.terrain.createTerrain(network, prng, { terrainAmp: 40, terrainScale: 0.002 });
+    const world = DA.build.buildWorld(network, terrain);
+
+    // --- Vehicle ---
+    const spec = DA.specs.get('citycar') || DA.specs.VEHICLES[0];
+    const vehicle = DA.physics.createVehicle(spec);
+    // place on a road centerline
+    const startRoad = network.roads[0];
+    const sp = startRoad.points[Math.floor(startRoad.points.length / 2)];
+    vehicle.reset(sp[0], sp[2], 0);
+
+    // --- Renderer state ---
+    const prog = DA.gl.createProgram(gl, VS, FS);
+    const groundBuf = DA.meshes.upload(gl, world.ground);
+    const roadBufs = world.roads.map(function (m) { return DA.meshes.upload(gl, m); });
+    const carBuf = DA.meshes.upload(gl, DA.meshes.unitBox());
+
+    const cam = DA.camera.createChaseCamera();
+    const sky = DA.sky.create(gl, DA.gl);
+
+    // --- Input + UI ---
+    const input = DA.input.createInput(window);
+    const flow = DA.flow.createFlow(container);
+    flow.build();
+    const hud = DA.hud.createHUD(container);
+
+    // garage list
+    const vlist = flow.vehicleListEl();
+    DA.specs.VEHICLES.forEach(function (v) {
+      const b = document.createElement('button');
+      b.className = 'btn vehicle-btn';
+      b.textContent = v.name + (v.verified ? '' : ' (estimated)');
+      b.addEventListener('click', function () { flow.show('drive'); });
+      vlist.appendChild(b);
+    });
+    flow.settingsListEl().innerHTML = '<p>Performance tiers and input calibration arrive in later phases.</p>';
+
+    // --- Loop state ---
+    const DT = DA.physics.DT;
+    let acc = 0;
+    let last = performance.now();
+    let running = false;
+    let paused = false;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.floor(container.clientWidth * dpr);
+      const h = Math.floor(container.clientHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    }
+
+    function frame(now) {
+      if (!running) return;
+      const rdt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+
+      if (flow.current() === 'drive' && !paused) {
+        // fixed-step simulation
+        acc += rdt;
+        let steps = 0;
+        while (acc >= DT && steps < 8) {
+          // sample surface under the vehicle
+          const s = terrain.sampleSurface(vehicle.state.x, vehicle.state.z);
+          vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
+          vehicle.state.y = s.height + vehicle.state.rideHeight;
+          vehicle.step({ throttle: input.state.throttle, brake: input.state.brake, steer: input.state.steer, dt: DT });
+          acc -= DT; steps++;
+        }
+        hud.update(vehicle);
+      }
+
+      resize();
+      render();
+      requestAnimationFrame(frame);
+    }
+
+    function render() {
+      const st = vehicle.state;
+      const camv = cam.update(vehicle);
+      const proj = DA.camera.mat4Perspective(Math.PI / 3, canvas.width / canvas.height, 0.5, 6000);
+      const view = DA.camera.lookAt(camv.eye, camv.target, [0, 1, 0]);
+
+      gl.clearColor(0.5, 0.6, 0.75, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+
+      sky.draw(canvas.width, canvas.height);
+
+      gl.useProgram(prog.program);
+      gl.uniformMatrix4fv(prog.loc.uProj, false, proj);
+      gl.uniformMatrix4fv(prog.loc.uView, false, view);
+      gl.uniform3f(prog.loc.uLightDir, 0.4, 0.9, 0.4);
+      gl.uniform3f(prog.loc.uCarPos, st.x, st.y, st.z);
+
+      function drawMesh(buf, color, mode, yaw, scale) {
+        gl.uniform3f(prog.loc.uColor, ((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255);
+        gl.uniform1i(prog.loc.uMode, mode);
+        gl.uniform1f(prog.loc.uCarScale, scale || 1);
+        gl.uniform1f(prog.loc.uCarYaw, yaw || 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf.pos);
+        const lp = gl.getAttribLocation(prog.program, 'aPos');
+        gl.enableVertexAttribArray(lp);
+        gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf.nrm);
+        const ln = gl.getAttribLocation(prog.program, 'aNormal');
+        gl.enableVertexAttribArray(ln);
+        gl.vertexAttribPointer(ln, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.idx);
+        gl.drawElements(gl.TRIANGLES, buf.count, gl.UNSIGNED_SHORT, 0);
+      }
+
+      // world meshes (mode 0)
+      drawMesh(groundBuf, 0x3b6b3b, 0);
+      for (let i = 0; i < roadBufs.length; i++) drawMesh(roadBufs[i], world.roads[i].color, 0);
+      // vehicle (mode 1), scaled box
+      drawMesh(carBuf, 0xcc3333, 1, st.yaw, spec.wheelbase * 1.4);
+    }
+
+    // --- Flow wiring ---
+    const origShow = flow.show.bind(flow);
+    flow.show = function (name) {
+      origShow(name);
+      if (name === 'drive') { hud.show(); running = true; paused = false; last = performance.now(); }
+      else { hud.hide(); running = (name === 'pause'); }
+    };
+
+    // pause on Escape during drive
+    window.addEventListener('keydown', function (e) {
+      if (e.code === 'Escape' && flow.current() === 'drive') flow.show('pause');
+      if (e.code === 'Escape' && flow.current() === 'pause') flow.show('drive');
+    });
+
+    flow.show('boot');
+    running = false;
+    requestAnimationFrame(frame);
+    return { flow: flow, vehicle: vehicle, terrain: terrain, network: network };
+  }
+
+  return { start: start };
+});
