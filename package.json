@@ -1,6 +1,6 @@
 {
   "name": "drive-america",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "type": "module",
   "description": "Drive America \u2014 procedural American open-world driving simulator (standalone HTML, no WASM)",
@@ -8,7 +8,7 @@
     "dev": "node tools/dev.mjs",
     "build": "node tools/build.mjs",
     "check": "node tools/check-standalone.mjs",
-    "test": "node --test tests/*.test.js tests/rng.test.mjs tests/world.test.mjs tests/physics.test.mjs tests/save.test.mjs tests/vehicles.test.mjs tests/cockpit.test.mjs"
+    "test": "node --test tests/*.test.js tests/rng.test.mjs tests/world.test.mjs tests/physics.test.mjs tests/save.test.mjs tests/vehicles.test.mjs tests/cockpit.test.mjs tests/cockpitMesh.test.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

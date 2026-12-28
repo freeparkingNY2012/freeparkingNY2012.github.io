@@ -1,5 +1,15 @@
 # Drive America — Current State (verified, no fabrications)
 
+## v0.1.8 (this increment, branch arena/f03ee632-freeparkingny2012-github-io)
+3.2.2.1 cockpit completed on top of main v0.1.7: procedural cockpit shell +
+per-frame needle/wheel telemetry in hood camera (src/cockpitMesh.js,
+tests/cockpitMesh.test.js). `npm test` 62/62 · build ✅ · standalone gate ✅
+(815 KiB). Browser pass still owed (#1). NOTE: this branch was first
+bootstrapped from base 5a19739 as a parallel rebuild; it was reconciled to
+main (merge 6702e29) and the duplicate shell was retired from the tree to
+preserve mainline (its commits remain in branch history). Duplicate issues
+#302–#334 were closed as superseded by the canonical issue tree.
+
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)

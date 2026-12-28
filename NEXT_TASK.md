@@ -1,5 +1,24 @@
 # Drive America — Next Task (exact, claimable cold)
 
+## 3.2.2.1 — DONE pending browser verification (v0.1.8)
+Cockpit shell + per-frame needle/wheel telemetry shipped. Browser hood-cam
+check still owed under #1 — record honestly, never claim from sandbox.
+
+## Next ready leaves (claim separately, comment on the issue first)
+- #10 — suspension travel remainder (4.2.2.1)
+- #12 — post-processing probe (bloom)
+- #28 — fixed-step frame-chunk soak test
+- #25 — WebGPU capability probe (research)
+- #45 — WebHID FFB research
+- Key remapping + per-device profiles (7.3 backlog)
+Interchange leaves: #11/#32. Oblige yourself to the canonical backlog in
+TASKS.md; reconcile duplicate issues #19–#95 before claiming from them.
+
+## Blocked-on-browser queue (do not fake; run when a real browser exists)
+#1 smoke → #2 chunk crossing → #14 sweep → #3 police → #5 save/pause → #6
+low-tier → #7 Pages in-browser → #4 devices.
+
+## Historical entry (for reference)
 ## 3.2.2.1 — Vehicle interior/cockpit with dashboard instruments
 - **Requirements:** VEH-003 · **GitHub:** #9 · **Phase:** 3 vehicles
 - **Objective:** A visible cockpit in the hood/first-person camera whose

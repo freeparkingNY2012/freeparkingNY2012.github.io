@@ -5,9 +5,11 @@ import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from '.
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
 import { GameAudio } from './audio.js';
+import { buildCockpit } from './cockpitMesh.js';
+import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.7';
+const BUILD = '0.1.8';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -481,6 +483,11 @@ function buildCarMesh(spec, opts = {}) {
   }
   g.userData.wheels = wheels;
   if (opts.player) {
+    const cockpit = buildCockpit(spec);
+    g.add(cockpit);
+    g.userData.cockpit = cockpit;
+  }
+  if (opts.player) {
     const head = new THREE.SpotLight(0xffe6b0, 0, 160, 0.42, 0.5, 1.2);
     head.position.set(0, 0.9, L * 0.5);
     const tgt = new THREE.Object3D(); tgt.position.set(0, 0.2, L * 0.5 + 34);
@@ -513,6 +520,7 @@ const SPAWN = { x: 3.1, z: 30 };
 // Lifetime progress banking (task 8.2.2.1): fold session metres into the
 // saved totals at safe points so reloads/swaps never lose or double-count.
 let bankedDistanceM = 0;
+let lastSteerVis = 0; // player's current normalized steering input (for cockpit wheel)
 function bankProgressNow() {
   const segM = player.distance - bankedDistanceM;
   if (segM > 0 || player.topSpeedSeen > 0) {
@@ -1065,6 +1073,7 @@ function animate() {
         if (Math.abs(player.speed) > 4) audio.thud(0.4);
       }
     }
+    lastSteerVis = clamp(inp.steer || 0, -1, 1);
     syncCarMesh(playerMesh, playerSpec, player, inp.steer);
     // traffic + police
     for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
@@ -1087,7 +1096,7 @@ function animate() {
   } else {
     // idle world life for menu background
     for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
-    syncCarMesh(playerMesh, playerSpec, player, 0);
+    syncCarMesh(playerMesh, playerSpec, player, 0); // menu backdrop: wheel neutral
     if (audio.engineGain && mode !== 'driving') audio.engineGain.gain.value = mode === 'paused' ? 0 : (audio.engineGain.gain.value || 0);
   }
 
@@ -1128,6 +1137,21 @@ function animate() {
   sun.target.position.set(player.x, 0, player.z);
 
   if (driving) updateHUD(rawDt);
+  // Cockpit instruments + wheel: every frame, from real telemetry
+  const cp = playerMesh.userData.cockpit;
+  if (cp) {
+    const inst = mapCockpitInstruments({
+      speedMps: Math.abs(player.speed),
+      rpm: player.rpm,
+      gear: player.gear,
+      redlineRpm: playerSpec.redlineRpm,
+      brake: player.brake,
+    });
+    cp.userData.speedNeedle.rotation.z = inst.speedNeedleRad;
+    cp.userData.rpmNeedle.rotation.z = inst.rpmNeedleRad;
+    cp.userData.wheel.rotation.z = -lastSteerVis * 0.9;
+    cp.visible = (settings.camera === 'hood');
+  }
   renderer.render(scene, camera);
 
   // measured fps + auto quality
