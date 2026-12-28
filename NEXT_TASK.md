@@ -11,60 +11,64 @@
   click/pop, and console-error acceptance remains owed.
 - **7.3.2.1 — primary keyboard remapping:** implemented with sanitized key
   lists, conflict handling, capture/cancel/reset UI, and save migration. The
-  full gate passed **115/115** tests at that checkpoint; browser capture/driving
-  and device validation remain owed.
+  focused implementation checkpoint passed **115/115** tests; browser
+  capture/driving and device validation remain owed.
 - **#32 pure-world increment:** 20 deterministic curved ring/arterial connector
   roads and graph chains are implemented in the retained pure World. The full
   gate passed **119/119** tests, build, standalone gate, and artifact match
   (~**847 KiB**). Shipped three.js rendering and real ring↔arterial driving are
   still owed; this is not a browser validation claim.
-- The ordinary `origin/main` merge (including PR #341) was committed as
-  `0249ca0`; remapping was committed as `478252e` and pushed without force-push.
+- **#45 WebHID research:** ADR-010 and `WEBHID_FFB_RESEARCH.md` record a
+  conditional exact-device path and evidence requirements. Documentation only;
+  no WebHID implementation, wheel compatibility, or hardware/browser test is
+  claimed. Review pending.
 
-## Next independent research task
+## Next engineering task — #32 rendered integration
 
-## 12.1.1.1 — WebHID torque force-feedback research (Issue #45)
-- **Requirements:** INP / PHY · **Status:** GitHub issue #45 is `status:ready`;
-  re-check labels before claiming. No hardware or browser evidence is available
-  in this Node sandbox.
-- **Objective:** Survey browser WebHID torque-force-feedback feasibility
-  honestly, including permissions, device class, and safety, before any
-  implementation claim.
-- **Scope:** write a research note covering which devices/browsers and permission
-  models are relevant, failure modes, and whether a safe prototype path exists.
-  Distinguish standard Gamepad vibration (rumble) from torque FFB.
-- **Non-goals:** no shipping FFB claim from rumble; no device-specific support
-  assertion without hardware/browser evidence; no WebHID implementation merely
-  to make the feature appear complete.
-- **Acceptance:** record a go/no-go and required hardware evidence in
-  `DECISIONS.md` and `COMPATIBILITY_MATRIX.md` (with a research note if useful).
-- **Validation:** research deliverable reviewed in PR; no code claim without
-  device evidence. Cite the sources used and preserve uncertainties.
-
-## Deferred coordinated implementation — #32 rendered integration
-The pure #32 increment is complete, but Issue #32's rendered/drivable acceptance
-is not yet complete. Reconcile the retained pure World with the shipped infinite
-grid before starting; do not recreate PR #341's at-grade highway ramps.
-- **Objective:** integrate curved ring/arterial connectors into the actual
-  shipped road renderer and driving/surface path, or document a explicit
-  architecture decision if the two world models cannot be reconciled safely.
-- **Acceptance:** connectors render and are drivable with `surfaceAt = road` on
-  centerlines; graph remains fully connected; combined tests and standalone
-  build pass. Manual ring↔arterial drive validation is owed and must not be
-  claimed from the Node sandbox.
+## 3.2.1.6 — Interchange-grade highway connectors (Issue #32)
+- **Requirements:** WRL-003 · **Status:** re-check GitHub labels before claiming;
+  the pure geometry portion has been implemented on this branch, but the issue's
+  rendered/drivable acceptance remains open. Reconcile with Issue #234's ready
+  overlapping interchange scope and upstream PR #341 before editing.
+- **Objective:** integrate the pure World's curved ring/arterial connector roads
+  with the actual shipped road renderer and driving/surface path, or record an
+  explicit architecture decision if the finite pure World and infinite shipped
+  grid cannot be reconciled safely.
+- **Scope:** preserve deterministic seeded curved road ribbons, corresponding
+  graph edges/nodes, and `surfaceAt = road` along centerlines. Keep existing full
+  graph BFS connectivity green. Distinguish the retained pure World,
+  `src/interchange.js` prototype, and shipped infinite-grid ramps.
 - **Non-goals:** grade-separated junction physics beyond surface/contour
-  conformance; no renderer migration or physics-model rewrite without a separate
-  approved task.
-- **Validation:** `npm run verify` plus a real-browser drive/chunk pass when
-  available. Preserve existing grid connectivity and physics behavior.
+  conformance; duplicating PR #341's merged at-grade highway ramps; renderer or
+  physics-model rewrite without a separately approved task.
+- **Acceptance:** connectors render and are drivable in the shipped game, with
+  road surfaces on their centerlines and connected graph/routing behavior;
+  combined tests and standalone build pass.
+- **Validation:** `npm run verify` plus a real-browser chunk/visual/ring↔arterial
+  drive pass when available. Manual driving validation must not be claimed from
+  Node tests. Current pure-core surface tests are not a rendered-drive pass.
 
-## Coordinated upstream work — do not duplicate
+## Completed research — do not duplicate #45
+The WebHID research deliverable is complete in `DECISIONS.md` (ADR-010),
+`COMPATIBILITY_MATRIX.md`, `REQUIREMENT_TRACEABILITY.md`, and
+`WEBHID_FFB_RESEARCH.md`. It concludes:
+- standard Gamepad effects are rumble, not steering torque;
+- WebHID requires secure context, explicit permission, and device-specific
+  protocols; a generic adapter is not currently justified;
+- a future prototype requires exact hardware/browser evidence, descriptor and
+  protocol review, bounded serialized writes, fail-to-zero lifecycle, and
+  OS-driver conflict handling.
+
+Any future torque-FFB implementation is a new device-specific task gated by that
+evidence. Do not reopen #45 merely to restate the research or to equate rumble
+with FFB.
+
+## Deferred coordinated implementation — upstream overlap
 PR #341 is merged into `origin/main` (upstream `120c002`). Its HUD presets,
 suspension travel/load sensitivity, thermal/cooling proxies, dirt/damage,
 benchmark profiles, audio mix, and at-grade interchange ramps are now upstream
-work. This branch also retains the pure #11 prototype in `src/interchange.js`;
-further #32 connector work must be reconciled with the upstream ramps rather
-than duplicated.
+work. The pure #11 prototype remains in `src/interchange.js`. Further #32 work
+must be reconciled with the upstream ramps rather than duplicated.
 
 ## Already integrated / do not duplicate
 - **3.2.2.1 / Issue #9:** canonical cockpit mapping and hood-camera instruments
@@ -77,8 +81,8 @@ than duplicated.
 - **7.3.1.1 / Issue #13:** input calibration shipped in v0.1.7.
 - **7.3.2.1:** primary keyboard remapping implemented and Node-verified; do not
   recreate it.
-- **3.2.1.6 / Issue #32:** pure curved connector increment implemented and
-  Node-verified; only its rendered integration remains.
+- **3.2.1.6 / Issue #32:** only the pure curved connector increment is complete;
+  rendered integration remains the next task above.
 - **6.1.2.2 / Issue #35:** traffic signal behavior and visual heads shipped.
 - **#38/#40/#103/#43:** provenance, estimated roster expansion, grade dynamics,
   and camera audio are implemented and in review as listed above.
@@ -94,9 +98,12 @@ browser; Node tests are not a browser pass.
 IDs against this file and GitHub labels before claiming.
 
 ## GitHub handoff
-- Merge commit `0249ca0` and remapping commit `478252e` are pushed. The pure #32
-  increment is verified but not yet committed. No PR for this branch has been
-  created yet; earlier creation attempts received GitHub's temporary secondary
-  content-creation rate limit. Retry after the next commit is verified and pushed.
+- Ordinary upstream merge `0249ca0` (PR #341), keyboard remapping `478252e`,
+  and pure connector `7567957` commits are on this branch; no force-push was
+  used. The WebHID research documents are a docs-only follow-up. The latest
+  gate passes **119/119** tests, build, standalone gate, and artifact match.
+- No open PR for this branch was present when checked. Earlier creation
+  attempts received GitHub's temporary secondary content-creation rate limit.
+  Check `gh pr list --head` before any new attempt to avoid a duplicate.
 - Do not interpret the passing Node gate as browser, audible, visual, device,
-  or rendered-FPS validation.
+  rendered-FPS, or torque-FFB validation.

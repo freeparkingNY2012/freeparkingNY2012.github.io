@@ -84,7 +84,7 @@ OPT-007 shader/texture streaming budgets — Deferred 10.x · profiling overlay 
 | INP-002 | Gamepad | Implemented | pollGamepad → 7.1.2.1 | device pass owed |
 | INP-003 | Touch/mobile layout | Implemented | touch buttons → 7.1.3.1 | device pass owed |
 | INP-004 | Wheel/pedals/shifter adapters | Platform-limited | where APIs permit → 7.2.x | documented |
-| INP-005 | Torque FFB vs rumble distinction | Platform-limited (rumble only) | ADR-008 → 7.2.1.1 | honest labelling ✓ |
+| INP-005 | Torque FFB vs rumble distinction | Rumble implemented; WebHID torque FFB research complete, device-specific implementation gated | ADR-008 + ADR-010 / Issue #45 → 7.2.1.1; `WEBHID_FFB_RESEARCH.md` | rumble labelling ✓; exact-device hardware/browser evidence owed |
 | INP-006 | Calibration/deadzones/remap UI | Implemented in part (calibration + primary keyboard remap) | calibration helpers/settings → 7.3.1.1 (#13, v0.1.7); DEFAULT_KEYMAP/sanitizeKeymap/rebindPrimary/keyLabel + InputState.keymap + settings keymap migration/UI → 7.3.2.1 (remap remainder tracked with #254) | dead-zone/curve and 7 focused remapping/snapshot/migration tests ✓; reverse/shift fixed in v1; per-device profiles Deferred; browser capture/drive and device checks owed #4 |
 
 ## UX / profiles / persistence / audio / perf (SPEC §§9–14)

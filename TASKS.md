@@ -93,7 +93,9 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 7.1 Devices — 7.1.1.1 ✅ keyboard [INP-001]; 7.1.2.1 ✅ gamepad poll [INP-002];
   7.1.3.1 ✅ touch buttons [INP-003]
 - 7.2 Peripherals — 7.2.1.1 ✅ rumble adapter, labelled not-FFB [INP-005];
-  7.2.2.1 ⬜ wheel/pedal/shifter adapters where APIs allow [INP-004]
+  12.1.1.1 ✅ WebHID torque-FFB research note / conditional exact-device gate
+  (Issue #45, ADR-010; hardware/browser evidence still required);
+  7.2.2.1 ⬜ wheel/pedal/shifter and any validated torque-FFB adapters [INP-004]
 - 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; 7.3.2.1 ✅ primary keyboard remapping with sanitized lists, capture/cancel/reset UI, and save migration (tested; browser pass owed); per-device profiles ⬜ backlog
 - 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
   7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 🔄 camera interior/exterior mix + smoothed transitions (v0.2.5/#43, tested; manual listen owed); spatial audio ⬜ [AUD-003]
@@ -126,8 +128,8 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):
 WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ✅ integrated (fixed-step chunking soak in tests/physics.test.mjs) ·
-hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
+hamlet/interchange connectors #32 🔄 pure curved connectors complete; shipped renderer/drive owed · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
-interior audio switch #43 🔄 camera mix implemented (manual listening owed) · roster expansion #40 🔄 estimated variants tested · WebHID FFB research #45 · verify script #47 ✅ local gate integrated.
+interior audio switch #43 🔄 camera mix implemented (manual listening owed) · roster expansion #40 🔄 estimated variants tested · WebHID FFB research #45 ✅ documentation complete; exact-device implementation gated · verify script #47 ✅ local gate integrated.
 Chunk streaming (their #29) is already implemented on this line — superseded.

@@ -47,7 +47,9 @@ with a browser must run and record honestly (never fabricate results):
    (grip visibly lower, rain points), fog, night headlights.
 5. Speed in city >2 s ⇒ police appears; stop ⇒ busted; R restarts.
 6. Gamepad if available (steer/gas/brake/shift/rumble); touch device/emulator
-   (buttons drive the car). Cameras C: chase/hood/cinematic.
+   (buttons drive the car). Cameras C: chase/hood/cinematic. Do not infer torque
+   FFB from rumble. Any future WebHID prototype requires the exact-device
+   evidence checklist in `WEBHID_FFB_RESEARCH.md`; none was run in this sandbox.
 7. Pause/resume; mute M; reload ⇒ save restored; Reset save ⇒ defaults.
 8. Perf overlay on: numbers correlate with Settings→Run benchmark output.
 9. Low-end sanity: quality Low still drives; Auto steps down under load.

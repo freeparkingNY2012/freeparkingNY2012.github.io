@@ -50,8 +50,12 @@
   No fabricated numbers anywhere (MASTER_PROMPT §7).
 
 ## ADR-008 — Rumble ≠ force feedback
-- Browser Gamepad API offers vibration actuators only. We expose rumble and
-  document that torque-based FFB is platform-limited (SPEC §8), not faked.
+- The standard browser Gamepad API offers optional vibration actuators, not a
+  continuous steering-torque command. We expose rumble only and never relabel it
+  as torque FFB (SPEC §8).
+- WebHID research (#45 / ADR-010) found a conditional device-specific prototype
+  path, not a universal browser torque API. No WebHID adapter is shipped until
+  exact-device protocol and hardware evidence exists.
 
 ## ADR-009 — Interchange ramps prototyped, renderer integration deferred
 - **Task / requirement:** Issue #11, 2.2.2.1, WRL-003 (SPEC §18).
@@ -67,6 +71,22 @@
   and require real browser chunk/visual/drive validation before implementation.
   WRL-003 remains open; see `INTERCHANGE_PROTOTYPE.md`.
 - Status: Prototyped; integration Deferred.
+
+## ADR-010 — WebHID torque FFB is conditional, not a generic platform capability
+- **Task / requirement:** Issue #45, 12.1.1.1, INP/PHY.
+- **Evidence:** the standard Gamepad haptic interface defines rumble effects, not
+  steering torque. WebHID exposes device-defined reports but requires a secure
+  context, explicit user permission, and a device-specific protocol. The fetched
+  MDN compatibility data lists desktop Chromium support and no Firefox/Safari or
+  Android support for the inspected entries.
+- **Decision:** conditional go only for a future exact-device research prototype;
+  no-go for a universal or shipping adapter now. Require descriptor/protocol
+  review, bounded serialized writes, fail-to-zero lifecycle, OS-driver conflict
+  handling, and observed hardware behavior before implementation.
+- **Current deliverable:** documentation only. Existing gamepad rumble remains
+  explicitly not FFB. No wheel compatibility or hardware test is claimed.
+- **Status:** Research complete, pending PR review; implementation remains
+  gated by hardware evidence. See `WEBHID_FFB_RESEARCH.md`.
 
 ## Parallel-branch reconciliation (v0.1.3)
 Two sessions built from `5a19739` concurrently. Decision: ship the

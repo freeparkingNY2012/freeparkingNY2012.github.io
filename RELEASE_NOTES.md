@@ -1,6 +1,11 @@
 # Drive America — Release Notes
 
 ## Unreleased — research and validation retained
+- **12.1.1.1 / Issue #45 — WebHID torque-FFB research:** recorded a conditional
+  exact-device prototype path and safety/evidence gates in ADR-010 and
+  `WEBHID_FFB_RESEARCH.md`. Gamepad effects remain rumble, not torque FFB.
+  Documentation only: no WebHID adapter, wheel compatibility claim, or
+  hardware/browser validation is claimed.
 - **2.2.2.1 / Issue #11:** retained the pure four-ramp interchange prototype,
   focused tests, and Node geometry benchmark. Upstream PR #341 separately
   integrated at-grade ramps; further #32 connector reconciliation and real-browser

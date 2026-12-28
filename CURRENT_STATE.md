@@ -19,6 +19,11 @@
   centerline probes. `npm run verify` also passes build, standalone gate, and
   artifact match (~**847 KiB**). This is pure-core coverage only; shipped
   three.js rendering and a real ring↔arterial drive remain owed.
+- Issue #45 WebHID research is documented in ADR-010 and
+  `WEBHID_FFB_RESEARCH.md`: conditional exact-device prototype only, with
+  security, protocol, fail-to-zero, and hardware-evidence gates. No WebHID
+  adapter or device/browser compatibility claim is made; gamepad rumble remains
+  explicitly distinct from torque FFB.
 - Issue #38 is in review: the roster includes one Ford-backed 2026 Mustang GT
   record with source URL, source tables, conversions, and per-field confidence;
   all other archetypes remain explicitly estimated.
@@ -68,7 +73,9 @@ negotiation not modelled (signal compliance only) ·
 no post chain beyond ACES · vehicle figures are labelled by provenance;
 unsourced gameplay values remain estimated · spatial audio and full mechanical
 failure simulation remain deferred · #32 curved connectors are pure-core only
-until the shipped renderer integration and browser drive pass are completed.
+until the shipped renderer integration and browser drive pass are completed ·
+no universal WebHID torque-FFB adapter is shipped; exact-device research and
+hardware evidence remain required (ADR-010).
 
 ## Branch / repo coordination
 - Main merged PR #66 (parallel bootstrap reconciliation, v0.1.3) at
