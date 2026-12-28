@@ -85,7 +85,7 @@ OPT-007 shader/texture streaming budgets — Deferred 10.x · profiling overlay 
 | INP-003 | Touch/mobile layout | Implemented | touch buttons → 7.1.3.1 | device pass owed |
 | INP-004 | Wheel/pedals/shifter adapters | Platform-limited | where APIs permit → 7.2.x | documented |
 | INP-005 | Torque FFB vs rumble distinction | Platform-limited (rumble only) | ADR-008 → 7.2.1.1 | honest labelling ✓ |
-| INP-006 | Calibration/deadzones/remap UI | Implemented in part (calibration) | applyDeadzone/applyCurve/calibrateSteer/calibratePedal + sanitizeCalibration, settings sliders, save migration → 7.3.1.1 (#13, v0.1.7) | dead-zone/curve/sanitise/snapshot/migration tests ✓; key remapping + per-device profiles Deferred (backlog); device check owed #4 |
+| INP-006 | Calibration/deadzones/remap UI | Implemented in part (calibration + primary keyboard remap) | calibration helpers/settings → 7.3.1.1 (#13, v0.1.7); DEFAULT_KEYMAP/sanitizeKeymap/rebindPrimary/keyLabel + InputState.keymap + settings keymap migration/UI → 7.3.2.1 (remap remainder tracked with #254) | dead-zone/curve and 7 focused remapping/snapshot/migration tests ✓; reverse/shift fixed in v1; per-device profiles Deferred; browser capture/drive and device checks owed #4 |
 
 ## UX / profiles / persistence / audio / perf (SPEC §§9–14)
 UX-001 Boot/main/garage/settings/pause/HUD/save-resume ✓ 8.1.x ·
@@ -94,7 +94,7 @@ UX-003 Minimap ✓ · PERF-001 target-FPS + real benchmark ✓ 8.3.1.1 + saved p
 PERF-002 manual overrides + tier independence ✓ · PERF-003 perf overlay measured ✓ ·
 AUD-001 engine by RPM/load ✓ 7.4.1.1 · AUD-002 tyre/wind/rain/collision ✓ ·
 AUD-003 interior/exterior camera mix Implemented (`audioMix` + smoothed `GameAudio.update` blend/filters, #43/#341); spatial audio Deferred 7.4.2.x; manual listening owed ·
-SAV-001 versioned settings/vehicle/seed/profiles ✓ 8.2.1.1 (migration tested ✓) ·
+SAV-001 versioned settings/vehicle/seed/profiles/keymap ✓ 8.2.1.1 (migration tested ✓) ·
 SAV-002 progress/garage-state — Implemented in part (lifetime distance/top-speed/drives banked to save, main.js + save.js bankProgress, Issue #16, unit-tested); garage collection/unlocks Deferred 8.2.2.x.
 
 ## Testing requirements (SPEC §16) status: see TEST_PLAN.md.

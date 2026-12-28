@@ -3,7 +3,10 @@ import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkO
 import { VEHICLES, getVehicle, isManufacturerSourced } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
-import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
+import {
+  InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeymap, rebindPrimary,
+  keyLabel, isValidKeyCode, KEYMAP_ACTIONS, KEYMAP_ACTION_LABELS,
+} from './input.js';
 import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
@@ -22,7 +25,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // ---------- settings ----------
 let settings = loadSave();
 const save = () => persistSave(settings);
-const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration);
+const input = new InputState(settings.keymap); input.setCalibration(settings.inputCalibration);
 bindTouchButtons(document, input);
 const audio = new GameAudio();
 
@@ -958,6 +961,47 @@ function setHudPreset(name, announce = true) {
 document.querySelectorAll('#presetBar button').forEach((b) => {
   b.addEventListener('click', () => setHudPreset(b.dataset.hudpreset));
 });
+
+// Primary keyboard remapping (task 7.3 v1). The rows are built with DOM text
+// nodes rather than HTML so saved binding data is never interpreted as markup.
+let rebindCapture = null;
+function renderKeymapUI() {
+  const host = $('keymapRows');
+  if (!host) return;
+  host.textContent = '';
+  const keymap = sanitizeKeymap(settings.keymap);
+  for (const action of KEYMAP_ACTIONS) {
+    const row = document.createElement('div');
+    row.className = 'row keymap-row';
+    row.style.cssText = 'justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)';
+    const name = document.createElement('span');
+    name.textContent = KEYMAP_ACTION_LABELS[action];
+    const binding = document.createElement('span');
+    binding.className = 'mono';
+    binding.style.cssText = 'color:var(--dim);font-size:12px;flex:1;text-align:right';
+    binding.textContent = (keymap[action] || []).map(keyLabel).join(' · ') || 'Unbound';
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'btn small'; button.dataset.rebind = action;
+    button.textContent = rebindCapture === action ? 'Press a key…' : 'Rebind';
+    button.setAttribute('aria-label', `Rebind ${KEYMAP_ACTION_LABELS[action]}`);
+    row.append(name, binding, button); host.appendChild(row);
+  }
+}
+$('keymapRows')?.addEventListener('click', (e) => {
+  const button = e.target.closest('button[data-rebind]');
+  if (!button) return;
+  const action = button.dataset.rebind;
+  rebindCapture = rebindCapture === action ? null : action;
+  renderKeymapUI();
+  if (rebindCapture) toast(`Press a key for ${KEYMAP_ACTION_LABELS[action]}; Escape cancels.`);
+});
+$('btn-reset-keymap')?.addEventListener('click', () => {
+  rebindCapture = null;
+  settings.keymap = sanitizeKeymap(null);
+  input.setKeymap(settings.keymap);
+  save(); syncSettingsUI();
+  toast('Keyboard bindings reset to defaults.');
+});
 function syncSettingsUI() {
   $('set-seed').value = settings.seed;
   $('set-profile').value = settings.simProfile;
@@ -978,6 +1022,7 @@ function syncSettingsUI() {
   $('mainMeta').textContent += ` · renderer: WebGL · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
   renderBenchmarkProfiles();
+  renderKeymapUI();
 }
 
 // Saved benchmark profiles (task 8.3.2.1): list + Apply/Delete. Built with
@@ -1074,12 +1119,14 @@ document.querySelectorAll('.hud-widget').forEach((cb) => {
   });
 });
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => {
+  rebindCapture = null; renderKeymapUI();
   readSettingsUI(); syncSettingsUI();
   if (mode === 'settings-paused' || mode === 'garage-paused') { mode = 'paused'; show('scr-pause'); hudVisibleFix(); }
   else setMode('main');
 }));
 function hudVisibleFix() { $('hud').classList.toggle('on', mode === 'driving'); $('touch').classList.toggle('on', mode === 'driving' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)); }
 function startDrive() {
+  rebindCapture = null; renderKeymapUI();
   readSettingsUI();
   settings.progress = { ...settings.progress, drives: (settings.progress.drives || 0) + 1 };
   save();
@@ -1104,8 +1151,10 @@ $('btn-how').addEventListener('click', () => setMode('how'));
 $('btn-enter').addEventListener('click', () => { audio.start(settings.volume, settings.muted); setMode('main'); syncSettingsUI(); });
 $('btn-reset-save').addEventListener('click', () => {
   try { localStorage.removeItem('drive-america-save'); } catch {}
-  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration } };
+  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, keymap: sanitizeKeymap(null) };
   input.setCalibration(settings.inputCalibration);
+  input.setKeymap(settings.keymap);
+  rebindCapture = null;
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
 });
 $('btn-resume').addEventListener('click', () => setMode('driving'));
@@ -1168,6 +1217,33 @@ function renderGarage() {
     list.appendChild(div);
   }
 }
+
+// Capture the next key for the selected primary binding. This listener runs
+// in the capture phase so the normal InputState listener cannot also record it.
+addEventListener('keydown', (e) => {
+  if (!rebindCapture) return;
+  if (typeof e.preventDefault === 'function') e.preventDefault();
+  if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+  if (e.code === 'Escape') {
+    rebindCapture = null; renderKeymapUI();
+    toast('Key remapping cancelled.');
+    return;
+  }
+  if (!isValidKeyCode(e.code)) {
+    toast('That key is not available; press another key or Escape to cancel.');
+    return;
+  }
+  const action = rebindCapture;
+  settings.keymap = rebindPrimary(settings.keymap, action, e.code);
+  input.setKeymap(settings.keymap);
+  rebindCapture = null;
+  save(); syncSettingsUI();
+  toast(`${KEYMAP_ACTION_LABELS[action]} primary binding: ${keyLabel(e.code)}.`);
+}, true);
+
+// Register normal input after the capture handler so rebinding cannot also
+// add the captured key to InputState's held-key set.
+input.attach(window);
 
 // Keyboard extras
 let prevKeydown = {};

@@ -18,6 +18,7 @@ h1 .us{color:var(--acc)} .sub{color:var(--dim);margin:4px 0 14px}
 .btn:hover{background:rgba(255,255,255,.13)} .btn.primary{background:var(--acc);color:#1a1200;border-color:transparent}
 .btn.primary:hover{background:#ffc14d} .btn.danger{background:var(--bad);color:#fff}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{padding:6px 10px;font-size:12px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.col{display:flex;flex-direction:column;gap:10px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:720px){.grid2{grid-template-columns:1fr}}
 label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--dim)}
@@ -157,6 +158,11 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
       <div class="mono" id="benchOut" style="font-size:12.5px;color:var(--dim)">Benchmark not run yet.</div>
       <div id="benchProfiles"></div>
     </div>
+  </div>
+  <div class="col" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Keyboard controls</h3><button class="btn small" id="btn-reset-keymap">Reset keyboard</button></div>
+    <small class="dim">Choose Rebind, then press a key for the primary binding. Escape cancels. Reverse (R) and shift (E/Q) stay fixed in this version; per-device profiles are deferred.</small>
+    <div id="keymapRows"></div>
   </div>
   <div class="row" style="margin-top:14px"><button class="btn primary" id="btn-settings-drive">Drive</button><button class="btn" data-back="main">Back</button><button class="btn danger" id="btn-reset-save">Reset save</button></div>
   <p><small class="dim">Changing the seed rebuilds the world deterministically. Settings auto-save to this browser (versioned).</small></p>

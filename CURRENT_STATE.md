@@ -8,6 +8,12 @@
   cockpit helper tests, fixed-step soak, retained pure-core tests, plus
   provenance, signed-grade, expanded-roster, and camera-acoustic coverage.
 - `npm run build` + `npm run check` ✅ standalone gate (~841 KiB single file).
+- Latest primary-keyboard-remapping checkpoint: `npm run verify` ✅ **115/115
+  tests**, build, standalone/no-WASM/no-network gate, and artifact match;
+  regenerated standalone artifact is approximately **847 KiB**. The seven
+  focused remapping tests cover defaults, malformed data, conflicts/caps,
+  rebinding/labels, custom snapshots, input-source handbrake separation, and
+  save round-trips. Browser capture/UI and driving validation remain owed.
 - Issue #38 is in review: the roster includes one Ford-backed 2026 Mustang GT
   record with source URL, source tables, conversions, and per-field confidence;
   all other archetypes remain explicitly estimated.
@@ -33,8 +39,8 @@ HUD presets (v0.1.9, keys 1-6), at-grade interchange ramps (PR #341), and
 behaviour in urban districts **with synced visual signal heads**,
 police pursuit/bust,
 day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,
-keyboard/gamepad(rumble, calibrated)/touch input, procedural WebAudio,
-versioned
+keyboard/gamepad(rumble, calibrated)/touch input, saved primary keyboard
+remapping (reverse/shift fixed in v1), procedural WebAudio, versioned
 localStorage save with lifetime progress, quality tiers + measured-FPS
 auto mode + real-render benchmark.
 Retained alongside the shipped game: the parallel branch's tested pure-core
@@ -79,4 +85,8 @@ failure simulation remain deferred.
   Further #32 connector work must be reconciled rather than duplicated.
 - #43 adds smoothed hood/chase engine, wind, and rain mixing in the shipped
   audio path; manual listening and spatial audio remain separate/owed.
+- Primary keyboard remapping is implemented in `src/input.js`, `src/save.js`,
+  `src/main.js`, and the settings template: sanitized lists, conflict handling,
+  capture/cancel/reset UI, and save migration. Reverse/shift remain fixed;
+  per-device profiles and browser/device validation remain owed.
 - Browser/device validation and live Pages playability remain owed.

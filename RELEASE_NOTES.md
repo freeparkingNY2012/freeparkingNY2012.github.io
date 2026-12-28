@@ -17,6 +17,13 @@
 - **7.2.1.2 / Issue #40:** added estimated full-size pickup, classic muscle,
   and family wagon archetypes with procedural body variants and physics smoke
   tests; their provenance remains unverified.
+- **7.3.2.1 — Primary keyboard remapping:** added sanitized per-action key
+  lists (up to three, first-action-wins conflicts), primary/alternate rebinding,
+  friendly key labels, captured-key InputState snapshots, save migration, and
+  Settings rows with Rebind/Escape-cancel/Reset controls. Reverse and shift
+  stay fixed in v1; per-device profiles remain deferred. Full verification
+  passes **115/115** Node tests, build, standalone gate, and artifact match
+  (~**847 KiB**). Browser capture/driving and device validation remain owed.
 - **Ordinary merge of upstream PR #341:** retained HUD presets, per-wheel
   suspension travel/load sensitivity, thermal/cooling proxies, dirt/damage,
   benchmark profiles, upstream audio helpers, and at-grade interchange ramps.
