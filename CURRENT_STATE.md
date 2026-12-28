@@ -3,7 +3,7 @@
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm test` ✅ **99/99 pass** combined suites: shipped-line core tests (incl. instruments + HUD presets + interchange ramps)
+- `npm test` ✅ **94/94 pass** combined suites: shipped-line core tests (incl. HUD presets, interchange ramps, thermal, damage) + canonical cockpit helper tests (src/cockpit.js, PR #336) + fixed-step chunking soak (PR #338). NOTE v0.2.9 reconciliation: this branch's duplicate cockpit implementation (src/instruments.js) was dropped in favour of main's merged cockpit (PR #339); see RELEASE_NOTES.
   (determinism, physics, load transfer, saves/progress, and traffic routing:
   adjacent-node shortest paths, right-hand lane offsets, sampled on-road
   routes, seeded goals, multi-turn follower completion, signal phases +
@@ -13,7 +13,7 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.8 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.9 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), **graph-routed traffic with district density gating and signal stop/go
@@ -36,7 +36,8 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 - In-browser boot/drive confirmation on the live Pages URL (#7 remainder).
 
 ## Known limitations
-WebGL2 required · no interiors · lane changes / full priority
+WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
+lane changes / full priority
 negotiation not modelled (signal compliance only) ·
 no post chain beyond ACES · vehicle figures are labelled
 gameplay archetypes, not verified factory data.
@@ -52,5 +53,5 @@ gameplay archetypes, not verified factory data.
   to the same leaves as #1–#16). Canonical: #1–#14 validation/features;
   #16 closed by v0.1.1; #33 completed by v0.1.4; #35 signal leaves by
   v0.1.5/v0.1.6 (lane changes/right-of-way remainder in 6.1.2.2 backlog);
-  #13 calibration by v0.1.7.
+  #13 calibration by v0.1.7; #9 cockpit visuals by v0.1.8 (helper via #336).
   Next: NEXT_TASK.md.

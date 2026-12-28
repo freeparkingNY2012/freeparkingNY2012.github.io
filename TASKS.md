@@ -49,9 +49,9 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 3.2.1.3 ✅ Lean/pitch suspension-visual proxy [VEH-005]
   - 3.2.1.4 ✅ Steer/spin wheels [VEH-006]
   - 3.2.1.5 ✅ Paint material per vehicle [VEH-008]
-  - 3.2.2.1 ✅ Interior/cockpit/dashboard [VEH-003] (v0.1.8, PR this branch, #9)
+  - 3.2.2.1 ✅ Interior/cockpit/dashboard: instrument mapping (PR #336 src/cockpit.js) + cockpit meshes/steering wheel/warning lamps in hood cam (v0.1.8) [VEH-003]
   - 3.2.2.2 ✅ Brake glow + tyre deformation visuals (v0.2.4, tested) [VEH-007]
-  - 3.2.2.3 🔄 Dirt layering landed (v0.2.6); damage deferred — no collision-impulse model [VEH-009]
+  - 3.2.2.3 🔄 Dirt layering landed (v0.2.6) [VEH-009]; damage visuals under 4.10.2.1 ✅ (v0.2.8)
 
 ## 4 Dynamics
 - 4.1 Mass — 4.1.1.1 ✅ spec.mass drives all forces [PHY-001]
@@ -125,7 +125,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):
-WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ·
+WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ✅ integrated (fixed-step chunking soak in tests/physics.test.mjs) ·
 hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·

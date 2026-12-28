@@ -98,3 +98,44 @@ test('wet surface reduces acceleration vs dry (grip actually affects sim)', () =
   // On town road with RWD launch, wet should not be FASTER than dry.
   assert.ok(wet.st.u <= dry.st.u + 0.5, `wet u=${wet.st.u} dry u=${dry.st.u}`);
 });
+
+function runChunkedSoak(patternTicks, totalTicks = 960) {
+  const { world, st } = setup('gr-supra');
+  world.__wetness = 0.2;
+  let accumulator = 0;
+  let frame = 0;
+  let step = 0;
+  const script = (index) => ({
+    throttle: index < 240 ? 0.75 : index < 360 ? 0.25 : 0,
+    brake: index >= 390 && index < 450 ? 0.65 : 0,
+    steer: Math.sin(index * 0.013) * 0.55,
+    shiftUp: index === 300,
+    shiftDown: index === 510,
+  });
+  while (step < totalTicks) {
+    const frameTicks = patternTicks[frame++ % patternTicks.length];
+    accumulator += frameTicks * DT;
+    while (accumulator + 1e-12 >= DT && step < totalTicks) {
+      // A fresh object per fixed step also verifies shift-edge consumption is repeatable.
+      stepVehicle(st, script(step), world, PROFILES.simulation, DT);
+      accumulator -= DT;
+      step += 1;
+    }
+  }
+  return { state: st, steps: step };
+}
+
+test('fixed-step physics is independent of render frame chunking', () => {
+  const baseline = runChunkedSoak([1]);
+  assert.equal(baseline.steps, 960);
+  for (const pattern of [[2, 1, 3], [7, 1, 2], [120], [3, 5, 1, 8]]) {
+    const chunked = runChunkedSoak(pattern);
+    assert.equal(chunked.steps, baseline.steps, `pattern ${pattern.join(',')} changed step count`);
+    for (const key of ['x', 'z', 'u', 'v', 'heading']) {
+      assert.ok(
+        Math.abs(chunked.state[key] - baseline.state[key]) < 1e-9,
+        `pattern ${pattern.join(',')} ${key}: ${chunked.state[key]} vs ${baseline.state[key]}`,
+      );
+    }
+  }
+});
