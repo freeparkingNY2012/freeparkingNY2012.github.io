@@ -56,7 +56,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | PHY-006 | Gearbox/drivetrain (auto/manual/reverse) | Implemented | → 4.6.1.1 | shift test ✓ |
 | PHY-007 | Braking + ABS | Implemented | ABS cap → 4.7.1.1 | stop test ✓ |
 | PHY-008 | Aerodynamics + rolling resistance | Implemented | dragCd/frontalArea → 4.8.1.1 | 60 s bounded test ✓ |
-| PHY-009 | Brake fade/thermal proxy | Implemented (proxy) | brakeTemp → 4.9.1.1 | limitation: full thermal 4.9.2.x |
+| PHY-009 | Brake fade/thermal proxy | Implemented (proxy) | brakeTemp fade + tyreTemp/wear + coolant derate → 4.9.2.1 (v0.2.3) | thermal tests ✓; proxy model, not FEA |
 | PHY-010 | Road surfaces affect dynamics | Implemented | SURFACES → 4.4.1.2 | wet test ✓ |
 | PHY-011 | Collision response | Implemented (circle colliders) | main loop → 4.10.1.1 | manual pass owed |
 | PHY-012 | Damage/failures/reliability | Deferred | — → 4.10.2.x | limitation |

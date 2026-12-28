@@ -10,7 +10,7 @@ import { instrumentState } from './instruments.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 
-const BUILD = '0.2.2';
+const BUILD = '0.2.3';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -1205,6 +1205,7 @@ function updateHUD(dt) {
       `TELEMETRY\nSESSION ${(player.distance * 0.000621371).toFixed(2)} mi · TOP ${topTxt}\n` +
       `BRAKE ${Math.round((player.brakeTemp || 0) * 100)}% · SLIP ${(player.slip || 0).toFixed(2)}\n` +
       `LOAD F ${Math.round((player.axleLoadF || 0.5) * 100)}% R ${Math.round((player.axleLoadR || 0.5) * 100)}%\n` +
+      `TYRE ${Math.round((player.tyreTemp || 0) * 100)}% GRIP ${Math.round((player.tyreGripFactor || 1) * 100)}% WEAR ${Math.round((player.tyreWear || 0) * 100)}% · COOL ${Math.round((player.coolantTemp || 0) * 100)}%\n` +
       `STEER ${(player.steering || 0).toFixed(2)} · YAW ${(player.yawRate || 0).toFixed(2)} rad/s`;
   }
   if (hudWidgets.debug) {

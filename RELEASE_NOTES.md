@@ -183,3 +183,20 @@ browser/device pass still owed. See CURRENT_STATE.md.
   verified still sane by tests. `npm test` 79/79, build+check pass.
 - #10's scope is now fully landed (v0.1.2 load transfer, v0.2.1
   travel/damping, v0.2.2 load sensitivity). Browser pass still owed.
+
+## v0.2.3 — Tyre temp/wear + engine cooling (task 4.9.2.1)
+- Bounded thermal proxies in the pure physics (same style as the
+  existing brakeTemp fade): tyre temperature relaxes toward a
+  slip/scrub/speed target, lifetime wear grows with slip/scrub;
+  coolant relaxes toward a throttle/rpm/airflow equilibrium with a
+  low-speed heat-soak term.
+- Tyres grip best in a warm window (cold −12%, overheated −18%,
+  worn −18% at full wear; floor 0.65×) folded into launch grip and
+  the ABS cap; coolant >0.8 derates power to a 0.7 floor (limp mode,
+  never a hard fail). Race panel shows TYRE/GRIP/WEAR/COOL.
+- Honest scope: arcade proxy model, not a thermal simulation;
+  relaxation time constants (~3 s tyres, ~17 s coolant) are tuned
+  for feel and labelled as such.
+- Verification: `npm test` 84/84 (window/derate curves, heat-up,
+  cruise settle, idle cool-down, standstill heat-soak, wear
+  abuse-vs-gentle), build + standalone gate pass.

@@ -610,3 +610,63 @@ test('tyre sensitivity keeps launch/braking sane (no grip collapse)', async () =
   for (let i = 0; i < 120 * 2; i++) stepVehicle(s, spec, { throttle: 0, brake: 1 }, 1 / 120, SURFACES.asphalt, { abs: true });
   assert.ok(s.speed < v0 * 0.4, `should still brake hard, ${v0} -> ${s.speed}`);
 });
+
+// ---------- tyre temp/wear + engine cooling (task 4.9.2.1) ----------
+test('tyreGripFactor: warm window is unity, cold/hot/worn all cost grip', async () => {
+  const { tyreGripFactor } = await import('../src/physics.js');
+  assert.equal(tyreGripFactor(0.55, 0), 1);
+  assert.equal(tyreGripFactor(0.7, 0), 1);
+  assert.ok(tyreGripFactor(0.1, 0) < 0.95, 'cold tyres should grip less');
+  assert.ok(tyreGripFactor(0.95, 0) < 1, 'overheated tyres should grip less');
+  assert.ok(tyreGripFactor(0.55, 1) < tyreGripFactor(0.55, 0.5));
+  assert.ok(tyreGripFactor(0.55, 0.5) < tyreGripFactor(0.55, 0));
+  assert.ok(tyreGripFactor(0, 1) >= 0.65); // bounded floor
+  assert.equal(tyreGripFactor(NaN, NaN), tyreGripFactor(0.5, 0)); // garbage-safe
+});
+test('engineTempFactor: full power until hot, then derates to a floor', async () => {
+  const { engineTempFactor } = await import('../src/physics.js');
+  assert.equal(engineTempFactor(0.3), 1);
+  assert.equal(engineTempFactor(0.8), 1);
+  assert.ok(engineTempFactor(0.9) < 1);
+  assert.ok(Math.abs(engineTempFactor(1) - 0.7) < 1e-9);
+  assert.ok(engineTempFactor(1) >= 0.7);
+});
+test('thermal model: slip heats tyres, cruise settles warm, idle cools coolant', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  const t0 = s.tyreTemp, c0 = s.coolantTemp;
+  // hard launch with TCS off: wheelspin heats tyres well above cold start
+  for (let i = 0; i < 120 * 3; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, { tcs: false });
+  assert.ok(s.tyreTemp > t0 + 0.08, `tyreTemp ${t0} -> ${s.tyreTemp}`);
+  assert.ok(s.tyreTemp <= 1 && s.coolantTemp <= 1);
+  // steady cruise: tyres settle into/near the operating window, grip healthy
+  for (let i = 0; i < 120 * 10; i++) stepVehicle(s, spec, { throttle: 0.35 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.tyreTemp > 0.4 && s.tyreTemp < 0.85, `cruise tyreTemp ${s.tyreTemp}`);
+  assert.ok(s.tyreGripFactor > 0.9, `cruise grip factor ${s.tyreGripFactor}`);
+  // idle: coolant relaxes back toward cold equilibrium
+  const cHot = s.coolantTemp;
+  for (let i = 0; i < 120 * 15; i++) stepVehicle(s, spec, { throttle: 0, brake: 1 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.coolantTemp < cHot, `coolant should fall at idle ${cHot} -> ${s.coolantTemp}`);
+  assert.ok(Math.abs(s.coolantTemp - 0.3) < 0.15, `idle coolant near 0.3, got ${s.coolantTemp}`);
+});
+test('thermal model: brake-torquing at standstill heat-soaks the engine', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120 * 25; i++) stepVehicle(s, spec, { throttle: 1, brake: 1, handbrake: true }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.speed < 3, `car should stay (nearly) held, speed ${s.speed}`);
+  assert.ok(s.coolantTemp > 0.7, `coolant heat-soak expected, got ${s.coolantTemp}`);
+});
+test('tyre wear accumulates under abuse faster than gentle cruising', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const hard = createVehicleState(spec);
+  for (let i = 0; i < 120 * 30; i++) stepVehicle(hard, spec, { throttle: 1, steer: 0.6 }, 1 / 120, SURFACES.asphalt, { tcs: false });
+  const gentle = createVehicleState(spec);
+  for (let i = 0; i < 120 * 30; i++) stepVehicle(gentle, spec, { throttle: 0.25 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(hard.tyreWear > gentle.tyreWear, `wear hard ${hard.tyreWear} vs gentle ${gentle.tyreWear}`);
+  assert.ok(hard.tyreWear > 0 && hard.tyreWear <= 1 && gentle.tyreWear >= 0);
+  // legacy state without thermal fields initialises safely
+  const legacy = createVehicleState(spec);
+  delete legacy.tyreTemp; delete legacy.tyreWear; delete legacy.coolantTemp;
+  stepVehicle(legacy, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(Number.isFinite(legacy.tyreTemp) && Number.isFinite(legacy.coolantTemp));
+});

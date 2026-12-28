@@ -1,23 +1,26 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 4.9.2.1 — Tyre temperature/wear + engine cooling (next leaf)
-- **Status:** unclaimed. NOTE: re-check GitHub issue list for an existing
-  leaf/claim before starting (mutations were rate-limited 2026-12-28;
-  prefer spaced, single mutations).
-- **Objective:** pure-physics thermal model in src/physics.js: tyre
-  temperature from slip/speed energy input with cooling at speed,
-  wear accumulation reducing grip slightly; engine coolant temp with
-  radiator/airflow cooling. Feed existing brakeTemp-style HUD/debug.
-- **Acceptance:** state fields + helpers in physics.js; grip/wear
-  effects bounded and documented; unit tests (heat-up under slip,
-  cool-down at speed, wear monotonic, bounds); chase/hood unchanged
-  except optional debug readout.
+## 3.2.2.2 — Brake glow + tyre deformation visuals (next leaf)
+- **Status:** unclaimed. Re-check GitHub for an existing leaf/claim
+  before starting; mutations were anti-spam-refused 2026-12-28 —
+  use spaced single mutations only.
+- **Objective:** consume the thermal state now in physics (brakeTemp,
+  tyreTemp) visually: brake discs glow emissive with brakeTemp (and
+  only when actually braking/heated), tyres subtly deform/darken with
+  load+temp. Pure mapping helper (e.g. in src/instruments.js style or
+  new src/thermalVisuals.js) + renderer wiring in syncCarMesh; keep
+  chunk/traffic cost negligible (shared materials per temp band or
+  per-car emissive intensity on player+police only).
+- **Acceptance:** helper unit-tested (cold=no glow, hot+braking=glow,
+  bounded); player/police meshes consume it; traffic unaffected;
+  chase/hood framing unchanged.
 - **Validation:** `npm test && npm run build && npm run check`.
 
 ## Done since this file was written
 - 3.2.2.1 cockpit (#9) v0.1.8 · 7.1.1.1 HUD presets (#261) v0.1.9 ·
   2.2.3.1 interchange ramps (#11) v0.2.0 · 4.2.2.1 suspension
-  travel/damping (#10) v0.2.1 · tyre load-sensitivity v0.2.2.
+  travel/damping (#10) v0.2.1 · tyre load-sensitivity v0.2.2 ·
+  4.9.2.1 tyre temp/wear + engine cooling v0.2.3.
   All on PR #341 (pending review/merge on main). Issues #9/#261/#11
   closes were anti-spam-refused 2026-12-28 — retry spaced, once each.
 
