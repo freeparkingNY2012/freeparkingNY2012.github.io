@@ -367,3 +367,15 @@ browser/device pass still owed. See CURRENT_STATE.md.
   false-positive/negative on unusual IDs. No torque FFB claimed —
   rumble only, as before.
 - Verification: `npm test` 113/113, build + standalone + verify pass.
+
+## v0.2.15 — Garage collection tracking (task 8.2.2.1 remainder, ADR-009)
+- `progress.vehiclesDriven` persisted in the save (sanitized id
+  list, deduped, capped): entering drive mode records the current
+  vehicle; the garage shows a "★ In your collection" badge.
+- ADR-009 records the design decision: collection is informational
+  only. SPEC defines no unlock rules, so no vehicle is locked —
+  inventing gating would fabricate game rules.
+- Pure helpers (tested): sanitizeProgress field, progressWithVehicle
+  (idempotent, garbage-id no-op), bankProgress preserves the list,
+  migration round-trips legacy saves without the field.
+- Verification: `npm test` 116/116, build + standalone + verify pass.

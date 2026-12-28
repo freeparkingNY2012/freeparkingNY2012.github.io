@@ -346,9 +346,9 @@ test('load transfer: accel shifts load rearward, braking forward; driven grip re
   assert.ok(launchR.axleLoadF < rwd.weightFront + 0.05);
 });
 test('progress: defaults, sanitisation, banking without double-count basics', () => {
-  assert.deepEqual(sanitizeProgress(null), { distanceMi: 0, topSpeedMph: 0, drives: 0 });
+  assert.deepEqual(sanitizeProgress(null), { distanceMi: 0, topSpeedMph: 0, drives: 0, vehiclesDriven: [] });
   assert.deepEqual(sanitizeProgress({ distanceMi: -5, topSpeedMph: NaN, drives: 2.9 }),
-    { distanceMi: 0, topSpeedMph: 0, drives: 2 });
+    { distanceMi: 0, topSpeedMph: 0, drives: 2, vehiclesDriven: [] });
   const p1 = bankProgress({ distanceMi: 10, topSpeedMph: 80, drives: 3 }, 2.5, 65);
   assert.equal(p1.distanceMi, 12.5); assert.equal(p1.topSpeedMph, 80); assert.equal(p1.drives, 3);
   const p2 = bankProgress(p1, 0.5, 121);
@@ -467,7 +467,7 @@ test('main.js imports every helper module it uses (missing-import regression gua
   for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -1272,4 +1272,46 @@ test('pollGamepad: wheel-like pad feeds snapshot; standard pad path unchanged', 
   } finally {
     if (origDesc) { try { Object.defineProperty(globalThis, 'navigator', origDesc); } catch { /* ignore */ } }
   }
+});
+
+// ---------- garage collection tracking (task 8.2.2.1 remainder, ADR-009) ----------
+test('collection: sanitizeProgress filters/dedupes/caps vehiclesDriven', async () => {
+  const { sanitizeProgress } = await import('../src/save.js');
+  assert.deepEqual(sanitizeProgress(null).vehiclesDriven, []);
+  assert.deepEqual(sanitizeProgress({}).vehiclesDriven, []);
+  const out = sanitizeProgress({ vehiclesDriven: ['daily-awn', 42, 'Bad Id', 'daily-awn', '', 'muscle-rwd', null, 'UPPER', 'a'.repeat(40)] });
+  assert.deepEqual(out.vehiclesDriven, ['daily-awn', 'muscle-rwd']);
+  const many = sanitizeProgress({ vehiclesDriven: Array.from({ length: 50 }, (_, i) => 'car-' + i) });
+  assert.equal(many.vehiclesDriven.length, 32);
+  assert.equal(many.vehiclesDriven[0], 'car-0');
+  assert.equal(many.vehiclesDriven[31], 'car-31');
+});
+test('collection: progressWithVehicle adds idempotently without mutating input', async () => {
+  const { progressWithVehicle } = await import('../src/save.js');
+  const p0 = { distanceMi: 5, topSpeedMph: 90, drives: 3, vehiclesDriven: ['daily-awn'] };
+  const p1 = progressWithVehicle(p0, 'muscle-rwd');
+  assert.deepEqual(p1.vehiclesDriven, ['daily-awn', 'muscle-rwd']);
+  assert.equal(p1.distanceMi, 5);
+  assert.deepEqual(p0.vehiclesDriven, ['daily-awn'], 'input not mutated');
+  const p2 = progressWithVehicle(p1, 'muscle-rwd');
+  assert.deepEqual(p2.vehiclesDriven, ['daily-awn', 'muscle-rwd'], 'idempotent');
+  for (const bad of ['', 'Bad', 42, null, undefined, 'a'.repeat(40)]) {
+    assert.deepEqual(progressWithVehicle(p1, bad).vehiclesDriven, ['daily-awn', 'muscle-rwd'], `bad id ${String(bad)} is a no-op`);
+  }
+  assert.deepEqual(progressWithVehicle(null, 'daily-awn').vehiclesDriven, ['daily-awn']);
+});
+test('collection: bankProgress preserves the list; migration round-trips', async () => {
+  const { bankProgress, migrateSave, DEFAULT_SETTINGS } = await import('../src/save.js');
+  const banked = bankProgress({ distanceMi: 1, topSpeedMph: 50, drives: 2, vehiclesDriven: ['daily-awn'] }, 2, 80);
+  assert.deepEqual(banked.vehiclesDriven, ['daily-awn']);
+  assert.equal(banked.distanceMi, 3);
+  const out = migrateSave({ ...DEFAULT_SETTINGS, progress: { distanceMi: 9, topSpeedMph: 100, drives: 5, vehiclesDriven: ['supercar-rwd', 'junk id'] } });
+  assert.deepEqual(out.progress.vehiclesDriven, ['supercar-rwd']);
+  const fresh = migrateSave(null);
+  assert.deepEqual(fresh.progress.vehiclesDriven, []);
+  fresh.progress.vehiclesDriven.push('daily-awn');
+  assert.deepEqual(DEFAULT_SETTINGS.progress.vehiclesDriven, [], 'defaults not polluted');
+  // legacy-shaped progress (no vehiclesDriven field) migrates cleanly
+  const legacy = migrateSave({ progress: { distanceMi: 3, topSpeedMph: 60, drives: 1 } });
+  assert.deepEqual(legacy.progress.vehiclesDriven, []);
 });

@@ -29,7 +29,7 @@ export const DEFAULT_SETTINGS = {
   benchmarkProfiles: [],
   // Lifetime progress (task 8.2.2.1): distanceMi accumulates banked session
   // distance; topSpeedMph is the all-time max; drives counts drive entries.
-  progress: { distanceMi: 0, topSpeedMph: 0, drives: 0 },
+  progress: { distanceMi: 0, topSpeedMph: 0, drives: 0, vehiclesDriven: [] },
   inputCalibration: { ...DEFAULT_CALIBRATION },
   // Remappable primary keys (task 7.3 v1): see src/input.js.
   keymap: {
@@ -39,6 +39,16 @@ export const DEFAULT_SETTINGS = {
   },
 };
 
+function sanitizeVehicleIds(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const id of raw) {
+    if (typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,31}$/.test(id) && !out.includes(id)) out.push(id);
+    if (out.length >= 32) break;
+  }
+  return out;
+}
+
 export function sanitizeProgress(p) {
   const src = p && typeof p === 'object' ? p : {};
   const num = (v, d = 0) => (Number.isFinite(v) && v >= 0 ? v : d);
@@ -46,7 +56,21 @@ export function sanitizeProgress(p) {
     distanceMi: num(src.distanceMi),
     topSpeedMph: num(src.topSpeedMph),
     drives: Math.floor(num(src.drives)),
+    // Garage collection (ADR-009): ids actually driven. Informational
+    // only — no vehicle is ever locked behind it.
+    vehiclesDriven: sanitizeVehicleIds(src.vehiclesDriven),
   };
+}
+
+/**
+ * Pure collection step: record a vehicle as driven (idempotent).
+ * Invalid ids are a no-op. Returns a new sanitized progress object.
+ */
+export function progressWithVehicle(progress, vehicleId) {
+  const p = sanitizeProgress(progress);
+  if (typeof vehicleId !== 'string' || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(vehicleId)) return p;
+  if (p.vehiclesDriven.includes(vehicleId)) return p;
+  return { ...p, vehiclesDriven: [...p.vehiclesDriven, vehicleId].slice(-32) };
 }
 
 /**
@@ -61,6 +85,7 @@ export function bankProgress(progress, segmentMi, sessionTopSpeedMph) {
     distanceMi: p.distanceMi + addMi,
     topSpeedMph: Math.max(p.topSpeedMph, top),
     drives: p.drives,
+    vehiclesDriven: p.vehiclesDriven,
   };
 }
 

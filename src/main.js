@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkOrigin, hash2 } from './rng.js';
 import { VEHICLES, getVehicle, vehicleProvenanceLabel } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
-import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
+import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress, progressWithVehicle } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeymap, rebindPrimary, keyLabel, KEYMAP_ACTIONS } from './input.js';
 import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
@@ -14,7 +14,7 @@ import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.j
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
 
-const BUILD = '0.2.14';
+const BUILD = '0.2.15';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -877,7 +877,15 @@ function toast(msg, ms = 4200) {
   const t = $('toast'); t.textContent = msg; t.style.display = 'block';
   clearTimeout(toast._h); toast._h = setTimeout(() => t.style.display = 'none', ms);
 }
-function setMode(m) { mode = m; show(m === 'driving' ? null : 'scr-' + m); }
+function setMode(m) {
+  mode = m; show(m === 'driving' ? null : 'scr-' + m);
+  // Garage collection (ADR-009): entering drive mode records the vehicle.
+  if (m === 'driving') {
+    const before = (settings.progress?.vehiclesDriven || []).length;
+    settings.progress = progressWithVehicle(settings.progress, settings.vehicleId);
+    if ((settings.progress.vehiclesDriven || []).length > before) save();
+  }
+}
 
 // ---------- quality ----------
 const QUALITY = {
@@ -1201,7 +1209,7 @@ function renderGarage() {
     const hex = '#' + v.color.toString(16).padStart(6, '0');
     div.innerHTML = `<h3><span class="swatch" style="background:${hex}"></span>${v.name}</h3>
       <p>${v.category} · ${v.drivetrain} · ${v.mass} kg · ~${v.powerKw} kW (gameplay) · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
-      <p>${v.note} ${vehicleProvenanceLabel(v)}.</p>`;
+      <p>${v.note} ${vehicleProvenanceLabel(v)}.${(settings.progress?.vehiclesDriven || []).includes(v.id) ? ' ★ In your collection' : ''}</p>`;
     div.addEventListener('click', () => { setVehicle(v.id); renderGarage(); syncSettingsUI(); });
     list.appendChild(div);
   }

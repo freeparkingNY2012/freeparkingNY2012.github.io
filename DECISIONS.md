@@ -54,3 +54,12 @@ custom-WebGL2 shell. Rationale: streaming world + districts shipped > finite
 world duplicate; nothing tested was deleted (both test suites run in CI).
 Consolidation/migration of `src/js` core into the shipped modules is future
 work, tracked in TASKS.md (parallel backlog section).
+
+## ADR-009 — Garage collection is informational; no unlock locks (2026-12-28)
+- SPEC/MASTER_PROMPT define lifetime progress (distance/top-speed/drives,
+  task 8.2.2.1) but NO vehicle unlock rules or economy.
+- Decision: track "collection" as the set of vehicles actually driven
+  (`progress.vehiclesDriven`), shown as a garage badge. Every vehicle
+  remains selectable from the start — no locks are invented, because
+  fabricated gating would contradict the no-fabricated-specs rule.
+- Revisit only if a future SPEC revision defines unlock conditions.
