@@ -128,6 +128,11 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
       <label class="f">Units<select id="set-units"><option value="mph">mph (US)</option><option value="kmh">km/h</option></select></label>
       <label class="f">Camera<select id="set-camera"><option value="chase">Chase</option><option value="hood">Hood</option><option value="cinematic">Cinematic orbit</option></select></label>
       <label class="f">Traffic density <span id="trafficVal"></span><input type="range" id="set-traffic" min="0" max="1" step="0.05"></label>
+      <label class="f">Gamepad steering dead-zone <span id="calSteerDzVal"></span><input type="range" id="set-cal-steer-dz" min="0" max="0.4" step="0.01"></label>
+      <label class="f">Gamepad steering curve (expo) <span id="calSteerExpoVal"></span><input type="range" id="set-cal-steer-expo" min="0.5" max="2.5" step="0.05"></label>
+      <label class="f">Gamepad pedal dead-zone <span id="calPedalDzVal"></span><input type="range" id="set-cal-pedal-dz" min="0" max="0.3" step="0.01"></label>
+      <label class="f">Gamepad pedal curve (expo) <span id="calPedalExpoVal"></span><input type="range" id="set-cal-pedal-expo" min="0.5" max="2.5" step="0.05"></label>
+      <small class="dim">Calibration applies to gamepad axes/triggers; keyboard &amp; touch stay exact. Defaults match previous feel.</small>
     </div>
     <div class="col">
       <label class="f">Quality (Auto = measured FPS adaptation)<select id="set-quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>

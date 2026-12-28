@@ -1,5 +1,16 @@
 # Drive America — Release Notes
 
+## v0.1.7 — Input calibration (task 7.3.1.1, Issue #13)
+- Pure helpers in `src/input.js`: rescaled symmetric dead-zone, sign-preserving
+  expo curve, bounded `sanitizeCalibration` (defaults = previous feel:
+  steer DZ 0.14, pedal DZ 0, expo 1).
+- Applied to gamepad steer/triggers in `InputState.snapshot` (keyboard and
+  touch stay exact); persisted as `inputCalibration` in the versioned save
+  with migration/clamping; four settings sliders with live values.
+- Verified: combined `npm test` 59/59 (dead-zone/curve invariants,
+  sanitisation, snapshot behaviour, save migration), build + gate pass.
+  Physical-gamepad confirmation still owed under #4.
+
 ## v0.1.6 — Visual traffic-signal heads (task 6.1.2.2.3, Issue #35)
 - Pure placement/lamp helpers in `src/traffic.js` (`signalHeadPlacements`,
   `signalLampPlacements`, `signalLampStates`): far-right-corner heads facing

@@ -3,11 +3,11 @@ import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkO
 import { VEHICLES, getVehicle } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
-import { InputState, bindTouchButtons } from './input.js';
+import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
 import { GameAudio } from './audio.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.6';
+const BUILD = '0.1.7';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -15,7 +15,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // ---------- settings ----------
 let settings = loadSave();
 const save = () => persistSave(settings);
-const input = new InputState(); input.attach(window);
+const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration);
 bindTouchButtons(document, input);
 const audio = new GameAudio();
 
@@ -729,6 +729,11 @@ function syncSettingsUI() {
   $('set-time').value = settings.timeOfDay; $('timeVal').textContent = fmtClock(settings.timeOfDay);
   $('set-weather').value = settings.weather; $('set-showperf').checked = settings.showPerf;
   $('set-mute').checked = settings.muted; $('set-volume').value = settings.volume;
+  const cal = settings.inputCalibration || sanitizeCalibration(null);
+  $('set-cal-steer-dz').value = cal.steerDeadzone; $('calSteerDzVal').textContent = cal.steerDeadzone.toFixed(2);
+  $('set-cal-steer-expo').value = cal.steerExpo; $('calSteerExpoVal').textContent = cal.steerExpo.toFixed(2);
+  $('set-cal-pedal-dz').value = cal.pedalDeadzone; $('calPedalDzVal').textContent = cal.pedalDeadzone.toFixed(2);
+  $('set-cal-pedal-expo').value = cal.pedalExpo; $('calPedalExpoVal').textContent = cal.pedalExpo.toFixed(2);
   $('mainMeta').textContent = `Vehicle: ${getVehicle(settings.vehicleId).name} · Seed ${settings.seed} · ${settings.simProfile} · ${settings.quality}`;
   $('mainMeta').textContent += ` · renderer: WebGL · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
@@ -744,12 +749,19 @@ function readSettingsUI() {
   settings.timeOfDay = parseFloat($('set-time').value);
   settings.weather = $('set-weather').value; settings.showPerf = $('set-showperf').checked;
   settings.muted = $('set-mute').checked; settings.volume = parseFloat($('set-volume').value);
+  settings.inputCalibration = sanitizeCalibration({
+    steerDeadzone: parseFloat($('set-cal-steer-dz').value),
+    steerExpo: parseFloat($('set-cal-steer-expo').value),
+    pedalDeadzone: parseFloat($('set-cal-pedal-dz').value),
+    pedalExpo: parseFloat($('set-cal-pedal-expo').value),
+  });
+  input.setCalibration(settings.inputCalibration);
   audio.setMuted(settings.muted); audio.setVolume(settings.volume);
   $('trafficVal').textContent = Math.round(settings.trafficDensity * 100) + '%';
   $('timeVal').textContent = fmtClock(settings.timeOfDay);
   save();
 }
-for (const id of ['set-seed','set-profile','set-abs','set-tcs','set-manual','set-units','set-camera','set-traffic','set-quality','set-targetfps','set-time','set-weather','set-showperf','set-mute','set-volume']) {
+for (const id of ['set-seed','set-profile','set-abs','set-tcs','set-manual','set-units','set-camera','set-traffic','set-quality','set-targetfps','set-time','set-weather','set-showperf','set-mute','set-volume','set-cal-steer-dz','set-cal-steer-expo','set-cal-pedal-dz','set-cal-pedal-expo']) {
   $(id).addEventListener('input', () => {
     const seedBefore = settings.seed, qBefore = settings.quality, densBefore = traffic.length;
     readSettingsUI(); syncSettingsUI();
@@ -793,7 +805,8 @@ $('btn-how').addEventListener('click', () => setMode('how'));
 $('btn-enter').addEventListener('click', () => { audio.start(settings.volume, settings.muted); setMode('main'); syncSettingsUI(); });
 $('btn-reset-save').addEventListener('click', () => {
   try { localStorage.removeItem('drive-america-save'); } catch {}
-  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists } };
+  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration } };
+  input.setCalibration(settings.inputCalibration);
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
 });
 $('btn-resume').addEventListener('click', () => setMode('driving'));
