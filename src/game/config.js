@@ -40,6 +40,12 @@
       showHud: { type: 'bool', default: true },
       showSpeedometer: { type: 'bool', default: true },
     },
+    // traffic
+    traffic: {
+      density: { type: 'number', default: 0.5, min: 0, max: 1 },
+      maxVehicles: { type: 'number', default: 60, min: 0, max: 500 },
+      speedLimitScale: { type: 'number', default: 1.0, min: 0.1, max: 2 },
+    },
   };
 
   // Deep clone of a plain object.

@@ -21,6 +21,7 @@ const MODULES = [
   'src/world/determinism.js',
   'src/world/terrain.js',
   'src/world/build.js',
+  'src/traffic/traffic.js',
   'src/vehicle/specs.js',
   'src/vehicle/tire.js',
   'src/vehicle/transmission.js',

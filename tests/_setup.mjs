@@ -13,6 +13,7 @@ import '../src/world/structures.js';
 import '../src/world/props.js';
 import '../src/world/determinism.js';
 import '../src/world/terrain.js';
+import '../src/traffic/traffic.js';
 import '../src/render/terrainmesh.js';
 import '../src/render/instance.js';
 import '../src/render/vehiclemesh.js';
