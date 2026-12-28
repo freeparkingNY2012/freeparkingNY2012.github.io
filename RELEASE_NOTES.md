@@ -293,6 +293,15 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.26 — Known-limitations registry (8.2.3.1, Issue #335)
+- Added `LIMITATIONS.md` covering deferred/platform-limited/partial/rejected
+  requirements with rationale and revisit evidence, plus a separate
+  validation-owed section for completed/prototyped features.
+- Linked the registry from `REQUIREMENT_TRACEABILITY.md` and added cross-check
+  tests for required IDs, rationale/reference fields, and the parallel-line
+  boundary. Suite **145/145**; build and standalone gate pass. No browser or
+  hardware result is inferred from the registry.
+
 ## v0.2.25 — Distance/density traffic LOD (5.1.4.1, Issue #294)
 - Added DOM-free `src/trafficLod.js` with high/medium/low population caps,
   near/far fidelity profiles, deterministic nearest-entity selection, and a

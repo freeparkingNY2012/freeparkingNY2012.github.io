@@ -1,6 +1,7 @@
 # Drive America — Requirement Traceability
 
 Scheme (SPEC §17): `SYS/WRL/VEH/PHY/VIS/OPT/INP/UX/PERF/AUD/SAV-NNN`.
+Limitations registry: [LIMITATIONS.md](LIMITATIONS.md) (Issue #335).
 Statuses (SPEC §19): Proposed / Researched / Prototyped / Implemented /
 Validated / Deferred / Platform-limited / Rejected. "Implemented" here means
 real behaviour in v0.1.0 with the cited file; full *Validated* additionally

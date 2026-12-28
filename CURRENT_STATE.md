@@ -1,7 +1,7 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- `npm test` ✅ **143/143 pass** across shipped-line core tests and the
+- `npm test` ✅ **145/145 pass** across shipped-line core tests and the
   retained pure-core suites (determinism, physics, saves/progress, traffic,
   cockpit helpers, and fixed-step soak coverage).
 - `npm run build` ✅ (~873 KiB single file; no WASM or external runtime refs)
@@ -13,7 +13,7 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.25 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.26 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 8 driveable entries (7 estimated archetypes + one field-scoped Ford Mustang GT record, #38), pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, including
@@ -52,6 +52,9 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 - Traffic LOD #294 is implemented with tested distance cadence, transform
   detail scaling, and quality/density population budgets (ADR-014). Browser
   pop-in and FPS validation remain owed.
+- Known limitations #335 now have a cross-checked `LIMITATIONS.md` registry
+  linked from traceability; deferred features and validation-owed items are
+  kept distinct.
 
 ## Known limitations
 WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
