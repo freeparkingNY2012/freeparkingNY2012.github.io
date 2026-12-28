@@ -10,6 +10,10 @@ import { createInputManager } from './input/manager.js';
 import { createRenderer } from './render/renderer.js';
 import { createWorldMaterials, buildChunkMesh, disposeChunkMesh } from './render/worldMesh.js';
 import { createVehicleMesh } from './render/vehicleMesh.js';
+import { createTrafficSystem } from './world/traffic.js';
+import { createTrafficMeshes } from './render/trafficMesh.js';
+import { createAudioEngine } from './audio/engine.js';
+import { drawMinimap } from './ui/minimap.js';
 import { createUI, HUD_PRESETS } from './ui/app.js';
 
 const CAMERA_MODES = ['chase', 'hood', 'cockpit'];
@@ -25,14 +29,18 @@ let terrain;
 let chunkManager;
 let vehicleState;
 let vehicleMesh;
+let traffic;
+let trafficMeshes;
 let rendererWrap;
 let worldMaterials;
 let input;
+const audio = createAudioEngine();
 
 const ui = createUI(root, save, caps, {
   onDrive(cfg) {
     save = { ...save, ...cfg };
     storage.save(save);
+    audio.start();
     startWorld(save);
     menuOpen = false;
     ui.setMenuOpen(false);
@@ -40,6 +48,11 @@ const ui = createUI(root, save, caps, {
   onToggleMenu() {
     menuOpen = !menuOpen;
     ui.setMenuOpen(menuOpen);
+  },
+  onToggleAudio() {
+    audio.start();
+    audio.setMuted(!audio.isMuted());
+    ui.setAudioLabel(audio.isMuted());
   },
   onCycleCamera() {
     const idx = (CAMERA_MODES.indexOf(save.cameraMode) + 1) % CAMERA_MODES.length;
@@ -78,6 +91,11 @@ if (!caps.webgl2) {
     storage.save(save);
   });
   input.onAction('KeyR', () => resetVehicleOnRoad());
+  input.onAction('KeyM', () => {
+    audio.start();
+    audio.setMuted(!audio.isMuted());
+    ui.setAudioLabel(audio.isMuted());
+  });
 
   window.addEventListener('resize', () => rendererWrap.resize());
 
@@ -89,6 +107,7 @@ if (!caps.webgl2) {
     step(dt) {
       if (!menuOpen && vehicleState && roadGraph) {
         stepVehicle(vehicleState, input.poll(), dt, roadGraph, save.assists);
+        if (traffic) traffic.update(dt, vehicleState);
       }
     },
   });
@@ -116,8 +135,11 @@ if (!caps.webgl2) {
     if (vehicleState && chunkManager) {
       chunkManager.update(vehicleState.z, -1);
       vehicleMesh.sync(vehicleState);
+      if (trafficMeshes) trafficMeshes.sync();
       rendererWrap.updateCamera(vehicleState, save.cameraMode, frameDt);
+      audio.update(vehicleState, menuOpen);
       if (!menuOpen) {
+        drawMinimap(ui.minimap, roadGraph, vehicleState, traffic ? traffic.cars : []);
         ui.updateHud(vehicleState, {
           units: save.units,
           hudPreset: save.hudPreset,
@@ -147,8 +169,10 @@ function resetVehicleOnRoad() {
 function startWorld(cfg) {
   if (chunkManager) chunkManager.clear();
   if (vehicleMesh) rendererWrap.scene.remove(vehicleMesh.root);
+  if (trafficMeshes) trafficMeshes.dispose();
 
   rendererWrap.setQuality(cfg.quality);
+  rendererWrap.setTimeOfDay(cfg.timeOfDay || 'day');
   roadGraph = createRoadGraph(cfg.seed);
   terrain = createTerrain(roadGraph);
 
@@ -178,5 +202,10 @@ function startWorld(cfg) {
   vehicleMesh = createVehicleMesh(spec);
   vehicleMesh.sync(vehicleState);
   rendererWrap.scene.add(vehicleMesh.root);
+
+  traffic = createTrafficSystem(roadGraph, 16);
+  trafficMeshes = createTrafficMeshes(traffic.cars, rendererWrap.scene);
+  trafficMeshes.sync();
+
   chunkManager.update(0, -1);
 }

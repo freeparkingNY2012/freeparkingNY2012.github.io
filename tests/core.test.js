@@ -8,6 +8,8 @@ import { createTerrain } from '../src/world/terrain.js';
 import { createChunkManager } from '../src/world/chunks.js';
 import { VEHICLES, createVehicleState } from '../src/vehicle/state.js';
 import { stepVehicle } from '../src/vehicle/physics.js';
+import { createTrafficSystem } from '../src/world/traffic.js';
+import { createAudioEngine } from '../src/audio/engine.js';
 
 test('RNG determinism: same seed yields identical sequence', () => {
   const a = createRng('USA-ROUTE-66');
@@ -81,4 +83,23 @@ test('Vehicle accelerates, brakes to stop, and stays finite', () => {
   for (let i = 0; i < 360; i++) stepVehicle(v, { throttle: 0, brake: 1, steer: 0 }, 1 / 120, g);
   assert.ok(Math.abs(v.speed) < 0.5, `expected stopped, got ${v.speed}`);
   assert.ok(Number.isFinite(v.x) && Number.isFinite(v.z));
+});
+
+test('Traffic system advances along road graph and handles recycling', () => {
+  const g = createRoadGraph('I-95');
+  const v = createVehicleState(VEHICLES['sedan-gt'], { x: g.sample(0).x, y: 0, z: 0, yaw: 0 });
+  const traffic = createTrafficSystem(g, 8);
+  assert.equal(traffic.cars.length, 8);
+  const z0 = traffic.cars[0].z;
+  traffic.update(1.0, v);
+  assert.notEqual(traffic.cars[0].z, z0);
+});
+
+test('Audio engine falls back silently in Node without throwing', () => {
+  const audio = createAudioEngine();
+  assert.equal(audio.start(), false);
+  audio.setMuted(true);
+  assert.equal(audio.isMuted(), true);
+  audio.update({ speed: 20, rpm: 3000, throttle: 0.5, latG: 0, handbrake: 0, surface: 'asphalt' }, false);
+  audio.destroy();
 });

@@ -43,12 +43,42 @@ export function createRenderer(container, initialQuality = 'medium') {
   scene.add(sun);
   scene.add(sun.target);
 
+  const TIME_PRESETS = {
+    day: { sky: 0x8bb8e8, fog: 0x9ec4ea, fogNear: 60, fogFarScale: 1.0, hemiSky: 0xdceeff, hemiGround: 0x5c6e46, hemiInt: 0.9, sunColor: 0xfff4dc, sunInt: 1.85, exposure: 1.08 },
+    sunset: { sky: 0xf08c5b, fog: 0xd9825b, fogNear: 45, fogFarScale: 0.85, hemiSky: 0xffc799, hemiGround: 0x45352d, hemiInt: 0.72, sunColor: 0xffae66, sunInt: 1.55, exposure: 1.02 },
+    night: { sky: 0x0b132b, fog: 0x111a33, fogNear: 20, fogFarScale: 0.45, hemiSky: 0x3b4e7a, hemiGround: 0x111827, hemiInt: 0.35, sunColor: 0x9bb8ff, sunInt: 0.42, exposure: 0.88 },
+    fog: { sky: 0xb8c4cf, fog: 0xb8c4cf, fogNear: 18, fogFarScale: 0.32, hemiSky: 0xd1d5db, hemiGround: 0x6b7280, hemiInt: 0.85, sunColor: 0xe5e7eb, sunInt: 0.9, exposure: 0.95 },
+  };
+  let currentQuality = initialQuality;
+  let currentTime = 'day';
+
+  function applyAtmosphere() {
+    const t = QUALITY_TIERS[currentQuality] || QUALITY_TIERS.medium;
+    const p = TIME_PRESETS[currentTime] || TIME_PRESETS.day;
+    scene.background.setHex(p.sky);
+    fog.color.setHex(p.fog);
+    fog.near = p.fogNear;
+    fog.far = Math.round(t.fogFar * p.fogFarScale);
+    hemi.color.setHex(p.hemiSky);
+    hemi.groundColor.setHex(p.hemiGround);
+    hemi.intensity = p.hemiInt;
+    sun.color.setHex(p.sunColor);
+    sun.intensity = p.sunInt;
+    renderer.toneMappingExposure = p.exposure;
+  }
+
+  function setTimeOfDay(name) {
+    currentTime = name in TIME_PRESETS ? name : 'day';
+    applyAtmosphere();
+  }
+
   function setQuality(tierName) {
-    const t = QUALITY_TIERS[tierName] || QUALITY_TIERS.medium;
+    currentQuality = tierName in QUALITY_TIERS ? tierName : 'medium';
+    const t = QUALITY_TIERS[currentQuality];
     renderer.setPixelRatio(t.pixelRatio);
     renderer.shadowMap.enabled = t.shadows;
-    fog.far = t.fogFar;
     sun.castShadow = t.shadows;
+    applyAtmosphere();
   }
 
   function resize() {
@@ -127,5 +157,5 @@ export function createRenderer(container, initialQuality = 'medium') {
     }
   }
 
-  return { renderer, scene, camera, setQuality, resize, updateCamera, render, destroy };
+  return { renderer, scene, camera, setQuality, setTimeOfDay, resize, updateCamera, render, destroy };
 }

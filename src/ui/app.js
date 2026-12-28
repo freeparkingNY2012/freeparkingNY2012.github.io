@@ -15,12 +15,14 @@ export function createUI(root, initialSave, caps, handlers) {
       <div class="hud-top">
         <div class="hud-chip" id="hud-left"></div>
         <div style="display:flex;gap:6px;">
+          <button class="btn-small" id="btn-audio">Audio (M)</button>
           <button class="btn-small" id="btn-cam">Camera (C)</button>
           <button class="btn-small" id="btn-hud">HUD (H)</button>
           <button class="btn-small" id="btn-pause">Pause (Esc)</button>
         </div>
       </div>
-      <div class="controls-hint" id="hud-hint">WASD / Arrows: Drive · Space: Handbrake · C: Camera · H: HUD · R: Reset · Esc: Menu</div>
+      <canvas id="minimap" width="150" height="150"></canvas>
+      <div class="controls-hint" id="hud-hint">WASD / Arrows: Drive · Space: Handbrake · C: Camera · H: HUD · M: Audio · R: Reset · Esc: Menu</div>
       <div class="hud-bottom">
         <div class="speedo" id="hud-speedo">
           <div class="val" id="speed-val">0</div>
@@ -76,6 +78,15 @@ export function createUI(root, initialSave, caps, handlers) {
               <option value="kmh">KM/H</option>
             </select>
           </div>
+          <div class="field" style="flex:1;margin:0;">
+            <label>Time / Weather</label>
+            <select id="sel-time">
+              <option value="day">Day</option>
+              <option value="sunset">Sunset</option>
+              <option value="night">Night</option>
+              <option value="fog">Fog</option>
+            </select>
+          </div>
         </div>
 
         <div class="row" style="margin-top:16px;">
@@ -109,10 +120,14 @@ export function createUI(root, initialSave, caps, handlers) {
   const inpSeed = root.querySelector('#inp-seed');
   const selQuality = root.querySelector('#sel-quality');
   const selUnits = root.querySelector('#sel-units');
+  const selTime = root.querySelector('#sel-time');
+  const minimap = root.querySelector('#minimap');
+  const btnAudio = root.querySelector('#btn-audio');
 
   selVehicle.value = initialSave.vehicleId;
   selQuality.value = initialSave.quality;
   selUnits.value = initialSave.units;
+  selTime.value = initialSave.timeOfDay || 'day';
 
   root.querySelector('#btn-drive').addEventListener('click', () => {
     handlers.onDrive({
@@ -120,12 +135,14 @@ export function createUI(root, initialSave, caps, handlers) {
       seed: inpSeed.value.trim() || 'USA-INTERSTATE-95',
       quality: selQuality.value,
       units: selUnits.value,
+      timeOfDay: selTime.value,
     });
   });
 
   root.querySelector('#btn-pause').addEventListener('click', () => handlers.onToggleMenu());
   root.querySelector('#btn-cam').addEventListener('click', () => handlers.onCycleCamera());
   root.querySelector('#btn-hud').addEventListener('click', () => handlers.onCycleHud());
+  btnAudio.addEventListener('click', () => handlers.onToggleAudio());
 
   // Touch bindings
   const bindTouch = (id, key, val) => {
@@ -144,6 +161,10 @@ export function createUI(root, initialSave, caps, handlers) {
 
   return {
     viewport,
+    minimap,
+    setAudioLabel(muted) {
+      btnAudio.textContent = muted ? 'Muted (M)' : 'Audio (M)';
+    },
     showUnsupported() {
       menu.classList.add('hidden');
       hud.classList.add('hidden');

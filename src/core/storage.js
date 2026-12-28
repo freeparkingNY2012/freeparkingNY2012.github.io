@@ -13,6 +13,7 @@ const DEFAULT_SAVE = {
   quality: 'medium',
   cameraMode: 'chase',
   units: 'mph',
+  timeOfDay: 'day',
   assists: {
     abs: true,
     tcs: true,
