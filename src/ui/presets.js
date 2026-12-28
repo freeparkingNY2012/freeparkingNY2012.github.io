@@ -165,8 +165,45 @@
     };
   }
 
+  // Standard widget set used by the built-in presets. No new widget types —
+  // these configure the existing widget registry.
+  const STANDARD_WIDGETS = [
+    { id: 'speedo', label: 'Speedometer', defaultVisible: true },
+    { id: 'hud', label: 'HUD overlay', defaultVisible: true },
+    { id: 'map', label: 'Map', defaultVisible: false },
+    { id: 'compass', label: 'Compass', defaultVisible: false },
+    { id: 'assists', label: 'Assists indicator', defaultVisible: true },
+    { id: 'telemetry', label: 'Telemetry / performance', defaultVisible: false },
+  ];
+
+  // Built-in preset contents (SPEC §6.2.2.1). Driving is a minimal HUD showing
+  // only essential information; Casual adds approachable aids and information.
+  const PRESET_DEFINITIONS = {
+    driving: {
+      name: 'Driving',
+      widgets: { speedo: true, hud: false, map: false, compass: false, assists: false, telemetry: false },
+    },
+    casual: {
+      name: 'Casual',
+      widgets: { speedo: true, hud: true, map: true, compass: true, assists: true, telemetry: false },
+    },
+  };
+
+  // Register the standard widgets and the Driving/Casual presets on a system.
+  // Returns the system for convenience.
+  function registerStandardPresets(system) {
+    for (const w of STANDARD_WIDGETS) system.registerWidget(w.id, w);
+    for (const id of Object.keys(PRESET_DEFINITIONS)) {
+      system.registerPreset(id, PRESET_DEFINITIONS[id]);
+    }
+    return system;
+  }
+
   return {
     PERSIST_KEY: PERSIST_KEY,
+    STANDARD_WIDGETS: STANDARD_WIDGETS,
+    PRESET_DEFINITIONS: PRESET_DEFINITIONS,
     createPresetSystem: createPresetSystem,
+    registerStandardPresets: registerStandardPresets,
   };
 });
