@@ -31,7 +31,7 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | SYS-0010 | Maintain asset provenance and do not publicly redistribute uncleared assets. | Proposed | — | — | — |
 | SYS-0011 | Settings. | Proposed | — | — | — |
 | SYS-0012 | Input profiles. | Proposed | — | — | — |
-| SYS-0013 | Selected vehicles. | Proposed | — | — | — |
+| SYS-0013 | Selected vehicles. | Implemented | 6.1.8.1 | integration test tests/integration/ui/save.test.js (12); full suite 629/629 | Session payloads (seed/vehicle/position) with validation, resume flow, v1->v2 migration, corrupt-save degradation, clearSession |  |
 | SYS-0014 | World seeds. | Proposed | — | — | — |
 | SYS-0015 | Player progress. | Proposed | — | — | — |
 | SYS-0016 | Vehicle configuration. | Proposed | — | — | — |
@@ -1640,7 +1640,7 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | UX-0009 | Input configuration. | Proposed | — | — | — |
 | UX-0010 | Performance setup. | Proposed | — | — | — |
 | UX-0011 | Simulation-depth setup. | Proposed | — | — | — |
-| UX-0012 | Save/resume. | Proposed | — | — | — |
+| UX-0012 | Save/resume. | Implemented | 6.1.8.1 | integration test tests/integration/ui/save.test.js (12); full suite 629/629 | Session payloads (seed/vehicle/position) with validation, resume flow, v1->v2 migration, corrupt-save degradation, clearSession |  |
 | UX-0013 | **Driving:** immersive, minimal HUD. | Implemented | 3.8.1.1 | node --test tests/unit/render/hud.test.js | Canvas HUD drawing primitives, DOM overlay management, and frame-budget aware widget update pipeline implemented and unit-tested. |  |
 | UX-0014 | **Casual:** approachable information and assistance. | Proposed | — | — | — |
 | UX-0015 | **Light Racing:** speed, gear, route/lap information, timing, basic telemetry. | Proposed | — | — | — |
