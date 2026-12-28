@@ -1,5 +1,5 @@
 // Versioned browser persistence (SPEC §13). Pure helpers + localStorage adapter.
-import { sanitizeCalibration, DEFAULT_CALIBRATION } from './input.js';
+import { sanitizeCalibration, DEFAULT_CALIBRATION, sanitizeKeymap, DEFAULT_KEYMAP } from './input.js';
 import { sanitizeHudConfig } from './hudPresets.js';
 import { sanitizeBenchmarkProfiles } from './benchmarkProfiles.js';
 export const SAVE_KEY = 'drive-america-save';
@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS = {
   // distance; topSpeedMph is the all-time max; drives counts drive entries.
   progress: { distanceMi: 0, topSpeedMph: 0, drives: 0 },
   inputCalibration: { ...DEFAULT_CALIBRATION },
+  keymap: sanitizeKeymap(null),
 };
 
 export function sanitizeProgress(p) {
@@ -74,6 +75,7 @@ export function migrateSave(raw) {
   out.trafficDensity = Math.max(0, Math.min(1, Number(out.trafficDensity) ?? 0.6));
   out.progress = sanitizeProgress(raw.progress);
   out.inputCalibration = sanitizeCalibration(raw.inputCalibration);
+  out.keymap = sanitizeKeymap(raw.keymap);
   out.hud = sanitizeHudConfig(raw.hud);
   out.benchmarkProfiles = sanitizeBenchmarkProfiles(raw.benchmarkProfiles);
   return out;

@@ -1,6 +1,24 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/4c62d6b1) — Primary key remapping v1 (INP-006, 7.3)
+
+- src/input.js: DEFAULT_KEYMAP {throttle, brake, steerLeft, steerRight,
+  handbrake} (WASD/arrows/Space defaults reproduce current behaviour
+  exactly); sanitizeKeymap (valid codes only, dedupe, cap 3/action,
+  first-action-wins cross-action conflicts, empty action falls back to
+  default); rebindPrimary (moves a code from other actions, sets as first
+  binding); keyLabel; InputState.setKeymap + keymap consumed by snapshot/
+  attach (preventDefault + handbrake now keymap-aware).
+- Settings UI: per-action Rebind capture (next keydown binds, Esc cancels,
+  capture-phase so driving handler never sees it), Reset-to-defaults,
+  reverse/shift documented as fixed in v1, per-device profiles deferred.
+- persistence: settings.keymap with migrateSave sanitize; round-trip tested.
+- tests/keymap.test.js: defaults, validation, garbage/caps/conflicts,
+  rebind, labels, custom-keymap snapshot + handbrake, save round-trip —
+  9 tests. Combined suites 123/123; build + gate pass.
+- **Browser click-through owed under #4 (no browser here).**
+
 ## v0.2.11-rc.1 — PRE-RELEASE: consolidated public build of the v0.1.3→v0.2.10 line
 
 First published artifact since v0.1.3. This pre-release consolidates every
