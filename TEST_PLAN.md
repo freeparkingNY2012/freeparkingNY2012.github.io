@@ -13,7 +13,10 @@ The combined Node suite covers the pure core and shipped-line integration tests:
   (no creep), 60 s full-throttle bounded top speed (finite, drag-limited),
   steering yaw integration, wet-vs-dry grip difference, torque/rpm sanity.
 - Save: v1→v2 migration, garbage clamping; sim-profile assist tables.
-- Vehicles: catalogue sanity + "unverified" labelling present.
+- Vehicles: catalogue sanity, estimated-archetype labelling, and exactly one
+  Ford-backed record with source URL, source fields, and per-field confidence.
+- Grade dynamics: uphill/downhill rolling, brake holding, powered acceleration,
+  and coasting resistance; audio profiles use smoothed Web Audio parameters.
 - Interchange prototype: deterministic cubic ramps, road-aligned endpoints,
   finite/indexed ribbon geometry, and research-only surface lookup
   (`tests/interchange.test.js`).

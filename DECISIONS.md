@@ -28,10 +28,16 @@
   with heat fade, aero+rolling resistance, bicycle yaw, surface grip with
   wheelspin loss, TCS intervention. Same model across sim-depth profiles.
 
-## ADR-005 — Vehicle archetypes, not claimed real specs
-- SPEC §4.1 forbids presenting invented data as verified. Catalogue entries
-  are stylised archetypes with `confidence: 0.35`, labelled in-game
-  ("Stylised archetype — not verified factory data").
+## ADR-005 — Vehicle archetypes and per-field provenance
+- SPEC §4.1 forbids presenting invented data as verified. The original five
+  catalogue entries remain stylised archetypes with `confidence: 0.35`, labelled
+  in-game ("Stylised archetype — not verified factory data").
+- Issue #38 adds one Ford Mustang GT Fastback (2026) record backed by Ford's
+  published technical specifications. Its `confidence: 1` is valid only with
+  `sourceUrl`, `specSource`, `sourceFields`, and `confidenceByField`; unsourced
+  handling/gameplay fields remain `0.35`. The garage displays the source and
+  distinguishes sourced fields from estimates. No manufacturer media or
+  trademarks are redistributed.
 
 ## ADR-006 — localStorage v2 save with migration
 - Versioned schema, tested migration, garbage-safe clamping. No cookies/backend.

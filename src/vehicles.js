@@ -1,7 +1,8 @@
 // Vehicle catalogue.
-// IMPORTANT (SPEC §4.1): entries are *archetypes inspired by* real vehicle
-// categories. Figures are gameplay parameters, NOT verified manufacturer
-// specifications, and are labelled as such in-game. confidence < 1 always.
+// IMPORTANT (SPEC §4.1): most entries are *archetypes inspired by* real
+// vehicle categories. Their figures are gameplay parameters, not verified
+// manufacturer specifications. A sourced record must carry an explicit source
+// URL, field list, and per-field confidence; unsourced fields stay estimated.
 export const VEHICLES = [
   {
     id: 'muscle-rwd', name: 'Heritage Muscle Coupe (RWD)', category: 'American muscle',
@@ -48,5 +49,64 @@ export const VEHICLES = [
     length: 5.15, width: 2.05, height: 1.85, color: 0xf2f2f2, accent: 0x1b3a6b,
     drivetrain: 'AWD', engineSoundBase: 48,
   },
+  {
+    id: 'mustang-gt-2026', name: 'Ford Mustang GT Fastback (2026)', category: 'American muscle',
+    manufacturer: 'Ford', model: 'Mustang', year: 2026, trim: 'GT Fastback automatic',
+    bodyStyle: 'Fastback', transmission: '10-speed SelectShift automatic',
+    confidence: 1,
+    note: 'Ford-published 2026 GT fastback automatic specifications; SI conversions are documented in specSource. Unsourced handling/gameplay fields remain estimated.',
+    specSource: 'Ford, 2026 Ford Mustang Technical Specifications, 07/20/26 v1.1 (US); SI values converted from the published US units below.',
+    sourceUrl: 'https://www.fromtheroad.ford.com/content/dam/fordmediasite/us/en/library/2026/specs/2026_Mustang_Technical_Specs.pdf',
+    sourceMarket: 'US',
+    sourceConfiguration: 'Mustang GT fastback, automatic transmission, standard 3.15 final drive; GT Performance Package (67J) not included.',
+    sourceValues: {
+      curbWeightLb: 3766, powerHp: 480, torqueLbFt: 415,
+      lengthIn: 189.4, widthMirrorsFoldedIn: 76.1, heightFastbackIn: 55.0, wheelbaseIn: 107.0,
+      reverseRatio: 4.86,
+    },
+    conversion: 'kg = lb × 0.45359237; kW = hp × 0.745699872; Nm = lb-ft × 1.355817948; m = in × 0.0254',
+    sourceFields: ['manufacturer', 'model', 'year', 'trim', 'bodyStyle', 'transmission', 'mass', 'length', 'width', 'height', 'wheelbase', 'powerKw', 'torqueNm', 'gears', 'finalDrive', 'drivetrain'],
+    sourceTables: {
+      manufacturer: 'Drivetrain', model: 'Body information', year: 'Document title',
+      trim: 'Engine specifications / automatic transmission / exterior dimensions',
+      bodyStyle: 'Body information — fastback', transmission: 'Automatic transmission — 10-speed SelectShift',
+      mass: 'Exterior dimensions — curb weight, fastback automatic',
+      length: 'Exterior dimensions — overall length', width: 'Exterior dimensions — width, mirrors folded',
+      height: 'Exterior dimensions — overall height, fastback', wheelbase: 'Exterior dimensions — wheelbase',
+      powerKw: 'Engine specifications — 5.0L Coyote V8 (Mustang GT), standard output',
+      torqueNm: 'Engine specifications — 5.0L Coyote V8 (Mustang GT), standard output',
+      gears: 'Automatic transmission — GT ratios (reverse 4.86)', finalDrive: 'Automatic transmission — standard 3.15; optional 3.55 excluded',
+      drivetrain: 'Drivetrain — front engine, rear-wheel drive',
+    },
+    confidenceByField: {
+      manufacturer: 1, model: 1, year: 1, trim: 1, bodyStyle: 1, transmission: 1,
+      mass: 1, length: 1, width: 1, height: 1, wheelbase: 1,
+      powerKw: 1, torqueNm: 1, gears: 1, finalDrive: 1, drivetrain: 1,
+      weightFront: 0.35, redlineRpm: 0.35, idleRpm: 0.35, wheelRadius: 0.35,
+      brakeForce: 0.35, grip: 0.35, dragCd: 0.35, frontalArea: 0.35, engineSoundBase: 0.35,
+      category: 0.35, color: 0.35, accent: 0.35,
+    },
+    mass: 1708.23, weightFront: 0.54, powerKw: 357.94, torqueNm: 562.66, redlineRpm: 7000, idleRpm: 750,
+    gears: [4.70, 2.99, 2.15, 1.77, 1.52, 1.28, 1.00, 0.85, 0.69, 0.64], finalDrive: 3.15, wheelRadius: 0.34,
+    brakeForce: 11500, grip: 1.02, dragCd: 0.38, frontalArea: 2.2,
+    length: 4.81076, width: 1.93294, height: 1.397, wheelbase: 2.7178,
+    color: 0xc22430, accent: 0x111111,
+    drivetrain: 'RWD', engineSoundBase: 55,
+  },
 ];
 export function getVehicle(id) { return VEHICLES.find(v => v.id === id) || VEHICLES[0]; }
+
+export function isManufacturerSourced(vehicle) {
+  if (!vehicle || vehicle.confidence !== 1 || typeof vehicle.sourceUrl !== 'string' ||
+      !vehicle.sourceUrl.startsWith('https://') || typeof vehicle.specSource !== 'string' ||
+      !Array.isArray(vehicle.sourceFields) || vehicle.sourceFields.length === 0 ||
+      !vehicle.confidenceByField || typeof vehicle.confidenceByField !== 'object' ||
+      !vehicle.sourceTables || typeof vehicle.sourceTables !== 'object') return false;
+  return vehicle.sourceFields.every((field) =>
+    typeof field === 'string' && vehicle.sourceFields.includes(field) &&
+    typeof vehicle.sourceTables[field] === 'string' &&
+    confidenceForField(vehicle, field) === 1);
+}
+export function confidenceForField(vehicle, field) {
+  return vehicle?.confidenceByField?.[field] ?? vehicle?.confidence ?? 0;
+}

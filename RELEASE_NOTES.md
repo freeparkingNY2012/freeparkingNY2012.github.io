@@ -5,8 +5,16 @@
   and Node geometry-generation benchmark. Rendered/drivable integration remains
   #32 and requires real-browser validation; WRL-003 is not marked implemented.
 - **2.3.1.2 / Issue #28** and **11.1.1.2 / Issue #47:** the fixed-step soak and
-  one-command verification gate are integrated with the v0.1.8 line. The merged
-  combined suite is 64/64.
+  one-command verification gate are integrated with the v0.1.8 line.
+- **10.1.1.3 / Issue #43:** added smoothed hood/chase engine, wind, and rain
+  mixing with camera-aware filtering in the shipped audio path.
+- **7.1.2.1 / Issue #38:** added one Ford-backed 2026 Mustang GT record with
+  cited source fields, published US values, SI conversions, garage provenance,
+  and per-field confidence; unsourced gameplay values remain estimated.
+- **4.2.6.2 / Issue #103:** added signed terrain-grade gravity to the shipped
+  longitudinal model, including brake holding and coasting resistance tests.
+  The combined suite is **69/69**; manual listening, browser, and spatial-audio
+  acceptance remain open.
 
 ## v0.1.8 — Cockpit interior + visual fixes (task 3.2.2.1, Issue #9)
 - Cockpit in hood camera: dash, twin gauge faces with live needles, steering

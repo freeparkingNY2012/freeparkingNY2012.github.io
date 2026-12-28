@@ -37,7 +37,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-013 | Traffic spawning/despawn/LOD | Implemented (radius recycle + district density gate) | respawnTraffic + districtTrafficWeightAt → 6.1.1.2/6.1.2.1 | weights test ✓; manual density pass owed |
 
 ## Vehicles & presentation (SPEC §4)
-| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js (5 archetypes, conf 0.35) → 3.1.1.1 | catalogue tests ✓ |
+| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js: 5 estimated archetypes + Ford-backed 2026 Mustang GT record with per-field provenance (#38) → 3.1.1.1 | catalogue/provenance tests ✓; unsourced fields remain estimated |
 | VEH-002 | Exterior models | Implemented | buildCarMesh → 3.2.1.1 | visual pass owed |
 | VEH-003 | Interior/cockpit/dashboard | Implemented | mapCockpitInstruments (src/cockpit.js, PR #336) + buildCockpit/syncCockpit in src/main.js → 3.2.2.1 (#9, v0.1.8) | cockpit mapping tests ✓; manual hood-cam observation owed #1 |
 | VEH-004 | Functional lights | Implemented | emissive + spot headlight → 3.2.1.2 | night pass owed |
@@ -55,7 +55,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | PHY-005 | Engine torque curve | Implemented | torqueFactor → 4.5.1.1 | bounded test ✓ |
 | PHY-006 | Gearbox/drivetrain (auto/manual/reverse) | Implemented | → 4.6.1.1 | shift test ✓ |
 | PHY-007 | Braking + ABS | Implemented | ABS cap → 4.7.1.1 | stop test ✓ |
-| PHY-008 | Aerodynamics + rolling resistance | Implemented | dragCd/frontalArea → 4.8.1.1 | 60 s bounded test ✓ |
+| PHY-008 | Aerodynamics + rolling resistance + grade | Implemented | dragCd/frontalArea + signed terrain grade → 4.2.6.2/4.8.1.1 (#103) | uphill/downhill, brake holding, and bounded-speed tests ✓ |
 | PHY-009 | Brake fade/thermal proxy | Implemented (proxy) | brakeTemp → 4.9.1.1 | limitation: full thermal 4.9.2.x |
 | PHY-010 | Road surfaces affect dynamics | Implemented | SURFACES → 4.4.1.2 | wet test ✓ |
 | PHY-011 | Collision response | Implemented (circle colliders) | main loop → 4.10.1.1 | manual pass owed |
@@ -93,7 +93,7 @@ UX-002 Six UI presets — Deferred (profile+widgets now) 8.1.2.x ·
 UX-003 Minimap ✓ · PERF-001 target-FPS + real benchmark ✓ 8.3.1.1 ·
 PERF-002 manual overrides + tier independence ✓ · PERF-003 perf overlay measured ✓ ·
 AUD-001 engine by RPM/load ✓ 7.4.1.1 · AUD-002 tyre/wind/rain/collision ✓ ·
-AUD-003 spatial/interior-exterior — Deferred 7.4.2.x ·
+AUD-003 interior/exterior camera mix Implemented in part (`GameAudio.update` camera/interior blend + filters, #43); spatial audio Deferred 7.4.2.x; manual listening owed ·
 SAV-001 versioned settings/vehicle/seed/profiles ✓ 8.2.1.1 (migration tested ✓) ·
 SAV-002 progress/garage-state — Implemented in part (lifetime distance/top-speed/drives banked to save, main.js + save.js bankProgress, Issue #16, unit-tested); garage collection/unlocks Deferred 8.2.2.x.
 

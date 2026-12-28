@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkOrigin, hash2 } from './rng.js';
-import { VEHICLES, getVehicle } from './vehicles.js';
+import { VEHICLES, getVehicle, isManufacturerSourced } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
@@ -175,6 +175,17 @@ function surfaceAt(x, z) {
   const d = districtAt(x, z, settings.seed);
   if (d === 'desert') return SURFACES.desert;
   return SURFACES.grass;
+}
+function surfaceWithGrade(x, z, heading = 0) {
+  const surface = surfaceAt(x, z);
+  const dx = Math.sin(heading), dz = Math.cos(heading);
+  const sample = 2;
+  const grade = (groundHeight(x + dx * sample, z + dz * sample) - groundHeight(x - dx * sample, z - dz * sample)) / (sample * 2);
+  return {
+    ...surface,
+    grade: Number.isFinite(grade) ? grade : 0,
+    baseSurface: surface,
+  };
 }
 function distToRoad(x, z) {
   const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
@@ -482,7 +493,7 @@ function buildCarMesh(spec, opts = {}) {
     for (const sx of [-1, 1]) addBox(trim, 0.06, 0.24, 0.06, sx * W * 0.32, 0.32 + bodyH + 0.12, -L * 0.46);
     addBox(accent, W * 0.85, 0.05, 0.26, 0, 0.32 + bodyH + 0.28, -L * 0.47);
   }
-  if (spec.id === 'muscle-rwd') addBox(accent, W * 0.28, 0.09, L * 0.18, 0, 0.32 + bodyH + 0.04, L * 0.34); // hood scoop
+  if (spec.id === 'muscle-rwd' || spec.id === 'mustang-gt-2026') addBox(accent, W * 0.28, 0.09, L * 0.18, 0, 0.32 + bodyH + 0.04, L * 0.34); // hood scoop
   if (spec.id === 'patrol-suv') for (const sx of [-1, 1]) addBox(trim, 0.06, 0.05, L * 0.3, sx * W * 0.3, cab.position.y + spec.height * 0.28, cab.position.z); // roof rails
 
   // Lights
@@ -740,7 +751,7 @@ function stepPolice(dt, inputForPlayer) {
   const steer = clamp(diff * 1.4, -1, 1);
   const chaseSpeed = clamp(Math.abs(player.speed) + 3.5, 10, 38);
   const inp = { throttle: dist > 7 ? 1 : 0.25, brake: dist < 5 ? 0.7 : 0, steer, handbrake: false };
-  const surf = surfaceAt(policeState.x, policeState.z);
+  const surf = surfaceWithGrade(policeState.x, policeState.z, policeState.heading);
   for (let i = 0; i < 4; i++) stepVehicle(policeState, policeSpec, inp, dt / 4, surf, { abs: true, tcs: true });
   syncCarMesh(policeMesh, policeSpec, policeState, steer);
   // Light bar flash ~4 Hz alternating
@@ -932,9 +943,13 @@ function renderGarage() {
     const div = document.createElement('div');
     div.className = 'vehicle' + (v.id === settings.vehicleId ? ' sel' : '');
     const hex = '#' + v.color.toString(16).padStart(6, '0');
+    const sourced = isManufacturerSourced(v);
+    const provenance = sourced
+      ? `<p>Manufacturer-backed fields: ${v.sourceFields.join(', ')}. Other gameplay fields remain estimated.</p><p><a href="${v.sourceUrl}" target="_blank" rel="noopener noreferrer">Ford technical specifications</a></p>`
+      : `<p>Estimated gameplay archetype · confidence ${v.confidence}.</p>`;
     div.innerHTML = `<h3><span class="swatch" style="background:${hex}"></span>${v.name}</h3>
-      <p>${v.category} · ${v.drivetrain} · ${v.mass} kg · ~${v.powerKw} kW (gameplay) · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
-      <p>${v.note} Confidence ${v.confidence}.</p>`;
+      <p>${v.category} · ${v.drivetrain} · ${v.mass} kg · ${v.powerKw} kW (${sourced ? 'sourced fields' : 'gameplay'}) · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
+      <p>${v.note}</p>${provenance}`;
     div.addEventListener('click', () => { setVehicle(v.id); renderGarage(); syncSettingsUI(); });
     list.appendChild(div);
   }
@@ -1125,7 +1140,7 @@ function animate() {
       if (player.speed < 0.3 && snap.brake > 0.5 && snap.throttle < 0.05) inp.reverse = true;
       if (snap.throttle > 0.3 && player.gear === -1) inp.reverse = false;
     }
-    const surf = surfaceAt(player.x, player.z);
+    const surf = surfaceWithGrade(player.x, player.z, player.heading);
     // stability assist: damp yawRate influence by trimming steering at speed
     const sub = 4;
     for (let i = 0; i < sub; i++) {
@@ -1171,7 +1186,13 @@ function animate() {
       stepPolice(rawDt, inp);
       if (!policeActive && !over) { /* cooldown handled in stepPolice distance check */ }
     }
-    audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm' });
+    audio.update({
+      rpm: player.rpm, load: inp.throttle, speed: player.speed,
+      baseHz: playerSpec.engineSoundBase,
+      offroad: surf.baseSurface === SURFACES.grass || surf.baseSurface === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0,
+      raining: settings.weather === 'rain' || settings.weather === 'storm',
+      camera: settings.camera, interior: settings.camera === 'hood', dt: rawDt,
+    });
     bankTimer += rawDt; if (bankTimer > 5) { bankTimer = 0; bankProgressNow(); }
     ensureChunks(player.x, player.z);
   } else {

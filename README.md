@@ -14,8 +14,9 @@ self-contained HTML file** — no WASM, no downloads, no network. Open
 ## What's inside
 Seeded infinite world (interstates, city, suburbs, desert, forest,
 mountains), surface-aware driving physics, traffic, day/night + weather,
-5-car garage, procedural audio/textures — everything generated at runtime.
-Vehicle figures are labelled stylised archetypes, not verified factory data.
+6-car garage, procedural audio/textures — everything generated at runtime.
+Vehicle figures are labelled by provenance: five estimated archetypes plus one
+Ford-backed 2026 GT record; unsourced gameplay values remain estimated.
 
 ## Develop
 ```bash

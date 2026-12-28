@@ -55,7 +55,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 
 ## 4 Dynamics
 - 4.1 Mass — 4.1.1.1 ✅ spec.mass drives all forces [PHY-001]
-- 4.2 Suspension — 4.2.1.1 🔄 visual lean only + load-based pitch [PHY-002]; 4.2.2.1 🔄 longitudinal load transfer + driven-axle grip (#10, tested); travel/damping model still ⬜
+- 4.2 Suspension — 4.2.1.1 🔄 visual lean only + load-based pitch [PHY-002]; 4.2.2.1 🔄 longitudinal load transfer + driven-axle grip (#10, tested); 4.2.6.2 🔄 signed grade gravity + brake holding (#103, tested); travel/damping model still ⬜
 - 4.3 Steering — 4.3.1.1 ✅ bicycle yaw + speed-sensitive lock [PHY-003] (tests)
 - 4.4 Tyres/surfaces — 4.4.1.1 ✅ grip limit + wheelspin loss [PHY-004];
   4.4.1.2 ✅ asphalt/wet/gravel/grass/sand table [PHY-010] (tests)
@@ -96,7 +96,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   7.2.2.1 ⬜ wheel/pedal/shifter adapters where APIs allow [INP-004]
 - 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; key remapping/per-device profiles ⬜ backlog
 - 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
-  7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 ⬜ spatial/interior mix [AUD-003]
+  7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 🔄 smoothed hood/chase interior-exterior mix (#43, tested; manual listen owed); spatial audio ⬜
 
 ## 8 UX, saves, performance
 - 8.1 Flow — 8.1.1.1 ✅ boot/menu/garage/settings/how/pause/HUD [UX-001];
@@ -129,5 +129,5 @@ WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 �
 hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
-interior audio switch #43 · WebHID FFB research #45 · verify script #47 ✅ local gate integrated.
+interior audio switch #43 🔄 camera mix implemented (manual listening owed) · WebHID FFB research #45 · verify script #47 ✅ local gate integrated.
 Chunk streaming (their #29) is already implemented on this line — superseded.

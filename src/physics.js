@@ -126,19 +126,31 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
   if (input.handbrake) brakeForce += spec.brakeForce * 0.55;
   if (abs) brakeForce = Math.min(brakeForce, surface.mu * spec.grip * spec.mass * 9.81 * 0.95);
 
-  // Resistances: aero drag + rolling + grade ignored (flat follow terrain in renderer).
+  // Resistances: aero drag + rolling + signed grade gravity. `surface.grade`
+  // is rise/run along the vehicle's forward heading (positive = uphill).
   const v = state.speed;
+  const grade = Math.max(-2, Math.min(2, Number.isFinite(surface.grade) ? surface.grade : 0));
+  const gradeForce = -spec.mass * 9.81 * grade / Math.sqrt(1 + grade * grade);
   const aero = 0.5 * 1.225 * spec.dragCd * spec.frontalArea * v * Math.abs(v);
   const rolling = surface.rolling * spec.mass * 9.81 * Math.sign(v || 1) * (v !== 0 ? 1 : 0);
-  let net = driveForce - aero - rolling;
-  // Brake opposes motion (or prevents reverse creep when in D).
+  let net = driveForce - aero - rolling + gradeForce;
+  // Brake opposes motion (or prevents reverse creep when in D). At rest, a
+  // brake/handbrake holds the car on a grade; without one, gravity can roll it.
   if (v > 0.05) net -= brakeForce;
   else if (v < -0.05) net += brakeForce;
-  else if (state.throttle < 0.05) net = 0;
+  else if (state.throttle < 0.05) {
+    // At standstill, brakes hold against gravity; on a flat road retain the
+    // existing no-creep behavior. While moving at low speed, keep drag and
+    // rolling resistance in the force balance instead of erasing them.
+    if ((state.brake > 0.05 || input.handbrake) || Math.abs(grade) < 1e-6) net = 0;
+    else net = gradeForce;
+  }
 
   state.prevAccel = net / spec.mass;
   state.speed += (net / spec.mass) * dt;
-  if (Math.abs(state.speed) < 0.06 && state.throttle < 0.05 && state.gear !== -1) state.speed = 0;
+  // Preserve the flat-road no-creep behavior, but do not clamp away the small
+  // initial velocity that starts a vehicle rolling on a real grade.
+  if (Math.abs(state.speed) < 0.06 && state.throttle < 0.05 && state.gear !== -1 && Math.abs(grade) < 1e-6) state.speed = 0;
   if (state.speed > 0 && state.gear === -1 && state.brake < 0.05 && state.throttle < 0.05) state.speed = Math.max(0, state.speed - 4 * dt);
 
   // Bicycle yaw: yawRate from road-wheel angle & wheelbase.

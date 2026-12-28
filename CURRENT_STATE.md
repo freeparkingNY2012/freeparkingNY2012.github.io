@@ -1,20 +1,28 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- Baseline restored with `npm ci`; `npm run build` ✅ (~815 KiB single file)
+- Baseline restored with `npm ci`; `npm run build` ✅ (~821 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
 - `npm run verify` ✅ tests + build + standalone + stale/artifact-match gate
   (the deliberate stale-artifact probe also failed safely).
-- `npm test` ✅ **64/64 pass** combined suites: the v0.1.8 shipped-line and
+- `npm test` ✅ **69/69 pass** combined suites: the v0.1.8 shipped-line and
   cockpit tests, retained pure-core tests including the #28 frame-chunk soak,
-  and 3 interchange prototype tests.
+  3 interchange prototype tests, 3 camera-acoustic tests, provenance tests,
+  and signed-grade dynamics tests.
+- Issue #38 is claimed: the roster includes one Ford-backed 2026 Mustang GT
+  record with source URL and per-field confidence; the other five remain
+  explicitly estimated archetypes.
+- Issue #43 is in review with manual audible/browser acceptance still owed.
+- Issue #103 is claimed: signed terrain grade now feeds the shipped
+  longitudinal physics model for player and police vehicles. Brake holding and
+  rolling behavior are tested; visual/device acceptance is not claimed.
 - GitHub Pages API reported `status: built` for main `/` before this merge
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
 ## Shipped through v0.1.8 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
-7 district types), 5 driveable archetype vehicles, pure-model physics with
+7 district types), 5 estimated archetypes + 1 Ford-backed 2026 GT record, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **graph-
 routed traffic with district density gating and signal stop/go
 behaviour in urban districts **with synced visual signal heads**,
@@ -40,8 +48,8 @@ WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
 lane changes / full priority
 negotiation not modelled (signal compliance only) ·
 no post chain beyond ACES · suspension
-travel/damping model pending (#10 remainder) · vehicle figures are labelled
-gameplay archetypes, not verified factory data.
+travel/damping model pending (#10 remainder) · vehicle figures are labelled by
+provenance; unsourced gameplay values remain estimated.
 
 ## Branch / repo coordination
 - Main merged PR #66 (parallel bootstrap reconciliation, v0.1.3) at
@@ -62,4 +70,6 @@ gameplay archetypes, not verified factory data.
   v0.1.8 (PR #339), including the cockpit and the integrated #28/#47 gates.
 - This session retains the #11 pure interchange prototype and its measurement;
   rendered/drivable integration remains separate (#32), not a shipped feature.
+- #43 adds smoothed hood/chase engine, wind, and rain mixing in the shipped
+  audio path; manual listening and spatial audio remain separate/owed.
 - Browser/device validation and live Pages playability remain owed.
