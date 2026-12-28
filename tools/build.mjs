@@ -23,6 +23,7 @@ const MODULES = [
   'src/world/build.js',
   'src/traffic/traffic.js',
   'src/traffic/lanes.js',
+  'src/traffic/intersections.js',
   'src/vehicle/specs.js',
   'src/vehicle/tire.js',
   'src/vehicle/transmission.js',
