@@ -13,6 +13,7 @@
   uniform mat4 uProj;
   uniform mat4 uView;
   uniform vec3 uCarPos;
+  uniform vec3 uColor;
   uniform float uCarScale;
   uniform float uCarYaw;
   uniform int uMode; // 0 = world, 1 = car

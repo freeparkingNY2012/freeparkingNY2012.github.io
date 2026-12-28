@@ -54,6 +54,7 @@ const MODULES = [
   'src/perf/benchmark.js',
   'src/perf/adaptive.js',
   'src/perf/recommend.js',
+  'src/core/config.js',
   'src/game/persist.js',
   'src/game/config.js',
   'src/game/save.js',
