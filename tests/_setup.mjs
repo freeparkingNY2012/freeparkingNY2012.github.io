@@ -9,6 +9,7 @@ import '../src/world/chunks.js';
 import '../src/world/terrain.js';
 import '../src/vehicle/specs.js';
 import '../src/vehicle/tire.js';
+import '../src/vehicle/transmission.js';
 import '../src/vehicle/physics.js';
 
 export const DA = globalThis.DA;

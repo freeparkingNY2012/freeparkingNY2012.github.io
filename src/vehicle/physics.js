@@ -21,6 +21,7 @@
       DA.tire.createTire(spec.tireParams), // RL
       DA.tire.createTire(spec.tireParams), // RR
     ];
+    const transmission = DA.transmission.createTransmission(spec.transmissionParams);
 
     const state = {
       x: 0, z: 0, y: 0,
@@ -30,7 +31,11 @@
       steer: 0,
       throttle: 0,
       brake: 0,
-      wheelAngularVel: 0,   // shared driven-wheel angular velocity (simplified v1)
+      wheelAngVelL: 0,   // left driven-wheel angular velocity
+      wheelAngVelR: 0,   // right driven-wheel angular velocity
+      wheelAngularVel: 0, // derived (average of driven wheels) for diagnostics
+      gear: 1,
+      rpm: 0,
       susp: [0, 0, 0, 0],
       suspVel: [0, 0, 0, 0],
       rideHeight: 0,
@@ -47,11 +52,14 @@
     function reset(x, z, yaw) {
       state.x = x || 0; state.z = z || 0; state.y = 0; state.yaw = yaw || 0;
       state.speed = 0; state.vx = 0; state.vz = 0;
-      state.steer = 0; state.throttle = 0; state.brake = 0; state.wheelAngularVel = 0;
+      state.steer = 0; state.throttle = 0; state.brake = 0;
+      state.wheelAngVelL = 0; state.wheelAngVelR = 0; state.wheelAngularVel = 0;
+      state.gear = 1; state.rpm = 0;
       state.susp = [0, 0, 0, 0]; state.suspVel = [0, 0, 0, 0]; state.rideHeight = 0;
       state.tireFx = 0; state.tireFy = 0; state.slipRatio = 0; state.slipAngle = 0;
       state.lateralAccel = 0; state.longAccel = 0; state.slip = 0;
       tires.forEach(function (t) { t.reset(); });
+      transmission.reset();
     }
 
     // Resolve current velocity into longitudinal (along heading) and lateral (left).
@@ -79,13 +87,26 @@
       const vLong = vel.vLong, vLat = vel.vLat;
       const speed = Math.hypot(st.vx, st.vz);
 
-      // --- Wheel angular velocity: engine torque accelerates, brake decelerates ---
+      // --- Drivetrain: transmission distributes engine torque to driven wheels ---
       const engineTorque = s.engineTorque * st.throttle;
       const brakeTorque = s.brakeForce * st.brake * WHEEL_RADIUS;
-      // simplified: wheel inertia ~ mass/4 * r^2
       const wheelInertia = (s.mass * 0.25) * WHEEL_RADIUS * WHEEL_RADIUS;
-      st.wheelAngularVel += (engineTorque - brakeTorque) / wheelInertia * dt;
-      st.wheelAngularVel = Math.max(0, st.wheelAngularVel);
+      // Automatic gear selection based on engine RPM.
+      if (transmission.state.auto) transmission.autoShift(Math.max(st.wheelAngVelL, st.wheelAngVelR));
+      state.gear = transmission.state.gear;
+      state.rpm = transmission.state.rpm;
+      // Distribute torque through the differential to left/right driven wheels.
+      const axle = transmission.apply({
+        engineTorque: engineTorque,
+        wheelAngularVels: [st.wheelAngVelL, st.wheelAngVelR],
+        dt: dt,
+      });
+      // Apply per-side torque (drive torque minus brake), integrate angular velocity.
+      st.wheelAngVelL += (axle.left - brakeTorque) / wheelInertia * dt;
+      st.wheelAngVelR += (axle.right - brakeTorque) / wheelInertia * dt;
+      st.wheelAngVelL = Math.max(0, st.wheelAngVelL);
+      st.wheelAngVelR = Math.max(0, st.wheelAngVelR);
+      st.wheelAngularVel = (st.wheelAngVelL + st.wheelAngVelR) / 2;
 
       // --- Slip ratio: driven wheel surface speed vs ground speed ---
       // When starting from rest, allow slip to generate launch force (no zero guard).
@@ -181,7 +202,7 @@
       }
     }
 
-    return { state: state, tires: tires, step: step, reset: reset, setSurface: setSurface, DT: DT };
+    return { state: state, tires: tires, transmission: transmission, step: step, reset: reset, setSurface: setSurface, DT: DT };
   }
 
   return { createVehicle: createVehicle, DT: DT };

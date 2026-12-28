@@ -17,6 +17,7 @@ const MODULES = [
   'src/world/build.js',
   'src/vehicle/specs.js',
   'src/vehicle/tire.js',
+  'src/vehicle/transmission.js',
   'src/vehicle/physics.js',
   'src/render/gl.js',
   'src/render/meshes.js',

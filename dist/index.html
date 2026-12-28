@@ -816,6 +816,134 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 });
 
 
+// ===== src/vehicle/transmission.js =====
+// DRIVE AMERICA — vehicle/transmission.js
+// Drivetrain and transmission (SPEC §6.6): gear ratios, gear engagement, automatic
+// and manual selection, and differential types (open / limited-slip / locking) with
+// torque distribution. Deterministic and fixed-step integrable (issue #284).
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DA = root.DA || {}, root.DA.transmission = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  // Differential types and their torque-distribution behavior.
+  const DIFF = {
+    OPEN: 'open',       // equal torque to both wheels; allows speed difference
+    LSD: 'lsd',         // limited-slip: biases torque to the slower (higher-grip) wheel
+    LOCK: 'lock',       // locking: forces both wheels to the same speed
+  };
+
+  const DEFAULTS = {
+    gears: [3.5, 2.4, 1.6, 1.1, 0.85, 0.68],  // gear ratios (descending)
+    finalDrive: 3.9,                          // final drive ratio
+    shiftUpRpm: 6200,                          // automatic upshift RPM
+    shiftDownRpm: 3200,                        // automatic downshift RPM
+    diffType: DIFF.OPEN,
+    lsdBias: 0.6,                              // LSD torque bias toward slower wheel (0..1)
+    drivetrainLoss: 0.12,                      // fraction of torque lost in drivetrain
+    drive: 'rwd',                              // 'fwd' | 'rwd' | 'awd'
+  };
+
+  function createTransmission(params) {
+    const p = Object.assign({}, DEFAULTS, params || {});
+    const state = {
+      gear: 1,              // 0 = reverse-ish neutral; 1..gears.length = forward gears
+      auto: true,           // automatic vs manual mode
+      rpm: 0,               // engine RPM (derived from wheel speed + gear)
+      clutchSlip: 0,        // 0 (locked) .. 1 (fully slipping)
+    };
+
+    function numGears() { return p.gears.length; }
+
+    function gearRatio() {
+      if (state.gear < 1 || state.gear > numGears()) return 0;
+      return p.gears[state.gear - 1] * p.finalDrive;
+    }
+
+    // Compute engine RPM from wheel angular velocity and current gear.
+    function updateRpm(wheelAngularVel) {
+      const ratio = gearRatio();
+      state.rpm = ratio > 0 ? (wheelAngularVel * 60) / (2 * Math.PI) * ratio : 0;
+      return state.rpm;
+    }
+
+    // Automatic gear selection based on RPM.
+    function autoShift(wheelAngularVel) {
+      updateRpm(wheelAngularVel);
+      if (state.rpm >= p.shiftUpRpm && state.gear < numGears()) {
+        state.gear++;
+      } else if (state.rpm <= p.shiftDownRpm && state.gear > 1) {
+        state.gear--;
+      }
+    }
+
+    // Manual gear selection (clamped to valid range).
+    function setGear(g) {
+      state.gear = Math.max(1, Math.min(numGears(), g));
+    }
+
+    function setAuto(on) { state.auto = !!on; }
+
+    // Apply torque through the drivetrain to the driven wheels.
+    // Returns the torque delivered per driven wheel (after ratio, losses, diff).
+    // input: { engineTorque, wheelAngularVels: [left, right], dt }
+    function apply(input) {
+      const ratio = gearRatio();
+      if (ratio <= 0) return { left: 0, right: 0, ratio: 0 };
+
+      // Drivetrain torque at the wheels (after losses and gear multiplication).
+      const axleTorque = input.engineTorque * ratio * (1 - p.drivetrainLoss) * (1 - state.clutchSlip * 0.5);
+
+      // Differential torque distribution between left and right driven wheels.
+      const wl = input.wheelAngularVels[0];
+      const wr = input.wheelAngularVels[1];
+      const speedDiff = wr - wl; // positive => left is slower
+
+      let leftTorque, rightTorque;
+      if (p.diffType === DIFF.LOCK) {
+        // Lock: both wheels receive equal torque, speeds forced equal (handled by physics).
+        leftTorque = axleTorque * 0.5;
+        rightTorque = axleTorque * 0.5;
+      } else if (p.diffType === DIFF.LSD) {
+        // Limited-slip: bias torque to the slower wheel.
+        const bias = p.lsdBias;
+        const base = axleTorque * 0.5;
+        leftTorque = base * (1 + bias * Math.sign(speedDiff));
+        rightTorque = base * (1 - bias * Math.sign(speedDiff));
+        // keep total torque constant
+        const total = leftTorque + rightTorque;
+        leftTorque = (leftTorque / total) * axleTorque;
+        rightTorque = (rightTorque / total) * axleTorque;
+      } else {
+        // Open: equal torque regardless of speed difference.
+        leftTorque = axleTorque * 0.5;
+        rightTorque = axleTorque * 0.5;
+      }
+      return { left: leftTorque, right: rightTorque, ratio: ratio };
+    }
+
+    // Which wheels are driven (for fwd/rwd/awd). Returns corner indices [fl,fr,rl,rr].
+    function drivenWheels() {
+      if (p.drive === 'fwd') return [0, 1];
+      if (p.drive === 'rwd') return [2, 3];
+      return [0, 1, 2, 3]; // awd
+    }
+
+    function reset() { state.gear = 1; state.auto = true; state.rpm = 0; state.clutchSlip = 0; }
+
+    return {
+      state: state, params: p,
+      gearRatio: gearRatio, updateRpm: updateRpm, autoShift: autoShift,
+      setGear: setGear, setAuto: setAuto, apply: apply, drivenWheels: drivenWheels,
+      numGears: numGears, reset: reset,
+    };
+  }
+
+  return { createTransmission: createTransmission, DIFF: DIFF, DEFAULTS: DEFAULTS };
+});
+
+
 // ===== src/vehicle/physics.js =====
 // DRIVE AMERICA — vehicle/physics.js
 // Fixed-timestep vehicle simulation driven by a per-corner tire model (SPEC §6).
@@ -840,6 +968,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       DA.tire.createTire(spec.tireParams), // RL
       DA.tire.createTire(spec.tireParams), // RR
     ];
+    const transmission = DA.transmission.createTransmission(spec.transmissionParams);
 
     const state = {
       x: 0, z: 0, y: 0,
@@ -849,7 +978,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       steer: 0,
       throttle: 0,
       brake: 0,
-      wheelAngularVel: 0,   // shared driven-wheel angular velocity (simplified v1)
+      wheelAngVelL: 0,   // left driven-wheel angular velocity
+      wheelAngVelR: 0,   // right driven-wheel angular velocity
+      wheelAngularVel: 0, // derived (average of driven wheels) for diagnostics
+      gear: 1,
+      rpm: 0,
       susp: [0, 0, 0, 0],
       suspVel: [0, 0, 0, 0],
       rideHeight: 0,
@@ -866,11 +999,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     function reset(x, z, yaw) {
       state.x = x || 0; state.z = z || 0; state.y = 0; state.yaw = yaw || 0;
       state.speed = 0; state.vx = 0; state.vz = 0;
-      state.steer = 0; state.throttle = 0; state.brake = 0; state.wheelAngularVel = 0;
+      state.steer = 0; state.throttle = 0; state.brake = 0;
+      state.wheelAngVelL = 0; state.wheelAngVelR = 0; state.wheelAngularVel = 0;
+      state.gear = 1; state.rpm = 0;
       state.susp = [0, 0, 0, 0]; state.suspVel = [0, 0, 0, 0]; state.rideHeight = 0;
       state.tireFx = 0; state.tireFy = 0; state.slipRatio = 0; state.slipAngle = 0;
       state.lateralAccel = 0; state.longAccel = 0; state.slip = 0;
       tires.forEach(function (t) { t.reset(); });
+      transmission.reset();
     }
 
     // Resolve current velocity into longitudinal (along heading) and lateral (left).
@@ -898,13 +1034,26 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       const vLong = vel.vLong, vLat = vel.vLat;
       const speed = Math.hypot(st.vx, st.vz);
 
-      // --- Wheel angular velocity: engine torque accelerates, brake decelerates ---
+      // --- Drivetrain: transmission distributes engine torque to driven wheels ---
       const engineTorque = s.engineTorque * st.throttle;
       const brakeTorque = s.brakeForce * st.brake * WHEEL_RADIUS;
-      // simplified: wheel inertia ~ mass/4 * r^2
       const wheelInertia = (s.mass * 0.25) * WHEEL_RADIUS * WHEEL_RADIUS;
-      st.wheelAngularVel += (engineTorque - brakeTorque) / wheelInertia * dt;
-      st.wheelAngularVel = Math.max(0, st.wheelAngularVel);
+      // Automatic gear selection based on engine RPM.
+      if (transmission.state.auto) transmission.autoShift(Math.max(st.wheelAngVelL, st.wheelAngVelR));
+      state.gear = transmission.state.gear;
+      state.rpm = transmission.state.rpm;
+      // Distribute torque through the differential to left/right driven wheels.
+      const axle = transmission.apply({
+        engineTorque: engineTorque,
+        wheelAngularVels: [st.wheelAngVelL, st.wheelAngVelR],
+        dt: dt,
+      });
+      // Apply per-side torque (drive torque minus brake), integrate angular velocity.
+      st.wheelAngVelL += (axle.left - brakeTorque) / wheelInertia * dt;
+      st.wheelAngVelR += (axle.right - brakeTorque) / wheelInertia * dt;
+      st.wheelAngVelL = Math.max(0, st.wheelAngVelL);
+      st.wheelAngVelR = Math.max(0, st.wheelAngVelR);
+      st.wheelAngularVel = (st.wheelAngVelL + st.wheelAngVelR) / 2;
 
       // --- Slip ratio: driven wheel surface speed vs ground speed ---
       // When starting from rest, allow slip to generate launch force (no zero guard).
@@ -1000,7 +1149,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       }
     }
 
-    return { state: state, tires: tires, step: step, reset: reset, setSurface: setSurface, DT: DT };
+    return { state: state, tires: tires, transmission: transmission, step: step, reset: reset, setSurface: setSurface, DT: DT };
   }
 
   return { createVehicle: createVehicle, DT: DT };
