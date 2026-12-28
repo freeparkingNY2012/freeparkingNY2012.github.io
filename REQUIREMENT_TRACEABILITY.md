@@ -19,14 +19,14 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 
 | ID | Requirement | Status | Task | Validation | Notes |
 | --- | --- | --- | --- | --- | --- |
-| SYS-0001 | Final deliverable is one self-contained HTML file. | Implemented | 4.2.1.1 | node --test tests/integration/vehicle/sim.test.js | Fixed-timestep accumulator clock with per-step integration of state, mass, tires, suspension, steering, engine, drivetrain, brakes, aero, collision, and thermal. Deterministic, stable, frame-rate consistent. |  |  |
-| SYS-0002 | No WASM in the shipped game. | Implemented | 1.3.1.1, 1.3.3.1 | node tools/build.js; node tools/validate_artifact.js; validator self-test | Build pipeline produces self-contained artifact; validator enforces no WASM/no remote deps. Full game content pending (Phases 2-8). |  |
-| SYS-0003 | No required backend, remote runtime dependency, external asset directory, or network connection. | Implemented | 1.3.1.1, 1.3.3.1 | node tools/build.js; node tools/validate_artifact.js; validator self-test | Build pipeline produces self-contained artifact; validator enforces no WASM/no remote deps. Full game content pending (Phases 2-8). |  |
-| SYS-0004 | GitHub Pages static hosting compatibility. | Implemented | 1.3.1.1, 1.3.3.1 | node tools/build.js; node tools/validate_artifact.js; validator self-test | Build pipeline produces self-contained artifact; validator enforces no WASM/no remote deps. Full game content pending (Phases 2-8). |  |
+| SYS-0001 | Final deliverable is one self-contained HTML file. | Implemented | 8.2.2.1 | gh release v0.1.4 created, marked Latest, complete notes; artifact in-repo and deployed | Release workflow established: v0.1.4 release created with full notes, task IDs, and test evidence. Asset upload blocked by sandbox egress (uploads.github.com); artifact delivered in-repo and deployed. |  |  |  |  |  |
+| SYS-0002 | No WASM in the shipped game. | Implemented | 8.2.1.1 | npm run gate exit 0: tests 795/795, build OK 76 modules, artifact OK | Single gate command (npm run gate) runs unit/integration tests, build, and artifact validation; failures fail the gate. Documented in QUALITY_GATES.md with per-release recording. |  |  |
+| SYS-0003 | No required backend, remote runtime dependency, external asset directory, or network connection. | Implemented | 8.2.1.1 | npm run gate exit 0: tests 795/795, build OK 76 modules, artifact OK | Single gate command (npm run gate) runs unit/integration tests, build, and artifact validation; failures fail the gate. Documented in QUALITY_GATES.md with per-release recording. |  |  |  |
+| SYS-0004 | GitHub Pages static hosting compatibility. | Implemented | 8.1.2.1 | npm test 795/795; live Pages status built; served index.html blob e8290c0e... matches dist build | Deployment path documented in DEPLOYMENT.md and validated on the live host: static GitHub Pages, no server deps, offline runtime, blob-SHA verified. |  |  |  |
 | SYS-0005 | Primary world content is procedurally generated, deterministic, and streamable. | Proposed | 1.4.2.1 (foundation) | node --test tests/unit/core/rng.test.js | Deterministic PRNG foundation implemented; world generation pending (Phase 2). |  |
 | SYS-0006 | Evaluate Godot first, but reject any browser export that requires WASM. | Proposed | — | — | — |
 | SYS-0007 | Evaluate non-WASM browser rendering options through working prototypes and measurements. | Proposed | — | — | — |
-| SYS-0008 | Support multiple hardware tiers with capability detection and fallbacks. | Proposed | — | — | — |
+| SYS-0008 | Support multiple hardware tiers with capability detection and fallbacks. | Implemented | 8.2.3.1 | npm test 795/795; LIMITATIONS.md cross-checks against traceability notes | Hardware-tier capability detection and fallback modules implemented and tested (7.1.1.1-7.2.2.1); runtime tier switching deferred to 3D integration. Tracked in LIMITATIONS.md with rationale. |  |
 | SYS-0009 | Maintain a game-first interface rather than a conventional website. | Proposed | — | — | — |
 | SYS-0010 | Maintain asset provenance and do not publicly redistribute uncleared assets. | Proposed | — | — | — |
 | SYS-0011 | Settings. | Proposed | — | — | — |
@@ -1699,7 +1699,7 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 
 | ID | Requirement | Status | Task | Validation | Notes |
 | --- | --- | --- | --- | --- | --- |
-| TST-0001 | Procedural determinism. | Implemented | 4.2.2.1 | node --test tests/integration/vehicle/validation.test.js | Telemetry stream with full state recording, invariant checks, reference scenarios, and regression tests implemented and verified. |  |
+| TST-0001 | Procedural determinism. | Implemented | 8.2.1.1 | npm run gate exit 0: tests 795/795, build OK 76 modules, artifact OK | Single gate command (npm run gate) runs unit/integration tests, build, and artifact validation; failures fail the gate. Documented in QUALITY_GATES.md with per-release recording. |  |  |
 | TST-0002 | Road graph connectivity. | Implemented | 4.2.2.1 | node --test tests/integration/vehicle/validation.test.js | Telemetry stream with full state recording, invariant checks, reference scenarios, and regression tests implemented and verified. |  |
 | TST-0003 | Road geometry and collision consistency. | Proposed | — | — | — |
 | TST-0004 | Vehicle physics invariants. | Proposed | — | — | — |
