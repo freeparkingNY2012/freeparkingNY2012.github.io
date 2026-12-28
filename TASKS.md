@@ -66,7 +66,8 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 4.9 Thermal — 4.9.1.1 🔄 brakeTemp fade proxy [PHY-009]; 4.9.2.1 ⬜ tyre temp/wear, engine cooling
 - 4.10 Collision/damage — 4.10.1.1 ✅ circle push-out + speed shed [PHY-011];
   4.10.2.1 ⬜ damage/failures [PHY-012]
-- 4.11 Numerics — 4.11.1.1 ✅ 120 Hz substep tests [PHY-013]
+- 4.11 Numerics — 4.11.1.1 ✅ 120 Hz substep tests [PHY-013];
+  2.3.1.2 ✅ fixed-step frame-chunk soak (Issue #28; 47/47 combined tests)
 
 ## 5 Rendering & environment
 - 5.1 Renderer — 5.1.1.1 ✅ three WebGL2, ACES, MSAA [VIS-006]; 5.1.1.2 🔄 benchmark = live-render timing [SYS-007]

@@ -99,5 +99,5 @@ SAV-002 progress/garage-state — Implemented in part (lifetime distance/top-spe
 
 ## Testing requirements (SPEC §16) status: see TEST_PLAN.md.
 Determinism ✓ · connectivity-by-construction ✓ · physics invariants ✓ ·
-fixed-timestep ✓ · save/load ✓ (logic) · fallback (WebGL screen) ✓ code ·
+fixed-timestep ✓ incl. #28 frame-chunk soak · save/load ✓ (logic) · fallback (WebGL screen) ✓ code ·
 standalone/no-WASM/no-remote ✓ gates · Pages — owed 9.x · perf regression — owed 9.x.

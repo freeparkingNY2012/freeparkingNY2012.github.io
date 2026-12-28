@@ -1,5 +1,10 @@
 # Drive America — Release Notes
 
+## Unreleased — validation hardening
+- **2.3.1.2 / Issue #28:** added a scripted fixed-step soak test covering several
+  render-frame chunk patterns. Final `x/z/u/v/heading` match within `1e-9`; combined
+  `npm test` is 47/47. No physics model change was required.
+
 ## v0.1.2 — Longitudinal load transfer (task 4.2.2.1, Issue #10)
 - Dynamic axle loads from previous-substep acceleration (per-vehicle
   weightFront in catalogue): launch squats onto the rear axle, braking dives
