@@ -467,7 +467,7 @@ test('main.js imports every helper module it uses (missing-import regression gua
   for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -1057,4 +1057,53 @@ test('keymap survives save migration round-trip', async () => {
   assert.deepEqual(fresh.keymap.throttle, ['KeyW', 'ArrowUp']);
   fresh.keymap.throttle.push('KeyZ');
   assert.deepEqual(DEFAULT_SETTINGS.keymap.throttle, ['KeyW', 'ArrowUp'], 'defaults not polluted');
+});
+
+// ---------- vehicle provenance discipline (task 3.1.2.1) ----------
+test('provenance: shipped catalogue passes validation, all archetype tier', async () => {
+  const { VEHICLES, validateVehicleProvenance, DATA_TIERS } = await import('../src/vehicles.js');
+  assert.deepEqual(DATA_TIERS, ['archetype', 'estimated', 'sourced']);
+  assert.ok(!DATA_TIERS.includes('verified'), 'there must be no verified tier');
+  for (const v of VEHICLES) {
+    const r = validateVehicleProvenance(v);
+    assert.deepEqual(r.errors, [], `${v.id} should validate clean: ${r.errors.join('; ')}`);
+    assert.equal(r.ok, true);
+    assert.equal(v.dataTier, 'archetype');
+    assert.ok(v.confidence <= 0.5);
+  }
+});
+test('provenance: violations are rejected with specific errors', async () => {
+  const { validateVehicleProvenance } = await import('../src/vehicles.js');
+  const base = { id: 'test-car', name: 'Test Archetype Coupe', category: 'Test', confidence: 0.35, dataTier: 'archetype', note: 'Stylised archetype — not verified factory data.' };
+  const errs = (patch) => validateVehicleProvenance({ ...base, ...patch }).errors.join(' | ');
+  assert.equal(validateVehicleProvenance(base).ok, true);
+  assert.match(errs({ confidence: 0.95 }), /archetype confidence/);
+  assert.match(errs({ confidence: 1.2 }), /confidence must be/);
+  assert.match(errs({ confidence: NaN }), /confidence must be/);
+  assert.match(errs({ dataTier: 'verified', confidence: 0.99 }), /not allowed/);
+  assert.match(errs({ dataTier: 'factory' }), /unknown dataTier/);
+  assert.match(errs({ note: 'Great car, trust us.' }), /not verified/);
+  assert.match(errs({ dataTier: 'estimated', confidence: 0.85, note: 'Derived from public reviews.' }), /estimated confidence/);
+  assert.match(errs({ dataTier: 'estimated', confidence: 0.6, note: 'short' }), /substantive note/);
+  assert.match(errs({ dataTier: 'sourced', confidence: 0.9, note: 'From manufacturer press kit.' }), /https sourceUrl/);
+  assert.match(errs({ dataTier: 'sourced', confidence: 0.9, note: 'From manufacturer press kit.', sourceUrl: 'http://example.com/spec' }), /https sourceUrl/);
+  assert.equal(validateVehicleProvenance({ ...base, dataTier: 'sourced', confidence: 0.9, note: 'From manufacturer press kit.', sourceUrl: 'https://example.com/spec' }).ok, true);
+  assert.match(errs({ name: 'Ford Mustang GT' }), /real-brand token "ford"/);
+  assert.match(errs({ id: 'toyota-thing' }), /real-brand token "toyota"/);
+  assert.match(errs({ name: '' }), /name is required/);
+  assert.match(errs({ category: '' }), /category is required/);
+  assert.equal(validateVehicleProvenance(null).ok, false);
+  assert.equal(validateVehicleProvenance(42).ok, false);
+});
+test('provenance label: garage-facing strings per tier, garbage-safe', async () => {
+  const { vehicleProvenanceLabel } = await import('../src/vehicles.js');
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'archetype', confidence: 0.35 }).includes('archetype'));
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'archetype', confidence: 0.35 }).includes('35%'));
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'archetype', confidence: 0.35 }).includes('not verified'));
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'estimated', confidence: 0.7 }).includes('estimated'));
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'estimated', confidence: 0.7 }).includes('70%'));
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'sourced', confidence: 0.95, sourceUrl: 'https://x.example/s' }).includes('sourced'));
+  assert.equal(vehicleProvenanceLabel(null), 'Data tier: unknown');
+  assert.equal(vehicleProvenanceLabel({}), 'Data tier: unknown');
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'archetype', confidence: NaN }).includes('?'));
 });

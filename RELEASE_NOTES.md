@@ -324,3 +324,17 @@ browser/device pass still owed. See CURRENT_STATE.md.
   v1; per-device profiles remain backlog. Browser interaction check
   owed under #1/#4.
 - Verification: `npm test` 103/103, build + standalone + verify pass.
+
+## v0.2.12 — Vehicle provenance / sourced-data discipline (task 3.1.2.1)
+- Explicit `dataTier` on every shipped catalogue entry
+  ('archetype'|'estimated'|'sourced'); there is deliberately NO
+  'verified' tier, so nothing can claim verified factory data.
+- Pure validator `validateVehicleProvenance` (tested): confidence
+  caps per tier, archetype notes must state "not verified", sourced
+  requires an https sourceUrl, real-brand tokens banned from
+  generic archetype names/ids.
+- Garage now shows `vehicleProvenanceLabel` per vehicle
+  ("Data tier: archetype — stylised, not verified (confidence 35%)").
+- Honest scope: all 5 entries remain archetypes at confidence 0.35;
+  no sourced figures were added (that needs real sources, issue #38).
+- Verification: `npm test` 106/106, build + standalone + verify pass.

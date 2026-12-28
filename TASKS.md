@@ -42,7 +42,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 ## 3 Vehicles
 - 3.1 Catalogue
   - 3.1.1.1 ✅ 5 archetypes w/ confidence+unverified labels [VEH-001] (tests)
-  - 3.1.2.1 ⬜ Add categories only w/ sourced-data discipline (never invented-as-verified)
+  - 3.1.2.1 ✅ Provenance tiers + validator + garage labels (v0.2.12, tested) — no verified tier exists
 - 3.2 Presentation
   - 3.2.1.1 ✅ Procedural exterior mesh (body/cab/nose/glass) [VEH-002]
   - 3.2.1.2 ✅ Emissive lights + night headlight spotlight [VEH-004]

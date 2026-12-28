@@ -1,28 +1,23 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 3.1.2.1 — Vehicle provenance / sourced-data discipline (next leaf)
+## 4.10.2.2 — Mechanical failures v1: overheat stall + over-rev engine damage (next leaf)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
   were anti-spam-refused 2026-12-28 — spaced single mutations only.
-- **Objective:** formalize honesty discipline for src/vehicles.js:
-  explicit dataTier per entry ('archetype'|'estimated'|'sourced' — NO
-  'verified' tier), validateVehicleProvenance() pure validator
-  (confidence bounds per tier, archetype note must say not-verified,
-  sourced requires https sourceUrl, names must not contain real-brand
-  tokens), vehicleProvenanceLabel() for UI. Garage shows the label
-  under each vehicle name. All 5 current entries become dataTier
-  'archetype' (confidence 0.35 unchanged).
-- **Acceptance:** unit tests (catalogue passes; synthetic violations
-  rejected: overconfident archetype, sourced-without-URL, verified
-  tier, brand token in name, missing note); garage label rendered.
+- **Objective:** SPEC §6.12 "Engine overheating and failure" +
+  "Over-revving damage", bounded v1 in src/physics.js using existing
+  state (coolantTemp, rpm): (a) overheat: coolant >=0.98 sustained >2 s
+  latches overheatStall (power x0.05) until coolant <0.7; (b) over-rev:
+  rpm > redline*1.02 under throttle accumulates state.engineDamage
+  0..1, power derate (1-0.5*engineDamage). Pure helpers exported
+  (overRevRate, engineDamageFactor). Garage repairs engineDamage +
+  clears stall (extend existing repair rule); race panel shows ENG%.
+- **Out of scope (document):** transmission/differential/steering/
+  brake component failures, fatigue curves — remain deferred.
+- **Acceptance:** unit tests (helper curves/bounds; manual-gear
+  over-rev accumulates damage; coolant forced hot latches stall and
+  recovers after cool-down; racing/launch normal driving unaffected;
+  legacy states init safely); existing tests still pass.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
-
-## Explicitly NOT next (documented reasoning)
-- Bridges/tunnels (2.2.2.2): roads follow terrain height, so there is
-  no road-grade model to separate — placement-rules-only output would
-  be unconsumed pseudo-work. Revisit only with a grade model.
-- Garage unlocks (8.2.2.1 remainder): SPEC/MASTER_PROMPT define no
-  unlock rules; inventing locks would contradict the "no fabricated
-  specs" rule. Needs a design decision recorded in DECISIONS.md first.
 
 ## Done since this file was written
 - 3.2.2.1 cockpit (#9) v0.1.8 (main PR #339; this branch's duplicate
@@ -42,7 +37,7 @@
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after 3.1.2.1
+### Other ready leaves after 4.10.2.2
 #12 post-processing probe · #25 WebGPU probe · #45 WebHID FFB research ·
 #38 manufacturer-spec validation · key remapping/per-device profiles
 (7.3 backlog) · bridges/tunnels rules (2.2.2.2).
