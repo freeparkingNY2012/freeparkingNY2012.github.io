@@ -1,6 +1,18 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/4c62d6b1) — Project-state documents reconciled (1.1.10.1, #340)
+
+- CURRENT_STATE.md rewritten to reconcile Git/GitHub/Pages state as of
+  2026-12-28: verified Node-side results (145/145, build ~841 KiB, gate +
+  verify PASS, CI green on all merged PRs), Pages fetch evidence, rc.1
+  pre-release status, PR #345 duplication flagged, open items listed.
+- NEXT_TASK.md rewritten to a single exact next task: #35 player-facing
+  right-of-way HUD indication — blocked on PR #345's resolution (touches
+  src/main.js); with explicit preceding dependency (version-line settle)
+  and follow-ups (LOD wiring 5.1.4.1, resolver wiring 5.1.3.1) plus the
+  standing browser-owed list.
+
 ## Unreleased (branch arena/4c62d6b1) — Regression gate documented (8.2.1.1, #332)
 
 - QUALITY_GATES.md: the one command (`npm run verify`), CI mirror, failure

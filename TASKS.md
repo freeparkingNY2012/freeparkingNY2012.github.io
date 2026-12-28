@@ -15,6 +15,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 1.2.1.2 ✅ Standalone gate: no .wasm/external refs (`tools/check-standalone.mjs`) [SYS-002/003]
   - 1.2.1.3 ✅ Canvas-procedural textures — zero asset files [SYS-010]
   - 1.2.2.1 ✅ Root `index.html` = Pages deliverable; .gitignore dist/node_modules [SYS-004]
+  1.1.10.1 ✅ RELEASE_NOTES/CURRENT_STATE/NEXT_TASK reconciled to live state (2026-12-28) [SYS-0001]
   - 1.2.2.2 🔄 Dev server (`tools/dev.mjs`, 0.0.0.0:8080) — used for preview
 - 1.3 Documentation set (MASTER_PROMPT §4)
   - 1.3.1.1 ✅ TRACEABILITY / ARCHITECTURE / DECISIONS / ROADMAP / TASKS
