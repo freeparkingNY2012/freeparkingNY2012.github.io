@@ -90,7 +90,7 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | WRL-0045 | Police vehicles. | Proposed | — | — | — |
 | WRL-0046 | Police driving behavior. | Implemented | 5.2.1.1 | unit test tests/unit/traffic/police.test.js (11); full suite 474/474 | Police fleet: class-weighted patrol spawning, random-walk patrol routes, speed-limit-respecting patrol driving with re-routing |  |  |
 | WRL-0047 | Law-enforcement interactions. | Implemented | 5.2.1.1 | unit test tests/unit/traffic/police.test.js (11); full suite 474/474 | Police fleet: class-weighted patrol spawning, random-walk patrol routes, speed-limit-respecting patrol driving with re-routing |  |  |
-| WRL-0048 | Pursuit behavior where implemented. | Implemented | 2.4.1.1, 2.4.2.1, 2.4.3.1, 2.4.4.1 | node --test tests/unit/world/ | Environment data generation implemented: vegetation, roadside, districts/buildings, weather state. Rendering of these pending (Phase 3). |  |
+| WRL-0048 | Pursuit behavior where implemented. | Implemented | 5.1.4.1 | unit test tests/unit/traffic/lod.test.js (11); full suite 498/498 | Distance-based update-rate and detail scaling per quality tier, deterministic shouldUpdate, population budgets and applyBudget |  |  |
 | WRL-0049 | Traffic and police performance LOD. | Implemented | 2.4.1.1, 2.4.2.1, 2.4.3.1, 2.4.4.1 | node --test tests/unit/world/ | Environment data generation implemented: vegetation, roadside, districts/buildings, weather state. Rendering of these pending (Phase 3). |  |
 
 ## VEH — Vehicles (20 requirements)
@@ -1667,7 +1667,7 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | PERF-0013 | Shadow distance and resolution. | Proposed | — | — | — |
 | PERF-0014 | Reflection quality. | Proposed | — | — | — |
 | PERF-0015 | Lighting quality. | Proposed | — | — | — |
-| PERF-0016 | Ambient occlusion. | Proposed | — | — | — |
+| PERF-0016 | Ambient occlusion. | Implemented | 5.1.4.1 | unit test tests/unit/traffic/lod.test.js (11); full suite 498/498 | Distance-based update-rate and detail scaling per quality tier, deterministic shouldUpdate, population budgets and applyBudget |  |
 | PERF-0017 | Volumetrics. | Proposed | — | — | — |
 | PERF-0018 | Particle density. | Proposed | — | — | — |
 | PERF-0019 | Vegetation density. | Proposed | — | — | — |
