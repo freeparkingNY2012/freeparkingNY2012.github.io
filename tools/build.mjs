@@ -17,6 +17,7 @@ const MODULES = [
   'src/world/intersections.js',
   'src/world/structures.js',
   'src/world/props.js',
+  'src/world/determinism.js',
   'src/world/terrain.js',
   'src/world/build.js',
   'src/vehicle/specs.js',

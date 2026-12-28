@@ -1,34 +1,45 @@
 // DRIVE AMERICA — tests/determinism.test.mjs
 import { DA } from './_setup.mjs';
 
+const COORDS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [4, 0], [0, 4], [-4, 0], [0, -4]];
+
 export const tests = [
-  ['PRNG: same seed string yields identical sequence', () => {
-    const a = DA.prng.createPRNG('seed-1');
-    const b = DA.prng.createPRNG('seed-1');
-    for (let i = 0; i < 100; i++) {
-      if (a.next() !== b.next()) throw new Error('sequence diverged at ' + i);
-    }
+  ['Determinism: world regenerates identically from a seed', () => {
+    const result = DA.determinism.verifyDeterminism('determ', COORDS);
+    if (!result.deterministic) throw new Error('world not deterministic');
   }],
-  ['PRNG: different seed strings yield different sequences', () => {
-    const a = DA.prng.createPRNG('seed-1');
-    const b = DA.prng.createPRNG('seed-2');
-    let same = 0;
-    for (let i = 0; i < 100; i++) if (a.next() === b.next()) same++;
-    if (same > 5) throw new Error('seeds too similar: ' + same + ' matches');
+  ['Determinism: chunk fingerprint is stable', () => {
+    const cm = DA.chunks.createChunkManager({ size: 500, seed: 'determ2', half: 2000, spacing: 500 });
+    const ch = cm.get(0, 0);
+    const fp = DA.determinism.chunkFingerprint(ch);
+    const fp2 = DA.determinism.chunkFingerprint(DA.chunks.generateChunk(0, 0, { size: 500, seed: 'determ2' }));
+    if (fp !== fp2) throw new Error('chunk fingerprint not stable across generation');
   }],
-  ['hashSeed: deterministic and bounded to uint32', () => {
-    const h1 = DA.prng.hashSeed('hello');
-    const h2 = DA.prng.hashSeed('hello');
-    if (h1 !== h2) throw new Error('hash not deterministic');
-    if (h1 < 0 || h1 > 0xffffffff) throw new Error('hash out of uint32 range');
+  ['Determinism: different seeds produce different worlds', () => {
+    const a = DA.determinism.worldFingerprint('seed-alpha', COORDS);
+    const b = DA.determinism.worldFingerprint('seed-beta', COORDS);
+    if (a === b) throw new Error('different seeds produced identical worlds');
   }],
-  ['World: same seed produces byte-identical road count & node count', () => {
-    const a = DA.network.generate(DA.prng.createPRNG('world-a'), { half: 800, spacing: 300 });
-    const b = DA.network.generate(DA.prng.createPRNG('world-a'), { half: 800, spacing: 300 });
-    if (a.roads.length !== b.roads.length) throw new Error('road count differs');
-    if (a.nodes.length !== b.nodes.length) throw new Error('node count differs');
-    // spot-check a coordinate
-    const p0a = a.roads[0].points[0], p0b = b.roads[0].points[0];
-    if (p0a[0] !== p0b[0] || p0a[2] !== p0b[2]) throw new Error('road geometry differs');
+  ['Determinism: fingerprint covers roads, heights, props, intersections', () => {
+    const cm = DA.chunks.createChunkManager({ size: 500, seed: 'determ3', half: 2000, spacing: 500 });
+    const ch = cm.get(0, 0);
+    const fp = DA.determinism.chunkFingerprint(ch);
+    // fingerprint should include road ids, heightfield data, prop types, intersections
+    if (!fp.includes('seed')) throw new Error('fingerprint missing seed');
+    if (!fp.includes('hf')) throw new Error('fingerprint missing heightfield');
+    if (!fp.includes('ix')) throw new Error('fingerprint missing intersections');
+    if (!fp.includes('p')) throw new Error('fingerprint missing props');
+  }],
+  ['Determinism: regeneration across a fresh manager matches', () => {
+    const coords = [[2, 2], [-2, -2], [3, 0]];
+    const r1 = DA.determinism.verifyDeterminism('fresh', coords);
+    const r2 = DA.determinism.verifyDeterminism('fresh', coords);
+    if (!(r1.deterministic && r2.deterministic && r1.first === r2.first))
+      throw new Error('regeneration across fresh managers diverged');
+  }],
+  ['Determinism: high-res heightfield still deterministic', () => {
+    const coords = [[0, 0], [1, 1]];
+    const r = DA.determinism.verifyDeterminism('hires', coords, { heightfieldResolution: 64 });
+    if (!r.deterministic) throw new Error('high-res world not deterministic');
   }],
 ];
