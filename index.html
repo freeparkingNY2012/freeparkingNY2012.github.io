@@ -1144,6 +1144,29 @@ function stepTraffic(agents, playerX, playerZ, dt, seed = 20261228) {
     a.sirenPhase += dt * 10.0;
   }
 }
+function resolveTrafficCollisions(vehicle, trafficAgents) {
+  let hit = false;
+  const minDist = 2.6;
+  for (const a of trafficAgents) {
+    const dx = vehicle.x - a.x;
+    const dz = vehicle.z - a.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < minDist && dist > 0.001) {
+      const nx = dx / dist;
+      const nz = dz / dist;
+      const overlap = minDist - dist;
+      vehicle.x += nx * overlap;
+      vehicle.z += nz * overlap;
+      // Reflect relative velocity mildly and accumulate damage.
+      const impactSpeed = Math.abs(vehicle.vx * nx + vehicle.vz * nz);
+      vehicle.vx = vehicle.vx * 0.6 + nx * Math.max(2.0, impactSpeed * 0.45);
+      vehicle.vz = vehicle.vz * 0.6 + nz * Math.max(2.0, impactSpeed * 0.45);
+      vehicle.damage = Math.min(1.0, (vehicle.damage || 0) + impactSpeed * 0.015);
+      hit = true;
+    }
+  }
+  return hit;
+}
 
 
 // === src/render/capabilities.js ===
@@ -1718,6 +1741,57 @@ function createInputManager(config = {}) {
 }
 
 
+// === src/input/wheel-adapter.js ===
+// Modular WebHID steering wheel adapter interface.
+// IMPORTANT: Standard Gamepad API does NOT provide true torque-based Force Feedback (FFB).
+// Rumble vibration is distinct from steering torque. WebHID requires explicit user permission
+// and device-specific HID report descriptors.
+function getWheelSupportStatus() {
+  const hasWebHID = typeof navigator !== 'undefined' && 'hid' in navigator;
+  return {
+    webHIDAvailable: hasWebHID,
+    torqueFFBUniversal: false,
+    rumbleIsNotTorque: true,
+    note: hasWebHID
+      ? 'WebHID detected; user gesture required to grant device access for steering wheels.'
+      : 'WebHID unavailable in this browser; falling back to standard Gamepad API (no true torque FFB).',
+  };
+}
+function createWheelAdapter() {
+  let device = null;
+  let connected = false;
+
+  return {
+    get connected() { return connected; },
+    get status() { return getWheelSupportStatus(); },
+    async requestDevice() {
+      if (typeof navigator === 'undefined' || !('hid' in navigator)) {
+        return { ok: false, reason: 'WebHID not supported' };
+      }
+      try {
+        const devices = await navigator.hid.requestDevice({ filters: [] });
+        if (devices && devices.length > 0) {
+          device = devices[0];
+          if (!device.opened) await device.open();
+          connected = true;
+          return { ok: true, productName: device.productName || 'HID Device' };
+        }
+        return { ok: false, reason: 'No device selected' };
+      } catch (err) {
+        return { ok: false, reason: String(err) };
+      }
+    },
+    disconnect() {
+      if (device && device.opened) {
+        try { device.close(); } catch { /* ignore */ }
+      }
+      device = null;
+      connected = false;
+    },
+  };
+}
+
+
 // === src/audio/audio.js ===
 // Procedural Web Audio API sound synthesizer (zero external audio files).
 function createAudioEngine() {
@@ -2136,6 +2210,7 @@ function bootstrapDriveAmerica() {
           weather: save.weather,
         });
         stepTraffic(traffic, vehicle.x, vehicle.z, stepDt, save.worldSeed);
+        resolveTrafficCollisions(vehicle, traffic);
       });
       if (mode === 'driving') audio.update(vehicle);
     }

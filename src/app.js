@@ -6,7 +6,7 @@ import { createFixedLoop } from './core/loop.js';
 import { loadSave, writeSave } from './core/storage.js';
 import { VEHICLES_DB, getVehicleById } from './sim/vehicles-db.js';
 import { SIM_PROFILES, createVehicleState, stepVehicle } from './sim/vehicle.js';
-import { createTrafficSystem, stepTraffic } from './sim/traffic.js';
+import { createTrafficSystem, stepTraffic, resolveTrafficCollisions } from './sim/traffic.js';
 import { createChunkManager } from './world/chunk-manager.js';
 import { WEATHER_MODES } from './world/weather.js';
 import { detectCapabilities } from './render/capabilities.js';
@@ -351,6 +351,7 @@ export function bootstrapDriveAmerica() {
           weather: save.weather,
         });
         stepTraffic(traffic, vehicle.x, vehicle.z, stepDt, save.worldSeed);
+        resolveTrafficCollisions(vehicle, traffic);
       });
       if (mode === 'driving') audio.update(vehicle);
     }

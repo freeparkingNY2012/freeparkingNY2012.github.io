@@ -12,6 +12,8 @@ import { evaluateEngineTorque, computeAxleTorqueSplit } from '../src/sim/powertr
 import { createVehicleState, stepVehicle } from '../src/sim/vehicle.js';
 import { recommendTierFromFrameTimes } from '../src/render/benchmark.js';
 import { getWeatherState } from '../src/world/weather.js';
+import { resolveTrafficCollisions } from '../src/sim/traffic.js';
+import { getWheelSupportStatus } from '../src/input/wheel-adapter.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -134,6 +136,22 @@ test('Weather rain lowers surface grip compared to clear weather', () => {
   assert.ok(rain.surfaceFriction < clear.surfaceFriction);
   assert.ok(rain.surface.endsWith('_wet'));
   assert.ok(getWeatherState('rain').rainIntensity > 0);
+});
+
+test('Traffic collision resolution separates vehicles and adds damage', () => {
+  const v = createVehicleState('muscle_gt', 20261228);
+  v.vx = 0; v.vz = 15;
+  const agent = [{ x: v.x, z: v.z + 1.0 }];
+  const hit = resolveTrafficCollisions(v, agent);
+  assert.equal(hit, true);
+  assert.ok(v.damage > 0);
+  assert.ok(Math.hypot(v.x - agent[0].x, v.z - agent[0].z) >= 2.59);
+});
+
+test('Wheel adapter reports honest WebHID / FFB status', () => {
+  const status = getWheelSupportStatus();
+  assert.equal(status.torqueFFBUniversal, false);
+  assert.equal(status.rumbleIsNotTorque, true);
 });
 
 console.log(`ALL ${passed} TESTS PASSED`);

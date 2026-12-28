@@ -51,3 +51,27 @@ export function stepTraffic(agents, playerX, playerZ, dt, seed = 20261228) {
     a.sirenPhase += dt * 10.0;
   }
 }
+
+export function resolveTrafficCollisions(vehicle, trafficAgents) {
+  let hit = false;
+  const minDist = 2.6;
+  for (const a of trafficAgents) {
+    const dx = vehicle.x - a.x;
+    const dz = vehicle.z - a.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < minDist && dist > 0.001) {
+      const nx = dx / dist;
+      const nz = dz / dist;
+      const overlap = minDist - dist;
+      vehicle.x += nx * overlap;
+      vehicle.z += nz * overlap;
+      // Reflect relative velocity mildly and accumulate damage.
+      const impactSpeed = Math.abs(vehicle.vx * nx + vehicle.vz * nz);
+      vehicle.vx = vehicle.vx * 0.6 + nx * Math.max(2.0, impactSpeed * 0.45);
+      vehicle.vz = vehicle.vz * 0.6 + nz * Math.max(2.0, impactSpeed * 0.45);
+      vehicle.damage = Math.min(1.0, (vehicle.damage || 0) + impactSpeed * 0.015);
+      hit = true;
+    }
+  }
+  return hit;
+}

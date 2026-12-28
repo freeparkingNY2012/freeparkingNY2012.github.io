@@ -24,6 +24,7 @@ const MODULE_ORDER = [
   'src/render/benchmark.js',
   'src/render/renderer.js',
   'src/input/input.js',
+  'src/input/wheel-adapter.js',
   'src/audio/audio.js',
   'src/app.js',
 ];
