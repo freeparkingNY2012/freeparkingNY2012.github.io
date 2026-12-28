@@ -21,12 +21,12 @@ function fakeSave(data) {
 test("presets: registry covers the render HUD widgets", () => {
   const mod = loadPresets();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(mod.WIDGETS)),
-    JSON.parse(JSON.stringify(["speed", "gear", "rpm", "fuel", "time"])));
+    JSON.parse(JSON.stringify(["speed", "gear", "rpm", "fuel", "time", "route", "timing", "tire"])));
 });
 
 test("presets: definitions exist for the core presets", () => {
   const mod = loadPresets();
-  for (const id of ["driving", "casual", "racing", "debug", "minimal"]) {
+  for (const id of ["driving", "casual", "light-racing", "competitive-racing", "racing", "debug", "minimal"]) {
     const preset = mod.PRESETS[id];
     assert.ok(preset, "preset exists: " + id);
     assert.strictEqual(preset.id, id);
@@ -223,6 +223,57 @@ test("presets: reset returns to the default preset without overrides", () => {
   assert.strictEqual(c.state.preset, "driving");
   assert.deepStrictEqual(JSON.parse(JSON.stringify(c.state.overrides)), {});
   assert.strictEqual(c.state.history.length, 0);
+});
+
+test("presets: light racing shows route/timing/gear information", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setPreset("light-racing");
+  const widgets = c.effectiveWidgets();
+  for (const w of ["speed", "gear", "route", "timing", "rpm"]) {
+    assert.ok(widgets.includes(w), "light racing shows " + w);
+  }
+  assert.ok(!widgets.includes("tire"), "light racing omits tire telemetry");
+});
+
+test("presets: competitive racing shows detailed telemetry", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setPreset("competitive-racing");
+  const widgets = c.effectiveWidgets();
+  for (const w of ["speed", "gear", "rpm", "fuel", "timing", "route", "tire"]) {
+    assert.ok(widgets.includes(w), "competitive racing shows " + w);
+  }
+});
+
+test("presets: racing presets are configurable via overrides", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setPreset("competitive-racing");
+  // Add a widget the preset omits.
+  c.setOverride("time", true);
+  assert.ok(c.isVisible("time"));
+  // Hide a widget the preset shows.
+  c.setOverride("tire", false);
+  assert.ok(!c.isVisible("tire"));
+  c.setPreset("light-racing");
+  assert.ok(!c.isVisible("tire"), "override carries over");
+  assert.ok(c.isVisible("time"), "override carries over");
+});
+
+test("presets: racing presets persist and restore", () => {
+  const mod = loadPresets();
+  const save = fakeSave(null);
+  const c = mod.createPresets({ saveSystem: save });
+  c.setPreset("competitive-racing");
+  c.setOverride("tire", false);
+  c.persist();
+  const c2 = mod.createPresets({ saveSystem: save });
+  c2.restore();
+  assert.strictEqual(c2.state.preset, "competitive-racing");
+  assert.ok(!c2.isVisible("tire"));
+  c2.setPreset("light-racing");
+  assert.strictEqual(c2.isVisible("route"), true);
 });
 
 test("presets: custom default preset is respected", () => {

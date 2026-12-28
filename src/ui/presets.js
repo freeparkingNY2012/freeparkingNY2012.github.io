@@ -6,7 +6,7 @@ DA.ui_presets = (function () {
   "use strict";
 
   // The widgets a preset can control (mirrors the render HUD widgets).
-  const WIDGETS = ["speed", "gear", "rpm", "fuel", "time"];
+  const WIDGETS = ["speed", "gear", "rpm", "fuel", "time", "route", "timing", "tire"];
 
   // Preset definitions: which widgets each preset shows by default.
   // Presets are not exclusive: per-widget overrides can add or hide
@@ -25,6 +25,22 @@ DA.ui_presets = (function () {
       name: "Casual",
       description: "Approachable information and assists for relaxed driving",
       visible: ["speed", "gear", "fuel", "rpm"],
+    },
+    // Light Racing: route, timing, and gear information with basic
+    // telemetry for relaxed circuit driving.
+    "light-racing": {
+      id: "light-racing",
+      name: "Light Racing",
+      description: "Route, timing, and gear information with basic telemetry",
+      visible: ["speed", "gear", "route", "timing", "rpm"],
+    },
+    // Competitive Racing: detailed telemetry, timing, and tire/vehicle
+    // information for committed circuit driving.
+    "competitive-racing": {
+      id: "competitive-racing",
+      name: "Competitive Racing",
+      description: "Detailed telemetry, timing, and tire/vehicle information",
+      visible: ["speed", "gear", "rpm", "fuel", "timing", "route", "tire"],
     },
     racing: {
       id: "racing",
