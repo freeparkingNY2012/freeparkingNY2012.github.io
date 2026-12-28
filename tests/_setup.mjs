@@ -35,6 +35,7 @@ import '../src/audio/environment.js';
 import '../src/perf/detect.js';
 import '../src/perf/benchmark.js';
 import '../src/perf/adaptive.js';
+import '../src/perf/recommend.js';
 import '../src/vehicle/specs.js';
 import '../src/vehicle/profiles.js';
 import '../src/vehicle/assists.js';

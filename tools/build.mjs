@@ -53,6 +53,7 @@ const MODULES = [
   'src/perf/detect.js',
   'src/perf/benchmark.js',
   'src/perf/adaptive.js',
+  'src/perf/recommend.js',
   'src/game/persist.js',
   'src/game/config.js',
   'src/game/save.js',
