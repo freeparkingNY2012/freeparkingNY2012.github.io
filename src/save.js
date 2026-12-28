@@ -166,3 +166,34 @@ export function applyPreset(settings, presetId) {
     assists: { ...base.assists, ...(fields.assists || {}) },
   });
 }
+
+// Garage collection / unlocks (task 8.2.2.1 remainder, SAV-002).
+// Derived deterministically from lifetime progress so reset-save stays
+// consistent and there is no duplicate state to drift.
+export const VEHICLE_UNLOCK_RULES = {
+  'daily-awn': { minDrives: 0, minDistanceMi: 0, minTopSpeedMph: 0, label: 'Starter' },
+  'hot-hatch': { minDrives: 0, minDistanceMi: 0, minTopSpeedMph: 0, label: 'Starter' },
+  'muscle-rwd': { minDrives: 1, minDistanceMi: 2, minTopSpeedMph: 0, label: '1 drive or 2 mi' },
+  'patrol-suv': { minDrives: 0, minDistanceMi: 5, minTopSpeedMph: 80, label: '5 mi or 80 mph top speed' },
+  'supercar-rwd': { minDrives: 0, minDistanceMi: 15, minTopSpeedMph: 110, label: '15 mi or 110 mph top speed' },
+};
+
+export function isVehicleUnlocked(vehicleId, progress) {
+  const rule = VEHICLE_UNLOCK_RULES[vehicleId];
+  if (!rule) return false;
+  if (rule.minDrives === 0 && rule.minDistanceMi === 0 && rule.minTopSpeedMph === 0) return true;
+  const p = sanitizeProgress(progress);
+  if (rule.minDrives > 0 && p.drives >= rule.minDrives) return true;
+  if (rule.minDistanceMi > 0 && p.distanceMi >= rule.minDistanceMi) return true;
+  if (rule.minTopSpeedMph > 0 && p.topSpeedMph >= rule.minTopSpeedMph) return true;
+  return false;
+}
+
+export function unlockedVehicleIds(progress) {
+  return Object.keys(VEHICLE_UNLOCK_RULES).filter((id) => isVehicleUnlocked(id, progress));
+}
+
+export function unlockRequirementText(vehicleId) {
+  const rule = VEHICLE_UNLOCK_RULES[vehicleId];
+  return rule ? rule.label : 'Unknown vehicle';
+}

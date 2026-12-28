@@ -3,13 +3,13 @@ import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkO
 import { VEHICLES, getVehicle } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph, applyImpactDamage, conditionSummary } from './physics.js';
 import { generateCloudPlacements, cloudCoverageForWeather, cloudWorldPosition, CLOUD_WIND } from './clouds.js';
-import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress, SETTING_PRESETS, applyPreset } from './save.js';
+import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress, SETTING_PRESETS, applyPreset, isVehicleUnlocked, unlockRequirementText } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeyBindings, REMAPPABLE_KEY_CODES, KEY_BINDING_ACTIONS, DEFAULT_KEY_BINDINGS } from './input.js';
 import { GameAudio } from './audio.js';
 import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } from './perf.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.13';
+const BUILD = '0.1.14';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -980,13 +980,19 @@ function runBenchmark() {
 function renderGarage() {
   const list = $('vehicleList'); list.innerHTML = '';
   for (const v of VEHICLES) {
+    const unlocked = isVehicleUnlocked(v.id, settings.progress);
     const div = document.createElement('div');
-    div.className = 'vehicle' + (v.id === settings.vehicleId ? ' sel' : '');
+    div.className = 'vehicle' + (v.id === settings.vehicleId ? ' sel' : '') + (unlocked ? '' : ' locked');
+    if (!unlocked) div.style.opacity = '0.58';
     const hex = '#' + v.color.toString(16).padStart(6, '0');
+    const badge = unlocked ? 'Unlocked' : `Locked · ${unlockRequirementText(v.id)}`;
     div.innerHTML = `<h3><span class="swatch" style="background:${hex}"></span>${v.name}</h3>
       <p>${v.category} · ${v.drivetrain} · ${v.mass} kg · ~${v.powerKw} kW (gameplay) · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
-      <p>${v.note} Confidence ${v.confidence}.</p>`;
-    div.addEventListener('click', () => { setVehicle(v.id); renderGarage(); syncSettingsUI(); });
+      <p>${v.note} Confidence ${v.confidence}. <strong>${badge}</strong></p>`;
+    div.addEventListener('click', () => {
+      if (!unlocked) { toast(`Locked: reach ${unlockRequirementText(v.id)}.`); return; }
+      setVehicle(v.id); renderGarage(); syncSettingsUI();
+    });
     list.appendChild(div);
   }
 }

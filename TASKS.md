@@ -100,9 +100,9 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 
 ## 8 UX, saves, performance
 - 8.1 Flow — 8.1.1.1 ✅ boot/menu/garage/settings/how/pause/HUD [UX-001];
-  8.1.1.2 ✅ minimap [UX-003]; 8.1.2.1 ⬜ six UI presets as mixable widgets [UX-002]
+  8.1.1.2 ✅ minimap [UX-003]; 8.1.2.1 🔄 4 quick presets shipped in settings (v0.1.13, tested) [UX-002]
 - 8.2 Saves — 8.2.1.1 ✅ versioned settings/seed/vehicle migration [SAV-001] (tests);
-  8.2.2.1 🔄 lifetime distance/top-speed/drives persisted + banked (Issue #16) [SAV-002]; garage collection/unlocks still ⬜
+  8.2.2.1 🔄 lifetime distance/top-speed/drives persisted + banked (Issue #16) [SAV-002]; garage unlocks ✅ (v0.1.14, tested, derived from lifetime progress)
 - 8.3 Performance — 8.3.1.1 ✅ tiers + measured auto + target FPS [PERF-001/002];
   8.3.1.2 ✅ perf overlay (FPS/ms/calls/tris) [PERF-003];
   8.3.2.1 ✅ saved benchmark profiles (v0.1.11, tested) [PERF-002]

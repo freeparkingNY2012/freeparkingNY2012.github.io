@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SETTING_PRESETS, applyPreset, DEFAULT_SETTINGS, migrateSave } from '../src/save.js';
+import { SETTING_PRESETS, applyPreset, DEFAULT_SETTINGS, migrateSave, isVehicleUnlocked, unlockedVehicleIds, unlockRequirementText } from '../src/save.js';
 
 test('applyPreset applies every shipped preset cleanly without mutating input', () => {
   const base = migrateSave({ ...DEFAULT_SETTINGS, vehicleId: 'muscle-v8', seed: 4242, volume: 0.3 });
@@ -29,4 +29,15 @@ test('applyPreset safely ignores unknown or invalid preset ids', () => {
     assert.equal(out.quality, 'medium');
     assert.equal(out.weather, 'fog');
   }
+});
+
+test('garage unlocks follow lifetime progress deterministically', () => {
+  assert.deepEqual(unlockedVehicleIds(null), ['daily-awn', 'hot-hatch']);
+  assert.equal(isVehicleUnlocked('muscle-rwd', { drives: 1 }), true);
+  assert.equal(isVehicleUnlocked('patrol-suv', { distanceMi: 5 }), true);
+  assert.equal(isVehicleUnlocked('patrol-suv', { topSpeedMph: 85 }), true);
+  assert.equal(isVehicleUnlocked('supercar-rwd', { distanceMi: 14.9, topSpeedMph: 109 }), false);
+  assert.equal(isVehicleUnlocked('supercar-rwd', { topSpeedMph: 110 }), true);
+  assert.equal(isVehicleUnlocked('nonexistent', { distanceMi: 999 }), false);
+  assert.match(unlockRequirementText('supercar-rwd'), /15 mi/);
 });
