@@ -281,6 +281,7 @@ test('vehicle catalogue keeps estimated archetypes distinct from sourced fields'
       assert.ok(Math.abs(v.torqueNm - v.sourceValues.torqueLbFt * 1.355817948) < 0.01);
       assert.equal(confidenceForField(v, 'mass'), 1);
       assert.equal(confidenceForField(v, 'dragCd'), 0.35);
+      assert.equal(confidenceForField(v, 'unlisted-field'), 0);
       assert.match(v.note, /remain estimated/i);
     } else {
       assert.ok(v.confidence < 1, v.id);

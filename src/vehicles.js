@@ -135,5 +135,10 @@ export function isManufacturerSourced(vehicle) {
     confidenceForField(vehicle, field) === 1);
 }
 export function confidenceForField(vehicle, field) {
-  return vehicle?.confidenceByField?.[field] ?? vehicle?.confidence ?? 0;
+  if (vehicle?.confidenceByField && typeof vehicle.confidenceByField === 'object') {
+    // A sourced entry must opt in to confidence for every field. Never let an
+    // unlisted gameplay/visual field inherit the entry-level sourced confidence.
+    return vehicle.confidenceByField[field] ?? 0;
+  }
+  return vehicle?.confidence ?? 0;
 }
