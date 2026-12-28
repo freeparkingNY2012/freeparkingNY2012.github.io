@@ -26,6 +26,9 @@ export function createVehicleState(spec) {
     brakeTemp: 0.25,     // 0 cold .. 1 overheated (fades brakes)
     prevAccel: 0,        // m/s^2 from previous substep (load transfer)
     axleLoadF: 0.5, axleLoadR: 0.5, // dynamic axle load fractions (sum 1)
+    travelF: 0, travelR: 0,        // suspension compression deviation (m, + = compressed)
+    travelVelF: 0, travelVelR: 0,  // compression velocity (m/s)
+    latAccel: 0,                   // lateral accel proxy yawRate*speed (m/s^2)
     distance: 0,
     topSpeedSeen: 0,
   };
@@ -96,6 +99,25 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
   const drivenFactor = spec.drivetrain === 'FWD' ? state.axleLoadF * 2
     : spec.drivetrain === 'RWD' ? state.axleLoadR * 2 : 1.0;
 
+  // Per-axle spring/damper travel (task 4.2.2.1 remainder): equilibrium
+  // compression follows dynamic axle-load deviation from static; an
+  // overdamped spring (omega 7 rad/s, zeta 1.1) tracks it without blow-up
+  // at 120 Hz substeps. Travel is renderer-facing state (pitch/heave);
+  // it deliberately does not feed forces yet (grip coupling deferred).
+  {
+    const omega = 7, zeta = 1.1, kLoad = 0.35;
+    const eqF = (state.axleLoadF - staticF) * kLoad;
+    const eqR = (state.axleLoadR - (1 - staticF)) * kLoad;
+    const stepAxle = (travel, vel, eq) => {
+      const acc = omega * omega * (eq - travel) - 2 * zeta * omega * vel;
+      const nv = Math.max(-1, Math.min(1, vel + acc * dt));
+      const nt = Math.max(-0.09, Math.min(0.14, travel + nv * dt));
+      return [nt, nv];
+    };
+    [state.travelF, state.travelVelF] = stepAxle(state.travelF || 0, state.travelVelF || 0, eqF);
+    [state.travelR, state.travelVelR] = stepAxle(state.travelR || 0, state.travelVelR || 0, eqR);
+  }
+
   // Drivetrain force
   let driveForce = 0;
   const gearIdx = state.gear >= 1 ? state.gear - 1 : 0;
@@ -147,6 +169,7 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
   const handbrakeFactor = input.handbrake && speedAbsPre > 3 ? 0.35 : 1;
   state.yawRate += (desiredYaw * (2 - handbrakeFactor) - state.yawRate) * Math.min(1, dt * 7);
   state.heading += state.yawRate * dt;
+  state.latAccel = state.yawRate * state.speed;
 
   state.x += Math.sin(state.heading) * state.speed * dt;
   state.z += Math.cos(state.heading) * state.speed * dt;

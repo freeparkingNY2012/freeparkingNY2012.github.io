@@ -8,7 +8,7 @@ import { GameAudio } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.8';
+const BUILD = '0.1.9';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -581,10 +581,11 @@ function syncCockpit(spec, state, steerVis) {
   c.warnAmber.emissiveIntensity = inst.brakeOn ? 2.2 : 0.06;
 }
 function syncCarMesh(mesh, spec, state, steerVis) {
-  mesh.position.set(state.x, groundHeight(state.x, state.z) + 0.02, state.z);
+  const heave = -((state.travelF || 0) + (state.travelR || 0)) * 0.25;
+  mesh.position.set(state.x, groundHeight(state.x, state.z) + 0.02 + heave, state.z);
   mesh.rotation.set(0, state.heading, 0);
   // Body lean/pitch visuals (suspension proxy)
-  const pitch = clamp(-state.throttle * 0.012 + state.brake * 0.02 + ((state.axleLoadR ?? 0.5) - (state.axleLoadF ?? 0.5)) * 0.05, -0.05, 0.07);
+  const pitch = clamp(-state.throttle * 0.012 + state.brake * 0.02 + ((state.axleLoadR ?? 0.5) - (state.axleLoadF ?? 0.5)) * 0.05 + ((state.travelF || 0) - (state.travelR || 0)) * 0.6, -0.06, 0.08);
   mesh.rotation.x = pitch;
   mesh.rotation.z = clamp((state.yawRate || 0) * -state.speed * 0.0016, -0.05, 0.05);
   for (const w of mesh.userData.wheels || []) {

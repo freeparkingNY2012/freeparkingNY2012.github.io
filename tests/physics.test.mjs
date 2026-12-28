@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createWorld } from '../src/js/world.js';
 import { getVehicle } from '../src/js/vehicles.js';
 import { createVehicleState, stepVehicle, staticAxleLoads, PROFILES, G } from '../src/js/physics.js';
+import { createVehicleState as createShipped, stepVehicle as stepShipped, SURFACES as SHIPPED_SURFACES } from '../src/physics.js';
+import { getVehicle as getShippedVehicle } from '../src/vehicles.js';
 
 const DT = 1 / 120;
 function setup(vehicleId = 'mustang-gt') {
@@ -138,4 +140,46 @@ test('fixed-step physics is independent of render frame chunking', () => {
       );
     }
   }
+});
+
+// Task 4.2.2.1 remainder (Issue #10): per-axle spring/damper travel in the
+// SHIPPED model (src/physics.js, the one src/main.js bundles).
+test('shipped suspension travel squats on launch and dives on braking', () => {
+  const spec = getShippedVehicle('muscle-rwd');
+  const st = createShipped(spec);
+  const surf = SHIPPED_SURFACES.asphalt;
+  let peakRear = 0;
+  for (let i = 0; i < 240; i++) { // 2 s launch at 120 Hz
+    stepShipped(st, spec, { throttle: 1 }, 1 / 120, surf);
+    peakRear = Math.max(peakRear, st.travelR);
+    assert.ok(st.travelF >= -0.09 && st.travelF <= 0.14 && st.travelR >= -0.09 && st.travelR <= 0.14,
+      `clamped at ${i}: f=${st.travelF} r=${st.travelR}`);
+  }
+  assert.ok(peakRear > 0.02, `rear squat peak ${peakRear}`);
+  assert.ok(st.travelF < 0, `front rises on launch: ${st.travelF}`);
+  let peakFront = 0;
+  for (let i = 0; i < 120; i++) { // 1 s braking while still moving
+    stepShipped(st, spec, { brake: 1 }, 1 / 120, surf);
+    peakFront = Math.max(peakFront, st.travelF);
+  }
+  assert.ok(peakFront > 0.01, `front dive peak ${peakFront}`);
+  assert.ok(st.speed > 0, 'still moving during sampled braking window');
+});
+test('shipped suspension travel stays bounded over 60 s mixed input and settles at rest', () => {
+  const spec = getShippedVehicle('muscle-rwd');
+  const st = createShipped(spec);
+  const surf = SHIPPED_SURFACES.asphalt;
+  const inputs = [{ throttle: 1 }, { throttle: 0.4, steer: 0.6 }, { brake: 0.8 }, {}];
+  for (let i = 0; i < 60 * 120; i++) {
+    stepShipped(st, spec, inputs[(i >> 12) % 4], 1 / 120, surf);
+    assert.ok(Number.isFinite(st.travelF) && Number.isFinite(st.travelR), `finite at ${i}`);
+    assert.ok(st.travelF >= -0.09 && st.travelF <= 0.14, `f clamp ${i}: ${st.travelF}`);
+    assert.ok(st.travelR >= -0.09 && st.travelR <= 0.14, `r clamp ${i}: ${st.travelR}`);
+  }
+  for (let i = 0; i < 900; i++) stepShipped(st, spec, { brake: 1 }, 1 / 60, surf); // come to rest (ends near top speed)
+  assert.ok(Math.abs(st.speed) < 0.06, `stopped before settle check: speed=${st.speed}`);
+  for (let i = 0; i < 240; i++) stepShipped(st, spec, {}, 1 / 60, surf);
+  assert.ok(Math.abs(st.travelF) < 0.01 && Math.abs(st.travelR) < 0.01,
+    `settled f=${st.travelF} r=${st.travelR}`);
+  assert.ok(Math.abs(st.latAccel) < 1e-9, 'no lateral accel at rest');
 });

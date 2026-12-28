@@ -1,34 +1,35 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 4.2.2.1-remainder — Suspension travel/damping model
-- **Requirements:** PHY-002 · **GitHub:** #10 (remainder) · **Phase:** 4 dynamics
-- **Objective:** Replace the visual lean proxy with per-axle spring/damper
-  travel driven by longitudinal/lateral load transfer, feeding body
-  pitch/roll visible motion (and, if stable, load-sensitive grip).
+## 6.1.2.2-remainder — Traffic lane changes + intersection priority
+- **Requirements:** TRAF-00x (see REQUIREMENT_TRACEABILITY) · **GitHub:** #35 (remainder) · **Phase:** 6 traffic
+- **Objective:** Finish signalised-junction behaviour: followers change lanes
+  to overtake/pass where legal, and yield by right-of-way at priority
+  conflicts (not just stop lines).
 - **Exact scope:**
-  1. Add per-axle travel + velocity state to `createVehicleState` (front/
-     rear compression, damped spring toward load equilibrium, clamped).
-  2. Step it in `stepVehicle` from existing axle loads + lateral accel proxy
-     (yawRate*speed); expose travel in state for the renderer.
-  3. Renderer: body pitch/roll/heave from travel (replace lean proxy),
-     wheel vertical offset hint if cheap. Keep 120 Hz stability.
-- **Non-goals:** full multi-body rig, per-wheel terrain following, tyre
-  vertical viscoelastics (separate leaves).
-- **Dependencies:** longitudinal load transfer (v0.1.2, shipped).
-- **Expected files:** `src/physics.js`, `src/main.js`, `tests/core.test.js`, docs.
-- **Acceptance:** unit tests prove travel responds to accel/brake/steer,
-  settles without oscillation blow-up over 60 s sim, stays clamped/finite;
-  all prior physics tests still pass; combined `npm test` + build + gate.
+  1. In `src/traffic.js` follower logic: lateral lane-change decision when
+     blocked by a slower leader and the adjacent lane (same direction) is
+     clear for a safe gap; smooth lateral offset transition, abort if gap closes.
+  2. Intersection priority: when two followers' paths conflict inside a
+     junction box, lower-priority (later arrival / yielding approach) holds
+     at the stop line; first-arrival proceeds. Deterministic tie-breaks.
+  3. Keep pure/deterministic: no RNG in decisions, bounded lookahead.
+- **Non-goals:** unprotected-turn gap modelling beyond priority hold,
+  pedestrian logic, roundabout rules (separate leaves if spec asks).
+- **Dependencies:** graph routing (v0.1.4), signal phases (v0.1.5), visual heads (v0.1.6).
+- **Expected files:** `src/traffic.js`, `src/main.js` (only if follower sync needs it), tests, docs.
+- **Acceptance:** unit tests prove (a) overtake completes when gap is clear and
+  aborts when not, (b) conflicting arrivals don't both enter the box,
+  (c) no deadlocks over long seeded sims; combined `npm test` + build + gate.
 - **Validation:** `npm test && npm run build && npm run check` (+ `npm run verify`).
-- **Risk & rollback:** damping must be conservative (overdamped defaults);
-  reverting the travel state restores v0.1.8 visuals/physics.
-- **Claim:** comment on #10 with this session branch before starting.
+- **Risk & rollback:** lane-change state must be abort-safe; reverting the
+  follower changes restores v0.1.9 traffic behaviour.
+- **Claim:** comment on #35 with this session branch before starting.
 
 ### Blocked-on-browser queue (do not fake; run when a real browser exists)
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after 4.2.2.1-remainder
+### Other ready leaves after 6.1.2.2-remainder
 #11/#32 interchanges · #12 post-processing probe · #25 WebGPU probe ·
-#45 WebHID FFB research · #38 manufacturer-spec validation · lane changes
-(6.1.2.2 remainder) · key remapping/per-device profiles (7.3 backlog).
+#45 WebHID FFB research · #38 manufacturer-spec validation · key
+remapping/per-device profiles (7.3 backlog) · suspension grip coupling.

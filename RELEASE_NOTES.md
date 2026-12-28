@@ -1,5 +1,15 @@
 # Drive America — Release Notes
 
+## v0.1.9 — Suspension travel model (task 4.2.2.1 remainder, Issue #10)
+- Per-axle spring/damper travel state in the shipped physics model: equilibrium
+  compression follows dynamic axle-load deviation; overdamped (zeta 1.1)
+  spring tracks it, clamped to [-0.09, 0.14] m, stable at 120 Hz.
+- Renderer now derives body pitch/heave from travel instead of the old lean
+  proxy alone; `latAccel` (yawRate*speed) exposed for future lateral work.
+- Travel deliberately does not feed tyre forces yet (grip coupling deferred).
+- Tests: launch squat / braking dive / 60 s boundedness / rest settle against
+  shipped src/physics.js. Combined suite 63/63; build + gate pass.
+
 ## v0.1.8 — Cockpit interior + visual fixes (task 3.2.2.1, Issue #9)
 - Cockpit in hood camera: dash, twin gauge faces with live needles, steering
   wheel with spokes that turns with steering, redline/brake warning lamps,
