@@ -16,8 +16,12 @@
   uniform float uCarScale;
   uniform float uCarYaw;
   uniform int uMode; // 0 = world, 1 = car
+  uniform int uInstanced; // 1 = apply aInstance matrix
+  in mat4 aInstance;
+  in vec4 aColor;
   out vec3 vN;
   out vec3 vWorld;
+  out vec4 vColor;
   void main(){
     vec3 p = aPos;
     if (uMode == 1) {
@@ -25,17 +29,23 @@
       float c = cos(uCarYaw), s = sin(uCarYaw);
       vec3 local = vec3(p.x * uCarScale, p.y * uCarScale, p.z * uCarScale);
       p = vec3(local.x * c - local.z * s, local.y, local.x * s + local.z * c) + uCarPos;
+    } else if (uInstanced == 1) {
+      // instanced world geometry: apply the per-instance transform matrix
+      vec4 ip = aInstance * vec4(p, 1.0);
+      p = ip.xyz;
     }
     vec4 wp = vec4(p, 1.0);
     gl_Position = uProj * uView * wp;
     vN = aNormal;
     vWorld = p;
+    vColor = uInstanced == 1 ? aColor : vec4(uColor, 1.0);
   }`;
 
   const FS = `#version 300 es
   precision highp float;
   in vec3 vN;
   in vec3 vWorld;
+  in vec4 vColor;
   uniform vec3 uLightDir;
   uniform vec3 uColor;
   uniform vec3 uCarPos;
@@ -47,7 +57,7 @@
     // distance fog
     float d = length(vWorld - uCarPos);
     float fog = clamp(1.0 - d / 3500.0, 0.0, 1.0);
-    vec3 c = uColor * (ambient + diff * 0.75) * fog + vec3(0.18, 0.22, 0.30) * (1.0 - fog);
+    vec3 c = vColor.rgb * (ambient + diff * 0.75) * fog + vec3(0.18, 0.22, 0.30) * (1.0 - fog);
     frag = vec4(c, 1.0);
   }`;
 
@@ -145,6 +155,32 @@
       chunkTerrainBufs.delete(k);
     }
 
+    // Instanced road segment rendering: one shared unit-segment quad, per-chunk
+    // instance transform + color buffers. Roads draw with a single instanced call.
+    const roadSegmentBuf = DA.meshes.upload(gl, DA.instance.unitRoadSegment());
+    const chunkRoadInstances = new Map();
+    function ensureRoadInstances(ch) {
+      const k = DA.chunks.chunkKey(ch.cx, ch.cz);
+      if (chunkRoadInstances.has(k)) return chunkRoadInstances.get(k);
+      const inst = DA.instance.buildRoadInstances(ch.roads);
+      if (inst.count === 0) return null;
+      const tbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, tbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, inst.transforms, gl.STATIC_DRAW);
+      const cbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, cbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, inst.colors, gl.STATIC_DRAW);
+      const entry = { inst: inst, tbuf: tbuf, cbuf: cbuf };
+      chunkRoadInstances.set(k, entry);
+      return entry;
+    }
+    function dropRoadInstances(cx, cz) {
+      const k = DA.chunks.chunkKey(cx, cz);
+      const entry = chunkRoadInstances.get(k);
+      if (entry) { gl.deleteBuffer(entry.tbuf); gl.deleteBuffer(entry.cbuf); }
+      chunkRoadInstances.delete(k);
+    }
+
     // Per-chunk roadside props cache (for collision + rendering).
     const chunkProps = new Map();
     function propsForChunk(ch) {
@@ -226,10 +262,11 @@
               const parts = k.split(',');
               dropChunkBuffer(Number(parts[0]), Number(parts[1]));
               dropTerrainBuffer(Number(parts[0]), Number(parts[1]));
+              dropRoadInstances(Number(parts[0]), Number(parts[1]));
               dropChunkProps(Number(parts[0]), Number(parts[1]));
             }
           }
-          for (const ch of chunkManager.activeChunks()) { ensureChunkBuffer(ch); ensureTerrainBuffer(ch); }
+          for (const ch of chunkManager.activeChunks()) { ensureChunkBuffer(ch); ensureTerrainBuffer(ch); ensureRoadInstances(ch); }
           // sample surface under the vehicle
           const s = terrain.sampleSurface(vehicle.state.x, vehicle.state.z);
           vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
@@ -282,10 +319,38 @@
         gl.drawElements(gl.TRIANGLES, buf.count, gl.UNSIGNED_SHORT, 0);
       }
 
+      // Draw a chunk's road segments with a single instanced draw call.
+      function drawRoadInstances(entry) {
+        gl.uniform1i(prog.loc.uInstanced, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, roadSegmentBuf.pos);
+        const lp = gl.getAttribLocation(prog.program, 'aPos');
+        gl.enableVertexAttribArray(lp);
+        gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, roadSegmentBuf.nrm);
+        const ln = gl.getAttribLocation(prog.program, 'aNormal');
+        gl.enableVertexAttribArray(ln);
+        gl.vertexAttribPointer(ln, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, entry.tbuf);
+        const li = gl.getAttribLocation(prog.program, 'aInstance');
+        gl.enableVertexAttribArray(li);
+        gl.vertexAttribPointer(li, 4, gl.FLOAT, false, 64, 0);
+        gl.vertexAttribDivisor(li, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, entry.cbuf);
+        const lc = gl.getAttribLocation(prog.program, 'aColor');
+        gl.enableVertexAttribArray(lc);
+        gl.vertexAttribPointer(lc, 4, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(lc, 1);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, roadSegmentBuf.idx);
+        gl.drawElementsInstanced(gl.TRIANGLES, roadSegmentBuf.count, gl.UNSIGNED_SHORT, 0, entry.inst.count);
+        gl.vertexAttribDivisor(li, 0);
+        gl.vertexAttribDivisor(lc, 0);
+        gl.uniform1i(prog.loc.uInstanced, 0);
+      }
+
       // world meshes (mode 0): terrain (elevated) then roads on top
       for (const entry of chunkTerrainBufs.values()) drawMesh(entry.buf, 0x3b6b3b, 0);
       drawMesh(groundBuf, 0x3b6b3b, 0);
-      for (const entry of chunkRoadBufs.values()) drawMesh(entry.buf, entry.color, 0);
+      for (const entry of chunkRoadInstances.values()) drawRoadInstances(entry);
       // vehicle (mode 1), scaled box
       drawMesh(carBuf, 0xcc3333, 1, st.yaw, spec.wheelbase * 1.4);
     }

@@ -2151,6 +2151,101 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 });
 
 
+// ===== src/render/instance.js =====
+// DRIVE AMERICA — render/instance.js
+// Instanced road segment rendering (SPEC §5.7 mesh instancing/GPU instancing, issue
+// #268). Builds a unit road segment quad once, then generates per-segment instance
+// transforms (position, rotation, scale, color) so a whole road network renders with
+// a single instanced draw instead of one draw per segment. Deterministic.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DA = root.DA || {}, root.DA.instance = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  // A unit road segment quad: 2 triangles spanning [-0.5, 0.5] in x, length 1 in z,
+  // at y=0. Instanced transforms place, orient, and scale it along a road centerline.
+  function unitRoadSegment() {
+    const positions = [
+      -0.5, 0, 0, 0.5, 0, 0,
+      0.5, 0, 1, -0.5, 0, 1,
+    ];
+    const normals = [
+      0, 1, 0, 0, 1, 0,
+      0, 1, 0, 0, 1, 0,
+    ];
+    const indices = [0, 1, 2, 0, 2, 3];
+    return { positions: positions, normals: normals, indices: indices, vertexCount: 4 };
+  }
+
+  // Compute an instance transform (as 16-float mat4, row-major) that places a unit
+  // road segment at (x, z) with given half-width, oriented along direction (dx, dz).
+  function segmentTransform(x, z, dx, dz, halfWidth, segLength) {
+    const dlen = Math.hypot(dx, dz) || 1;
+    const ux = dx / dlen, uz = dz / dlen;      // unit forward (along z in local space)
+    const rx = uz, rz = -ux;                    // right axis
+    // Local -> world: local z -> forward (ux, uz); local x -> right (rx, rz).
+    // Build a 3x3 rotation then translate.
+    // col0 = right * scaleX, col1 = up, col2 = forward * scaleZ, then translate.
+    const sx = halfWidth * 2;
+    const sz = (segLength || 1);
+    return [
+      rx * sx, 0, ux * sz, 0,      // right axis scaled (col0)
+      0, 1, 0, 0,                  // up
+      rz * sx, 0, uz * sz, 0,      // forward axis scaled (col2)
+      x, 0, z, 1,                  // translation (col3)
+    ];
+  }
+
+  // Build instance data for a list of road segments. Each road is a polyline of
+  // points [x, y, z] with a width. Returns { transforms: Float32Array(16*n), colors: Float32Array(4*n),
+  // count: n }. Deterministic per (points, width).
+  function buildRoadInstances(roads) {
+    const transforms = [];
+    const colors = [];
+    for (const r of roads) {
+      const pts = r.points;
+      const halfWidth = r.width / 2;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const dx = b[0] - a[0];
+        const dz = b[2] - a[2];
+        const segLen = Math.hypot(dx, dz) || 1;
+        const cx = (a[0] + b[0]) / 2;
+        const cz = (a[2] + b[2]) / 2;
+        const t = segmentTransform(cx, cz, dx, dz, halfWidth, segLen);
+        for (const v of t) transforms.push(v);
+        const col = hexToRgb(r.color != null ? r.color : 0x3a3f47);
+        colors.push(col[0], col[1], col[2], 1);
+      }
+    }
+    return {
+      transforms: new Float32Array(transforms),
+      colors: new Float32Array(colors),
+      count: transforms.length / 16,
+    };
+  }
+
+  // Pack instance transforms into a Float32Array (already flat). Helper for the renderer.
+  function transformsArray(instances) {
+    return instances.transforms;
+  }
+
+  // Convert a 0xRRGGBB hex color to normalized [r, g, b] in [0, 1].
+  function hexToRgb(hex) {
+    return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+  }
+
+  return {
+    unitRoadSegment: unitRoadSegment,
+    segmentTransform: segmentTransform,
+    buildRoadInstances: buildRoadInstances,
+    transformsArray: transformsArray,
+    hexToRgb: hexToRgb,
+  };
+});
+
+
 // ===== src/render/camera.js =====
 // DRIVE AMERICA — render/camera.js
 // Chase + free cameras producing a view-projection matrix (DEC-003, SPEC §5.8).
@@ -2505,8 +2600,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
   uniform float uCarScale;
   uniform float uCarYaw;
   uniform int uMode; // 0 = world, 1 = car
+  uniform int uInstanced; // 1 = apply aInstance matrix
+  in mat4 aInstance;
+  in vec4 aColor;
   out vec3 vN;
   out vec3 vWorld;
+  out vec4 vColor;
   void main(){
     vec3 p = aPos;
     if (uMode == 1) {
@@ -2514,17 +2613,23 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       float c = cos(uCarYaw), s = sin(uCarYaw);
       vec3 local = vec3(p.x * uCarScale, p.y * uCarScale, p.z * uCarScale);
       p = vec3(local.x * c - local.z * s, local.y, local.x * s + local.z * c) + uCarPos;
+    } else if (uInstanced == 1) {
+      // instanced world geometry: apply the per-instance transform matrix
+      vec4 ip = aInstance * vec4(p, 1.0);
+      p = ip.xyz;
     }
     vec4 wp = vec4(p, 1.0);
     gl_Position = uProj * uView * wp;
     vN = aNormal;
     vWorld = p;
+    vColor = uInstanced == 1 ? aColor : vec4(uColor, 1.0);
   }`;
 
   const FS = `#version 300 es
   precision highp float;
   in vec3 vN;
   in vec3 vWorld;
+  in vec4 vColor;
   uniform vec3 uLightDir;
   uniform vec3 uColor;
   uniform vec3 uCarPos;
@@ -2536,7 +2641,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     // distance fog
     float d = length(vWorld - uCarPos);
     float fog = clamp(1.0 - d / 3500.0, 0.0, 1.0);
-    vec3 c = uColor * (ambient + diff * 0.75) * fog + vec3(0.18, 0.22, 0.30) * (1.0 - fog);
+    vec3 c = vColor.rgb * (ambient + diff * 0.75) * fog + vec3(0.18, 0.22, 0.30) * (1.0 - fog);
     frag = vec4(c, 1.0);
   }`;
 
@@ -2634,6 +2739,32 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       chunkTerrainBufs.delete(k);
     }
 
+    // Instanced road segment rendering: one shared unit-segment quad, per-chunk
+    // instance transform + color buffers. Roads draw with a single instanced call.
+    const roadSegmentBuf = DA.meshes.upload(gl, DA.instance.unitRoadSegment());
+    const chunkRoadInstances = new Map();
+    function ensureRoadInstances(ch) {
+      const k = DA.chunks.chunkKey(ch.cx, ch.cz);
+      if (chunkRoadInstances.has(k)) return chunkRoadInstances.get(k);
+      const inst = DA.instance.buildRoadInstances(ch.roads);
+      if (inst.count === 0) return null;
+      const tbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, tbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, inst.transforms, gl.STATIC_DRAW);
+      const cbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, cbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, inst.colors, gl.STATIC_DRAW);
+      const entry = { inst: inst, tbuf: tbuf, cbuf: cbuf };
+      chunkRoadInstances.set(k, entry);
+      return entry;
+    }
+    function dropRoadInstances(cx, cz) {
+      const k = DA.chunks.chunkKey(cx, cz);
+      const entry = chunkRoadInstances.get(k);
+      if (entry) { gl.deleteBuffer(entry.tbuf); gl.deleteBuffer(entry.cbuf); }
+      chunkRoadInstances.delete(k);
+    }
+
     // Per-chunk roadside props cache (for collision + rendering).
     const chunkProps = new Map();
     function propsForChunk(ch) {
@@ -2715,10 +2846,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
               const parts = k.split(',');
               dropChunkBuffer(Number(parts[0]), Number(parts[1]));
               dropTerrainBuffer(Number(parts[0]), Number(parts[1]));
+              dropRoadInstances(Number(parts[0]), Number(parts[1]));
               dropChunkProps(Number(parts[0]), Number(parts[1]));
             }
           }
-          for (const ch of chunkManager.activeChunks()) { ensureChunkBuffer(ch); ensureTerrainBuffer(ch); }
+          for (const ch of chunkManager.activeChunks()) { ensureChunkBuffer(ch); ensureTerrainBuffer(ch); ensureRoadInstances(ch); }
           // sample surface under the vehicle
           const s = terrain.sampleSurface(vehicle.state.x, vehicle.state.z);
           vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
@@ -2771,10 +2903,38 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
         gl.drawElements(gl.TRIANGLES, buf.count, gl.UNSIGNED_SHORT, 0);
       }
 
+      // Draw a chunk's road segments with a single instanced draw call.
+      function drawRoadInstances(entry) {
+        gl.uniform1i(prog.loc.uInstanced, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, roadSegmentBuf.pos);
+        const lp = gl.getAttribLocation(prog.program, 'aPos');
+        gl.enableVertexAttribArray(lp);
+        gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, roadSegmentBuf.nrm);
+        const ln = gl.getAttribLocation(prog.program, 'aNormal');
+        gl.enableVertexAttribArray(ln);
+        gl.vertexAttribPointer(ln, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, entry.tbuf);
+        const li = gl.getAttribLocation(prog.program, 'aInstance');
+        gl.enableVertexAttribArray(li);
+        gl.vertexAttribPointer(li, 4, gl.FLOAT, false, 64, 0);
+        gl.vertexAttribDivisor(li, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, entry.cbuf);
+        const lc = gl.getAttribLocation(prog.program, 'aColor');
+        gl.enableVertexAttribArray(lc);
+        gl.vertexAttribPointer(lc, 4, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(lc, 1);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, roadSegmentBuf.idx);
+        gl.drawElementsInstanced(gl.TRIANGLES, roadSegmentBuf.count, gl.UNSIGNED_SHORT, 0, entry.inst.count);
+        gl.vertexAttribDivisor(li, 0);
+        gl.vertexAttribDivisor(lc, 0);
+        gl.uniform1i(prog.loc.uInstanced, 0);
+      }
+
       // world meshes (mode 0): terrain (elevated) then roads on top
       for (const entry of chunkTerrainBufs.values()) drawMesh(entry.buf, 0x3b6b3b, 0);
       drawMesh(groundBuf, 0x3b6b3b, 0);
-      for (const entry of chunkRoadBufs.values()) drawMesh(entry.buf, entry.color, 0);
+      for (const entry of chunkRoadInstances.values()) drawRoadInstances(entry);
       // vehicle (mode 1), scaled box
       drawMesh(carBuf, 0xcc3333, 1, st.yaw, spec.wheelbase * 1.4);
     }
