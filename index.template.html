@@ -48,7 +48,11 @@ input[type=range]{width:100%} .check{display:flex;gap:8px;align-items:center;fon
 .tbtn.active{background:var(--acc);color:#000}
 .tgroup{display:flex;gap:10px;align-items:flex-end}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:40;background:#101722;border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-size:14px;display:none;max-width:92vw}
-small.dim{color:var(--dim)} .mono{font-family:var(--mono)}
+small.dim{color:var(--dim)}
+.keymap-row{display:flex;align-items:center;gap:8px;margin:3px 0}
+.keymap-name{min-width:92px;color:var(--dim)}
+.keymap-codes{flex:1;font-family:monospace}
+.keymap-rebind{padding:2px 10px} .mono{font-family:var(--mono)}
 .kbd{background:#1c2534;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;font:12px var(--mono)}
 table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left}
 #nogl{position:fixed;inset:0;display:none;place-items:center;z-index:60;background:#0b0e13;text-align:center;padding:24px}
@@ -133,6 +137,10 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
       <label class="f">Gamepad pedal dead-zone <span id="calPedalDzVal"></span><input type="range" id="set-cal-pedal-dz" min="0" max="0.3" step="0.01"></label>
       <label class="f">Gamepad pedal curve (expo) <span id="calPedalExpoVal"></span><input type="range" id="set-cal-pedal-expo" min="0.5" max="2.5" step="0.05"></label>
       <small class="dim">Calibration applies to gamepad axes/triggers; keyboard &amp; touch stay exact. Defaults match previous feel.</small>
+      <label class="f">Keyboard bindings
+        <div id="keymapRows"></div>
+        <div class="row"><button class="btn" type="button" id="btn-keymap-reset">Reset bindings</button></div>
+        <small class="dim">Click Rebind, then press a key (Esc cancels). Binding a key removes it from other actions. Reverse (R) and gear keys stay fixed in this version; gamepad/touch unaffected.</small></label>
     </div>
     <div class="col">
       <label class="f">Quality (Auto = measured FPS adaptation)<select id="set-quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>

@@ -3,7 +3,7 @@ import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkO
 import { VEHICLES, getVehicle } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
-import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
+import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeymap, rebindPrimary, keyLabel, KEYMAP_ACTIONS } from './input.js';
 import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
@@ -14,7 +14,7 @@ import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.j
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
 
-const BUILD = '0.2.10';
+const BUILD = '0.2.11';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -22,7 +22,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // ---------- settings ----------
 let settings = loadSave();
 const save = () => persistSave(settings);
-const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration);
+const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration); input.setKeymap(settings.keymap);
 bindTouchButtons(document, input);
 const audio = new GameAudio();
 
@@ -959,6 +959,44 @@ function syncSettingsUI() {
   $('mainMeta').textContent += ` · renderer: WebGL · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
   renderBenchmarkProfiles();
+  renderKeymapRows();
+}
+
+// ---------- key remapping UI (task 7.3.2.1) ----------
+// Rows built with DOM textContent (key labels are user data — never
+// innerHTML). Rebind captures the next keydown in capture phase so the
+// driving-key handler never sees it; Esc cancels.
+const KEYMAP_LABELS = { throttle: 'Accelerate', brake: 'Brake', steerLeft: 'Steer left', steerRight: 'Steer right', handbrake: 'Handbrake' };
+function renderKeymapRows() {
+  const host = $('keymapRows'); if (!host) return;
+  host.textContent = '';
+  const km = sanitizeKeymap(settings.keymap);
+  for (const action of KEYMAP_ACTIONS) {
+    const row = document.createElement('div'); row.className = 'keymap-row';
+    const name = document.createElement('span'); name.className = 'keymap-name';
+    name.textContent = KEYMAP_LABELS[action] || action;
+    const codes = document.createElement('span'); codes.className = 'keymap-codes';
+    codes.textContent = km[action].length ? km[action].map(keyLabel).join(' / ') : '(unbound)';
+    const btn = document.createElement('button'); btn.type = 'button';
+    btn.className = 'btn keymap-rebind'; btn.textContent = 'Rebind';
+    btn.addEventListener('click', () => captureKeybind(action, btn));
+    row.append(name, codes, btn); host.append(row);
+  }
+}
+function captureKeybind(action, btn) {
+  const prev = btn.textContent;
+  btn.textContent = 'Press a key… (Esc cancels)'; btn.disabled = true;
+  const onKey = (e) => {
+    window.removeEventListener('keydown', onKey, true);
+    e.preventDefault(); e.stopImmediatePropagation();
+    btn.disabled = false;
+    if (e.code === 'Escape') { btn.textContent = prev; return; }
+    settings.keymap = rebindPrimary(settings.keymap, action, e.code);
+    input.setKeymap(settings.keymap);
+    save(); renderKeymapRows();
+    toast(`${KEYMAP_LABELS[action] || action} bound to ${keyLabel(e.code)}.`);
+  };
+  window.addEventListener('keydown', onKey, true);
 }
 
 // Saved benchmark profiles (task 8.3.2.1): list + Apply/Delete. Built with
@@ -1085,9 +1123,14 @@ $('btn-how').addEventListener('click', () => setMode('how'));
 $('btn-enter').addEventListener('click', () => { audio.start(settings.volume, settings.muted); setMode('main'); syncSettingsUI(); });
 $('btn-reset-save').addEventListener('click', () => {
   try { localStorage.removeItem('drive-america-save'); } catch {}
-  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration } };
-  input.setCalibration(settings.inputCalibration);
+  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, keymap: sanitizeKeymap(null) };
+  input.setCalibration(settings.inputCalibration); input.setKeymap(settings.keymap);
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
+});
+$('btn-keymap-reset').addEventListener('click', () => {
+  settings.keymap = sanitizeKeymap(null);
+  input.setKeymap(settings.keymap);
+  save(); renderKeymapRows(); toast('Keyboard bindings reset to defaults.');
 });
 $('btn-resume').addEventListener('click', () => setMode('driving'));
 $('btn-pause-settings').addEventListener('click', () => { pausedFrom = 'paused'; syncSettingsUI(); setMode('settings-paused'); show('scr-settings'); });

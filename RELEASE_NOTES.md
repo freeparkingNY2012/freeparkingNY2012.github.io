@@ -293,6 +293,20 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.11 — Key remapping v1 (task 7.3.2.1, Issue #254 remap half)
+- Remappable primary keyboard bindings (accelerate/brake/steer/handbrake):
+  `sanitizeKeymap` (valid codes, dedupe, cap 3/action, first-action-wins
+  conflicts, per-action default fallback), `rebindPrimary` (prepend +
+  steal-from-others), `keyLabel`; `InputState.setKeymap` consumed by
+  snapshot/attach/gamepad handbrake logic. Defaults reproduce the old
+  WASD/arrows/Space behaviour exactly.
+- Persisted as `settings.keymap` (save migration sanitizes; hostile saves
+  handled). Settings UI: per-action row with current bindings, Rebind
+  capture (next keydown, Esc cancels), Reset bindings.
+- Reverse (R) and gear keys stay fixed in v1; per-device profiles deferred.
+- Combined suite 104/104; build + standalone gate pass. Physical-keyboard
+  feel check owed under #1/#4.
+
 ## v0.2.10 — Lane changes: overtake manoeuvre v1 (task 6.1.2.2.3)
 - Pure follower logic in src/traffic.js: when blocked by a slower
   leader in its corridor and the opposing lane is clear of oncoming

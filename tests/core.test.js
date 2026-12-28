@@ -4,7 +4,7 @@ import { mulberry32, hash2, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE,
 import { VEHICLES, getVehicle } from '../src/vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
-import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION } from '../src/input.js';
+import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION, sanitizeKeymap, rebindPrimary, keyLabel, DEFAULT_KEYMAP, KEYMAP_ACTIONS } from '../src/input.js';
 import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
@@ -258,6 +258,73 @@ test('input calibration: snapshot applies pad calibration, keyboard stays exact'
   assert.equal(migrateSave({ version: 2, inputCalibration: { steerDeadzone: 0.3, steerExpo: 2, pedalDeadzone: 0.1, pedalExpo: 1.5 } }).inputCalibration.steerExpo, 2);
   assert.deepEqual(migrateSave({ version: 2, inputCalibration: { steerDeadzone: 5 } }).inputCalibration.steerDeadzone, 0.4);
   assert.deepEqual(migrateSave(null).inputCalibration, DEFAULT_CALIBRATION);
+});
+test('keymap: defaults reproduce pre-remap bindings; sanitizer handles garbage', () => {
+  assert.deepEqual(sanitizeKeymap(null), DEFAULT_KEYMAP);
+  assert.deepEqual(sanitizeKeymap('junk'), DEFAULT_KEYMAP);
+  assert.deepEqual(sanitizeKeymap({}), DEFAULT_KEYMAP);
+  const km = sanitizeKeymap({ throttle: 'KeyW', brake: [123, null, 'KeyS', 'KeyS', 'KeyQ', 'KeyE', 'KeyR', '../evil', ''], bogus: ['KeyZ'] });
+  assert.deepEqual(km.throttle, DEFAULT_KEYMAP.throttle); // non-array -> defaults
+  assert.deepEqual(km.brake, ['KeyS', 'KeyQ', 'KeyE']); // invalid dropped, deduped, capped 3
+  assert.deepEqual(Object.keys(km).sort(), [...KEYMAP_ACTIONS].sort()); // unknown actions ignored
+});
+test('keymap: conflicts resolve first-action-wins; rebindPrimary steals and prepends', () => {
+  const km = sanitizeKeymap({ throttle: ['KeyS', 'KeyT'] });
+  assert.deepEqual(km.throttle, ['KeyS', 'KeyT']);
+  assert.deepEqual(km.brake, ['ArrowDown']); // KeyS claimed by throttle first
+  const before = sanitizeKeymap({ handbrake: ['Space'] });
+  const rebound = rebindPrimary(before, 'throttle', 'Space');
+  assert.equal(rebound.throttle[0], 'Space');
+  assert.deepEqual(rebound.handbrake, []); // stolen from handbrake
+  assert.deepEqual(before.handbrake, ['Space']); // input not mutated
+  const capped = rebindPrimary(rebound, 'throttle', 'KeyX');
+  assert.deepEqual(capped.throttle, ['KeyX', 'Space', 'KeyW']); // prepend, cap 3 (ArrowUp dropped)
+  assert.deepEqual(rebindPrimary(before, 'nope', 'KeyX'), before); // invalid action -> unchanged clone
+  assert.deepEqual(rebindPrimary(before, 'brake', 'not a code!'), before); // invalid code -> unchanged
+  assert.deepEqual(rebindPrimary(null, 'brake', 'KeyB').brake, ['KeyB', 'KeyS', 'ArrowDown']); // null input -> defaults + rebind
+});
+test('keymap: keyLabel prettifies codes', () => {
+  assert.equal(keyLabel('KeyW'), 'W');
+  assert.equal(keyLabel('Digit1'), '1');
+  assert.equal(keyLabel('Space'), 'Space');
+  assert.equal(keyLabel('ArrowUp'), '↑');
+  assert.equal(keyLabel('ShiftLeft'), 'L Shift');
+  assert.equal(keyLabel('Numpad2'), 'Num 2');
+  assert.equal(keyLabel('F5'), 'F5');
+  assert.equal(keyLabel(''), '—');
+  assert.equal(keyLabel(42), '—');
+});
+test('keymap: InputState snapshot honours default and custom bindings exactly', () => {
+  const input = new InputState();
+  assert.deepEqual(input.keymap, DEFAULT_KEYMAP);
+  input.keys.add('KeyW'); input.keys.add('ArrowLeft'); input.keys.add('Space');
+  let snap = input.snapshot();
+  assert.equal(snap.throttle, 1); assert.equal(snap.steer, -1); assert.equal(snap.handbrake, true);
+  input.keys.clear(); input.keys.add('ArrowUp'); input.keys.add('KeyD');
+  snap = input.snapshot();
+  assert.equal(snap.throttle, 1); assert.equal(snap.steer, 1);
+  input.setKeymap({ throttle: ['KeyT'], brake: ['KeyG'], steerLeft: ['KeyF'], steerRight: ['KeyH'], handbrake: ['KeyB'] });
+  input.keys.clear(); input.keys.add('KeyW'); input.keys.add('KeyA');
+  snap = input.snapshot();
+  assert.equal(snap.throttle, 0); assert.equal(snap.steer, 0); // defaults no longer drive
+  input.keys.add('KeyT'); input.keys.add('KeyF'); input.keys.add('KeyB');
+  snap = input.snapshot();
+  assert.equal(snap.throttle, 1); assert.equal(snap.steer, -1); assert.equal(snap.handbrake, true);
+  // Reverse stays fixed KeyR in v1 regardless of keymap.
+  assert.equal(snap.reverse, false);
+  input.keys.add('KeyR');
+  assert.equal(input.snapshot().reverse, true);
+});
+test('keymap: save migration defaults, preserves, and sanitizes bindings', () => {
+  assert.deepEqual(migrateSave({ version: 2 }).keymap, DEFAULT_KEYMAP);
+  assert.deepEqual(migrateSave(null).keymap, DEFAULT_KEYMAP);
+  const custom = migrateSave({ version: 2, keymap: { throttle: ['KeyT'], handbrake: ['ShiftLeft', 'Space'] } });
+  assert.deepEqual(custom.keymap.throttle, ['KeyT']);
+  assert.deepEqual(custom.keymap.handbrake, ['ShiftLeft', 'Space']);
+  assert.deepEqual(custom.keymap.brake, DEFAULT_KEYMAP.brake);
+  const hostile = migrateSave({ version: 2, keymap: { throttle: ['KeyS'] } });
+  assert.deepEqual(hostile.keymap.brake, ['ArrowDown']); // conflict resolved in migration too
+  assert.deepEqual(DEFAULT_SETTINGS.keymap, DEFAULT_KEYMAP);
 });
 test('vehicle catalogue: 5 archetypes, all labelled unverified, sane', () => {
   assert.equal(VEHICLES.length, 5);
