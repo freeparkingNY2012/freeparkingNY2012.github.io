@@ -3,6 +3,7 @@
 
 import { GRAVITY, DEG_TO_RAD, clamp, wrapAngle } from '../core/math.js';
 import { queryRoadAt, getHighwayCenterX, getHighwayTangent } from '../world/road-network.js';
+import { getWeatherState } from '../world/weather.js';
 import { computeTireForce, updateTireThermalAndWear } from './tire.js';
 import { computeWheelDriveTorque, computeAxleTorqueSplit, updateAutoTransmission } from './powertrain.js';
 import { getVehicleById } from './vehicles-db.js';
@@ -75,10 +76,11 @@ export function stepVehicle(state, control, dt, options = {}) {
   state.handbrake = clamp(control.handbrake ?? 0, 0, 1);
   state.shiftCooldown = Math.max(0, state.shiftCooldown - dt);
 
-  // Query road surface at vehicle position.
+  // Query road surface at vehicle position and apply weather wetness.
+  const weather = getWeatherState(options.weather || 'clear');
   const road = queryRoadAt(state.x, state.z, seed);
-  state.surface = road.surface;
-  state.surfaceFriction = road.friction;
+  state.surface = weather.rainIntensity > 0 ? `${road.surface}_wet` : road.surface;
+  state.surfaceFriction = road.friction * weather.gripMultiplier;
   state.onRoad = road.onRoad;
   state.roadType = road.roadType;
 
@@ -170,7 +172,7 @@ export function stepVehicle(state, control, dt, options = {}) {
     normalLoadN: state.frontLoadN,
     slipRatio: slipRatioFront,
     slipAngleRad: -slipAngleFront,
-    surfaceFriction: road.friction,
+    surfaceFriction: state.surfaceFriction,
     peakGrip,
     tempC: state.tireTempC,
     wear: state.tireWear,
@@ -179,7 +181,7 @@ export function stepVehicle(state, control, dt, options = {}) {
     normalLoadN: state.rearLoadN,
     slipRatio: slipRatioRear,
     slipAngleRad: -slipAngleRear,
-    surfaceFriction: road.friction,
+    surfaceFriction: state.surfaceFriction,
     peakGrip,
     tempC: state.tireTempC,
     wear: state.tireWear,
@@ -191,9 +193,9 @@ export function stepVehicle(state, control, dt, options = {}) {
   state.tireWear = thermal.wear;
 
   // Sum longitudinal and lateral forces.
-  const rollingResN = road.rollingResistance * totalWeightN * Math.sign(state.longSpeed);
+  const rollingResN = (road.rollingResistance + weather.rollingResBonus) * totalWeightN * Math.sign(state.longSpeed);
   const netFx =
-    (driveForceFront + driveForceRear) * Math.min(1, peakGrip * road.friction) -
+    (driveForceFront + driveForceRear) * Math.min(1, peakGrip * state.surfaceFriction) -
     Math.sign(state.longSpeed) * (frontBrakeForce + rearBrakeForce) -
     dragN * Math.sign(state.longSpeed) -
     rollingResN;

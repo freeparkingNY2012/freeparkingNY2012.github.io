@@ -11,6 +11,7 @@ export function getDefaultSave() {
     hudPreset: 'driving',
     simProfile: 'assisted',
     qualityTier: 'medium',
+    weather: 'clear',
     timeOfDay: 14.5,
     cameraMode: 0,
     audioEnabled: true,

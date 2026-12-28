@@ -254,6 +254,7 @@ function getDefaultSave() {
     hudPreset: 'driving',
     simProfile: 'assisted',
     qualityTier: 'medium',
+    weather: 'clear',
     timeOfDay: 14.5,
     cameraMode: 0,
     audioEnabled: true,
@@ -420,6 +421,43 @@ function getHighwayTangent(z) {
   const dx = Math.cos(z * 0.0014) * 36.0 * 0.0014;
   const len = Math.hypot(dx, 1);
   return { x: dx / len, z: 1 / len, yaw: Math.atan2(dx, 1) };
+}
+
+
+// === src/world/weather.js ===
+// Dynamic weather system: clear, overcast, and rain.
+// Modulates surface grip (wetness), fog density, ambient brightness, and rain intensity.
+const WEATHER_MODES = {
+  clear: {
+    id: 'clear',
+    label: 'Clear',
+    gripMultiplier: 1.0,
+    fogScale: 1.0,
+    brightness: 1.0,
+    rainIntensity: 0.0,
+    rollingResBonus: 0.0,
+  },
+  overcast: {
+    id: 'overcast',
+    label: 'Overcast',
+    gripMultiplier: 0.96,
+    fogScale: 0.78,
+    brightness: 0.78,
+    rainIntensity: 0.0,
+    rollingResBonus: 0.0,
+  },
+  rain: {
+    id: 'rain',
+    label: 'Rain',
+    gripMultiplier: 0.72,
+    fogScale: 0.56,
+    brightness: 0.62,
+    rainIntensity: 0.85,
+    rollingResBonus: 0.004,
+  },
+};
+function getWeatherState(modeId = 'clear') {
+  return WEATHER_MODES[modeId] || WEATHER_MODES.clear;
 }
 
 
@@ -877,10 +915,11 @@ function stepVehicle(state, control, dt, options = {}) {
   state.handbrake = clamp(control.handbrake ?? 0, 0, 1);
   state.shiftCooldown = Math.max(0, state.shiftCooldown - dt);
 
-  // Query road surface at vehicle position.
+  // Query road surface at vehicle position and apply weather wetness.
+  const weather = getWeatherState(options.weather || 'clear');
   const road = queryRoadAt(state.x, state.z, seed);
-  state.surface = road.surface;
-  state.surfaceFriction = road.friction;
+  state.surface = weather.rainIntensity > 0 ? `${road.surface}_wet` : road.surface;
+  state.surfaceFriction = road.friction * weather.gripMultiplier;
   state.onRoad = road.onRoad;
   state.roadType = road.roadType;
 
@@ -972,7 +1011,7 @@ function stepVehicle(state, control, dt, options = {}) {
     normalLoadN: state.frontLoadN,
     slipRatio: slipRatioFront,
     slipAngleRad: -slipAngleFront,
-    surfaceFriction: road.friction,
+    surfaceFriction: state.surfaceFriction,
     peakGrip,
     tempC: state.tireTempC,
     wear: state.tireWear,
@@ -981,7 +1020,7 @@ function stepVehicle(state, control, dt, options = {}) {
     normalLoadN: state.rearLoadN,
     slipRatio: slipRatioRear,
     slipAngleRad: -slipAngleRear,
-    surfaceFriction: road.friction,
+    surfaceFriction: state.surfaceFriction,
     peakGrip,
     tempC: state.tireTempC,
     wear: state.tireWear,
@@ -993,9 +1032,9 @@ function stepVehicle(state, control, dt, options = {}) {
   state.tireWear = thermal.wear;
 
   // Sum longitudinal and lateral forces.
-  const rollingResN = road.rollingResistance * totalWeightN * Math.sign(state.longSpeed);
+  const rollingResN = (road.rollingResistance + weather.rollingResBonus) * totalWeightN * Math.sign(state.longSpeed);
   const netFx =
-    (driveForceFront + driveForceRear) * Math.min(1, peakGrip * road.friction) -
+    (driveForceFront + driveForceRear) * Math.min(1, peakGrip * state.surfaceFriction) -
     Math.sign(state.longSpeed) * (frontBrakeForce + rearBrakeForce) -
     dragN * Math.sign(state.longSpeed) -
     rollingResN;
@@ -1199,6 +1238,7 @@ function recommendTierFromFrameTimes(frameTimesMs, targetFps = 60) {
 // Zero-dependency WebGL2 3D forward renderer with Canvas2D fallback.
 
 
+
 const VERT_SRC = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPos;
@@ -1380,9 +1420,15 @@ function createRenderer(canvas) {
       drawCalls = 0;
       const seed = options.seed ?? 20261228;
       const timeOfDay = options.timeOfDay ?? 14.5;
-      const drawDistance = options.drawDistance ?? 320;
+      const weather = getWeatherState(options.weather || 'clear');
+      const drawDistance = (options.drawDistance ?? 320) * weather.fogScale;
       const cameraMode = options.cameraMode ?? 0; // 0 chase, 1 close, 2 hood
-      const sky = getSkyColor(timeOfDay);
+      const baseSky = getSkyColor(timeOfDay);
+      const sky = [
+        baseSky[0] * weather.brightness,
+        baseSky[1] * weather.brightness,
+        baseSky[2] * weather.brightness,
+      ];
 
       if (mode === 'canvas2d') {
         const ctx = canvas.getContext('2d');
@@ -1697,6 +1743,7 @@ function createAudioEngine() {
 
 
 
+
 const HUD_PRESETS = [
   { id: 'driving',     label: 'Driving' },
   { id: 'casual',      label: 'Casual' },
@@ -1845,6 +1892,12 @@ function bootstrapDriveAmerica() {
               </div>
             </div>
             <div class="setting-group">
+              <label>Weather</label>
+              <div class="chip-row">
+                ${Object.values(WEATHER_MODES).map((w) => `<button class="chip ${save.weather === w.id ? 'active' : ''}" data-weather="${w.id}">${w.label}</button>`).join('')}
+              </div>
+            </div>
+            <div class="setting-group">
               <label>World Seed</label>
               <input id="seed-input" type="number" value="${save.worldSeed}" />
             </div>
@@ -1872,6 +1925,9 @@ function bootstrapDriveAmerica() {
           persist();
           renderOverlay();
         };
+      });
+      uiRoot.querySelectorAll('[data-weather]').forEach((el) => {
+        el.onclick = () => { save.weather = el.dataset.weather; persist(); renderOverlay(); };
       });
       const seedInput = document.getElementById('seed-input');
       seedInput.onchange = () => {
@@ -2008,6 +2064,7 @@ function bootstrapDriveAmerica() {
         stepVehicle(vehicle, autoCtrl, stepDt, {
           seed: save.worldSeed,
           simProfile: save.simProfile,
+          weather: save.weather,
         });
         stepTraffic(traffic, vehicle.x, vehicle.z, stepDt, save.worldSeed);
       });
@@ -2019,6 +2076,7 @@ function bootstrapDriveAmerica() {
     renderer.render(vehicle, activeChunks, traffic, {
       seed: save.worldSeed,
       timeOfDay: save.timeOfDay,
+      weather: save.weather,
       drawDistance: tier.drawDistance,
       cameraMode: save.cameraMode,
     });

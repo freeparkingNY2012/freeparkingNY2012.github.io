@@ -11,6 +11,7 @@ import { computeTireForce } from '../src/sim/tire.js';
 import { evaluateEngineTorque, computeAxleTorqueSplit } from '../src/sim/powertrain.js';
 import { createVehicleState, stepVehicle } from '../src/sim/vehicle.js';
 import { recommendTierFromFrameTimes } from '../src/render/benchmark.js';
+import { getWeatherState } from '../src/world/weather.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -123,6 +124,16 @@ test('Benchmark recommender picks tier from frame times', () => {
   const slow = Array(60).fill(32.0);
   assert.equal(recommendTierFromFrameTimes(fast, 60).tier, 'ultra');
   assert.equal(recommendTierFromFrameTimes(slow, 60).tier, 'low');
+});
+
+test('Weather rain lowers surface grip compared to clear weather', () => {
+  const clear = createVehicleState('muscle_gt', 20261228);
+  const rain = createVehicleState('muscle_gt', 20261228);
+  stepVehicle(clear, { throttle: 0, brake: 0, steer: 0, handbrake: 0 }, 1 / 120, { seed: 20261228, weather: 'clear' });
+  stepVehicle(rain, { throttle: 0, brake: 0, steer: 0, handbrake: 0 }, 1 / 120, { seed: 20261228, weather: 'rain' });
+  assert.ok(rain.surfaceFriction < clear.surfaceFriction);
+  assert.ok(rain.surface.endsWith('_wet'));
+  assert.ok(getWeatherState('rain').rainIntensity > 0);
 });
 
 console.log(`ALL ${passed} TESTS PASSED`);

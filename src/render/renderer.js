@@ -2,6 +2,7 @@
 
 import { mat4LookAt, mat4Multiply, mat4Perspective, mat4TRS } from '../core/math.js';
 import { getHighwayCenterX, getTerrainHeight } from '../world/road-network.js';
+import { getWeatherState } from '../world/weather.js';
 
 const VERT_SRC = `#version 300 es
 precision highp float;
@@ -185,9 +186,15 @@ export function createRenderer(canvas) {
       drawCalls = 0;
       const seed = options.seed ?? 20261228;
       const timeOfDay = options.timeOfDay ?? 14.5;
-      const drawDistance = options.drawDistance ?? 320;
+      const weather = getWeatherState(options.weather || 'clear');
+      const drawDistance = (options.drawDistance ?? 320) * weather.fogScale;
       const cameraMode = options.cameraMode ?? 0; // 0 chase, 1 close, 2 hood
-      const sky = getSkyColor(timeOfDay);
+      const baseSky = getSkyColor(timeOfDay);
+      const sky = [
+        baseSky[0] * weather.brightness,
+        baseSky[1] * weather.brightness,
+        baseSky[2] * weather.brightness,
+      ];
 
       if (mode === 'canvas2d') {
         const ctx = canvas.getContext('2d');

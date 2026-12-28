@@ -13,6 +13,7 @@ const MODULE_ORDER = [
   'src/core/loop.js',
   'src/core/storage.js',
   'src/world/road-network.js',
+  'src/world/weather.js',
   'src/world/chunk-manager.js',
   'src/sim/vehicles-db.js',
   'src/sim/tire.js',

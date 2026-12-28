@@ -8,6 +8,7 @@ import { VEHICLES_DB, getVehicleById } from './sim/vehicles-db.js';
 import { SIM_PROFILES, createVehicleState, stepVehicle } from './sim/vehicle.js';
 import { createTrafficSystem, stepTraffic } from './sim/traffic.js';
 import { createChunkManager } from './world/chunk-manager.js';
+import { WEATHER_MODES } from './world/weather.js';
 import { detectCapabilities } from './render/capabilities.js';
 import { QUALITY_TIERS, recommendTierFromFrameTimes } from './render/benchmark.js';
 import { createRenderer } from './render/renderer.js';
@@ -163,6 +164,12 @@ export function bootstrapDriveAmerica() {
               </div>
             </div>
             <div class="setting-group">
+              <label>Weather</label>
+              <div class="chip-row">
+                ${Object.values(WEATHER_MODES).map((w) => `<button class="chip ${save.weather === w.id ? 'active' : ''}" data-weather="${w.id}">${w.label}</button>`).join('')}
+              </div>
+            </div>
+            <div class="setting-group">
               <label>World Seed</label>
               <input id="seed-input" type="number" value="${save.worldSeed}" />
             </div>
@@ -190,6 +197,9 @@ export function bootstrapDriveAmerica() {
           persist();
           renderOverlay();
         };
+      });
+      uiRoot.querySelectorAll('[data-weather]').forEach((el) => {
+        el.onclick = () => { save.weather = el.dataset.weather; persist(); renderOverlay(); };
       });
       const seedInput = document.getElementById('seed-input');
       seedInput.onchange = () => {
@@ -326,6 +336,7 @@ export function bootstrapDriveAmerica() {
         stepVehicle(vehicle, autoCtrl, stepDt, {
           seed: save.worldSeed,
           simProfile: save.simProfile,
+          weather: save.weather,
         });
         stepTraffic(traffic, vehicle.x, vehicle.z, stepDt, save.worldSeed);
       });
@@ -337,6 +348,7 @@ export function bootstrapDriveAmerica() {
     renderer.render(vehicle, activeChunks, traffic, {
       seed: save.worldSeed,
       timeOfDay: save.timeOfDay,
+      weather: save.weather,
       drawDistance: tier.drawDistance,
       cameraMode: save.cameraMode,
     });
