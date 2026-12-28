@@ -5,8 +5,9 @@ import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from '.
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
 import { InputState, bindTouchButtons } from './input.js';
 import { GameAudio } from './audio.js';
+import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower } from './traffic.js';
 
-const BUILD = '0.1.0';
+const BUILD = '0.1.4';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -166,8 +167,6 @@ function distToRoad(x, z) {
   const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
   return Math.min(Math.abs(x - rx), Math.abs(z - rz));
 }
-// Right-hand lane position for traffic travelling along an axis.
-function laneOffset(dirSign) { return 3.1 * dirSign; }
 
 // ---------- chunk streaming ----------
 const chunks = new Map(); // key -> {group, colliders, disposables}
@@ -484,55 +483,78 @@ function setVehicle(id) {
 }
 
 // ---------- traffic ----------
+// Graph-routed traffic (task 6.1.2.1, issue #33): deterministic intersection
+// routes over the infinite road grid, converted to right-hand lane waypoints
+// in src/traffic.js. The follower steers toward waypoints and slows for bends
+// and nearby player traffic. Signal/right-of-way behaviour is task 6.1.2.2.
 const traffic = [];
-const trafficPool = [];
 function makeTrafficCar(i) {
   const spec = VEHICLES[i % VEHICLES.length];
   const mesh = buildCarMesh({ ...spec, color: [0x8f9aa5, 0x7a2e2e, 0x2e4a7a, 0xd8d8d8, 0x3f6b4f, 0x222222][i % 6] });
   mesh.visible = false; scene.add(mesh);
-  const t = { spec, mesh, x: 0, z: 0, dir: 0, axis: 'z', speed: 10, targetSpeed: 12, rng: mulberry32(999 + i * 77), active: false, heading: 0, wheelSpin: 0 };
+  const t = {
+    id: i, spec, mesh, x: 0, z: 0, speed: 10, targetSpeed: 12,
+    rng: mulberry32(999 + i * 77), spawnSerial: 0, cooldown: 0,
+    route: [], routeNodes: [], waypointIndex: 0,
+    active: false, heading: 0, wheelSpin: 0,
+  };
   traffic.push(t); return t;
 }
+function seededTrafficRng(t) {
+  t.spawnSerial++;
+  const seed = (settings.seed ^ Math.imul(t.id + 1, 0x9e3779b9) ^ Math.imul(t.spawnSerial, 0x85ebca6b)) >>> 0;
+  t.rng = mulberry32(seed);
+  return t.rng;
+}
 function respawnTraffic(t, px, pz, initial) {
-  // Place on a nearby road, ahead-ish of the player, correct lane side.
-  const side = t.rng() < 0.5 ? 1 : -1;
-  const vertical = t.rng() < 0.6;
-  const lineOff = (Math.floor((px) / ROAD_SPACING) + (t.rng() < 0.5 ? side : 0)) * ROAD_SPACING;
-  const along = (vertical ? pz : px) + (initial ? (t.rng() - 0.5) * 500 : side * (260 + t.rng() * 160));
-  const dirSign = along >= (vertical ? pz : px) ? 1 : -1;
-  t.axis = vertical ? 'z' : 'x';
-  t.dir = dirSign;
-  t.heading = vertical ? (dirSign > 0 ? 0 : Math.PI) : (dirSign > 0 ? Math.PI / 2 : -Math.PI / 2);
-  const lane = laneOffset(dirSign) * (vertical ? 1 : 1);
-  if (vertical) { t.x = lineOff + (dirSign > 0 ? -3.1 : 3.1); t.z = along; }
-  else { t.z = lineOff + (dirSign > 0 ? 3.1 : -3.1); t.x = along; }
-  t.speed = 9 + t.rng() * 7; t.targetSpeed = 10 + t.rng() * 8;
+  const rng = seededTrafficRng(t);
+  let startNode;
+  if (initial) {
+    startNode = {
+      i: Math.round(px / ROAD_SPACING) + Math.round((rng() - 0.5) * 4),
+      j: Math.round(pz / ROAD_SPACING) + Math.round((rng() - 0.5) * 4),
+    };
+  } else {
+    const angle = rng() * Math.PI * 2;
+    const radius = 280 + rng() * 160;
+    startNode = nodeAtWorld(px + Math.cos(angle) * radius, pz + Math.sin(angle) * radius);
+  }
+  const startWorld = nodeToWorld(startNode);
+  const district = districtAt(startWorld.x, startWorld.z, settings.seed);
+  const densityWeight = districtTrafficWeightAt(startWorld.x, startWorld.z, settings.seed);
+  const acceptP = clamp(densityWeight * (0.25 + settings.trafficDensity * 0.95), 0.02, 1);
+  if (rng() > acceptP) {
+    t.active = false; t.mesh.visible = false; t.route = []; t.routeNodes = []; t.waypointIndex = 0;
+    t.cooldown = 1.5 + rng() * 3;
+    return false;
+  }
+  const goal = chooseRouteGoal(startNode, rng);
+  const nodes = planGridRoute(startNode, goal, rng);
+  t.routeNodes = nodes;
+  t.route = buildLaneRoute(nodes, rng() * 0.65);
+  t.waypointIndex = 1;
+  t.x = t.route[0].x; t.z = t.route[0].z;
+  t.heading = headingBetween(t.route[0], t.route[1]);
+  const districtSpeed = district === 'city' || district === 'suburban' ? 0.78 : district === 'desert' || district === 'rural' ? 1.18 : 1.0;
+  t.speed = 9 + rng() * 6;
+  t.targetSpeed = (10 + rng() * 8) * districtSpeed;
   t.active = true; t.mesh.visible = true;
+  return true;
 }
 function stepTraffic(t, dt, px, pz) {
-  if (!t.active) return;
-  t.speed += (t.targetSpeed - t.speed) * Math.min(1, dt * 0.8);
-  // Slow for player proximity roughly ahead.
-  const dx = player.x - t.x, dz = player.z - t.z;
-  const distP = Math.hypot(dx, dz);
-  if (distP < 16) t.speed = Math.max(0, t.speed - dt * 14);
-  if (t.axis === 'z') {
-    t.z += t.dir * t.speed * dt;
-    if (Math.abs(t.z - Math.round(t.z / ROAD_SPACING) * ROAD_SPACING) < t.speed * dt && t.rng() < 0.35) {
-      // Turn at intersection (heading eases toward the new direction below)
-      if (t.rng() < 0.5) { t.axis = 'x'; t.dir = t.rng() < 0.5 ? 1 : -1; t.z = Math.round(t.z / ROAD_SPACING) * ROAD_SPACING + (t.dir > 0 ? 3.1 : -3.1); }
-    }
-  } else {
-    t.x += t.dir * t.speed * dt;
-    if (Math.abs(t.x - Math.round(t.x / ROAD_SPACING) * ROAD_SPACING) < t.speed * dt && t.rng() < 0.35) {
-      if (t.rng() < 0.5) { t.axis = 'z'; t.dir = t.rng() < 0.5 ? 1 : -1; t.x = Math.round(t.x / ROAD_SPACING) * ROAD_SPACING + (t.dir > 0 ? -3.1 : 3.1); }
-    }
+  if (!t.active) {
+    if (t.mesh.visible) t.mesh.visible = false;
+    t.cooldown = Math.max(0, (t.cooldown || 0) - dt);
+    if (t.cooldown <= 0) respawnTraffic(t, px, pz, false);
+    return;
   }
-  // Ease mesh heading toward travel direction (no snap turns).
-  const desiredH = t.axis === 'z' ? (t.dir > 0 ? 0 : Math.PI) : (t.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-  let dh = desiredH - t.heading;
-  while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
-  t.heading += dh * Math.min(1, dt * 3.2);
+  if (!t.route?.length || t.waypointIndex >= t.route.length) { respawnTraffic(t, px, pz, false); return; }
+
+  // Slow for a player vehicle immediately nearby; full collision response is
+  // handled in the main loop. Route following itself lives in traffic.js.
+  const obstacleSlow = Math.hypot(player.x - t.x, player.z - t.z) < 16;
+  if (advanceRouteFollower(t, dt, { obstacleSlow }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
+
   t.wheelSpin += (t.speed / t.spec.wheelRadius) * dt;
   const st = { x: t.x, z: t.z, heading: t.heading, wheelSpin: t.wheelSpin, speed: t.speed, throttle: 0.3, brake: 0, yawRate: 0 };
   syncCarMesh(t.mesh, t.spec, st, 0);
@@ -964,7 +986,7 @@ function animate() {
     }
     syncCarMesh(playerMesh, playerSpec, player, inp.steer);
     // traffic + police
-    for (const t of traffic) if (t.active) stepTraffic(t, rawDt, player.x, player.z);
+    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
     // speeding enforcement
     const district = districtAt(player.x, player.z, settings.seed);
     const limit = (district === 'city' || district === 'suburban' || district === 'smalltown') ? 13.5 : 29;
@@ -983,7 +1005,7 @@ function animate() {
     ensureChunks(player.x, player.z);
   } else {
     // idle world life for menu background
-    for (const t of traffic) if (t.active) stepTraffic(t, rawDt, player.x, player.z);
+    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
     syncCarMesh(playerMesh, playerSpec, player, 0);
     if (audio.engineGain && mode !== 'driving') audio.engineGain.gain.value = mode === 'paused' ? 0 : (audio.engineGain.gain.value || 0);
   }

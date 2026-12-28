@@ -31,10 +31,10 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-007 | Procedural markings/signs | Implemented (markings; signs=poles/lamps) | road canvas tex → 2.2.1.2 | visual pass owed |
 | WRL-008 | Chunk generation/streaming + predictive(3×3) | Implemented | ensureChunks → 2.5.1.1 | drive test owed |
 | WRL-009 | Consistent render/collision/surface data | Implemented | groundHeight/surfaceAt/colliders share fns → 2.5.1.2 | physics tests ✓ |
-| WRL-010 | Civilian traffic lane following | Implemented | stepTraffic → 6.1.1.1 | manual pass owed |
-| WRL-011 | Lane changes/intersections/lights/routing | Deferred | — → 6.1.2.x | limitation documented |
+| WRL-010 | Civilian traffic lane following | Implemented | advanceRouteFollower + stepTraffic → 6.1.1.1/6.1.2.1 | follower simulation test ✓; manual pass owed |
+| WRL-011 | Lane changes/intersections/lights/routing | Implemented in part (routing) | planGridRoute/buildLaneRoute/chooseRouteGoal → 6.1.2.1 (#33) | on-road sampled-route + follower tests ✓; signals/right-of-way/lane changes Deferred 6.1.2.2 |
 | WRL-012 | Police + pursuit + interaction | Implemented | stepPolice/busted → 6.2.1.1 | manual pass owed |
-| WRL-013 | Traffic spawning/despawn/LOD | Implemented (radius recycle) | respawnTraffic → 6.1.1.2 | manual pass owed |
+| WRL-013 | Traffic spawning/despawn/LOD | Implemented (radius recycle + district density gate) | respawnTraffic + districtTrafficWeightAt → 6.1.1.2/6.1.2.1 | weights test ✓; manual density pass owed |
 
 ## Vehicles & presentation (SPEC §4)
 | VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js (5 archetypes, conf 0.35) → 3.1.1.1 | catalogue tests ✓ |

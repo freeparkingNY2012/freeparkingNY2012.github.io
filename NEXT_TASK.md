@@ -1,33 +1,45 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 9.1.1.1 — Real-browser smoke pass (boot → 2 min drive, zero console errors)
-- **Requirements:** UX-001, SYS-004, SYS-009 · **Phase:** 9 validation
-- **Objective:** Prove the shipped single HTML actually plays in a real
-  browser (the sandbox has none — this was honestly deferred, not faked).
-- **Scope:** Serve `index.html` (preview server or GitHub Pages after merge).
-  Boot → Enter → Free Drive. Drive ≥2 min with WASD. Open devtools console.
-- **Non-goals:** fixing gameplay balance; device tests (9.1.1.5 separate).
-- **Dependencies:** v0.1.0 build merged; any browser with WebGL2.
-- **Expected files:** evidence notes → CURRENT_STATE.md + RELEASE_NOTES.md;
-  fixes only via new atomic tasks if defects found.
-- **Acceptance:** (1) game reaches driving HUD; (2) car accelerates/steers/
-  brakes; (3) console free of errors (warnings listed honestly);
-  (4) results recorded verbatim (browser + version + renderer string from
-  boot screen) in CURRENT_STATE.md; quality-gate checkbox updated.
-- **Validation:** this procedure itself; record `renderer.info` FPS from the
-  perf overlay (Settings → Show performance overlay) for 30 s highway driving.
-- **Risk/rollback:** none (read-only pass); defects become child tasks, never
-  silently patched inside this task.
-- **Claim:** write agent id + date-free claim line here and on the GitHub
-  issue before starting (AGENT_PROTOCOL §3).
+## 6.1.2.2 — Intersection signals and right-of-way for routed traffic
+- **Requirements:** WRL-011 · **GitHub:** #35 · **Phase:** 6 traffic
+- **Objective:** Routed traffic should stop for red signals and yield at
+  intersections instead of assuming every crossing is clear.
+- **Exact scope (split before claiming if needed):**
+  1. `6.1.2.2.1` Pure signal-phase function: deterministic phase per
+     intersection from world seed + node indices; NS green / EW green /
+     all-red clearance windows; unit tests for phase boundaries.
+  2. `6.1.2.2.2` Follower behaviour: agents brake before a red/amber signal
+     on their approach axis and proceed on green, without breaking the
+     on-road invariant from 6.1.2.1 (extend `advanceRouteFollower` options
+     in `src/traffic.js`).
+  3. `6.1.2.2.3` Visual signal heads on chunk corners, instanced, showing
+     the same pure phase state; night emissive.
+- **Non-goals:** lane changes, pedestrian logic, full priority negotiation
+  between agents beyond signal compliance and player/obstacle slowing.
+- **Dependencies:** 6.1.2.1 graph routing (#33, v0.1.4).
+- **Expected files:** `src/traffic.js`, `src/main.js`, `tests/core.test.js`,
+  docs (TASKS/REQUIREMENT_TRACEABILITY/RELEASE_NOTES).
+- **Acceptance:** unit tests prove phase determinism + follower stops on red
+  and proceeds on green; combined `npm test` (52 baseline + new) passes;
+  build + standalone gate pass; manual browser observation recorded under
+  #1/#3 when a browser is available (never fabricated).
+- **Validation:** `npm test && npm run build && npm run check`.
+- **Risk & rollback:** signal stopping could jam intersections; keep phases
+  short and route waypoints unchanged so reverting the follower option
+  restores v0.1.4 behaviour.
+- **Claim:** comment on #35 with this session branch before starting
+  (AGENT_PROTOCOL §3); remove `status:ready`, add `status:claimed`.
 
-### Follow-on queue (in order)
-9.1.1.2 chunk-crossing districts → 9.1.1.3 feature sweep → 9.1.1.4 police loop
-→ 9.1.1.6 save/pause → 9.1.1.7 perf correlation → 9.1.1.8 low-tier sanity →
-9.2.1.1 Pages live check → 9.2.1.2 record + gate update → then Phase 6 routing
-(6.1.2.1) as the next feature leaf.
+### Blocked-on-browser queue (do not fake; run when a real browser exists)
+#1 9.1.1.1 smoke → #2 chunk crossing → #14 feature sweep → #3 police loop →
+#5 save/pause → #6 low-tier → #7 Pages in-browser confirmation → #4 devices.
 
-## Still-valid items carried over from the parallel branch (PR #66)
-- #28 framerate-independence soak test (add to combined suite)
-- #25 WebGPU probe · #45 WebHID FFB research · #38 manufacturer-spec validation
-- #33 graph routing (same as #8 above) · browser pass #1 remains first priority
+### Other ready leaves carried over from the parallel backlog (PR #66)
+#28 framerate-independence soak test · #25 WebGPU probe · #45 WebHID FFB
+research · #38 manufacturer-spec validation · #32 interchange connectors ·
+#36 police outcomes · #40 roster expansion · #42 AA evaluation (= #12) ·
+#43 interior audio switch · #47 verify script. Reconcile duplicates against
+TASKS.md before claiming.
+### Other ready feature leaves on this line
+#9 interiors (3.2.2.1) · #13 input calibration UI (7.3.1.1) · #10 suspension
+travel remainder (4.2.2.1) · #11 interchanges · #12 post-processing probe.

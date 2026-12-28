@@ -4,6 +4,7 @@ import { mulberry32, hash2, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE,
 import { VEHICLES, getVehicle } from '../src/vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
+import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween } from '../src/traffic.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
   const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
@@ -30,6 +31,68 @@ test('chunk keys tile without gaps', () => {
   assert.equal(chunkKeyFor(CHUNK_SIZE, 0), '1,0');
   assert.equal(chunkKeyFor(-1, -1), '-1,-1');
   assert.equal(ROAD_SPACING * 2, CHUNK_SIZE);
+});
+test('traffic routing: shortest adjacent-node path, deterministic per seed', () => {
+  const start = { i: 0, j: 0 }, goal = { i: 5, j: -4 };
+  const a = planGridRoute(start, goal, mulberry32(123));
+  const b = planGridRoute(start, goal, mulberry32(123));
+  assert.deepEqual(a, b);
+  assert.equal(a.length, Math.abs(goal.i - start.i) + Math.abs(goal.j - start.j) + 1);
+  assert.deepEqual(a[0], start); assert.deepEqual(a[a.length - 1], goal);
+  for (let k = 1; k < a.length; k++) {
+    assert.equal(Math.abs(a[k].i - a[k-1].i) + Math.abs(a[k].j - a[k-1].j), 1, 'adjacent nodes only');
+  }
+});
+test('traffic routing: right-hand lane offsets for all four directions', () => {
+  assert.deepEqual(lanePoint({i:0,j:0},{i:0,j:1},0.5), { x: -3.1, z: 90 });  // +Z -> -X side
+  assert.deepEqual(lanePoint({i:0,j:1},{i:0,j:0},0.5), { x: 3.1, z: 90 });   // -Z -> +X side
+  assert.deepEqual(lanePoint({i:0,j:0},{i:1,j:0},0.5), { x: 90, z: 3.1 });   // +X -> +Z side
+  assert.deepEqual(lanePoint({i:1,j:0},{i:0,j:0},0.5), { x: 90, z: -3.1 });  // -X -> -Z side
+});
+test('traffic routing: lane waypoints stay on roads between distant districts', () => {
+  const start = nodeAtWorld(40, -30);              // near origin city grid
+  const goal = nodeAtWorld(2600, -1900);           // cross-district journey
+  const nodes = planGridRoute(start, goal, mulberry32(77));
+  const points = buildLaneRoute(nodes, 0.25);
+  assert.ok(routeLength(points) > 3000, `route length ${routeLength(points)}`);
+  for (const pt of sampleRoutePoints(points, 4)) {
+    assert.ok(isOnRoad(pt.x, pt.z), `route point off road: ${pt.x},${pt.z} d=${distanceToRoad(pt.x, pt.z)}`);
+    assert.ok(Number.isFinite(pt.x) && Number.isFinite(pt.z));
+  }
+  const end = points[points.length - 1], gw = nodeToWorld(goal);
+  assert.ok(Math.hypot(end.x - gw.x, end.z - gw.z) <= 4.38, 'ends at goal lane point');
+});
+test('traffic routing: follower completes a multi-turn route without leaving roads', () => {
+  const nodes = planGridRoute({ i: -3, j: 2 }, { i: 5, j: -4 }, mulberry32(9));
+  const route = buildLaneRoute(nodes, 0.1);
+  const agent = {
+    x: route[0].x, z: route[0].z, heading: headingBetween(route[0], route[1]),
+    speed: 8, targetSpeed: 12, route, waypointIndex: 1,
+  };
+  let result = 'driving';
+  let maxRoadDist = 0;
+  for (let step = 0; step < 60 * 300 && result === 'driving'; step++) { // 2.5 km route at ~12 m/s
+    result = advanceRouteFollower(agent, 1 / 60);
+    maxRoadDist = Math.max(maxRoadDist, distanceToRoad(agent.x, agent.z));
+    assert.ok(Number.isFinite(agent.x) && Number.isFinite(agent.z) && Number.isFinite(agent.speed));
+  }
+  assert.equal(result, 'complete');
+  assert.ok(maxRoadDist <= 8.5, `max road distance ${maxRoadDist}`);
+});
+test('traffic routing: seeded goals are bounded, non-trivial, deterministic', () => {
+  const start = { i: 2, j: -1 };
+  const g1 = chooseRouteGoal(start, mulberry32(2024));
+  const g2 = chooseRouteGoal(start, mulberry32(2024));
+  assert.deepEqual(g1, g2);
+  const manhattan = Math.abs(g1.i - start.i) + Math.abs(g1.j - start.j);
+  assert.ok(manhattan >= 3 && manhattan <= 20, `goal distance ${manhattan}`);
+});
+test('traffic density weights rank districts plausibly', () => {
+  assert.ok(trafficDensityWeight('city') > trafficDensityWeight('suburban'));
+  assert.ok(trafficDensityWeight('suburban') > trafficDensityWeight('smalltown'));
+  assert.ok(trafficDensityWeight('smalltown') > trafficDensityWeight('rural'));
+  assert.ok(trafficDensityWeight('rural') > trafficDensityWeight('desert'));
+  assert.equal(trafficDensityWeight('unknown'), 0.25);
 });
 test('vehicle catalogue: 5 archetypes, all labelled unverified, sane', () => {
   assert.equal(VEHICLES.length, 5);
