@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Drive America — Procedural Open-World Driving</title>
+<meta name="description" content="A realistic, procedurally generated American open-world driving simulator in a single HTML file. No downloads, no engine runtime — just drive.">
+<style>
+  :root{
+    --accent:#f5a623;
+    --accent2:#4fc3f7;
+    --panel:rgba(10,14,18,0.82);
+    --panel-brd:rgba(255,255,255,0.14);
+    --text:#eef2f5;
+    --dim:#9fb0bd;
+    --danger:#ff5252;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0a0e12;
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;color:var(--text);}
+  canvas#gl{position:fixed;inset:0;display:block;}
+  button{font-family:inherit;cursor:pointer;}
+  select,input[type=text]{background:#141c22;color:var(--text);border:1px solid var(--panel-brd);
+    border-radius:8px;padding:7px 10px;font-size:14px;outline:none;}
+  select:focus,input[type=text]:focus{border-color:var(--accent);}
+  label{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:0.08em;}
+
+  /* ---------- overlays ---------- */
+  .overlay{position:fixed;inset:0;display:none;z-index:30;}
+  .overlay.open{display:block;}
+
+  /* ---------- main menu ---------- */
+  #menu{background:linear-gradient(90deg, rgba(6,10,14,0.88) 0%, rgba(6,10,14,0.55) 42%, rgba(6,10,14,0) 70%);}
+  .menu-panel{position:absolute;left:0;top:0;height:100%;width:min(430px,94vw);padding:26px 26px 18px;
+    overflow-y:auto;background:linear-gradient(180deg, rgba(8,12,16,0.35), rgba(8,12,16,0));}
+  .title{font-size:52px;font-weight:900;letter-spacing:0.02em;line-height:0.95;margin:6px 0 2px;
+    text-transform:uppercase;font-style:italic;
+    text-shadow:0 4px 24px rgba(0,0,0,0.8);}
+  .title .amp{color:var(--accent);}
+  .subtitle{color:var(--dim);font-size:14px;margin-bottom:16px;max-width:340px;line-height:1.45;}
+  .sec-title{font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent);margin:16px 0 8px;}
+  #vehicleGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .vcard{background:rgba(16,22,28,0.85);border:1px solid var(--panel-brd);border-radius:10px;padding:10px 12px;
+    transition:border-color .15s, transform .15s;}
+  .vcard:hover{transform:translateY(-1px);border-color:rgba(245,166,35,0.6);}
+  .vcard.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset, 0 6px 18px rgba(0,0,0,0.45);}
+  .vname{font-weight:700;font-size:15px;}
+  .vclass{font-size:11px;color:var(--accent2);text-transform:uppercase;letter-spacing:0.06em;}
+  .vstats{font-size:11.5px;color:var(--dim);margin-top:3px;}
+  .vest{font-size:10.5px;color:#8fa3b3;margin-top:2px;}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .field{display:flex;flex-direction:column;gap:4px;}
+  #seedInput{width:170px;font-family:ui-monospace,Menlo,Consolas,monospace;}
+  .swatch{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,0.25);padding:0;}
+  .swatch.sel{border-color:#fff;box-shadow:0 0 0 2px var(--accent);}
+  .bigbtn{background:linear-gradient(180deg,#ffb03a,#e8890c);color:#181006;border:none;border-radius:12px;
+    padding:14px 26px;font-size:18px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;
+    box-shadow:0 8px 24px rgba(232,137,12,0.35);transition:transform .12s, box-shadow .12s;}
+  .bigbtn:hover{transform:translateY(-1px);box-shadow:0 12px 30px rgba(232,137,12,0.5);}
+  .ghostbtn{background:rgba(255,255,255,0.08);color:var(--text);border:1px solid var(--panel-brd);
+    border-radius:10px;padding:10px 16px;font-size:14px;font-weight:600;}
+  .ghostbtn:hover{background:rgba(255,255,255,0.16);}
+  #continueBtn{display:none;}
+  #continueBtn.show{display:inline-block;}
+  #capsLine{font-size:11px;color:#7d8f9e;margin-top:10px;font-family:ui-monospace,Menlo,Consolas,monospace;}
+  .footnote{font-size:11px;color:#71828f;line-height:1.5;margin-top:12px;max-width:360px;}
+
+  /* ---------- help modal ---------- */
+  #helpModal{background:rgba(4,7,10,0.7);backdrop-filter:blur(3px);}
+  .modal-card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);
+    max-height:88vh;overflow-y:auto;background:var(--panel);border:1px solid var(--panel-brd);
+    border-radius:16px;padding:24px 28px;}
+  .modal-card h2{margin:0 0 12px;font-size:22px;}
+  .keys{display:grid;grid-template-columns:150px 1fr;gap:7px 14px;font-size:14px;}
+  .keys b{color:var(--accent);font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600;text-align:right;}
+  .keys span{color:var(--text);}
+  .modal-card p{color:var(--dim);font-size:13.5px;line-height:1.55;}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:20;display:none;}
+  #hud.open{display:block;}
+  .chip{background:var(--panel);border:1px solid var(--panel-brd);border-radius:10px;padding:7px 12px;
+    backdrop-filter:blur(4px);font-size:13px;}
+  #topLeft{position:absolute;top:14px;left:14px;display:flex;gap:8px;align-items:center;}
+  #hudClock{font-weight:700;}
+  #topRight{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;}
+  #minimap{width:176px;height:176px;border-radius:50%;}
+  #fpsLine{font-size:10.5px;color:#aebfcc;background:rgba(8,12,16,0.55);padding:3px 9px;border-radius:20px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;}
+  #speedo{position:absolute;right:22px;bottom:20px;text-align:right;background:var(--panel);
+    border:1px solid var(--panel-brd);border-radius:16px;padding:14px 20px 12px;min-width:210px;backdrop-filter:blur(4px);}
+  #rpmBarWrap{height:8px;background:#232d35;border-radius:4px;overflow:hidden;margin-bottom:8px;}
+  #hudRpmFill{height:100%;width:0%;background:#3a6;transition:width .05s linear;}
+  #hudSpeed{font-size:56px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;}
+  #hudMph{font-size:16px;color:var(--dim);margin-left:6px;font-weight:600;}
+  #speedoRow{display:flex;justify-content:space-between;align-items:center;margin-top:4px;}
+  #hudGear{font-size:26px;font-weight:800;color:var(--accent);border:2px solid var(--accent);
+    border-radius:8px;padding:1px 12px;min-width:44px;text-align:center;}
+  #hudOdo{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums;}
+  #hudCam{color:var(--accent2);font-size:12px;text-transform:uppercase;letter-spacing:0.08em;}
+  #offroad{position:absolute;left:50%;bottom:170px;transform:translateX(-50%);color:#ffb03a;font-weight:800;
+    font-size:17px;letter-spacing:0.12em;text-transform:uppercase;opacity:0;transition:opacity .2s;
+    text-shadow:0 2px 10px #000;}
+  #banner{position:absolute;top:64px;left:50%;transform:translateX(-50%);color:#fff;background:rgba(160,20,20,0.75);
+    border:1px solid rgba(255,120,120,0.6);border-radius:10px;padding:8px 18px;font-weight:700;font-size:15px;
+    opacity:0;transition:opacity .25s;white-space:nowrap;}
+  #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:rgba(10,16,20,0.9);
+    border:1px solid var(--panel-brd);border-radius:10px;padding:10px 18px;font-size:14px;z-index:40;
+    opacity:0;pointer-events:none;transition:opacity .3s;max-width:88vw;text-align:center;}
+  #toast.show{opacity:1;}
+
+  /* ---------- pause ---------- */
+  #pauseMenu{background:rgba(4,7,10,0.62);backdrop-filter:blur(3px);}
+  .pause-card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,94vw);
+    max-height:92vh;overflow-y:auto;background:var(--panel);border:1px solid var(--panel-brd);border-radius:16px;padding:22px 26px;}
+  .pause-card h2{margin:0 0 4px;font-size:24px;}
+  .pause-card .sub{color:var(--dim);font-size:13px;margin-bottom:14px;}
+  .pause-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;}
+  .pause-grid .field select{width:100%;}
+  input[type=range]{width:100%;accent-color:var(--accent);}
+  .chkrow{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,0.07);font-size:14px;}
+  .chkrow input{width:20px;height:20px;accent-color:var(--accent);}
+  .btncol{display:flex;flex-direction:column;gap:9px;margin-top:16px;}
+  .btncol button{width:100%;}
+
+  /* ---------- touch controls ---------- */
+  #touch{position:fixed;inset:auto 0 0 0;z-index:15;display:none;justify-content:space-between;
+    padding:0 12px 84px;pointer-events:none;}
+  .tcluster{display:flex;gap:10px;pointer-events:none;}
+  .tbtn{pointer-events:auto;width:64px;height:64px;border-radius:50%;background:rgba(14,20,26,0.6);
+    border:1.5px solid rgba(255,255,255,0.35);color:#fff;font-size:22px;display:flex;align-items:center;
+    justify-content:center;user-select:none;touch-action:none;}
+  .tbtn.on{background:rgba(245,166,35,0.55);}
+  .tbtn.wide{width:auto;border-radius:32px;padding:0 20px;font-size:14px;font-weight:700;}
+  @media (pointer:coarse){ #touch{display:flex;} #speedo{bottom:170px;} }
+
+  /* ---------- fatal ---------- */
+  #fatal{background:#0d1114;z-index:60;display:none;}
+  #fatal.show{display:block;}
+  .fatal-card{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);width:min(520px,90vw);text-align:center;}
+  .fatal-card h1{font-size:30px;}
+  .fatal-msg{color:var(--dim);line-height:1.6;}
+
+  @media (max-width:640px){
+    .title{font-size:38px;}
+    #hudSpeed{font-size:42px;}
+    #speedo{min-width:170px;padding:10px 14px;}
+    #minimap{width:120px;height:120px;}
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- ============ HUD ============ -->
+<div id="hud">
+  <div id="topLeft">
+    <div class="chip" id="hudClock">10:30 AM</div>
+    <div class="chip" id="hudWeather">Clear</div>
+    <div class="chip" id="hudOdo">0.0 mi</div>
+  </div>
+  <div id="topRight">
+    <canvas id="minimap" width="176" height="176"></canvas>
+    <div id="fpsLine">— fps</div>
+  </div>
+  <div id="banner"></div>
+  <div id="offroad">⚠ Off road</div>
+  <div id="speedo">
+    <div id="rpmBarWrap"><div id="hudRpmFill"></div></div>
+    <div><span id="hudSpeed">0</span><span id="hudMph">mph</span></div>
+    <div id="speedoRow">
+      <div id="hudGear">N</div>
+      <div>
+        <div id="hudCam">Chase cam</div>
+        <div style="font-size:11px;color:#71828f">C camera · L lights · T time</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- touch controls -->
+<div id="touch">
+  <div class="tcluster">
+    <div class="tbtn" id="tLeft">◀</div>
+    <div class="tbtn" id="tRight">▶</div>
+  </div>
+  <div class="tcluster">
+    <div class="tbtn wide" id="tHand">HANDBRAKE</div>
+    <div class="tbtn" id="tBrake">▼</div>
+    <div class="tbtn" id="tGas">▲</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ============ MAIN MENU ============ -->
+<div id="menu" class="overlay open">
+  <div class="menu-panel">
+    <div class="title">Drive<br><span class="amp">America</span></div>
+    <div class="subtitle">A procedurally generated American open-world driving simulator.
+      Every road, hill, and roadside is generated from your seed — no downloads, one file.</div>
+
+    <button class="bigbtn" id="driveBtn" style="width:100%">▶ Start driving</button>
+    <div class="row" style="margin-top:9px;gap:9px">
+      <button class="ghostbtn" id="continueBtn">↩ Continue saved drive</button>
+      <button class="ghostbtn" id="howBtn">? How to drive</button>
+    </div>
+
+    <div class="sec-title">Choose your car</div>
+    <div id="vehicleGrid"></div>
+    <div class="row" style="margin-top:10px">
+      <label>Paint</label>
+      <div id="colorRow" class="row" style="gap:7px"></div>
+    </div>
+
+    <div class="sec-title">World seed</div>
+    <div class="row">
+      <input type="text" id="seedInput" value="ROUTE-66" maxlength="24" spellcheck="false">
+      <button class="ghostbtn" id="regenBtn">↻ Regenerate</button>
+    </div>
+    <div class="footnote">Same seed ⇒ same world, every time. Try <b>ROUTE-66</b>, <b>BLUE-RIDGE</b>, or your birthday.</div>
+
+    <div class="sec-title">Quality &amp; weather</div>
+    <div class="row">
+      <div class="field"><label>Quality</label>
+        <select id="qualitySel">
+          <option value="low">Low (older laptops)</option>
+          <option value="medium" selected>Medium (balanced)</option>
+          <option value="high">High (strong GPUs)</option>
+        </select>
+      </div>
+      <div class="field"><label>Weather</label>
+        <select id="weatherSel">
+          <option value="clear" selected>Clear</option>
+          <option value="overcast">Overcast</option>
+          <option value="rain">Rain (less grip)</option>
+          <option value="foggy">Foggy</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="capsLine">detecting graphics…</div>
+    <div class="footnote">Specs marked ∼ are realistic estimates, not manufacturer-verified figures.
+      Your progress auto-saves locally in this browser.</div>
+  </div>
+</div>
+
+<!-- ============ HELP ============ -->
+<div id="helpModal" class="overlay">
+  <div class="modal-card">
+    <h2>How to drive</h2>
+    <div class="keys">
+      <b>W / ↑</b><span>Accelerator</span>
+      <b>S / ↓</b><span>Brake — hold at a stop to reverse</span>
+      <b>A D / ← →</b><span>Steer (speed-sensitive)</span>
+      <b>Space</b><span>Handbrake (hold)</span>
+      <b>C</b><span>Cycle camera: chase · hood · orbit · cinematic</span>
+      <b>L</b><span>Headlights on/off (auto at night)</span>
+      <b>T</b><span>Cycle time of day</span>
+      <b>R</b><span>Reset car onto the road</span>
+      <b>H or Q</b><span>Horn</span>
+      <b>M</b><span>Mute audio</span>
+      <b>F</b><span>Fullscreen</span>
+      <b>Esc / P</b><span>Pause menu (quality, weather, assists)</span>
+    </div>
+    <p><b>Orbit cam:</b> drag to look around, scroll to zoom. <b>Touch:</b> on-screen pedals appear on touch devices.</p>
+    <p>Traffic drives on the right. A police cruiser patrols the highway — it will pull in behind you.
+      Slow down and stop for a friendly chat, or keep rolling (it can never actually catch you… yet).</p>
+    <p>Rain lowers tire grip. Off-road (grass/dirt) is slower and slidey. Cross streets branch off the main road at intersections.</p>
+    <button class="ghostbtn" id="helpClose" style="margin-top:8px">Back to menu</button>
+  </div>
+</div>
+
+<!-- ============ PAUSE ============ -->
+<div id="pauseMenu" class="overlay">
+  <div class="pause-card">
+    <h2>Paused</h2>
+    <div class="sub">Parked on the shoulder. Your drive auto-saved.</div>
+    <div class="pause-grid">
+      <div class="field"><label>Quality</label>
+        <select id="pauseQuality">
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </select>
+      </div>
+      <div class="field"><label>Weather</label>
+        <select id="pauseWeather">
+          <option value="clear">Clear</option>
+          <option value="overcast">Overcast</option>
+          <option value="rain">Rain</option>
+          <option value="foggy">Foggy</option>
+        </select>
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:12px">
+      <label>Time of day — <span id="timeLabel">10:30 AM</span></label>
+      <input type="range" id="timeSlider" min="0" max="24" step="0.1" value="10.5">
+    </div>
+    <div class="chkrow"><span>ABS braking assist</span><input type="checkbox" id="absChk" checked></div>
+    <div class="chkrow"><span>Traction control</span><input type="checkbox" id="tcsChk" checked></div>
+    <div class="chkrow"><span>Stability control</span><input type="checkbox" id="stabChk" checked></div>
+    <div class="chkrow"><span>Mute audio (M)</span><input type="checkbox" id="muteChk"></div>
+    <div class="btncol">
+      <button class="bigbtn" id="resumeBtn">▶ Resume</button>
+      <button class="ghostbtn" id="restartBtn">↻ Restart from spawn</button>
+      <button class="ghostbtn" id="quitBtn">Save &amp; quit to menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FATAL ============ -->
+<div id="fatal" class="overlay">
+  <div class="fatal-card">
+    <h1>🚧 Road closed</h1>
+    <p class="fatal-msg"></p>
+    <p class="fatal-msg">Drive America needs WebGL to render the 3D world. This is a <b>platform limitation</b>,
+      reported honestly rather than hidden. Please try a modern browser with hardware acceleration enabled.</p>
+  </div>
+</div>
+
+<!--DA_SCRIPTS-->
+</body>
+</html>
