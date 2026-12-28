@@ -76,7 +76,7 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | WRL-0036 | WRL | SPEC §3.3 Traffic and police | Civilian traffic. | Prototyped | 6.1.1.1-6.1.1.2 route-loop traffic | code implemented; full graph routing 6.1.2.1 pending |
 | WRL-0037 | WRL | SPEC §3.3 Traffic and police | Lane following. | Proposed | — | — |
 | WRL-0038 | WRL | SPEC §3.3 Traffic and police | Lane changes. | Proposed | — | — |
-| WRL-0039 | WRL | SPEC §3.3 Traffic and police | Intersections and right-of-way. | Proposed | — | — |
+| WRL-0039 | WRL | SPEC §3.3 Traffic and police | Intersections and right-of-way. | Implemented | 5.1.3.1 src/traffic/intersections.js (DOM-free resolver: stop/yield/signal/through, right-hand rule, gap checks, anti-deadlock waiver) | tests/unit/traffic/intersections.test.js: 14 tests incl. 4-way 24-vehicle reference simulation with per-tick conflict invariant; mutation check fails 6 tests. Not yet wired into the game loop (see 5.1.3.1 scope). |
 | WRL-0040 | WRL | SPEC §3.3 Traffic and police | Traffic lights and signs. | Proposed | — | — |
 | WRL-0041 | WRL | SPEC §3.3 Traffic and police | Merging and yielding. | Proposed | — | — |
 | WRL-0042 | WRL | SPEC §3.3 Traffic and police | Traffic density variation. | Proposed | — | — |

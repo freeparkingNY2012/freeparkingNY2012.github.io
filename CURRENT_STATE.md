@@ -1,5 +1,14 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Session note: task 5.1.3.1 (issue #293) — intersections and right-of-way
+- Added `src/traffic/intersections.js` (DOM-free ESM): control classes stop/yield/signal/through/uncontrolled, right-hand rule, arrival-order priority, ETA gap checks for merges, same-tick occupancy so two conflicting vehicles are never granted together, and a deadlock waiver that cannot override occupancy.
+- Added `tests/unit/traffic/intersections.test.js` (14 tests, including a 24-vehicle 4-way reference simulation asserting no conflicting vehicles share the box). Mutation check: disabling the occupancy rule fails 6 tests.
+- Wired into `npm test`. `npm test`: 137/137 pass. `npm run verify`: PASS.
+- WRL-0039 marked Implemented in REQUIREMENT_TRACEABILITY_FULL.md. WRL-0040 (traffic lights and signs) stays Proposed: the module accepts a signal state; signal timing and light rendering are not part of this task.
+- Not yet integrated into the live traffic loop (`src/world/traffic.js` is touched by open PR #345). Integration is a follow-up after #345 merges.
+- An earlier parallel bootstrap on this branch (requirement extractor, build skeleton, PRNG) duplicated main and was retired by a merge of origin/main; the branch tree now equals main plus this task.
+
+
 ## Branch note 2: v0.2.x reconciliation (this branch, arena/f03ee632)
 Reconciled to main post-merge of PR #341 (v0.1.8..v0.2.10): main's env-object
 stepVehicle signature + suspension travel/tyre-load-sensitivity kept; this

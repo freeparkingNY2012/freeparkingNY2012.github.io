@@ -1,3 +1,11 @@
+# Next Task (session note, arena/848a7cf2)
+
+Completed this session: 5.1.3.1 intersections and right-of-way (issue #293) — see CURRENT_STATE.md.
+
+Recommended next leaf: #294 `[5.1.4.1] Traffic performance LOD` (status:ready, normal priority), or #295-#296 police tasks once their dependencies are confirmed. Before starting any leaf that touches `src/world/traffic.js`, confirm open PR #345 has merged, because it modifies that file.
+
+---
+
 # Drive America — Next Task (exact, claimable cold)
 
 ## 7.3 key remapping (primary bindings v1) — DONE in this branch, pending merge
