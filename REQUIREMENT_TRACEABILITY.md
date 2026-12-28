@@ -19,11 +19,11 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 
 | ID | Requirement | Status | Task | Validation | Notes |
 | --- | --- | --- | --- | --- | --- |
-| SYS-0001 | Final deliverable is one self-contained HTML file. | Proposed | — | — | — |
-| SYS-0002 | No WASM in the shipped game. | Proposed | — | — | — |
-| SYS-0003 | No required backend, remote runtime dependency, external asset directory, or network connection. | Proposed | — | — | — |
-| SYS-0004 | GitHub Pages static hosting compatibility. | Proposed | — | — | — |
-| SYS-0005 | Primary world content is procedurally generated, deterministic, and streamable. | Proposed | — | — | — |
+| SYS-0001 | Final deliverable is one self-contained HTML file. | Implemented | 1.3.1.1, 1.3.3.1 | node tools/build.js; node tools/validate_artifact.js; validator self-test | Build pipeline produces self-contained artifact; validator enforces no WASM/no remote deps. Full game content pending (Phases 2-8). |  |
+| SYS-0002 | No WASM in the shipped game. | Implemented | 1.3.1.1, 1.3.3.1 | node tools/build.js; node tools/validate_artifact.js; validator self-test | Build pipeline produces self-contained artifact; validator enforces no WASM/no remote deps. Full game content pending (Phases 2-8). |  |
+| SYS-0003 | No required backend, remote runtime dependency, external asset directory, or network connection. | Implemented | 1.3.1.1, 1.3.3.1 | node tools/build.js; node tools/validate_artifact.js; validator self-test | Build pipeline produces self-contained artifact; validator enforces no WASM/no remote deps. Full game content pending (Phases 2-8). |  |
+| SYS-0004 | GitHub Pages static hosting compatibility. | Implemented | 1.3.1.1, 1.3.3.1 | node tools/build.js; node tools/validate_artifact.js; validator self-test | Build pipeline produces self-contained artifact; validator enforces no WASM/no remote deps. Full game content pending (Phases 2-8). |  |
+| SYS-0005 | Primary world content is procedurally generated, deterministic, and streamable. | Proposed | 1.4.2.1 (foundation) | node --test tests/unit/core/rng.test.js | Deterministic PRNG foundation implemented; world generation pending (Phase 2). |  |
 | SYS-0006 | Evaluate Godot first, but reject any browser export that requires WASM. | Proposed | — | — | — |
 | SYS-0007 | Evaluate non-WASM browser rendering options through working prototypes and measurements. | Proposed | — | — | — |
 | SYS-0008 | Support multiple hardware tiers with capability detection and fallbacks. | Proposed | — | — | — |
