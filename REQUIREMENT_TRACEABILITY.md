@@ -57,6 +57,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | PHY-007 | Braking + ABS | Implemented | ABS cap → 4.7.1.1 | stop test ✓ |
 | PHY-008 | Aerodynamics + rolling resistance | Implemented | dragCd/frontalArea → 4.8.1.1 | 60 s bounded test ✓ |
 | PHY-008b | Slope/grade physics (road grade force + axle shift on climbs) | Implemented | m·g·grade force in stepVehicle, gradeLoad shifts axleLoadF uphill → 4.2.6.2 (#103) | tests/grade.test.js ✓ |
+| PHY-014 | Per-corner (per-wheel) load transfer | Implemented (computed + exposed) | wheelLoads fl/fr/rl/rr from axle split + lateral transfer; renormalized to sum 1 → 4.2.6.1 (#102) | tests/wheelLoads.test.js ✓; limitation: grip still axle-level, loads not yet fed to tire model |
 | PHY-009 | Brake fade/thermal proxy | Implemented (proxy) | brakeTemp → 4.9.1.1 | limitation: full thermal 4.9.2.x |
 | PHY-010 | Road surfaces affect dynamics | Implemented | SURFACES → 4.4.1.2 | wet test ✓ |
 | PHY-011 | Collision response | Implemented (circle colliders) | main loop → 4.10.1.1 | manual pass owed |

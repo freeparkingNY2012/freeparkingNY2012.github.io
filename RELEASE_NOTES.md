@@ -93,6 +93,19 @@
   estimates; entry confidence 0.9 (not 1.0) to reflect that honestly.
 - tests unchanged (68/68): core catalogue test still passes (<1 confidence).
 
+## Unreleased (branch arena/f03ee632) — Per-corner load transfer (PHY-TIR, #102)
+
+- `createVehicleState` exposes `wheelLoads {fl,fr,rl,rr}` (fractions of total
+  weight, sum 1). `stepVehicle` fills them per substep: static axle split
+  (shifted by longitudinal transfer and now road grade) plus lateral
+  transfer from yawRate·speed (track estimated from body width; clamped and
+  renormalized). Corner loads exposed for the renderer/tire model.
+- tests/wheelLoads.test.js: static split, sum-to-1 under sustained cornering,
+  outside>inside + turn-direction mirror, accel-rear/brake-front shift,
+  clamp/finiteness — 5 tests. Combined suites 73/73; build + gate pass.
+- **Grip still keyed to axle-level loads by design (conservative v1); feeding
+  per-wheel loads into the tire limit is future work.** Browser pass owed #1.
+
 ## v0.1.3 — Parallel-branch reconciliation (PR #66)
 Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
 based on `5a19739`) into the v0.1.2 line. Shipped game unchanged

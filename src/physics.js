@@ -28,6 +28,7 @@ export function createVehicleState(spec) {
     axleLoadF: 0.5, axleLoadR: 0.5, // dynamic axle load fractions (sum 1)
     distance: 0,
     topSpeedSeen: 0,
+    wheelLoads: { fl: 0.25, fr: 0.25, rl: 0.25, rr: 0.25 }, // per-corner shares (sum 1)
   };
 }
 
@@ -96,6 +97,22 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, grade
   const gradeLoad = (cgHeight * gradeC) / wheelbasePre; // climbing shifts load rearward
   state.axleLoadF = Math.max(0.2, Math.min(0.8, staticF - lonTransfer - gradeLoad));
   state.axleLoadR = 1 - state.axleLoadF;
+  // Per-corner loads (task 4.2.6.1, #102): axle load ± lateral transfer.
+  // Lateral transfer per axle = axleLoad × (a_lat·h / (track·g)), sign sets the
+  // loaded side. Track estimated from body width (no per-model track data).
+  const track = Math.max(1.2, spec.width * 0.83);
+  const latA = state.yawRate * state.speed;
+  const latShift = Math.max(-0.6, Math.min(0.6, (latA * cgHeight) / (track * 9.81)));
+  const clampLoad = (w) => Math.max(0.02, Math.min(0.49, w));
+  const sF = state.axleLoadF / 2, sR = state.axleLoadR / 2;
+  const tF = state.axleLoadF * latShift, tR = state.axleLoadR * latShift;
+  const raw = {
+    fl: clampLoad(sF - tF), fr: clampLoad(sF + tF),
+    rl: clampLoad(sR - tR), rr: clampLoad(sR + tR),
+  };
+  // Renormalize so the four corners always sum to total weight (clamping breaks it).
+  const sum = raw.fl + raw.fr + raw.rl + raw.rr;
+  state.wheelLoads = { fl: raw.fl / sum, fr: raw.fr / sum, rl: raw.rl / sum, rr: raw.rr / sum };
   const drivenFactor = spec.drivetrain === 'FWD' ? state.axleLoadF * 2
     : spec.drivetrain === 'RWD' ? state.axleLoadR * 2 : 1.0;
 

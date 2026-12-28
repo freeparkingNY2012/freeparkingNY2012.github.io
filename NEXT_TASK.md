@@ -9,6 +9,11 @@ updated. Listening pass still owed under #1.
 R&T) in vehicles.js `sources`/`verifiedFields`; headline stats are factory
 figures; aero/gearing/brakes remain labelled estimates; confidence 0.9.
 
+## 4.2.6.1 — DONE in PR (this branch, pending merge): per-corner load transfer
+wheelLoads {fl,fr,rl,rr} on vehicle state (sum 1, renormalized) from static
+axle split + longitudinal shift (incl. grade) + lateral transfer
+(yawRate·speed, track ≈ 0.83·width). Grip still axle-level by design.
+
 ## 4.2.6.2 — DONE in PR (this branch, pending merge): slope gravity on grades
 stepVehicle now takes an optional grade (rise/run along heading, clamped
 ±0.35, NaN-safe): downhill slope force m·g·grade, standstill creep with
