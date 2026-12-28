@@ -4,6 +4,7 @@ import { mulberry32, hash2, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE,
 import { VEHICLES, getVehicle } from '../src/vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
+import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET } from '../src/traffic.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
   const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
@@ -30,6 +31,146 @@ test('chunk keys tile without gaps', () => {
   assert.equal(chunkKeyFor(CHUNK_SIZE, 0), '1,0');
   assert.equal(chunkKeyFor(-1, -1), '-1,-1');
   assert.equal(ROAD_SPACING * 2, CHUNK_SIZE);
+});
+test('traffic routing: shortest adjacent-node path, deterministic per seed', () => {
+  const start = { i: 0, j: 0 }, goal = { i: 5, j: -4 };
+  const a = planGridRoute(start, goal, mulberry32(123));
+  const b = planGridRoute(start, goal, mulberry32(123));
+  assert.deepEqual(a, b);
+  assert.equal(a.length, Math.abs(goal.i - start.i) + Math.abs(goal.j - start.j) + 1);
+  assert.deepEqual(a[0], start); assert.deepEqual(a[a.length - 1], goal);
+  for (let k = 1; k < a.length; k++) {
+    assert.equal(Math.abs(a[k].i - a[k-1].i) + Math.abs(a[k].j - a[k-1].j), 1, 'adjacent nodes only');
+  }
+});
+test('traffic routing: right-hand lane offsets for all four directions', () => {
+  assert.deepEqual(lanePoint({i:0,j:0},{i:0,j:1},0.5), { x: -3.1, z: 90 });  // +Z -> -X side
+  assert.deepEqual(lanePoint({i:0,j:1},{i:0,j:0},0.5), { x: 3.1, z: 90 });   // -Z -> +X side
+  assert.deepEqual(lanePoint({i:0,j:0},{i:1,j:0},0.5), { x: 90, z: 3.1 });   // +X -> +Z side
+  assert.deepEqual(lanePoint({i:1,j:0},{i:0,j:0},0.5), { x: 90, z: -3.1 });  // -X -> -Z side
+});
+test('traffic routing: lane waypoints stay on roads between distant districts', () => {
+  const start = nodeAtWorld(40, -30);              // near origin city grid
+  const goal = nodeAtWorld(2600, -1900);           // cross-district journey
+  const nodes = planGridRoute(start, goal, mulberry32(77));
+  const points = buildLaneRoute(nodes, 0.25);
+  assert.ok(routeLength(points) > 3000, `route length ${routeLength(points)}`);
+  for (const pt of sampleRoutePoints(points, 4)) {
+    assert.ok(isOnRoad(pt.x, pt.z), `route point off road: ${pt.x},${pt.z} d=${distanceToRoad(pt.x, pt.z)}`);
+    assert.ok(Number.isFinite(pt.x) && Number.isFinite(pt.z));
+  }
+  const end = points[points.length - 1], gw = nodeToWorld(goal);
+  assert.ok(Math.hypot(end.x - gw.x, end.z - gw.z) <= 4.38, 'ends at goal lane point');
+});
+test('traffic routing: follower completes a multi-turn route without leaving roads', () => {
+  const nodes = planGridRoute({ i: -3, j: 2 }, { i: 5, j: -4 }, mulberry32(9));
+  const route = buildLaneRoute(nodes, 0.1);
+  const agent = {
+    x: route[0].x, z: route[0].z, heading: headingBetween(route[0], route[1]),
+    speed: 8, targetSpeed: 12, route, waypointIndex: 1,
+  };
+  let result = 'driving';
+  let maxRoadDist = 0;
+  for (let step = 0; step < 60 * 300 && result === 'driving'; step++) { // 2.5 km route at ~12 m/s
+    result = advanceRouteFollower(agent, 1 / 60);
+    maxRoadDist = Math.max(maxRoadDist, distanceToRoad(agent.x, agent.z));
+    assert.ok(Number.isFinite(agent.x) && Number.isFinite(agent.z) && Number.isFinite(agent.speed));
+  }
+  assert.equal(result, 'complete');
+  assert.ok(maxRoadDist <= 8.5, `max road distance ${maxRoadDist}`);
+});
+test('traffic routing: seeded goals are bounded, non-trivial, deterministic', () => {
+  const start = { i: 2, j: -1 };
+  const g1 = chooseRouteGoal(start, mulberry32(2024));
+  const g2 = chooseRouteGoal(start, mulberry32(2024));
+  assert.deepEqual(g1, g2);
+  const manhattan = Math.abs(g1.i - start.i) + Math.abs(g1.j - start.j);
+  assert.ok(manhattan >= 3 && manhattan <= 20, `goal distance ${manhattan}`);
+});
+test('traffic density weights rank districts plausibly', () => {
+  assert.ok(trafficDensityWeight('city') > trafficDensityWeight('suburban'));
+  assert.ok(trafficDensityWeight('suburban') > trafficDensityWeight('smalltown'));
+  assert.ok(trafficDensityWeight('smalltown') > trafficDensityWeight('rural'));
+  assert.ok(trafficDensityWeight('rural') > trafficDensityWeight('desert'));
+  assert.equal(trafficDensityWeight('unknown'), 0.25);
+});
+test('traffic signals: deterministic phases with green/amber/red for both axes', () => {
+  const node = { i: 3, j: -2 };
+  assert.equal(signalStateAt(node, 'z', 4.25, 99), signalStateAt(node, 'z', 4.25, 99));
+  const seenZ = new Set(), seenX = new Set();
+  let firstZGreen = null;
+  for (let t = 0; t < SIGNAL_CYCLE_SEC; t += 0.25) {
+    seenZ.add(signalStateAt(node, 'z', t, 99));
+    seenX.add(signalStateAt(node, 'x', t, 99));
+    if (firstZGreen === null && signalStateAt(node, 'z', t, 99) === 'green') firstZGreen = t;
+  }
+  assert.deepEqual([...seenZ].sort(), ['amber', 'green', 'red']);
+  assert.deepEqual([...seenX].sort(), ['amber', 'green', 'red']);
+  // Opposite axes are never green at the same phase time.
+  for (let t = 0; t < SIGNAL_CYCLE_SEC; t += 0.5) {
+    assert.ok(!(signalStateAt(node, 'z', t, 99) === 'green' && signalStateAt(node, 'x', t, 99) === 'green'));
+  }
+  // Offsets vary by node (not a synchronised grid).
+  const offsets = new Set();
+  for (let i = -3; i <= 3; i++) offsets.add(signalInfoAt({ i, j: i * 2 }, 'z', 0, 7).offsetSec.toFixed(3));
+  assert.ok(offsets.size > 3, `distinct offsets ${offsets.size}`);
+});
+test('traffic signals: follower stops on red at the stop line, proceeds on green', () => {
+  const seed = 7;
+  const node = { i: 0, j: 1 };
+  const findTime = (want) => {
+    for (let t = 0; t < SIGNAL_CYCLE_SEC; t += 0.1) if (signalStateAt(node, 'z', t, seed) === want) return t;
+    throw new Error('phase not found');
+  };
+  const route = buildLaneRoute([{ i: 0, j: 0 }, { i: 0, j: 1 }, { i: 1, j: 1 }], 0);
+  const mkAgent = () => ({
+    x: route[0].x, z: route[0].z, heading: headingBetween(route[0], route[1]),
+    speed: 12, targetSpeed: 12, route, waypointIndex: 1,
+  });
+  const stopLineZ = node.j * ROAD_SPACING - STOP_LINE_OFFSET;
+
+  // Red approach: must brake to a hold at/before the stop line, not cross.
+  let agent = mkAgent();
+  let timeSec = findTime('red');
+  let stopped = false;
+  for (let step = 0; step < 60 * 40 && !stopped; step++, timeSec += 1 / 60) {
+    assert.equal(advanceRouteFollower(agent, 1 / 60, { signalsEnabled: true, signalSeed: seed, signalTimeSec: timeSec }), 'driving');
+    if (agent.speed < 0.05 && agent.z > stopLineZ - 25) stopped = true;
+    assert.ok(agent.z <= stopLineZ + 0.75, `crossed stop line on red: z=${agent.z} line=${stopLineZ}`);
+  }
+  assert.ok(stopped, 'agent never stopped for red');
+  assert.ok(agent.signalState === 'red' || agent.signalState === 'amber');
+  const holdZ = agent.z;
+  for (let step = 0; step < 120 && agent.signalState !== 'green'; step++, timeSec += 1 / 60) {
+    advanceRouteFollower(agent, 1 / 60, { signalsEnabled: true, signalSeed: seed, signalTimeSec: timeSec });
+  }
+  // Once green (or still amber-committed at the line), it must cross eventually.
+  let crossed = agent.z > node.j * ROAD_SPACING;
+  for (let step = 0; step < 60 * 30 && !crossed; step++, timeSec += 1 / 60) {
+    advanceRouteFollower(agent, 1 / 60, { signalsEnabled: true, signalSeed: seed, signalTimeSec: timeSec });
+    crossed = agent.z > node.j * ROAD_SPACING;
+    assert.ok(distanceToRoad(agent.x, agent.z) <= 8.5);
+  }
+  assert.ok(crossed, `agent stuck at z=${agent.z} (hold was ${holdZ})`);
+
+  // Green approach: no stopping; crosses the stop line at speed. Start at
+  // green onset and 75% along the block so the whole approach fits the
+  // 10 s NS green window (a full-block approach outlasts one green).
+  const greenRoute = buildLaneRoute([{ i: 0, j: 0 }, { i: 0, j: 1 }, { i: 1, j: 1 }], 0.75);
+  agent = { x: greenRoute[0].x, z: greenRoute[0].z, heading: headingBetween(greenRoute[0], greenRoute[1]),
+    speed: 12, targetSpeed: 12, route: greenRoute, waypointIndex: 1 };
+  timeSec = ((SIGNAL_CYCLE_SEC - signalInfoAt(node, 'z', 0, seed).offsetSec) % SIGNAL_CYCLE_SEC) + 0.1;
+  let minSpeedNearLine = Infinity;
+  for (let step = 0; step < 60 * 20; step++, timeSec += 1 / 60) {
+    advanceRouteFollower(agent, 1 / 60, { signalsEnabled: true, signalSeed: seed, signalTimeSec: timeSec });
+    if (agent.z > stopLineZ - 20 && agent.z < stopLineZ + 5) minSpeedNearLine = Math.min(minSpeedNearLine, agent.speed);
+    if (agent.z > node.j * ROAD_SPACING) break;
+  }
+  assert.ok(agent.z > node.j * ROAD_SPACING);
+  assert.ok(minSpeedNearLine > 3, `slowed unexpectedly on green: ${minSpeedNearLine}`);
+  // Upcoming-signal helper agrees with the schedule at the start node approach.
+  const up = upcomingSignal({ x: -3.1, z: 0 }, { x: -3.1, z: 180 }, seed, findTime('red'));
+  assert.equal(up.state, 'red'); assert.equal(up.node.j, 1); assert.equal(up.approachAxis, 'z');
 });
 test('vehicle catalogue: 5 archetypes, all labelled unverified, sane', () => {
   assert.equal(VEHICLES.length, 5);
