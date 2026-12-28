@@ -97,13 +97,13 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 
 | ID | Requirement | Status | Task | Validation | Notes |
 | --- | --- | --- | --- | --- | --- |
-| VEH-0001 | American muscle. | Implemented | 4.1.1.1 | node --test tests/unit/vehicle/state.test.js | Vehicle parameter system with validation, simulation state data model, and telemetry buffer implemented and unit-tested. Physics integration pending (4.1.2.1+). |  |
+| VEH-0001 | American muscle. | Implemented | 6.1.3.1 | unit test tests/unit/ui/garage.test.js (16); full suite 559/559 | Vehicle catalog with categories and provenance/confidence markers; garage browsing by category, selection persistence via save system |  |  |
 | VEH-0002 | Supercars. | Proposed | — | — | — |
 | VEH-0003 | Daily drivers. | Proposed | — | — | — |
 | VEH-0004 | German performance vehicles. | Proposed | — | — | — |
 | VEH-0005 | Japanese sports cars. | Proposed | — | — | — |
 | VEH-0006 | Other relevant vehicle categories. | Proposed | — | — | — |
-| VEH-0007 | Exterior vehicle models. | Implemented | 4.1.1.1 | node --test tests/unit/vehicle/state.test.js | Vehicle parameter system with validation, simulation state data model, and telemetry buffer implemented and unit-tested. Physics integration pending (4.1.2.1+). |  |
+| VEH-0007 | Exterior vehicle models. | Implemented | 6.1.3.1 | unit test tests/unit/ui/garage.test.js (16); full suite 559/559 | Vehicle catalog with categories and provenance/confidence markers; garage browsing by category, selection persistence via save system |  |  |
 | VEH-0008 | Interior and cockpit models. | Implemented | 3.5.1.1 | node --test tests/unit/render/vehicle.test.js | Parametric body/cabin meshes, wheel rotation from speed, glass shading parameters, and mechanical animation hooks implemented and unit-tested. Browser smoke pending. |  |
 | VEH-0009 | Dashboard and instruments. | Implemented | 3.5.1.1 | node --test tests/unit/render/vehicle.test.js | Parametric body/cabin meshes, wheel rotation from speed, glass shading parameters, and mechanical animation hooks implemented and unit-tested. Browser smoke pending. |  |
 | VEH-0010 | Functional lights. | Implemented | 3.5.2.1 | node --test tests/unit/render/vehicle_lights.test.js tests/unit/render/cockpit.test.js | Headlight cones and lamp states, tail/brake/signal lights, and cockpit dashboard instruments implemented and unit-tested. Browser smoke pending. |  |
@@ -1631,8 +1631,8 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | --- | --- | --- | --- | --- | --- |
 | UX-0001 | Boot/loading. | Implemented | 6.1.1.1 | unit test tests/unit/ui/boot.test.js (14); full suite 526/526 | Capability checks for WebGL2/canvas/rAF, asset-free loading with frame/delay controls, ready and unsupported screens with DOM-injected rendering |  |
 | UX-0002 | Main menu. | Implemented | 6.1.2.1 | unit test tests/unit/ui/menu.test.js (17); full suite 543/543 | Menu controller with keyboard/controller/touch navigation, garage/settings/performance/continue entries, save-aware continue |  |
-| UX-0003 | Garage. | Proposed | — | — | — |
-| UX-0004 | Vehicle selection. | Proposed | — | — | — |
+| UX-0003 | Garage. | Implemented | 6.1.3.1 | unit test tests/unit/ui/garage.test.js (16); full suite 559/559 | Vehicle catalog with categories and provenance/confidence markers; garage browsing by category, selection persistence via save system |  |
+| UX-0004 | Vehicle selection. | Implemented | 6.1.3.1 | unit test tests/unit/ui/garage.test.js (16); full suite 559/559 | Vehicle catalog with categories and provenance/confidence markers; garage browsing by category, selection persistence via save system |  |
 | UX-0005 | World entry. | Proposed | — | — | — |
 | UX-0006 | Driving HUD. | Implemented | 3.8.1.1 | node --test tests/unit/render/hud.test.js | Canvas HUD drawing primitives, DOM overlay management, and frame-budget aware widget update pipeline implemented and unit-tested. |  |
 | UX-0007 | Pause menu. | Proposed | — | — | — |
