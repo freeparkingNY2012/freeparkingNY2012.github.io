@@ -26,6 +26,9 @@ export function createVehicleState(spec) {
     brakeTemp: 0.25,     // 0 cold .. 1 overheated (fades brakes)
     prevAccel: 0,        // m/s^2 from previous substep (load transfer)
     axleLoadF: 0.5, axleLoadR: 0.5, // dynamic axle load fractions (sum 1)
+    suspTravelF: 0, suspTravelR: 0, // m (+ compression, - extension)
+    suspVelF: 0, suspVelR: 0,       // m/s damped spring velocity
+    suspRoll: 0,                    // rad body roll from lateral accel
     distance: 0,
     topSpeedSeen: 0,
   };
@@ -95,6 +98,22 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
   state.axleLoadR = 1 - state.axleLoadF;
   const drivenFactor = spec.drivetrain === 'FWD' ? state.axleLoadF * 2
     : spec.drivetrain === 'RWD' ? state.axleLoadR * 2 : 1.0;
+
+  // Per-axle overdamped spring/damper suspension travel (task 4.2.2.1-remainder).
+  const suspK = 90.0;
+  const suspC = 22.0;
+  const maxTravel = 0.12;
+  const targetF = Math.max(-maxTravel, Math.min(maxTravel, (state.axleLoadF - staticF) * 0.35));
+  const targetR = Math.max(-maxTravel, Math.min(maxTravel, (state.axleLoadR - (1 - staticF)) * 0.35));
+  const accF = suspK * (targetF - state.suspTravelF) - suspC * state.suspVelF;
+  const accR = suspK * (targetR - state.suspTravelR) - suspC * state.suspVelR;
+  state.suspVelF += accF * dt;
+  state.suspVelR += accR * dt;
+  state.suspTravelF = Math.max(-maxTravel, Math.min(maxTravel, state.suspTravelF + state.suspVelF * dt));
+  state.suspTravelR = Math.max(-maxTravel, Math.min(maxTravel, state.suspTravelR + state.suspVelR * dt));
+  const latAccel = state.yawRate * state.speed;
+  const targetRoll = Math.max(-0.09, Math.min(0.09, latAccel * 0.0055));
+  state.suspRoll += (targetRoll - state.suspRoll) * Math.min(1, dt * 8.0);
 
   // Drivetrain force
   let driveForce = 0;

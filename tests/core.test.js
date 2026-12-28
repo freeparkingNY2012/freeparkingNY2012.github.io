@@ -385,3 +385,18 @@ test('instruments: clamping, redline flag, gear labels (Task 3.2.2.1)', () => {
   assert.equal(dash.absWarning, true);
   assert.equal(dash.tcsWarning, false);
 });
+test('suspension travel/damping responds to accel/brake/steer and stays clamped (Task 4.2.2.1-remainder)', () => {
+  const spec = getVehicle('muscle');
+  const st = createVehicleState(spec);
+  for (let i = 0; i < 180; i++) stepVehicle(st, spec, { throttle: 1, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(st.suspTravelR > 0, `expected rear compression under accel, got ${st.suspTravelR}`);
+  assert.ok(st.suspTravelF < 0, `expected front extension under accel, got ${st.suspTravelF}`);
+  for (let i = 0; i < 90; i++) stepVehicle(st, spec, { throttle: 0, brake: 1, steer: 0.6 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(st.suspTravelF > 0, `expected front compression under braking, got ${st.suspTravelF}`);
+  assert.ok(Math.abs(st.suspRoll) > 0.001, `expected body roll under steer, got ${st.suspRoll}`);
+  // 60 s stability check: stays finite and clamped
+  for (let i = 0; i < 7200; i++) stepVehicle(st, spec, { throttle: 0, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(Number.isFinite(st.suspTravelF) && Math.abs(st.suspTravelF) <= 0.12);
+  assert.ok(Number.isFinite(st.suspTravelR) && Math.abs(st.suspTravelR) <= 0.12);
+  assert.ok(Math.abs(st.suspTravelF) < 0.005);
+});
