@@ -5,8 +5,10 @@
 DA.ui_presets = (function () {
   "use strict";
 
-  // The widgets a preset can control (mirrors the render HUD widgets).
-  const WIDGETS = ["speed", "gear", "rpm", "fuel", "time", "route", "timing", "tire"];
+  // The widgets a preset can control (mirrors the render HUD widgets
+  // plus the diagnostic widgets used by the preset system).
+  const WIDGETS = ["speed", "gear", "rpm", "fuel", "time", "route", "timing", "tire",
+    "fps", "frameTime", "diagnostics", "coordinates", "seed", "physics", "ai", "logs", "dev"];
 
   // Preset definitions: which widgets each preset shows by default.
   // Presets are not exclusive: per-widget overrides can add or hide
@@ -48,11 +50,20 @@ DA.ui_presets = (function () {
       description: "Focused racing readouts",
       visible: ["speed", "gear", "rpm"],
     },
-    debug: {
-      id: "debug",
-      name: "Debug",
-      description: "Full instrument readout for monitoring",
-      visible: ["speed", "gear", "rpm", "fuel", "time"],
+    // Performance Monitoring: measurable frame diagnostics (FPS, frame
+    // time) plus general diagnostics.
+    performance: {
+      id: "performance",
+      name: "Performance Monitoring",
+      description: "Measurable frame diagnostics for monitoring performance",
+      visible: ["fps", "frameTime", "diagnostics"],
+    },
+    // Debugging: world and physics state for development.
+    debugging: {
+      id: "debugging",
+      name: "Debugging",
+      description: "World, physics, and AI state with developer controls",
+      visible: ["coordinates", "seed", "physics", "ai", "logs", "dev"],
     },
     minimal: {
       id: "minimal",

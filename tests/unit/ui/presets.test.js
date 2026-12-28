@@ -21,12 +21,14 @@ function fakeSave(data) {
 test("presets: registry covers the render HUD widgets", () => {
   const mod = loadPresets();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(mod.WIDGETS)),
-    JSON.parse(JSON.stringify(["speed", "gear", "rpm", "fuel", "time", "route", "timing", "tire"])));
+    JSON.parse(JSON.stringify(["speed", "gear", "rpm", "fuel", "time", "route", "timing", "tire",
+      "fps", "frameTime", "diagnostics", "coordinates", "seed", "physics", "ai", "logs", "dev"])));
 });
 
 test("presets: definitions exist for the core presets", () => {
   const mod = loadPresets();
-  for (const id of ["driving", "casual", "light-racing", "competitive-racing", "racing", "debug", "minimal"]) {
+  for (const id of ["driving", "casual", "light-racing", "competitive-racing", "racing",
+    "performance", "debugging", "minimal"]) {
     const preset = mod.PRESETS[id];
     assert.ok(preset, "preset exists: " + id);
     assert.strictEqual(preset.id, id);
@@ -274,6 +276,54 @@ test("presets: racing presets persist and restore", () => {
   assert.ok(!c2.isVisible("tire"));
   c2.setPreset("light-racing");
   assert.strictEqual(c2.isVisible("route"), true);
+});
+
+test("presets: performance monitoring shows measurable frame diagnostics", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setPreset("performance");
+  const widgets = c.effectiveWidgets();
+  for (const w of ["fps", "frameTime", "diagnostics"]) {
+    assert.ok(widgets.includes(w), "performance shows " + w);
+  }
+  assert.ok(!widgets.includes("speed"), "performance omits driving readouts");
+});
+
+test("presets: debugging preset shows world and physics state", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setPreset("debugging");
+  const widgets = c.effectiveWidgets();
+  for (const w of ["coordinates", "seed", "physics", "ai", "logs", "dev"]) {
+    assert.ok(widgets.includes(w), "debugging shows " + w);
+  }
+});
+
+test("presets: diagnostic presets are configurable via overrides", () => {
+  const mod = loadPresets();
+  const c = mod.createPresets({});
+  c.setPreset("performance");
+  c.setOverride("fps", false);
+  c.setOverride("speed", true);
+  assert.ok(!c.isVisible("fps"), "override hides fps");
+  assert.ok(c.isVisible("speed"), "override adds speed");
+  c.setPreset("debugging");
+  assert.ok(!c.isVisible("fps"), "override carries over to debugging");
+  assert.ok(c.isVisible("speed"), "override carries over to debugging");
+});
+
+test("presets: diagnostic presets persist and restore", () => {
+  const mod = loadPresets();
+  const save = fakeSave(null);
+  const c = mod.createPresets({ saveSystem: save });
+  c.setPreset("debugging");
+  c.persist();
+  const c2 = mod.createPresets({ saveSystem: save });
+  c2.restore();
+  assert.strictEqual(c2.state.preset, "debugging");
+  assert.ok(c2.isVisible("physics"));
+  c2.setPreset("performance");
+  assert.ok(c2.isVisible("frameTime"));
 });
 
 test("presets: custom default preset is respected", () => {
