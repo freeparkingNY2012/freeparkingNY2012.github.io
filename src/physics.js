@@ -29,6 +29,9 @@ export function createVehicleState(spec) {
     tyreTemp: 0.4,       // 0 cold .. 1 overheated (task 4.9.2.1 proxy)
     tyreWear: 0,         // 0 new .. 1 fully worn (lifetime, this session)
     coolantTemp: 0.3,    // 0 cold .. 1 overheated (task 4.9.2.1 proxy)
+    engineDamage: 0,     // 0 pristine .. 1 wrecked engine (task 4.10.2.2)
+    overheatStall: false, // latched power cut until coolant < 0.7 (4.10.2.2)
+    overheatTimer: 0,    // seconds sustained at coolant >= 0.98
     prevAccel: 0,        // m/s^2 from previous substep (load transfer)
     axleLoadF: 0.5, axleLoadR: 0.5, // dynamic axle load fractions (sum 1)
     suspTravel: [0.07, 0.07, 0.07, 0.07], // per-wheel compression m (FL FR RL RR)
@@ -112,6 +115,27 @@ export function engineTempFactor(coolantTemp) {
   return c <= 0.8 ? 1 : Math.max(0.7, 1 - (c - 0.8) * 1.5);
 }
 
+// Mechanical failures v1 (task 4.10.2.2, SPEC §6.12 "Engine overheating
+// and failure" + "Over-revving damage"): sustained over-revving under
+// throttle accumulates engine damage; sustained max coolant latches an
+// overheat stall (near-zero power) until the engine cools. Other
+// component failures (gearbox/diff/steering/brakes) remain deferred.
+function clamp01v(v, dflt = 0) {
+  return Math.max(0, Math.min(1, Number.isFinite(v) ? v : dflt));
+}
+export function overRevRate(rpm, spec, throttle) {
+  if (!Number.isFinite(rpm) || !spec || !(throttle > 0.3)) return 0;
+  const line = spec.redlineRpm * 1.02;
+  if (!(line > 0) || rpm <= line) return 0;
+  return Math.min(0.08, 0.015 + (rpm / line - 1) * 0.25);
+}
+export function engineDamageFactor(engineDamage) {
+  return 1 - 0.5 * clamp01v(engineDamage);
+}
+export function overheatStallFactor(state) {
+  return state && state.overheatStall ? 0.05 : 1;
+}
+
 export function stepVehicle(state, spec, input, dt, surface, assists = {}, env = null) {
   const abs = assists.abs !== false, tcs = assists.tcs !== false, auto = assists.autoShift !== false;
   state.throttle = input.throttle || 0;
@@ -168,6 +192,7 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
   // (replacing part of the old lean proxy in syncCarMesh).
   if (!Array.isArray(state.suspTravel)) { state.suspTravel = [SUSP_REST, SUSP_REST, SUSP_REST, SUSP_REST]; state.suspVel = [0, 0, 0, 0]; }
   if (!Number.isFinite(state.tyreTemp)) { state.tyreTemp = 0.4; state.tyreWear = 0; state.coolantTemp = 0.3; }
+  if (!Number.isFinite(state.engineDamage)) { state.engineDamage = 0; state.overheatStall = false; state.overheatTimer = 0; }
   // Tyre grip factor from previous substep's thermal state (4.9.2.1).
   const tyreGF = tyreGripFactor(state.tyreTemp, state.tyreWear);
   state.tyreGripFactor = tyreGF;
@@ -215,6 +240,8 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
     driveForce *= (spec.drivetrain === 'FWD' ? 0.92 : spec.drivetrain === 'AWD' ? 1.05 : 1.0);
     driveForce *= engineTempFactor(state.coolantTemp); // hot engine derates (4.9.2.1)
     driveForce *= dmgF.power; // collision damage saps power (4.10.2.1)
+    driveForce *= engineDamageFactor(state.engineDamage); // worn engine (4.10.2.2)
+    driveForce *= overheatStallFactor(state); // latched overheat cut (4.10.2.2)
   }
 
   // Brakes with simple fade + ABS modelled as force cap (no lock-up skid).
@@ -273,6 +300,13 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
     if (speedAbsPre < 3 && state.throttle > 0.5) cTarget += 0.6; // no airflow + stall/clutch heat: heat soak
     state.coolantTemp += (Math.max(0.15, Math.min(1, cTarget)) - state.coolantTemp) * Math.min(1, dt * 0.06);
     state.coolantTemp = Math.max(0, Math.min(1, state.coolantTemp));
+    // Mechanical failures v1 (task 4.10.2.2), evaluated after this
+    // substep's drive force, so effects bite from the next substep.
+    state.engineDamage = clamp01v(state.engineDamage + overRevRate(state.rpm, spec, state.throttle) * dt);
+    if (state.coolantTemp >= 0.98) state.overheatTimer += dt;
+    else state.overheatTimer = Math.max(0, state.overheatTimer - dt * 2);
+    if (!state.overheatStall && state.overheatTimer > 2) state.overheatStall = true;
+    if (state.overheatStall && state.coolantTemp < 0.7) { state.overheatStall = false; state.overheatTimer = 0; }
   }
   return state;
 }

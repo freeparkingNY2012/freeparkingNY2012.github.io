@@ -14,7 +14,7 @@ import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.j
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
 
-const BUILD = '0.2.12';
+const BUILD = '0.2.13';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -1184,8 +1184,16 @@ function runBenchmark() {
 }
 
 function renderGarage() {
-  // Garage repairs impact damage (task 4.10.2.1 repair rule).
-  if (playerDamage > 0) { playerDamage = 0; toast('Damage repaired in the garage.'); }
+  // Garage repairs impact damage + engine (tasks 4.10.2.1/4.10.2.2).
+  {
+    const repaired = [];
+    if (playerDamage > 0) { playerDamage = 0; repaired.push('body damage'); }
+    if ((player.engineDamage || 0) > 0 || player.overheatStall) {
+      player.engineDamage = 0; player.overheatStall = false; player.overheatTimer = 0;
+      repaired.push('engine');
+    }
+    if (repaired.length) toast(`Repaired in the garage: ${repaired.join(' + ')}.`);
+  }
   const list = $('vehicleList'); list.innerHTML = '';
   for (const v of VEHICLES) {
     const div = document.createElement('div');
@@ -1340,7 +1348,7 @@ function updateHUD(dt) {
     const topTxt = settings.units === 'mph' ? speedMph(player.topSpeedSeen).toFixed(0) + ' mph' : speedKmh(player.topSpeedSeen).toFixed(0) + ' km/h';
     $('racePanel').textContent =
       `TELEMETRY\nSESSION ${(player.distance * 0.000621371).toFixed(2)} mi · TOP ${topTxt}\n` +
-      `BRAKE ${Math.round((player.brakeTemp || 0) * 100)}% · SLIP ${(player.slip || 0).toFixed(2)} · DMG ${Math.round(playerDamage * 100)}%\n` +
+      `BRAKE ${Math.round((player.brakeTemp || 0) * 100)}% · SLIP ${(player.slip || 0).toFixed(2)} · DMG ${Math.round(playerDamage * 100)}% ENG ${Math.round((player.engineDamage || 0) * 100)}%${player.overheatStall ? ' STALL' : ''}\n` +
       `LOAD F ${Math.round((player.axleLoadF || 0.5) * 100)}% R ${Math.round((player.axleLoadR || 0.5) * 100)}%\n` +
       `TYRE ${Math.round((player.tyreTemp || 0) * 100)}% GRIP ${Math.round((player.tyreGripFactor || 1) * 100)}% WEAR ${Math.round((player.tyreWear || 0) * 100)}% · COOL ${Math.round((player.coolantTemp || 0) * 100)}%\n` +
       `STEER ${(player.steering || 0).toFixed(2)} · YAW ${(player.yawRate || 0).toFixed(2)} rad/s`;

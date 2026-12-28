@@ -338,3 +338,17 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Honest scope: all 5 entries remain archetypes at confidence 0.35;
   no sourced figures were added (that needs real sources, issue #38).
 - Verification: `npm test` 106/106, build + standalone + verify pass.
+
+## v0.2.13 — Mechanical failures v1 (task 4.10.2.2, SPEC §6.12)
+- Over-revving: rpm above redline*1.02 under throttle accumulates
+  engineDamage (0..1); power derates to 50% at full damage.
+- Overheat failure: coolant >=0.98 sustained >2 s latches an
+  overheat stall (power x0.05) until coolant falls below 0.7.
+  Race panel shows ENG% and a STALL flag; garage repairs engine
+  damage + clears the stall (same repair rule as body damage).
+- Honest scope: failures v1 only — gearbox/differential/steering/
+  brake component failures and fatigue models remain deferred;
+  no engine is ever destroyed outright (power floors at 5%/50%).
+- Verification: `npm test` 110/110 (helper curves, manual-gear
+  over-rev accumulation, stall latch/recovery, gentle-driving
+  safety), build + standalone + verify pass.

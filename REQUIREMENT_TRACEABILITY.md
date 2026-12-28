@@ -59,7 +59,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | PHY-009 | Brake fade/thermal proxy | Implemented (proxy) | brakeTemp fade + tyreTemp/wear + coolant derate → 4.9.2.1 (v0.2.3) | thermal tests ✓; proxy model, not FEA |
 | PHY-010 | Road surfaces affect dynamics | Implemented | SURFACES → 4.4.1.2 | wet test ✓ |
 | PHY-011 | Collision response | Implemented (circle colliders) | main loop → 4.10.1.1 | manual pass owed |
-| PHY-012 | Damage/failures/reliability | Implemented (impact damage) | src/damage.js + env.damage derates → 4.10.2.1 (v0.2.8) | damage tests ✓; mechanical failures not modelled (documented) |
+| PHY-012 | Damage/failures/reliability | Implemented in part (impact damage + failures v1) | src/damage.js → 4.10.2.1 (v0.2.8); overheat stall + over-rev engine damage → 4.10.2.2 (v0.2.13) | damage/failure tests ✓; gearbox/diff/steering component failures deferred (documented) |
 | PHY-013 | Fixed-substep stability | Implemented | 120 Hz tests, 4×/frame runtime → 4.11.1.1 | tests ✓ |
 
 ## Rendering (SPEC §5) — catalog preserved in SPEC.md; per-technique:

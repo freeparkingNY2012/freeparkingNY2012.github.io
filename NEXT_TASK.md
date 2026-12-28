@@ -1,23 +1,21 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 4.10.2.2 — Mechanical failures v1: overheat stall + over-rev engine damage (next leaf)
+## 7.2.2.1 — Wheel/pedal/shifter gamepad adapters (next leaf)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
   were anti-spam-refused 2026-12-28 — spaced single mutations only.
-- **Objective:** SPEC §6.12 "Engine overheating and failure" +
-  "Over-revving damage", bounded v1 in src/physics.js using existing
-  state (coolantTemp, rpm): (a) overheat: coolant >=0.98 sustained >2 s
-  latches overheatStall (power x0.05) until coolant <0.7; (b) over-rev:
-  rpm > redline*1.02 under throttle accumulates state.engineDamage
-  0..1, power derate (1-0.5*engineDamage). Pure helpers exported
-  (overRevRate, engineDamageFactor). Garage repairs engineDamage +
-  clears stall (extend existing repair rule); race panel shows ENG%.
-- **Out of scope (document):** transmission/differential/steering/
-  brake component failures, fatigue curves — remain deferred.
-- **Acceptance:** unit tests (helper curves/bounds; manual-gear
-  over-rev accumulates damage; coolant forced hot latches stall and
-  recovers after cool-down; racing/launch normal driving unaffected;
-  legacy states init safely); existing tests still pass.
+- **Objective:** pure mapping helpers in src/input.js for racing-wheel
+  style gamepads (SPEC §8 devices): detectWheelLike(padId) heuristic,
+  mapWheelAxes({axes, buttons}) -> {steer(-1..1 scaled by wheel range),
+  throttle, brake, clutch ignored-documented, shiftUp/Down edges from
+  paddle buttons}. Integrate into InputState.pollGamepad: when a
+  wheel-like pad is connected, its axes feed padSteer/padThrottle/
+  padBrake through the existing calibration; standard pads unchanged.
+  No FFB claims (rumble only, existing adapter note stays).
+- **Acceptance:** unit tests (detection heuristics incl. false-positive
+  guards, axis mapping/clamps/edges, garbage axes safe, standard-pad
+  path unchanged); InputState snapshot with synthetic wheel pad.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
+  Hardware/browser check still owed under #4 — helpers only claim mapping.
 
 ## Done since this file was written
 - 3.2.2.1 cockpit (#9) v0.1.8 (main PR #339; this branch's duplicate
@@ -37,7 +35,7 @@
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after 4.10.2.2
+### Other ready leaves after 7.2.2.1
 #12 post-processing probe · #25 WebGPU probe · #45 WebHID FFB research ·
 #38 manufacturer-spec validation · key remapping/per-device profiles
 (7.3 backlog) · bridges/tunnels rules (2.2.2.2).

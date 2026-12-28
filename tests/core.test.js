@@ -1107,3 +1107,73 @@ test('provenance label: garage-facing strings per tier, garbage-safe', async () 
   assert.equal(vehicleProvenanceLabel({}), 'Data tier: unknown');
   assert.ok(vehicleProvenanceLabel({ dataTier: 'archetype', confidence: NaN }).includes('?'));
 });
+
+// ---------- mechanical failures v1 (task 4.10.2.2) ----------
+test('failure helpers: overRevRate/engineDamageFactor/stall factor curves', async () => {
+  const { overRevRate, engineDamageFactor, overheatStallFactor } = await import('../src/physics.js');
+  const spec = getVehicle('muscle-rwd');
+  assert.equal(overRevRate(0, spec, 1), 0);
+  assert.equal(overRevRate(spec.redlineRpm, spec, 1), 0); // at redline: fine
+  assert.equal(overRevRate(spec.redlineRpm * 1.02, spec, 1), 0); // exactly at line: fine
+  const hot = overRevRate(spec.redlineRpm * 1.08, spec, 1);
+  assert.ok(hot > 0.015 && hot <= 0.08, `over-rev rate ${hot}`);
+  assert.ok(overRevRate(spec.redlineRpm * 3, spec, 1) <= 0.08, 'rate capped');
+  assert.equal(overRevRate(spec.redlineRpm * 1.5, spec, 0.2), 0, 'no throttle, no damage');
+  assert.equal(overRevRate(NaN, spec, 1), 0);
+  assert.equal(overRevRate(9000, null, 1), 0);
+  assert.equal(engineDamageFactor(0), 1);
+  assert.equal(engineDamageFactor(1), 0.5);
+  assert.ok(Math.abs(engineDamageFactor(0.5) - 0.75) < 1e-12);
+  assert.equal(engineDamageFactor(undefined), 1);
+  assert.equal(overheatStallFactor({ overheatStall: true }), 0.05);
+  assert.equal(overheatStallFactor({ overheatStall: false }), 1);
+  assert.equal(overheatStallFactor(null), 1);
+});
+test('failures: holding over-rev in manual 1st accumulates engine damage', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  const input = { throttle: 1, manual: true }; // never shifts: rpm pins past redline
+  for (let i = 0; i < 120 * 8; i++) stepVehicle(s, spec, input, 1 / 120, SURFACES.asphalt, { autoShift: false });
+  assert.ok(s.rpm > spec.redlineRpm * 1.02, `rpm should be over the line, got ${s.rpm}`);
+  assert.ok(s.engineDamage > 0.08, `engineDamage should accumulate, got ${s.engineDamage}`);
+  assert.ok(s.engineDamage <= 1);
+  // a wrecked engine accelerates measurably less than a healthy one
+  const run = (dmg) => {
+    const st = createVehicleState(spec); st.engineDamage = dmg;
+    for (let i = 0; i < 120 * 2; i++) stepVehicle(st, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, {});
+    return st;
+  };
+  assert.ok(run(1).distance < run(0).distance * 0.8, 'full engine damage should sap the launch');
+});
+test('failures: sustained max coolant latches overheat stall, recovers when cool', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  // Hold the car against brake+handbrake (heat-soak): at speed, airflow
+  // would cool the engine below the latch threshold instead.
+  const held = { throttle: 0.6, brake: 1, handbrake: true };
+  s.coolantTemp = 0.99;
+  for (let i = 0; i < 120 * 1; i++) stepVehicle(s, spec, held, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(s.overheatStall, false, '1 s at max coolant must not latch yet');
+  for (let i = 0; i < 120 * 3; i++) stepVehicle(s, spec, held, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(s.overheatStall, true, 'sustained max coolant should latch the stall');
+  const vStall = s.speed;
+  for (let i = 0; i < 120 * 2; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.speed < 2.5, `stalled engine should barely move, speed ${s.speed} (was ${vStall})`);
+  // cool the engine below the recovery threshold: stall clears
+  s.coolantTemp = 0.6;
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { throttle: 0 }, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(s.overheatStall, false);
+  assert.equal(s.overheatTimer, 0);
+});
+test('failures: normal auto-shift driving does not damage the engine; legacy safe', async () => {
+  const spec = getVehicle('daily-awn');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120 * 10; i++) stepVehicle(s, spec, { throttle: 0.8 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.engineDamage < 0.02, `gentle driving should not hurt the engine, got ${s.engineDamage}`);
+  assert.equal(s.overheatStall, false);
+  const legacy = createVehicleState(spec);
+  delete legacy.engineDamage; delete legacy.overheatStall; delete legacy.overheatTimer;
+  stepVehicle(legacy, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(legacy.engineDamage, 0);
+  assert.equal(legacy.overheatStall, false);
+});
