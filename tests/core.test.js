@@ -464,10 +464,10 @@ test('interchanges: distance queries find ramps and reject far points', async ()
 test('main.js imports every helper module it uses (missing-import regression guard)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js']) {
+  for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js', './postfxProbe.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles', 'probePostFx']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -1379,4 +1379,38 @@ test('device profiles: invalid slot is a safe no-op; migration round-trips', asy
   const fresh = migrateSave(null);
   fresh.deviceProfiles.keyboard.keymap.throttle.push('KeyZ');
   assert.deepEqual(DEFAULT_SETTINGS.deviceProfiles.keyboard.keymap.throttle, ['KeyW', 'ArrowUp'], 'defaults not polluted');
+});
+
+// ---------- post-fx capability probe (task 5.5.2.1 probe / issue #12) ----------
+test('postfx probe: decision table across capability tiers', async () => {
+  const { probePostFx } = await import('../src/postfxProbe.js');
+  const desktop = { webgl2: true, floatRT: true, halfFloatRT: true, maxTextureSize: 16384, dpr: 2, mobile: false };
+  assert.equal(probePostFx(desktop).tier, 'bloom');
+  assert.equal(probePostFx(desktop).viable, true);
+  assert.equal(probePostFx({ ...desktop, floatRT: false }).tier, 'bloom', 'half-float alone suffices for bloom');
+  assert.equal(probePostFx({ ...desktop, floatRT: false, halfFloatRT: false }).tier, 'smaa-only', 'LDR-only caps bloom out');
+  assert.equal(probePostFx({ ...desktop, mobile: true, dpr: 3 }).tier, 'smaa-only', 'mobile high-dpr excludes bloom');
+  assert.equal(probePostFx({ ...desktop, mobile: true, dpr: 1.5 }).tier, 'bloom', 'mobile at low dpr may bloom');
+  assert.equal(probePostFx({ ...desktop, maxTextureSize: 1024 }).tier, 'none', 'tiny maxTex cannot host targets');
+  assert.equal(probePostFx({ ...desktop, maxTextureSize: 2048 }).tier, 'bloom', 'boundary 2048 passes');
+  assert.equal(probePostFx({ webgl2: false }).tier, 'none');
+  assert.equal(probePostFx({ webgl2: false }).viable, false);
+  // reasons always explain the decision
+  for (const caps of [desktop, { ...desktop, floatRT: false, halfFloatRT: false }, {}, null]) {
+    const r = probePostFx(caps);
+    assert.ok(Array.isArray(r.reasons) && r.reasons.length >= 1 && r.reasons.every(s => typeof s === 'string' && s.length > 0));
+  }
+});
+test('postfx probe: garbage caps degrade safely, summary formats', async () => {
+  const { probePostFx, summarizeCaps } = await import('../src/postfxProbe.js');
+  for (const junk of [null, undefined, 42, 'caps', [], { webgl2: 'yes', maxTextureSize: 'big', dpr: NaN }]) {
+    const r = probePostFx(junk);
+    assert.ok(['none', 'smaa-only', 'bloom'].includes(r.tier), `tier for ${String(junk)}`);
+    assert.equal(typeof r.viable, 'boolean');
+  }
+  assert.equal(probePostFx(null).tier, 'none');
+  assert.equal(probePostFx({ webgl2: true, maxTextureSize: NaN }).tier, 'none', 'NaN maxTex treated as 0');
+  const s = summarizeCaps({ webgl2: true, floatRT: true, halfFloatRT: false, maxTextureSize: 8192, dpr: 1.5, mobile: true });
+  assert.ok(s.includes('webgl2 yes') && s.includes('floatRT yes') && s.includes('halfFloat no') && s.includes('8192') && s.includes('1.50') && s.includes('mobile'));
+  assert.ok(summarizeCaps(null).includes('webgl2 no'));
 });

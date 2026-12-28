@@ -393,3 +393,14 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Honest scope: manual apply only — no automatic switching when a
   device connects (documented v1 limit). Device check owed under #4.
 - Verification: `npm test` 119/119, build + standalone + verify pass.
+
+## v0.2.17 — Post-processing capability probe (task 5.5.2.1 probe, issue #12)
+- Pure decision module `src/postfxProbe.js` (tested): from injected
+  capability flags (webgl2, float/half-float RTs, max texture size,
+  dpr, mobile-class) it tiers devices none/smaa-only/bloom with
+  human-readable reasons. Garbage input degrades safely.
+- Boot-time adapter in main.js reads the REAL GL extensions +
+  renderer limits once; the debug panel shows the tier + raw caps.
+- Honest scope: PROBE ONLY — no post pass renders, no pixels change.
+  The measured bloom/SMAA prototype remains a browser-gated leaf.
+- Verification: `npm test` 121/121, build + standalone + verify pass.

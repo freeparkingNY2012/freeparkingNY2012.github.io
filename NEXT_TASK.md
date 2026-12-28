@@ -1,20 +1,23 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 5.5.2.1-probe / issue #12 — Post-processing capability probe (next leaf, probe-scoped)
+## 5.5.1.1 — Environment reflections prototype (next leaf)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
-  were anti-spam-refused 2026-12-28 — spaced single mutations only.
-  NOTE: check main for parallel-agent merges first (fetch + log).
-- **Objective:** honest capability probe (no fake post chain): pure
-  module src/postfxProbe.js with probePostFx(caps) deciding
-  viability of a future bloom/SMAA pass from injected capabilities
-  {webgl2, floatRT, halfFloatRT, maxTextureSize, dpr, mobile,
-  rendererInfo} -> {viable, tier:'none'|'smaa-only'|'bloom', reasons[]};
-  collectCaps(renderer) adapter in main.js reading real GL extensions;
-  result shown in the debug panel + boot log line. NO rendering change
-  in this leaf — the probe informs the later measured prototype.
-- **Acceptance:** unit tests (decision table incl. no-webgl2, no-float,
-  low-tier mobile caps, garbage caps safe); probe output visible in
-  debug overlay; docs mark VIS-008 as probed-not-implemented.
+  were anti-spam-refused 2026-12-28 (incl. PR creation) — spaced
+  single mutations only. NOTE: follow-up PR for v0.2.11+ still needs
+  creating when the anti-spam limit lifts (branch pushed, main@120c002
+  merged back in at 2429c33).
+- **Objective:** procedural equirect sky canvas (gradient horizon +
+  sun glow blob, generated in code like other canvas textures) wired
+  as scene.environment for PBR reflections on paint/glass/hub
+  materials (three core supports equirect env maps directly; no
+  examples modules). environment intensity kept modest; day/night
+  handled by regenerating/tinting on time-of-day bucket change ONLY
+  if cheap, else static daytime env documented as v1 limit.
+- **Acceptance:** texture builder pure-ish tested where separable
+  (gradient stops builder in a small module src/skyEnv.js:
+  skyGradientStops(hour) -> color stops, tested day/night/monotone);
+  main.js applies scene.environment + envMapIntensity on car
+  materials; no per-frame allocation; browser look check owed #1.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
 
 ## Done since this file was written

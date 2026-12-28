@@ -13,8 +13,9 @@ import { thermalVisualState } from './thermalVisuals.js';
 import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.js';
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
+import { probePostFx, summarizeCaps } from './postfxProbe.js';
 
-const BUILD = '0.2.16';
+const BUILD = '0.2.17';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -41,6 +42,27 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 container.appendChild(renderer.domElement);
+
+// Post-fx capability probe (task 5.5.2.1 probe / issue #12): reads real
+// GL extensions + renderer limits once at boot, decides viability of a
+// FUTURE bloom/SMAA pass, and reports it in the debug panel. Renders
+// nothing itself — no post chain is enabled by this probe.
+const postFxProbe = (() => {
+  try {
+    const gl = renderer.getContext();
+    const caps = {
+      webgl2: !!gl && typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext,
+      floatRT: !!gl && !!gl.getExtension('EXT_color_buffer_float'),
+      halfFloatRT: !!gl && !!gl.getExtension('EXT_color_buffer_half_float'),
+      maxTextureSize: renderer.capabilities ? renderer.capabilities.maxTextureSize : 0,
+      dpr: renderer.getPixelRatio ? renderer.getPixelRatio() : 1,
+      mobile: /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''),
+    };
+    return { caps, result: probePostFx(caps) };
+  } catch (e) {
+    return { caps: {}, result: probePostFx({}) };
+  }
+})();
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87b5d9);
@@ -1412,7 +1434,8 @@ function updateHUD(dt) {
       `SEED ${settings.seed} · CHUNK ${Math.floor(player.x / CHUNK_SIZE)},${Math.floor(player.z / CHUNK_SIZE)} · ${districtAt(player.x, player.z, settings.seed)}\n` +
       `RENDER ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles || 0).toLocaleString()} tris\n` +
       `AI traffic ${activeTraffic} · police ${policeMesh.visible ? 'active' : 'idle'}\n` +
-      `SURFACE ${surf.label} · preset ${settings.hud?.preset || 'casual'}`;
+      `SURFACE ${surf.label} · preset ${settings.hud?.preset || 'casual'}\n` +
+      `POSTFX tier=${postFxProbe.result.tier} (${summarizeCaps(postFxProbe.caps)})`;
   }
   if (hudWidgets.perf && settings.showPerf) {
     const p = $('perf'); p.style.display = 'block';
