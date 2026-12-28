@@ -9,6 +9,10 @@ updated. Listening pass still owed under #1.
 R&T) in vehicles.js `sources`/`verifiedFields`; headline stats are factory
 figures; aero/gearing/brakes remain labelled estimates; confidence 0.9.
 
+## 3.2.3.2 — DONE in PR (this branch, pending merge): distinct elevation regimes
+Interstate centrelines use long-wavelength, 0.75x-amplitude profile
+(roadCenterElevation, scale 0.0045); grid roads keep rolling base terrain.
+
 ## 4.2.6.1 — DONE in PR (this branch, pending merge): per-corner load transfer
 wheelLoads {fl,fr,rl,rr} on vehicle state (sum 1, renormalized) from static
 axle split + longitudinal shift (incl. grade) + lateral transfer

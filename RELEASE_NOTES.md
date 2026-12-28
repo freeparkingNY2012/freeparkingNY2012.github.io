@@ -106,6 +106,14 @@
 - **Grip still keyed to axle-level loads by design (conservative v1); feeding
   per-wheel loads into the tire limit is future work.** Browser pass owed #1.
 
+## Unreleased (branch arena/f03ee632) — Distinct elevation regimes per road type (WRL, #69)
+
+- `roadCenterElevation()` in main.js: interstate lines (every 720 m) follow a
+  long-wavelength (scale 0.0045), lower-amplitude (x0.75) profile instead of
+  the raw rolling base noise; ordinary 180 m grid roads keep the base
+  terrain. Pure function of (line, coordinate, seed) — renderer and physics
+  agree. Origin flatten unchanged. Browser ride pass owed under #1.
+
 ## v0.1.3 — Parallel-branch reconciliation (PR #66)
 Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
 based on `5a19739`) into the v0.1.2 line. Shipped game unchanged

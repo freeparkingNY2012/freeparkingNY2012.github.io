@@ -139,6 +139,14 @@ GEO.trunk.translate(0, 1.1, 0);
 GEO.foliage.translate(0, 4.0, 0);
 
 // ---------- terrain / roads ----------
+// Elevation regimes per road class (task 3.2.3.2, #69): interstates follow a
+// long-wavelength, gentler profile (scale 0.0045, amplitude x0.75); ordinary
+// grid roads follow the rolling base terrain (scale 0.012). Pure function of
+// (line, coordinate, seed) so renderer and physics agree.
+function roadCenterElevation(a, line, seed) {
+  if (isHighwayLine(line)) return terrainHeight(a, line, seed, 0.0045) * 0.75;
+  return terrainHeight(a, line, seed, 0.012);
+}
 function groundHeight(x, z) {
   const base = terrainHeight(x, z, settings.seed);
   // Flatten toward nearest grid-road centreline height.
@@ -148,7 +156,7 @@ function groundHeight(x, z) {
   const dLine = Math.min(dx, dz);
   if (dLine < 16) {
     const onX = dz < dx; // closer to a horizontal road (varies with z)
-    const rh = onX ? terrainHeight(x, rz, settings.seed) : terrainHeight(rx, z, settings.seed);
+    const rh = onX ? roadCenterElevation(x, rz, settings.seed) : roadCenterElevation(z, rx, settings.seed);
     const t = clamp(dLine / 16, 0, 1);
     return lerp(rh, base, t * t);
   }
