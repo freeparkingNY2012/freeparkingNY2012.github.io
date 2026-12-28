@@ -39,8 +39,8 @@ function audioWithMockNodes() {
   return audio;
 }
 
-function update(audio, camera, dt = 1 / 60) {
-  audio.update({ rpm: 3200, load: 0.7, speed: 30, baseHz: 55, offroad: 0.2, raining: true, camera, dt });
+function update(audio, camera, dt = 1 / 60, interior) {
+  audio.update({ rpm: 3200, load: 0.7, speed: 30, baseHz: 55, offroad: 0.2, raining: true, camera, dt, interior });
 }
 
 test('camera acoustic profiles are distinct and exterior is the cinematic fallback', () => {
@@ -97,4 +97,13 @@ test('GameAudio smoothly applies hood and chase mixes to engine, wind, and rain'
   assert.equal(audio.engineGain.gain.directWrites, 0);
   assert.equal(audio.noiseGain.gain.directWrites, 0);
   assert.equal(audio.engineFilter.frequency.directWrites, 0);
+
+  // Numeric mix callers remain supported for compatibility with other audio
+  // integrations; the value is clamped before it reaches the blend.
+  for (let i = 0; i < 180; i += 1) update(audio, 'chase', 1 / 60, 1);
+  assert.ok(audio.acousticBlend > 0.95);
+  for (let i = 0; i < 180; i += 1) update(audio, 'chase', 1 / 60, 4);
+  assert.ok(audio.acousticBlend > 0.95, 'numeric interior input is clamped to one');
+  for (let i = 0; i < 180; i += 1) update(audio, 'chase', 1 / 60, -4);
+  assert.ok(audio.acousticBlend < 0.05, 'numeric interior input is clamped to zero');
 });

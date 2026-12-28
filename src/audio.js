@@ -89,11 +89,14 @@ export class GameAudio {
   update({ rpm = 0, load = 0, speed = 0, baseHz = 55, offroad = 0, raining = false, camera = 'chase', interior, dt = 1 / 60 }) {
     if (!this.ctx || !this.started) return;
     const t = this.ctx.currentTime;
-    const isInterior = typeof interior === 'boolean' ? interior : camera === 'hood';
+    const targetInterior = typeof interior === 'boolean' ? (interior ? 1 : 0)
+      : typeof interior === 'number' && Number.isFinite(interior) ? Math.max(0, Math.min(1, interior))
+      : camera === 'hood' ? 1 : 0;
     // A short exponential blend plus Web Audio parameter smoothing avoids clicks
     // when cycling cameras, while retaining the live RPM/load/noise telemetry.
+    // Numeric interior values are accepted for compatibility with mix callers.
     const step = Math.max(0, Math.min(1, (Number.isFinite(dt) ? dt : 1 / 60) * 6));
-    this.acousticBlend += ((isInterior ? 1 : 0) - this.acousticBlend) * step;
+    this.acousticBlend += (targetInterior - this.acousticBlend) * step;
     const mix = blendAcousticProfile(ACOUSTIC_PROFILES.exterior, ACOUSTIC_PROFILES.interior, this.acousticBlend);
     const hz = Math.max(30, baseHz + (Math.max(0, rpm) / 60) * 1.6);
     this.engineOsc.frequency.setTargetAtTime(hz, t, 0.05);
