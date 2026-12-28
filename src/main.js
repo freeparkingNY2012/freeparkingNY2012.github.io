@@ -433,7 +433,7 @@ function syncCarMesh(mesh, spec, state, steerVis) {
   mesh.position.set(state.x, groundHeight(state.x, state.z) + 0.02, state.z);
   mesh.rotation.set(0, state.heading, 0);
   // Body lean/pitch visuals (suspension proxy)
-  const pitch = clamp(-state.throttle * 0.012 + state.brake * 0.02, -0.03, 0.045);
+  const pitch = clamp(-state.throttle * 0.012 + state.brake * 0.02 + ((state.axleLoadR ?? 0.5) - (state.axleLoadF ?? 0.5)) * 0.05, -0.05, 0.07);
   mesh.rotation.x = pitch;
   mesh.rotation.z = clamp((state.yawRate || 0) * -state.speed * 0.0016, -0.05, 0.05);
   for (const w of mesh.userData.wheels || []) {

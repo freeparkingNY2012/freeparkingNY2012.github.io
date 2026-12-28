@@ -24,6 +24,8 @@ export function createVehicleState(spec) {
     throttle: 0, brake: 0,
     slip: 0,             // lateral slip proxy 0..1 (TCS reacts to it)
     brakeTemp: 0.25,     // 0 cold .. 1 overheated (fades brakes)
+    prevAccel: 0,        // m/s^2 from previous substep (load transfer)
+    axleLoadF: 0.5, axleLoadR: 0.5, // dynamic axle load fractions (sum 1)
     distance: 0,
     topSpeedSeen: 0,
   };
@@ -81,6 +83,19 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
     else if (r < spec.idleRpm * 1.45 && state.gear > 1 && state.throttle < 0.85) state.gear--;
   }
 
+  // Dynamic axle loads from previous substep's longitudinal acceleration
+  // (task 4.2.2.1): accelerating shifts load rearward, braking forward.
+  // Driven-axle load then modulates the grip limit below — RWD squat gains
+  // bite, FWD launch loses it, exactly as weight transfer behaves.
+  const wheelbasePre = Math.max(2.2, spec.length * 0.58);
+  const cgHeight = 0.42 + spec.height * 0.25;
+  const staticF = spec.weightFront ?? (spec.drivetrain === 'FWD' ? 0.58 : spec.drivetrain === 'RWD' ? 0.50 : 0.54);
+  const lonTransfer = Math.max(-0.28, Math.min(0.28, (state.prevAccel * cgHeight) / (9.81 * wheelbasePre)));
+  state.axleLoadF = Math.max(0.2, Math.min(0.8, staticF - lonTransfer));
+  state.axleLoadR = 1 - state.axleLoadF;
+  const drivenFactor = spec.drivetrain === 'FWD' ? state.axleLoadF * 2
+    : spec.drivetrain === 'RWD' ? state.axleLoadR * 2 : 1.0;
+
   // Drivetrain force
   let driveForce = 0;
   const gearIdx = state.gear >= 1 ? state.gear - 1 : 0;
@@ -94,7 +109,7 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
     driveForce = tq * ratio * spec.finalDrive / Math.max(0.05, spec.wheelRadius);
     if (state.gear === -1) driveForce = -Math.abs(driveForce) * 0.55;
     // Launch wheelspin proxy when torque overwhelms grip (TCS cuts it).
-    const gripLimit = surface.mu * spec.grip * (spec.mass * 9.81) * 0.62;
+    const gripLimit = surface.mu * spec.grip * (spec.mass * 9.81) * 0.62 * (0.55 + 0.45 * drivenFactor);
     let slip = Math.max(0, Math.abs(driveForce) - gripLimit) / Math.max(1, gripLimit);
     slip = Math.min(1, slip);
     // Wheelspin wastes drive force; TCS cuts it harder (at the cost of the
@@ -121,6 +136,7 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
   else if (v < -0.05) net += brakeForce;
   else if (state.throttle < 0.05) net = 0;
 
+  state.prevAccel = net / spec.mass;
   state.speed += (net / spec.mass) * dt;
   if (Math.abs(state.speed) < 0.06 && state.throttle < 0.05 && state.gear !== -1) state.speed = 0;
   if (state.speed > 0 && state.gear === -1 && state.brake < 0.05 && state.throttle < 0.05) state.speed = Math.max(0, state.speed - 4 * dt);

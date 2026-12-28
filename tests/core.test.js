@@ -98,6 +98,25 @@ test('save migration v1->v2 and garbage safety', () => {
   assert.equal(bad.quality, 'auto'); assert.equal(bad.weather, 'clear');
   assert.equal(bad.timeOfDay, 24); assert.equal(bad.volume, 1);
 });
+test('load transfer: accel shifts load rearward, braking forward; driven grip responds', () => {
+  const rwd = getVehicle('muscle-rwd'), fwd = getVehicle('hot-hatch');
+  const run = (spec, input, secs) => {
+    const st = createVehicleState(spec);
+    for (let i = 0; i < 120 * secs; i++) stepVehicle(st, spec, input, 1 / 120, SURFACES.asphalt, {});
+    return st;
+  };
+  const launchR = run(rwd, { throttle: 1 }, 2);
+  assert.ok(launchR.axleLoadR > rwd.weightFront + 0.03, `RWD rear load ${launchR.axleLoadR.toFixed(2)} > static ${1 - rwd.weightFront}`);
+  assert.ok(Math.abs(launchR.axleLoadF + launchR.axleLoadR - 1) < 1e-9);
+  const braking = (() => {
+    const st = run(fwd, { throttle: 1 }, 2);
+    for (let i = 0; i < 120; i++) stepVehicle(st, fwd, { throttle: 0, brake: 1 }, 1 / 120, SURFACES.asphalt, {});
+    return st;
+  })();
+  assert.ok(braking.axleLoadF > fwd.weightFront + 0.02, `front load under braking ${braking.axleLoadF.toFixed(2)}`);
+  // FWD loses driven-axle load when launching => more slip than static suggests
+  assert.ok(launchR.axleLoadF < rwd.weightFront + 0.05);
+});
 test('progress: defaults, sanitisation, banking without double-count basics', () => {
   assert.deepEqual(sanitizeProgress(null), { distanceMi: 0, topSpeedMph: 0, drives: 0 });
   assert.deepEqual(sanitizeProgress({ distanceMi: -5, topSpeedMph: NaN, drives: 2.9 }),
