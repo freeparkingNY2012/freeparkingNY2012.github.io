@@ -103,3 +103,40 @@ html, body {
 .tag.active { background: #ef4444; color: #fff; }
 .controls-hint { font-size: 11px; color: #b8c2d2; line-height: 1.5; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.45; }
+
+.touch-controls {
+  display: none;
+  position: fixed; left: 16px; right: 16px; bottom: 18px;
+  justify-content: space-between; align-items: flex-end;
+  pointer-events: none; z-index: 5;
+}
+.touch-group { display: flex; gap: 10px; pointer-events: auto; }
+.touch-btn {
+  width: 64px; height: 64px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.28);
+  background: rgba(15, 20, 30, 0.62); color: #f5f7fa;
+  font-size: 18px; font-weight: 800; touch-action: none;
+}
+.touch-btn:active { background: rgba(245, 158, 11, 0.72); color: #0c0e12; }
+@media (pointer: coarse) {
+  .touch-controls { display: flex; }
+  .hud-corner-bl { bottom: 96px; }
+  .hud-corner-br { bottom: 96px; }
+}
+.rain-overlay {
+  position: fixed; inset: 0; pointer-events: none; display: none;
+  background-image: repeating-linear-gradient(
+    102deg,
+    rgba(200, 225, 255, 0.0) 0px,
+    rgba(200, 225, 255, 0.0) 14px,
+    rgba(200, 225, 255, 0.14) 15px,
+    rgba(200, 225, 255, 0.0) 16px
+  );
+  background-size: 120px 180px;
+  animation: rainFall 0.28s linear infinite;
+}
+.rain-overlay.active { display: block; }
+@keyframes rainFall {
+  from { background-position: 0 0; }
+  to { background-position: -32px 180px; }
+}

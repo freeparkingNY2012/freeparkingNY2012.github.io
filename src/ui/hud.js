@@ -140,6 +140,7 @@ export class UIController {
 
     // Driving HUD shell
     this.root.innerHTML = `
+      <div class="rain-overlay" id="rain-overlay"></div>
       <div class="hud-corner-tl" id="hud-tl"></div>
       <div class="hud-corner-tr panel-interactive">
         <div class="btn-row" style="margin-top:0;gap:6px;">
@@ -151,15 +152,41 @@ export class UIController {
       </div>
       <div class="hud-corner-bl" id="hud-bl"></div>
       <div class="hud-corner-br" id="hud-br"></div>
+      <div class="touch-controls">
+        <div class="touch-group">
+          <button class="touch-btn" data-touch="left" aria-label="Steer Left">◀</button>
+          <button class="touch-btn" data-touch="right" aria-label="Steer Right">▶</button>
+        </div>
+        <div class="touch-group">
+          <button class="touch-btn" data-touch="brake" aria-label="Brake">BRK</button>
+          <button class="touch-btn" data-touch="hb" aria-label="Handbrake">HB</button>
+          <button class="touch-btn" data-touch="gas" aria-label="Accelerate">GAS</button>
+        </div>
+      </div>
     `;
     this._bindCommon();
+    this._bindTouch();
     this.hudEl = {
       tl: this.root.querySelector('#hud-tl'),
       tr: this.root.querySelector('#hud-tr'),
       bl: this.root.querySelector('#hud-bl'),
       br: this.root.querySelector('#hud-br'),
+      rain: this.root.querySelector('#rain-overlay'),
     };
     this.updateHUD(state, settings);
+  }
+
+  _bindTouch() {
+    if (!this.cb.onTouch) return;
+    this.root.querySelectorAll('[data-touch]').forEach((el) => {
+      const key = el.getAttribute('data-touch');
+      const start = (e) => { e.preventDefault(); this.cb.onTouch(key, true); };
+      const end = (e) => { e.preventDefault(); this.cb.onTouch(key, false); };
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointercancel', end);
+      el.addEventListener('pointerleave', end);
+    });
   }
 
   _bindCommon() {
@@ -177,6 +204,10 @@ export class UIController {
     const gearText = p.gear === -1 ? 'R' : p.gear === 0 ? 'N' : String(p.gear);
     const rpmPct = Math.min(100, Math.max(0, (p.rpm / p.spec.redlineRpm) * 100));
     const preset = settings.uiPreset;
+
+    if (this.hudEl.rain) {
+      this.hudEl.rain.classList.toggle('active', settings.weather === 'rain');
+    }
 
     // Speedometer (shown in all presets)
     this.hudEl.br.innerHTML = `

@@ -111,6 +111,43 @@ html, body {
 .controls-hint { font-size: 11px; color: #b8c2d2; line-height: 1.5; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.45; }
 
+.touch-controls {
+  display: none;
+  position: fixed; left: 16px; right: 16px; bottom: 18px;
+  justify-content: space-between; align-items: flex-end;
+  pointer-events: none; z-index: 5;
+}
+.touch-group { display: flex; gap: 10px; pointer-events: auto; }
+.touch-btn {
+  width: 64px; height: 64px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.28);
+  background: rgba(15, 20, 30, 0.62); color: #f5f7fa;
+  font-size: 18px; font-weight: 800; touch-action: none;
+}
+.touch-btn:active { background: rgba(245, 158, 11, 0.72); color: #0c0e12; }
+@media (pointer: coarse) {
+  .touch-controls { display: flex; }
+  .hud-corner-bl { bottom: 96px; }
+  .hud-corner-br { bottom: 96px; }
+}
+.rain-overlay {
+  position: fixed; inset: 0; pointer-events: none; display: none;
+  background-image: repeating-linear-gradient(
+    102deg,
+    rgba(200, 225, 255, 0.0) 0px,
+    rgba(200, 225, 255, 0.0) 14px,
+    rgba(200, 225, 255, 0.14) 15px,
+    rgba(200, 225, 255, 0.0) 16px
+  );
+  background-size: 120px 180px;
+  animation: rainFall 0.28s linear infinite;
+}
+.rain-overlay.active { display: block; }
+@keyframes rainFall {
+  from { background-position: 0 0; }
+  to { background-position: -32px 180px; }
+}
+
   </style>
 </head>
 <body>
@@ -1950,6 +1987,7 @@ class UIController {
 
     // Driving HUD shell
     this.root.innerHTML = `
+      <div class="rain-overlay" id="rain-overlay"></div>
       <div class="hud-corner-tl" id="hud-tl"></div>
       <div class="hud-corner-tr panel-interactive">
         <div class="btn-row" style="margin-top:0;gap:6px;">
@@ -1961,15 +1999,41 @@ class UIController {
       </div>
       <div class="hud-corner-bl" id="hud-bl"></div>
       <div class="hud-corner-br" id="hud-br"></div>
+      <div class="touch-controls">
+        <div class="touch-group">
+          <button class="touch-btn" data-touch="left" aria-label="Steer Left">◀</button>
+          <button class="touch-btn" data-touch="right" aria-label="Steer Right">▶</button>
+        </div>
+        <div class="touch-group">
+          <button class="touch-btn" data-touch="brake" aria-label="Brake">BRK</button>
+          <button class="touch-btn" data-touch="hb" aria-label="Handbrake">HB</button>
+          <button class="touch-btn" data-touch="gas" aria-label="Accelerate">GAS</button>
+        </div>
+      </div>
     `;
     this._bindCommon();
+    this._bindTouch();
     this.hudEl = {
       tl: this.root.querySelector('#hud-tl'),
       tr: this.root.querySelector('#hud-tr'),
       bl: this.root.querySelector('#hud-bl'),
       br: this.root.querySelector('#hud-br'),
+      rain: this.root.querySelector('#rain-overlay'),
     };
     this.updateHUD(state, settings);
+  }
+
+  _bindTouch() {
+    if (!this.cb.onTouch) return;
+    this.root.querySelectorAll('[data-touch]').forEach((el) => {
+      const key = el.getAttribute('data-touch');
+      const start = (e) => { e.preventDefault(); this.cb.onTouch(key, true); };
+      const end = (e) => { e.preventDefault(); this.cb.onTouch(key, false); };
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointercancel', end);
+      el.addEventListener('pointerleave', end);
+    });
   }
 
   _bindCommon() {
@@ -1987,6 +2051,10 @@ class UIController {
     const gearText = p.gear === -1 ? 'R' : p.gear === 0 ? 'N' : String(p.gear);
     const rpmPct = Math.min(100, Math.max(0, (p.rpm / p.spec.redlineRpm) * 100));
     const preset = settings.uiPreset;
+
+    if (this.hudEl.rain) {
+      this.hudEl.rain.classList.toggle('active', settings.weather === 'rain');
+    }
 
     // Speedometer (shown in all presets)
     this.hudEl.br.innerHTML = `
@@ -2175,6 +2243,13 @@ const ui = new UIController(uiRoot, {
     settings.autoShift = profile.autoShift;
     saveSettings(settings);
     ui.renderScreen(screen, settings, state);
+  },
+  onTouch(key, active) {
+    if (key === 'left') input.touch.steer = active ? -1 : (input.touch.steer < 0 ? 0 : input.touch.steer);
+    if (key === 'right') input.touch.steer = active ? 1 : (input.touch.steer > 0 ? 0 : input.touch.steer);
+    if (key === 'gas') input.touch.throttle = active ? 1 : 0;
+    if (key === 'brake') input.touch.brake = active ? 1 : 0;
+    if (key === 'hb') input.touch.handbrake = active;
   },
 });
 

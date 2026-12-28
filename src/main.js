@@ -112,6 +112,13 @@ const ui = new UIController(uiRoot, {
     saveSettings(settings);
     ui.renderScreen(screen, settings, state);
   },
+  onTouch(key, active) {
+    if (key === 'left') input.touch.steer = active ? -1 : (input.touch.steer < 0 ? 0 : input.touch.steer);
+    if (key === 'right') input.touch.steer = active ? 1 : (input.touch.steer > 0 ? 0 : input.touch.steer);
+    if (key === 'gas') input.touch.throttle = active ? 1 : 0;
+    if (key === 'brake') input.touch.brake = active ? 1 : 0;
+    if (key === 'hb') input.touch.handbrake = active;
+  },
 });
 
 input.onShiftUp = () => { if (screen === 'playing') player.shiftUp(); };
