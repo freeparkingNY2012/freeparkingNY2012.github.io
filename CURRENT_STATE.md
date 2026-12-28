@@ -19,6 +19,13 @@
   centerline probes. `npm run verify` also passes build, standalone gate, and
   artifact match (~**847 KiB**). This is pure-core coverage only; shipped
   three.js rendering and a real ring↔arterial drive remain owed.
+- Issue #234 data-only interchange generation is implemented in
+  `src/world/interchanges.js`: deterministic diamond/cloverleaf templates,
+  bridge/tunnel elevation and grade samples, explicit grade-separated crossing
+  records, road-graph elevation input, and validation. The complete suite is
+  **124/124** tests; the focused #234 suite is **5/5**, plus an 800-template
+  seeded sweep with zero failures. This is topology/elevation data only, not
+  rendered structures or a driving-surface integration.
 - Issue #45 WebHID research is documented in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`: conditional exact-device prototype only, with
   security, protocol, fail-to-zero, and hardware-evidence gates. No WebHID
@@ -75,14 +82,16 @@ unsourced gameplay values remain estimated · spatial audio and full mechanical
 failure simulation remain deferred · #32 curved connectors are pure-core only
 until the shipped renderer integration and browser drive pass are completed ·
 no universal WebHID torque-FFB adapter is shipped; exact-device research and
-hardware evidence remain required (ADR-010).
+hardware evidence remain required (ADR-010) · #234 interchange structures are
+  data-only; rendered bridge/tunnel geometry and driving integration remain owed.
 
 ## Branch / repo coordination
-- Latest pushed commits: `7567957` (pure #32 connectors) and `8d162ab`
-  (#45 WebHID research). A PR-creation attempt after `8d162ab` was rejected by
-  GitHub with `GraphQL: was submitted too quickly (createPullRequest)`; no new
-  PR was created. Retry only after the temporary limit clears and check for an
-  existing PR first.
+- Recent pushed commits include `7567957` (pure #32 connectors), `8d162ab`
+  (#45 WebHID research), and `ddef241` (PR-blocker handoff); see `git log` for
+  the current tip. A PR-creation attempt after `8d162ab` was rejected by GitHub
+  with `GraphQL: was submitted too quickly (createPullRequest)`; no new PR was
+  created. Retry only after the temporary limit clears and check for an existing
+  PR first.
 - Main merged PR #66 (parallel bootstrap reconciliation, v0.1.3) at
   `60db74a` while this routing increment was in flight; this branch merges
   that reconciliation and ships routing as v0.1.4. Work branch:
@@ -106,6 +115,9 @@ hardware evidence remain required (ADR-010).
 - #32 adds 20 seeded cubic ring/arterial connectors to the retained pure World:
   road ribbons, graph chains, deterministic geometry, and shared surface
   queries are tested; the shipped renderer remains a separate integration.
+- #234 adds deterministic data-only interchange templates and bridge/tunnel
+  elevation profiles in `src/world/interchanges.js`; it does not render or
+  integrate structures into the shipped driving surface.
 - #43 adds smoothed hood/chase engine, wind, and rain mixing in the shipped
   audio path; manual listening and spatial audio remain separate/owed.
 - Primary keyboard remapping is implemented in `src/input.js`, `src/save.js`,

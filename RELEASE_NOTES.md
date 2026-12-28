@@ -1,6 +1,14 @@
 # Drive America — Release Notes
 
 ## Unreleased — research and validation retained
+- **2.2.3.1 / Issue #234 — Data-only interchanges, bridges, and tunnels:**
+  added deterministic diamond/cloverleaf templates, sampled bridge/tunnel
+  elevation and grade profiles, explicit grade-separated crossing records,
+  road-graph elevation input, and topology/clearance validation in
+  `src/world/interchanges.js`. Added the expected unit-test path and included
+  it in `npm test`. Full suite: **124/124**; focused #234 tests: **5/5**, plus
+  an 800-template seeded sweep with zero failures. No rendering or shipped
+  driving-surface integration is claimed.
 - **12.1.1.1 / Issue #45 — WebHID torque-FFB research:** recorded a conditional
   exact-device prototype path and safety/evidence gates in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`. Gamepad effects remain rumble, not torque FFB.

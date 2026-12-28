@@ -24,7 +24,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 ## World (SPEC §3)
 | WRL-001 | Deterministic seeds | Validated | rng mulberry32 → 2.1.1.1 | unit tests ✓ |
 | WRL-002 | Road hierarchy/connected network | Implemented | 180 m grid + 720 m interstate → 2.2.1.1 | connectivity by construction; minimap |
-| WRL-003 | Interchanges/bridges/tunnels | Implemented (shipped at-grade ramps); pure #32 ring/arterial connectors Prototyped; bridges/tunnels Deferred | upstream `src/interchanges.js` ramps → 2.2.3.1; pure #11 `src/interchange.js`; #32 curved roads/graph chains in `src/js/connectors.js` + `src/js/world.js` → 3.2.1.6 | arc/distance, deterministic connector, graph-chain, and dense surface-centerline tests ✓; shipped three.js rendering and real ring↔arterial browser drive owed |
+| WRL-003 | Interchanges/bridges/tunnels | Shipped at-grade ramps Implemented; pure #32 connectors Prototyped; #234 data-only interchange/bridge/tunnel topology Implemented; rendered structures Deferred | upstream `src/interchanges.js` ramps; pure #11 `src/interchange.js`; #32 `src/js/connectors.js` + `src/js/world.js`; #234 `src/world/interchanges.js` → 2.2.3.1 | ramp/connector tests ✓; #234 deterministic topology, elevation, clearance, and malformed-input tests ✓ (5 focused); shipped three.js rendering and real ring↔arterial browser drive owed |
 | WRL-004 | Terrain/elevation/grade | Implemented | value-noise + road flattening → 2.1.2.1 | tests (origin flat) ✓ |
 | WRL-005 | City/town/district variation | Implemented | districtAt rings → 2.3.1.1 | tests ✓; visual pass owed |
 | WRL-006 | Roadside objects/vegetation placement | Implemented | instanced per chunk → 2.4.x | visual pass owed |
@@ -100,4 +100,4 @@ SAV-002 progress/garage-state — Implemented in part (lifetime distance/top-spe
 ## Testing requirements (SPEC §16) status: see TEST_PLAN.md.
 Determinism ✓ · connectivity-by-construction ✓ · physics invariants ✓ ·
 fixed-timestep ✓ incl. #28 frame-chunk soak · save/load ✓ (logic) · fallback (WebGL screen) ✓ code ·
-standalone/no-WASM/no-remote ✓ gates · interchange pure prototype ✓ (#11; rendered chunk cost owed) · Pages — owed 9.x · perf regression — owed 9.x.
+standalone/no-WASM/no-remote ✓ gates · interchange pure prototype ✓ (#11; rendered chunk cost owed) · #234 data-only interchange/elevation validation ✓ · Pages — owed 9.x · perf regression — owed 9.x.

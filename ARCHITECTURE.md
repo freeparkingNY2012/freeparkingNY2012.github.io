@@ -16,6 +16,7 @@ zero runtime dependencies (enforced by `tools/check-standalone.mjs`).
 | `src/input.js` | Keyboard/gamepad/touch normalisation; rumble adapter (explicitly *not* torque FFB) | DOM events |
 | `src/audio.js` | Procedural WebAudio engine/tyre/rain/collision synthesis | WebAudio |
 | `src/main.js` | Three.js scene, chunk streaming, traffic/police AI, cameras, HUD/menus, quality adaptation, environment | all above |
+| `src/world/interchanges.js` | Deterministic data-only interchange templates, bridge/tunnel elevation profiles, and topology validation | seeded RNG; optional road-graph elevation input; no DOM/three |
 
 PNG-free: every texture is a canvas texture generated at runtime
 (`src/main.js`): asphalt w/ markings, grass, sand, building windows, houses.
@@ -32,6 +33,9 @@ PNG-free: every texture is a canvas texture generated at runtime
   rocks/barriers (shared geometry/materials), collider circles for solids.
 - Districts by radius+noise: city → suburban/smalltown → rural/desert/forest/
   mountain. Same seed ⇒ identical world (verified by tests on the pure core).
+- `src/world/interchanges.js` is a separate data-only generator for grade-separated
+  interchange topology and bridge/tunnel elevation profiles. It does not replace
+  the infinite grid, render structures, or alter the shipped surface function.
 
 ## Simulation loop
 Fixed-substep physics (4 substeps/frame from a clamped frame dt, model runs

@@ -40,7 +40,7 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | SYS-0010 | SYS | SPEC §2 | Maintain asset provenance and do not publicly redistribute uncleared assets. | Implemented | 1.3.1.3 ASSET_MANIFEST.md | all shipped content procedural (manifest reviewed) |
 | WRL-0001 | WRL | SPEC §3.1 Environment types | Interstate highways. | Proposed | — | — |
 | WRL-0002 | WRL | SPEC §3.1 Environment types | Limited-access highways. | Proposed | — | — |
-| WRL-0003 | WRL | SPEC §3.1 Environment types | Highway interchanges. | Proposed | — | — |
+| WRL-0003 | WRL | SPEC §3.1 Environment types | Highway interchanges. | Implemented | #234 `src/world/interchanges.js`; shipped at-grade ramps and pure #11/#32 prototypes remain separate | deterministic topology/clearance tests in `tests/unit/world/interchanges.test.js`; rendered structures owed |
 | WRL-0004 | WRL | SPEC §3.1 Environment types | Rural roads. | Proposed | — | — |
 | WRL-0005 | WRL | SPEC §3.1 Environment types | Scenic roads. | Proposed | — | — |
 | WRL-0006 | WRL | SPEC §3.1 Environment types | Mountain roads. | Proposed | — | — |
@@ -57,12 +57,12 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | WRL-0017 | WRL | SPEC §3.2 Procedural generation | Deterministic world seeds. | Implemented | 2.1.1.x, 3.1.1.1 | tests/rng.test.mjs + world determinism |
 | WRL-0018 | WRL | SPEC §3.2 Procedural generation | Road hierarchy generation. | Proposed | — | — |
 | WRL-0019 | WRL | SPEC §3.2 Procedural generation | Connected road networks. | Implemented | 3.2.1.1-3.2.1.5 | tests/world.test.mjs BFS connectivity |
-| WRL-0020 | WRL | SPEC §3.2 Procedural generation | Highway and interchange generation. | Proposed | — | — |
+| WRL-0020 | WRL | SPEC §3.2 Procedural generation | Highway and interchange generation. | Implemented | #234 deterministic junction placement and interchange templates in `src/world/interchanges.js` | seeded regeneration and road-graph elevation tests ✓; rendering integration separate |
 | WRL-0021 | WRL | SPEC §3.2 Procedural generation | Arterial, collector, and local road generation. | Proposed | — | — |
 | WRL-0022 | WRL | SPEC §3.2 Procedural generation | Intersection generation. | Proposed | — | — |
 | WRL-0023 | WRL | SPEC §3.2 Procedural generation | Terrain generation. | Proposed | — | — |
 | WRL-0024 | WRL | SPEC §3.2 Procedural generation | Elevation and grade generation. | Proposed | — | — |
-| WRL-0025 | WRL | SPEC §3.2 Procedural generation | Bridge and tunnel placement. | Proposed | — | — |
+| WRL-0025 | WRL | SPEC §3.2 Procedural generation | Bridge and tunnel placement. | Implemented | #234 bridge/tunnel segments with sampled elevation and grade profiles in `src/world/interchanges.js` | finite elevation/grade, clearance, and invalid-input tests ✓; no rendering claim |
 | WRL-0026 | WRL | SPEC §3.2 Procedural generation | City and town layout generation. | Proposed | — | — |
 | WRL-0027 | WRL | SPEC §3.2 Procedural generation | Roadside object placement. | Proposed | — | — |
 | WRL-0028 | WRL | SPEC §3.2 Procedural generation | Vegetation distribution. | Proposed | — | — |

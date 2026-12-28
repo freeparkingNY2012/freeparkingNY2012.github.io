@@ -18,14 +18,33 @@
   gate passed **119/119** tests, build, standalone gate, and artifact match
   (~**847 KiB**). Shipped three.js rendering and real ring↔arterial driving are
   still owed; this is not a browser validation claim.
+- **#234 / 2.2.3.1:** deterministic data-only interchange templates, bridge/tunnel
+  elevation profiles, crossing validation, and road-graph elevation input are
+  implemented in `src/world/interchanges.js`. Focused tests are **5/5**, full
+  suite **124/124**, and an 800-template seeded sweep has zero failures. No
+  rendering or shipped driving-surface integration is claimed.
 - **#45 WebHID research:** ADR-010 and `WEBHID_FFB_RESEARCH.md` record a
   conditional exact-device path and evidence requirements. Documentation only;
   no WebHID implementation, wheel compatibility, or hardware/browser test is
   claimed. Review pending.
 
-## Next engineering task — #32 rendered integration
+## Next engineering task — #232 intersection generation
 
-## 3.2.1.6 — Interchange-grade highway connectors (Issue #32)
+## 2.2.2.1 — Intersection generation (Issue #232)
+- **Requirements:** WRL-0007/0008/0009/0010/0022/0036/0040 · **Status:** ready;
+  `src/world/intersections.js` is still missing.
+- **Objective:** implement DOM-free intersection nodes, approach lanes,
+  deterministic traffic-control assignment, and right-of-way data integrated
+  with the road graph.
+- **Acceptance:** every intersection connects only valid approaching roads,
+  control assignments are deterministic per seed, and no orphan lanes remain.
+- **Validation:** `node --test tests/unit/world/intersections.test.js`, then
+  `npm run verify`. No rendering or traffic-simulation expansion is required by
+  this data-only task.
+
+## Deferred coordinated implementation — #32 rendered integration
+
+### 3.2.1.6 — Interchange-grade highway connectors (Issue #32)
 - **Requirements:** WRL-003 · **Status:** re-check GitHub labels before claiming;
   the pure geometry portion has been implemented on this branch, but the issue's
   rendered/drivable acceptance remains open. Reconcile with Issue #234's ready
@@ -82,7 +101,9 @@ must be reconciled with the upstream ramps rather than duplicated.
 - **7.3.2.1:** primary keyboard remapping implemented and Node-verified; do not
   recreate it.
 - **3.2.1.6 / Issue #32:** only the pure curved connector increment is complete;
-  rendered integration remains the next task above.
+  rendered integration remains deferred below, not the next task.
+- **2.2.3.1 / Issue #234:** data-only interchange/elevation generation is
+  complete and tested; do not recreate the module or confuse it with rendering.
 - **6.1.2.2 / Issue #35:** traffic signal behavior and visual heads shipped.
 - **#38/#40/#103/#43:** provenance, estimated roster expansion, grade dynamics,
   and camera audio are implemented and in review as listed above.
@@ -101,7 +122,7 @@ IDs against this file and GitHub labels before claiming.
 - Ordinary upstream merge `0249ca0` (PR #341), keyboard remapping `478252e`,
   and pure connector `7567957` commits are on this branch; no force-push was
   used. The WebHID research documents are a docs-only follow-up. The latest
-  gate passes **119/119** tests, build, standalone gate, and artifact match.
+  gate passes **124/124** tests, build, standalone gate, and artifact match.
 - No open PR for this branch was present when checked. A PR-creation attempt
   after `8d162ab` failed with `GraphQL: was submitted too quickly
   (createPullRequest)`; no new PR was created. Earlier attempts also received
