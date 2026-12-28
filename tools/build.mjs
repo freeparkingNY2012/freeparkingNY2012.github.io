@@ -24,6 +24,7 @@ const MODULES = [
   'src/traffic/traffic.js',
   'src/traffic/lanes.js',
   'src/traffic/intersections.js',
+  'src/traffic/police.js',
   'src/vehicle/specs.js',
   'src/vehicle/tire.js',
   'src/vehicle/transmission.js',

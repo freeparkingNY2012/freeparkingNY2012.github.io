@@ -16,6 +16,7 @@ import '../src/world/terrain.js';
 import '../src/traffic/traffic.js';
 import '../src/traffic/lanes.js';
 import '../src/traffic/intersections.js';
+import '../src/traffic/police.js';
 import '../src/render/terrainmesh.js';
 import '../src/render/instance.js';
 import '../src/render/vehiclemesh.js';
