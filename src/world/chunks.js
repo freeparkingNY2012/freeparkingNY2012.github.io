@@ -39,6 +39,7 @@
       bounds: { minX: minX, minZ: minZ, maxX: maxX, maxZ: maxZ },
       size: size,
       roads: roads,
+      intersections: DA.intersections.generateIntersections(roads, options),
       // Heightfield terrain data (deterministic per seed+chunk). Generated lazily
       // via getHeightfield() to avoid cost when only roads are needed.
       heightfield: null,
