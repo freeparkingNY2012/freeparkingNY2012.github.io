@@ -70,6 +70,8 @@ export function createWorldMaterials() {
     }),
     trunk: new THREE.MeshStandardMaterial({ color: 0x4f3828, roughness: 0.95 }),
     foliage: new THREE.MeshStandardMaterial({ color: 0x264b2c, roughness: 0.9 }),
+    post: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.45 }),
+    sign: new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.55 }),
   };
 }
 
@@ -199,6 +201,40 @@ export function buildChunkMesh(chunkIdx, zStart, zEnd, roadGraph, terrain, mater
   trunks.instanceMatrix.needsUpdate = true;
   cones.instanceMatrix.needsUpdate = true;
   group.add(trunks, cones);
+
+  // Roadside mile-marker posts (every 30 m on both shoulders)
+  const postGeo = new THREE.BoxGeometry(0.14, 1.05, 0.14);
+  const postCount = 8;
+  const posts = new THREE.InstancedMesh(postGeo, materials.post, postCount);
+  for (let i = 0; i < 4; i++) {
+    const z = zStart + (zEnd - zStart) * (i / 4);
+    const r = roadGraph.sample(z);
+    for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+      const side = sideIdx === 0 ? -1 : 1;
+      const off = side * (ROAD_HALF_WIDTH + SHOULDER_WIDTH + 0.6);
+      dummy.position.set(r.x + r.nx * off, r.y + 0.5, r.z + r.nz * off);
+      dummy.scale.set(1, 1, 1);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      posts.setMatrixAt(i * 2 + sideIdx, dummy.matrix);
+    }
+  }
+  posts.instanceMatrix.needsUpdate = true;
+  group.add(posts);
+
+  // American green highway sign every 4th chunk
+  if (Math.abs(chunkIdx) % 4 === 0) {
+    const zMid = (zStart + zEnd) * 0.5;
+    const r = roadGraph.sample(zMid);
+    const off = ROAD_HALF_WIDTH + SHOULDER_WIDTH + 1.8;
+    const sx = r.x + r.nx * off;
+    const sz = r.z + r.nz * off;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.4, 6), materials.post);
+    pole.position.set(sx, r.y + 2.2, sz);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.4, 0.12), materials.sign);
+    board.position.set(sx - 1.1, r.y + 3.9, sz);
+    group.add(pole, board);
+  }
 
   return group;
 }

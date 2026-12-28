@@ -82,6 +82,13 @@ export function stepVehicle(state, input, dt, roadGraph, assists = { abs: true, 
   state.yaw += yawRate * dt;
   state.latG = (state.speed * yawRate) / GRAVITY;
 
+  // Suspension body pitch (squat/dive) & roll (corner lean)
+  const targetPitch = Math.max(-0.06, Math.min(0.06, -state.accelG * 0.032));
+  const targetRoll = Math.max(-0.08, Math.min(0.08, -state.latG * 0.045));
+  const suspRate = Math.min(1, 9.5 * dt);
+  state.pitchRad += (targetPitch - state.pitchRad) * suspRate;
+  state.rollRad += (targetRoll - state.rollRad) * suspRate;
+
   // Advance position (yaw = 0 faces -Z)
   const sinY = Math.sin(state.yaw);
   const cosY = Math.cos(state.yaw);

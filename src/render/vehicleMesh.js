@@ -81,7 +81,7 @@ export function createVehicleMesh(spec) {
 
   function sync(state) {
     root.position.set(state.x, state.y, state.z);
-    root.rotation.set(0, state.yaw, 0);
+    root.rotation.set(state.pitchRad || 0, state.yaw, state.rollRad || 0);
     for (const w of wheels) {
       if (w.front) w.pivot.rotation.y = state.steerAngle;
       w.spinGroup.rotation.x = -state.wheelSpin;

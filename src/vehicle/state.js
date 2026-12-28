@@ -82,6 +82,8 @@ export function createVehicleState(spec, spawn = { x: 0, y: 0, z: 0, yaw: 0 }) {
     surface: 'asphalt',
     accelG: 0,
     latG: 0,
+    pitchRad: 0,
+    rollRad: 0,
     distanceM: 0,
   };
 }

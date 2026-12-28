@@ -10,6 +10,7 @@ import { VEHICLES, createVehicleState } from '../src/vehicle/state.js';
 import { stepVehicle } from '../src/vehicle/physics.js';
 import { createTrafficSystem } from '../src/world/traffic.js';
 import { createAudioEngine } from '../src/audio/engine.js';
+import { createFrameBenchmark } from '../src/core/benchmark.js';
 
 test('RNG determinism: same seed yields identical sequence', () => {
   const a = createRng('USA-ROUTE-66');
@@ -102,4 +103,13 @@ test('Audio engine falls back silently in Node without throwing', () => {
   assert.equal(audio.isMuted(), true);
   audio.update({ speed: 20, rpm: 3000, throttle: 0.5, latG: 0, handbrake: 0, surface: 'asphalt' }, false);
   audio.destroy();
+});
+
+test('Frame benchmark calculates real percentiles and recommendation', () => {
+  const b = createFrameBenchmark(20);
+  for (let i = 0; i < 20; i++) b.record(8.0);
+  const st = b.stats();
+  assert.equal(st.count, 20);
+  assert.ok(st.avgMs > 7.9 && st.avgMs < 8.1);
+  assert.equal(st.recommended, 'high');
 });
