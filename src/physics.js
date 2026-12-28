@@ -78,6 +78,16 @@ export function suspensionTargets(state, spec, ground = null) {
  * surface: SURFACES entry. dt seconds (caller substeps at 120 Hz).
  * env (optional): {ground: [FL,FR,RL,RR] relative wheel ground heights m}
  */
+
+// Tyre load sensitivity (task 4.2.2.1 remainder, issue #10): real tyres
+// lose peak grip coefficient as vertical load rises (mu ~ load^-0.15),
+// so an overloaded axle gains less than linear load transfer suggests.
+// loadRatio = actual axle load / static axle load. 1.0 at rest.
+export function tyreLoadSensitivity(loadRatio) {
+  const r = Math.max(0.2, Math.min(3, Number.isFinite(loadRatio) ? loadRatio : 1));
+  return Math.max(0.8, Math.min(1.08, Math.pow(r, -0.15)));
+}
+
 export function stepVehicle(state, spec, input, dt, surface, assists = {}, env = null) {
   const abs = assists.abs !== false, tcs = assists.tcs !== false, auto = assists.autoShift !== false;
   state.throttle = input.throttle || 0;
@@ -119,8 +129,15 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
   const lonTransfer = Math.max(-0.28, Math.min(0.28, (state.prevAccel * cgHeight) / (9.81 * wheelbasePre)));
   state.axleLoadF = Math.max(0.2, Math.min(0.8, staticF - lonTransfer));
   state.axleLoadR = 1 - state.axleLoadF;
-  const drivenFactor = spec.drivetrain === 'FWD' ? state.axleLoadF * 2
-    : spec.drivetrain === 'RWD' ? state.axleLoadR * 2 : 1.0;
+  // Tyre load sensitivity: overloaded axle's mu falls (see helper), so
+  // the driven axle keeps only part of its load-transfer grip gain.
+  const sensF = tyreLoadSensitivity(state.axleLoadF / Math.max(0.05, staticF));
+  const sensR = tyreLoadSensitivity(state.axleLoadR / Math.max(0.05, 1 - staticF));
+  const weightedSens = state.axleLoadF * sensF + state.axleLoadR * sensR;
+  state.tyreSensF = sensF; state.tyreSensR = sensR; state.tyreSens = weightedSens;
+  const drivenSens = spec.drivetrain === 'FWD' ? sensF : spec.drivetrain === 'RWD' ? sensR : weightedSens;
+  const drivenFactor = (spec.drivetrain === 'FWD' ? state.axleLoadF * 2
+    : spec.drivetrain === 'RWD' ? state.axleLoadR * 2 : 1.0) * drivenSens;
 
   // Suspension travel/damping (task 4.2.2.1 remainder): spring-damper
   // toward load+bump targets; derived body pitch/roll feed the renderer
@@ -171,7 +188,7 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
   const brakeHeat = Math.min(1, state.brakeTemp);
   let brakeForce = state.brake * spec.brakeForce * (1 - brakeHeat * 0.45);
   if (input.handbrake) brakeForce += spec.brakeForce * 0.55;
-  if (abs) brakeForce = Math.min(brakeForce, surface.mu * spec.grip * spec.mass * 9.81 * 0.95);
+  if (abs) brakeForce = Math.min(brakeForce, surface.mu * spec.grip * spec.mass * 9.81 * 0.95 * weightedSens);
 
   // Resistances: aero drag + rolling + grade ignored (flat follow terrain in renderer).
   const v = state.speed;

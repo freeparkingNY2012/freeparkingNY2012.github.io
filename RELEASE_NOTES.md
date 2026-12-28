@@ -173,3 +173,13 @@ browser/device pass still owed. See CURRENT_STATE.md.
   traceability note so the leaf does not overclaim.
 - Verification: `npm test` 76/76 (settle/bump/decay/squat/dive/bounds/
   legacy-state tests), build + standalone gate pass.
+
+## v0.2.2 — Tyre load-sensitivity grip (#10 remainder completed)
+- Completes the suspension/tyre remainder of 4.2.2.1: peak grip now
+  falls as axle load rises above static (mu ~ load^-0.15, clamped
+  0.80–1.08), folded into driven-axle grip limit and ABS brake cap;
+  exposed as state.tyreSensF/R for HUD/debug.
+- Resting car unchanged (unity at static loads); launch and braking
+  verified still sane by tests. `npm test` 79/79, build+check pass.
+- #10's scope is now fully landed (v0.1.2 load transfer, v0.2.1
+  travel/damping, v0.2.2 load sensitivity). Browser pass still owed.

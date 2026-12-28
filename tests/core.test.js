@@ -577,3 +577,36 @@ test('suspension: targets respect bump-stop clamp and old states initialise safe
   stepVehicle(legacy, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
   assert.ok(Array.isArray(legacy.suspTravel) && legacy.suspTravel.length === 4);
 });
+
+// ---------- tyre load sensitivity (task 4.2.2.1 remainder, issue #10) ----------
+test('tyreLoadSensitivity: unity at static load, falls when overloaded', async () => {
+  const { tyreLoadSensitivity } = await import('../src/physics.js');
+  assert.equal(tyreLoadSensitivity(1), 1);
+  assert.ok(tyreLoadSensitivity(1.3) < tyreLoadSensitivity(1.1));
+  assert.ok(tyreLoadSensitivity(1.1) < 1);
+  assert.ok(tyreLoadSensitivity(0.7) > 1);
+  assert.ok(tyreLoadSensitivity(3) >= 0.8);       // clamped band
+  assert.ok(tyreLoadSensitivity(0.2) <= 1.08);
+  assert.equal(tyreLoadSensitivity(NaN), 1);      // garbage-safe
+});
+test('tyre sensitivity feeds grip: rear overloads under power, front under braking', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  stepVehicle(s, spec, {}, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(s.tyreSensF, 1);
+  assert.equal(s.tyreSensR, 1);
+  for (let i = 0; i < 120 * 2; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.tyreSensR < 1, `rear sens should drop under power, got ${s.tyreSensR}`);
+  assert.ok(s.tyreSensF > 1, `front sens should rise as it unloads, got ${s.tyreSensF}`);
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { brake: 1 }, 1 / 120, SURFACES.asphalt, { abs: true });
+  assert.ok(s.tyreSensF < 1, `front sens should drop under braking, got ${s.tyreSensF}`);
+});
+test('tyre sensitivity keeps launch/braking sane (no grip collapse)', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120 * 2; i++) stepVehicle(s, spec, { throttle: 1, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.speed > 8, `should still launch hard, speed ${s.speed}`);
+  const v0 = s.speed;
+  for (let i = 0; i < 120 * 2; i++) stepVehicle(s, spec, { throttle: 0, brake: 1 }, 1 / 120, SURFACES.asphalt, { abs: true });
+  assert.ok(s.speed < v0 * 0.4, `should still brake hard, ${v0} -> ${s.speed}`);
+});

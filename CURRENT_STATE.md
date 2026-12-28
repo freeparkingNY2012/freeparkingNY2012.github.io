@@ -3,7 +3,7 @@
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm test` ✅ **76/76 pass** combined suites: shipped-line core tests (incl. instruments + HUD presets + interchange ramps)
+- `npm test` ✅ **79/79 pass** combined suites: shipped-line core tests (incl. instruments + HUD presets + interchange ramps)
   (determinism, physics, load transfer, saves/progress, and traffic routing:
   adjacent-node shortest paths, right-hand lane offsets, sampled on-road
   routes, seeded goals, multi-turn follower completion, signal phases +
@@ -13,7 +13,7 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.1 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.2 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), **graph-routed traffic with district density gating and signal stop/go
@@ -38,8 +38,7 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 ## Known limitations
 WebGL2 required · no interiors · lane changes / full priority
 negotiation not modelled (signal compliance only) ·
-no post chain beyond ACES · suspension
-travel/damping model pending (#10 remainder) · vehicle figures are labelled
+no post chain beyond ACES · vehicle figures are labelled
 gameplay archetypes, not verified factory data.
 
 ## Branch / repo coordination

@@ -1,17 +1,25 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 4.2.2.1 — Suspension travel/damping remainder (issue #10, partially claimed)
-- **Status:** partial landing in v0.1.2 (load transfer); remainder open.
-  NOTE: #10 already carries status:claimed from an earlier session — read
-  its comment thread before claiming the remainder to avoid collision.
-- **Objective:** replace the visual lean proxy with a suspension travel /
-  damping model feeding wheel vertical motion + body pitch/roll.
-- **Acceptance:** per-wheel travel state in physics (pure, tested);
-  renderer consumes it; chase/hood framing unchanged otherwise.
+## 4.9.2.1 — Tyre temperature/wear + engine cooling (next leaf)
+- **Status:** unclaimed. NOTE: re-check GitHub issue list for an existing
+  leaf/claim before starting (mutations were rate-limited 2026-12-28;
+  prefer spaced, single mutations).
+- **Objective:** pure-physics thermal model in src/physics.js: tyre
+  temperature from slip/speed energy input with cooling at speed,
+  wear accumulation reducing grip slightly; engine coolant temp with
+  radiator/airflow cooling. Feed existing brakeTemp-style HUD/debug.
+- **Acceptance:** state fields + helpers in physics.js; grip/wear
+  effects bounded and documented; unit tests (heat-up under slip,
+  cool-down at speed, wear monotonic, bounds); chase/hood unchanged
+  except optional debug readout.
 - **Validation:** `npm test && npm run build && npm run check`.
 
 ## Done since this file was written
-- 3.2.2.1 cockpit (#9) v0.1.8 · 7.1.1.1 HUD presets (#261) v0.1.9.
+- 3.2.2.1 cockpit (#9) v0.1.8 · 7.1.1.1 HUD presets (#261) v0.1.9 ·
+  2.2.3.1 interchange ramps (#11) v0.2.0 · 4.2.2.1 suspension
+  travel/damping (#10) v0.2.1 · tyre load-sensitivity v0.2.2.
+  All on PR #341 (pending review/merge on main). Issues #9/#261/#11
+  closes were anti-spam-refused 2026-12-28 — retry spaced, once each.
 
 ### Blocked-on-browser queue (do not fake; run when a real browser exists)
 #1 9.1.1.1 smoke → #2 chunk crossing → #14 feature sweep → #3 police loop →
