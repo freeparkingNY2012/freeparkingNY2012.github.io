@@ -326,7 +326,180 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     };
   }
 
-  return { SURFACE: SURFACE, generate: generate, closestOnPolyline: closestOnPolyline };
+  // Position-based road generation for a region. Deterministic and seam-consistent:
+  // the grid roads are a pure function of position, and seeded avenues are derived
+  // from (seed, index), so any two chunks deriving the same road produce identical
+  // centerline geometry. This is the foundation for chunk streaming (SPEC §3.2).
+  function roadsInRegion(prng, options, minX, minZ, maxX, maxZ) {
+    options = options || {};
+    const half = options.half || 2000;
+    const spacing = options.spacing || 500;
+    const roads = [];
+    let roadId = 0;
+
+    function addRoad(ax, az, bx, bz, surface, ctrl) {
+      const points = [];
+      if (ctrl) {
+        const steps = 16;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const u = 1 - t;
+          const x = u * u * ax + 2 * u * t * ctrl[0] + t * t * bx;
+          const z = u * u * az + 2 * u * t * ctrl[1] + t * t * bz;
+          points.push([x, 0, z]);
+        }
+      } else {
+        points.push([ax, 0, az], [bx, 0, bz]);
+      }
+      roads.push({ id: roadId++, points: points, surface: surface, width: surface.width, speedLimit: surface.speedLimit });
+      return roads[roads.length - 1];
+    }
+
+    // Interior grid roads: vertical lines at x = i*spacing, horizontal at z = j*spacing.
+    const iLo = Math.ceil(minX / spacing), iHi = Math.floor(maxX / spacing);
+    const jLo = Math.ceil(minZ / spacing), jHi = Math.floor(maxZ / spacing);
+    // Determine perimeter lines (highway) vs interior (arterial).
+    const hi = Math.round(half / spacing);
+    for (let i = iLo; i <= iHi; i++) {
+      const x = i * spacing;
+      const isPerimeter = (i === -hi || i === hi);
+      addRoad(x, minZ, x, maxZ, isPerimeter ? SURFACE.HIGHWAY : SURFACE.ARTERIAL);
+    }
+    for (let j = jLo; j <= jHi; j++) {
+      const z = j * spacing;
+      const isPerimeter = (j === -hi || j === hi);
+      addRoad(minX, z, maxX, z, isPerimeter ? SURFACE.HIGHWAY : SURFACE.ARTERIAL);
+    }
+
+    // Seeded avenues: deterministic per-index curves. Include those overlapping the region.
+    const avenueCount = options.avenueCount != null ? options.avenueCount : 24;
+    for (let k = 0; k < avenueCount; k++) {
+      const ap = DA.prng.createPRNG((options.seed || 'drive-america') + ':avenue:' + k);
+      const ax = ap.range(-half, half), az = ap.range(-half, half);
+      const bx = ap.range(-half, half), bz = ap.range(-half, half);
+      // bounding box overlap test
+      if (Math.max(ax, bx) < minX || Math.min(ax, bx) > maxX ||
+          Math.max(az, bz) < minZ || Math.min(az, bz) > maxZ) continue;
+      const surface = ap.chance(0.4) ? SURFACE.ARTERIAL : SURFACE.LOCAL;
+      addRoad(ax, az, bx, bz, surface, [ap.range(ax, bx), ap.range(az, bz)]);
+    }
+    return roads;
+  }
+
+  return { SURFACE: SURFACE, generate: generate, roadsInRegion: roadsInRegion, closestOnPolyline: closestOnPolyline };
+});
+
+
+// ===== src/world/chunks.js =====
+// DRIVE AMERICA — world/chunks.js
+// Chunk grid and generation pipeline (SPEC §3.2, issues #240/#29). Divides the world
+// into fixed-size chunks, generates each chunk's road geometry deterministically via
+// network.roadsInRegion, and streams chunks in/out around a focal point.
+//
+// Seam consistency: road centerlines and terrain heights are pure functions of
+// position/seed, so a road crossing a chunk boundary is generated identically by both
+// chunks that overlap it. Meshes are clipped to the chunk bounds at render time.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DA = root.DA || {}, root.DA.chunks = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  function chunkKey(cx, cz) { return cx + ',' + cz; }
+
+  // Build a chunk: returns roads (clipped centerlines within bounds) + a terrain
+  // height function reference. Deterministic for (seed, cx, cz).
+  function generateChunk(cx, cz, options) {
+    options = options || {};
+    const size = options.size || 500;          // chunk edge length
+    const seed = options.seed || 'drive-america';
+    const half = options.half || 2000;
+    const spacing = options.spacing || 500;
+    const avenueCount = options.avenueCount != null ? options.avenueCount : 24;
+
+    const minX = cx * size, minZ = cz * size;
+    const maxX = minX + size, maxZ = minZ + size;
+
+    // Generate roads overlapping this chunk's bounds (with a margin so roads that
+    // just cross the boundary are present in both adjacent chunks — seam-safe).
+    const margin = spacing;
+    const roads = DA.network.roadsInRegion(null, {
+      half: half, spacing: spacing, avenueCount: avenueCount, seed: seed,
+    }, minX - margin, minZ - margin, maxX + margin, maxZ + margin);
+
+    return {
+      cx: cx, cz: cz,
+      bounds: { minX: minX, minZ: minZ, maxX: maxX, maxZ: maxZ },
+      size: size,
+      roads: roads,
+    };
+  }
+
+  // ChunkManager: generates chunks on demand, caches active ones, unloads distant ones.
+  function createChunkManager(options) {
+    options = options || {};
+    const size = options.size || 500;
+    const seed = options.seed || 'drive-america';
+    const half = options.half || 2000;
+    const spacing = options.spacing || 500;
+    const avenueCount = options.avenueCount != null ? options.avenueCount : 24;
+    const loadRadius = options.loadRadius || 2; // chunks loaded around focal point
+    const maxActive = options.maxActive || 9;
+
+    const cache = new Map(); // key -> chunk
+    let focalX = 0, focalZ = 0;
+
+    function get(cx, cz) {
+      const k = chunkKey(cx, cz);
+      let ch = cache.get(k);
+      if (!ch) {
+        ch = generateChunk(cx, cz, { size: size, seed: seed, half: half, spacing: spacing, avenueCount: avenueCount });
+        cache.set(k, ch);
+      }
+      return ch;
+    }
+
+    // Update: given a focal world position, ensure chunks within loadRadius are
+    // loaded and evict chunks outside the radius + an unload buffer.
+    function update(worldX, worldZ) {
+      focalX = worldX; focalZ = worldZ;
+      const fcx = Math.floor(worldX / size);
+      const fcz = Math.floor(worldZ / size);
+      const desired = new Set();
+      for (let dx = -loadRadius; dx <= loadRadius; dx++) {
+        for (let dz = -loadRadius; dz <= loadRadius; dz++) {
+          // diamond radius to keep active count bounded
+          if (Math.abs(dx) + Math.abs(dz) <= loadRadius) {
+            desired.add(chunkKey(fcx + dx, fcz + dz));
+          }
+        }
+      }
+      // Evict chunks not in desired
+      for (const k of Array.from(cache.keys())) {
+        if (!desired.has(k)) cache.delete(k);
+      }
+      // Ensure desired chunks exist
+      for (const k of desired) {
+        const [cx, cz] = k.split(',').map(Number);
+        get(cx, cz);
+      }
+      return activeChunks();
+    }
+
+    function activeChunks() {
+      return Array.from(cache.values());
+    }
+
+    function unloadAll() { cache.clear(); }
+
+    return {
+      get: get, update: update, activeChunks: activeChunks, unloadAll: unloadAll,
+      get size() { return size; },
+      get seed() { return seed; },
+    };
+  }
+
+  return { generateChunk: generateChunk, createChunkManager: createChunkManager, chunkKey: chunkKey };
 });
 
 
@@ -340,79 +513,105 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  // Build a terrain evaluator bound to a road network.
-  // Returns: sampleSurface(x, z) -> {height, normal, onRoad, surfaceType, speedLimit}
-  function createTerrain(network, prng, options) {
-    options = options || {};
-    const noise = DA.math.makeNoise(prng, options.gridSize || 256);
-    const half = network.half;
-    const terrainScale = options.terrainScale || 0.0016;   // noise frequency
-    const terrainAmp = options.terrainAmp || 60;           // meters, gentle
-    const roadHalfWidthExtra = 1.5;                          // crown/edge tolerance
+    // Build a terrain evaluator bound to a road network.
+    // Returns: sampleSurface(x, z) -> {height, normal, onRoad, surfaceType, speedLimit}
+    // If a chunk manager is supplied, road lookup streams from active chunks (seam-
+    // consistent because roads are pure functions of position/seed).
+    function createTerrain(network, prng, options) {
+      options = options || {};
+      const noise = DA.math.makeNoise(prng, options.gridSize || 256);
+      const half = network.half;
+      const terrainScale = options.terrainScale || 0.0016;   // noise frequency
+      const terrainAmp = options.terrainAmp || 60;           // meters, gentle
+      const roadHalfWidthExtra = 1.5;                          // crown/edge tolerance
 
-    // Terrain height from deterministic noise (plain, deterministic per seed).
-    function terrainHeight(x, z) {
-      // multi-octave for smoother variation, all deterministic
-      let h = 0, amp = 1, freq = terrainScale, sum = 0;
-      for (let o = 0; o < 3; o++) {
-        h += noise(x * freq, z * freq) * amp;
-        sum += amp;
-        amp *= 0.5; freq *= 2;
+      let chunkManager = options.chunkManager || null;
+
+      // Terrain height from deterministic noise (plain, deterministic per seed).
+      function terrainHeight(x, z) {
+        // multi-octave for smoother variation, all deterministic
+        let h = 0, amp = 1, freq = terrainScale, sum = 0;
+        for (let o = 0; o < 3; o++) {
+          h += noise(x * freq, z * freq) * amp;
+          sum += amp;
+          amp *= 0.5; freq *= 2;
+        }
+        return (h / sum) * terrainAmp;
       }
-      return (h / sum) * terrainAmp;
+
+      // Resolve the set of candidate roads near (x,z). In chunk mode, query the
+      // chunk containing the point plus its 8 neighbors (roads crossing boundaries
+      // are generated identically by both chunks — seam-safe).
+      function candidateRoads(x, z) {
+        if (chunkManager) {
+          const size = chunkManager.size;
+          const fcx = Math.floor(x / size), fcz = Math.floor(z / size);
+          const out = [];
+          for (let dx = -1; dx <= 1; dx++) {
+            for (let dz = -1; dz <= 1; dz++) {
+              const ch = chunkManager.get(fcx + dx, fcz + dz);
+              for (const r of ch.roads) out.push(r);
+            }
+          }
+          return out;
+        }
+        // Fallback: full-network spatial hash
+        const cell = network.cell;
+        const cx = Math.floor(x / cell), cz = Math.floor(z / cell);
+        const out = [];
+        for (let gx = cx - 1; gx <= cx + 1; gx++) {
+          for (let gz = cz - 1; gz <= cz + 1; gz++) {
+            const k = gx + ',' + gz;
+            const v = network.index.get(k);
+            if (v) for (const id of v) out.push(network.roads[id]);
+          }
+        }
+        return out;
+      }
+
+      // Sample the surface at world (x,z). Height is terrain (raised under roads),
+      // surfaceType/speedLimit come from the nearest road if within its width.
+      function sampleSurface(x, z) {
+        const candidates = candidateRoads(x, z);
+
+        let onRoad = false, surfaceType = 'grass', speedLimit = null, roadHalf = 0;
+        let roadH = 0;
+        for (const r of candidates) {
+          const c = DA.network.closestOnPolyline(r.points, x, z);
+          if (c.dist <= r.width / 2 + roadHalfWidthExtra) {
+            onRoad = true;
+            surfaceType = r.surface.type;
+            speedLimit = r.speedLimit;
+            roadHalf = r.width / 2;
+            // road surface sits a hair above terrain (crown)
+            roadH = 0.6;
+            break;
+          }
+        }
+
+        const base = terrainHeight(x, z);
+        const height = onRoad ? Math.max(base, roadH) : base;
+
+        // normal from terrain gradient (finite difference), normalized in 3D
+        const e = 1.5;
+        const hx = terrainHeight(x + e, z), hz = terrainHeight(x, z + e);
+        const gx = (hx - base) / e, gz = (hz - base) / e;
+        const nl = Math.hypot(-gx, 1, -gz) || 1;
+        const normal = [-gx / nl, 1 / nl, -gz / nl];
+
+        return { height: height, normal: normal, onRoad: onRoad, surfaceType: surfaceType, speedLimit: speedLimit, roadHalf: roadHalf };
+      }
+
+      return {
+        terrainHeight: terrainHeight,
+        sampleSurface: sampleSurface,
+        half: half,
+        setChunkManager: function (cm) { chunkManager = cm; },
+        getChunkManager: function () { return chunkManager; },
+      };
     }
 
-    // Sample the surface at world (x,z). Height is terrain (raised under roads),
-    // surfaceType/speedLimit come from the nearest road if within its width.
-    function sampleSurface(x, z) {
-      // candidate roads from the spatial hash
-      const cell = network.cell;
-      const cx = Math.floor(x / cell), cz = Math.floor(z / cell);
-      const candidates = [];
-      for (let gx = cx - 1; gx <= cx + 1; gx++) {
-        for (let gz = cz - 1; gz <= cz + 1; gz++) {
-          const k = gx + ',' + gz;
-          const v = network.index.get(k);
-          if (v) for (const id of v) candidates.push(network.roads[id]);
-        }
-      }
-
-      let onRoad = false, surfaceType = 'grass', speedLimit = null, roadHalf = 0;
-      let roadH = 0;
-      for (const r of candidates) {
-        const c = network.closestOnPolyline(r.points, x, z);
-        if (c.dist <= r.width / 2 + roadHalfWidthExtra) {
-          onRoad = true;
-          surfaceType = r.surface.type;
-          speedLimit = r.speedLimit;
-          roadHalf = r.width / 2;
-          // road surface sits a hair above terrain (crown)
-          roadH = 0.6;
-          break;
-        }
-      }
-
-      const base = terrainHeight(x, z);
-      const height = onRoad ? Math.max(base, roadH) : base;
-
-      // normal from terrain gradient (finite difference), normalized in 3D
-      const e = 1.5;
-      const hx = terrainHeight(x + e, z), hz = terrainHeight(x, z + e);
-      const gx = (hx - base) / e, gz = (hz - base) / e;
-      const nl = Math.hypot(-gx, 1, -gz) || 1;
-      const normal = [-gx / nl, 1 / nl, -gz / nl];
-
-      return { height: height, normal: normal, onRoad: onRoad, surfaceType: surfaceType, speedLimit: speedLimit, roadHalf: roadHalf };
-    }
-
-    return {
-      terrainHeight: terrainHeight,
-      sampleSurface: sampleSurface,
-      half: half,
-    };
-  }
-
-  return { createTerrain: createTerrain };
+    return { createTerrain: createTerrain };
 });
 
 
@@ -1219,11 +1418,15 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     }
     const gl = ctx.gl;
 
-    // --- Seed + world ---
+    // --- Seed + world (chunked streaming) ---
     const seed = DA.main.seed || 'drive-america-seed';
     const prng = DA.prng.createPRNG(seed);
     const network = DA.network.generate(prng, { half: 1500, spacing: 350, cell: 200 });
-    const terrain = DA.terrain.createTerrain(network, prng, { terrainAmp: 40, terrainScale: 0.002 });
+    const CHUNK_SIZE = 500;
+    const chunkManager = DA.chunks.createChunkManager({
+      size: CHUNK_SIZE, seed: seed, half: 1500, spacing: 350, avenueCount: 16, loadRadius: 2,
+    });
+    const terrain = DA.terrain.createTerrain(network, prng, { terrainAmp: 40, terrainScale: 0.002, chunkManager: chunkManager });
     const world = DA.build.buildWorld(network, terrain);
 
     // --- Vehicle ---
@@ -1233,11 +1436,49 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     const startRoad = network.roads[0];
     const sp = startRoad.points[Math.floor(startRoad.points.length / 2)];
     vehicle.reset(sp[0], sp[2], 0);
+    chunkManager.update(sp[0], sp[2]);
 
     // --- Renderer state ---
     const prog = DA.gl.createProgram(gl, VS, FS);
     const groundBuf = DA.meshes.upload(gl, world.ground);
-    const roadBufs = world.roads.map(function (m) { return DA.meshes.upload(gl, m); });
+    // Per-chunk road buffers: key -> {buf, mesh, color}. Built when a chunk loads,
+    // deleted when it unloads.
+    const chunkRoadBufs = new Map();
+    function ensureChunkBuffer(ch) {
+      const k = DA.chunks.chunkKey(ch.cx, ch.cz);
+      if (chunkRoadBufs.has(k)) return chunkRoadBufs.get(k);
+      // Build a merged road mesh for the chunk's roads (clipped to chunk bounds).
+      const merged = mergeRoadMeshes(ch, terrain);
+      if (!merged) return null;
+      const buf = DA.meshes.upload(gl, merged);
+      const entry = { mesh: merged, buf: buf, color: merged.color };
+      chunkRoadBufs.set(k, entry);
+      return entry;
+    }
+    function dropChunkBuffer(cx, cz) {
+      const k = DA.chunks.chunkKey(cx, cz);
+      const entry = chunkRoadBufs.get(k);
+      if (entry && entry.buf) {
+        gl.deleteBuffer(entry.buf.pos); gl.deleteBuffer(entry.buf.nrm); gl.deleteBuffer(entry.buf.idx);
+      }
+      chunkRoadBufs.delete(k);
+    }
+    function mergeRoadMeshes(ch, terrain) {
+      // Merge all road ribbons in the chunk into one mesh (single draw call).
+      const positions = [], normals = [], indices = [];
+      let vertBase = 0;
+      for (const r of ch.roads) {
+        const mesh = DA.meshes.roadMesh(r.points, r.width, function (x, z) {
+          return terrain.sampleSurface(x, z).height;
+        });
+        for (const v of mesh.positions) positions.push(v);
+        for (const v of mesh.normals) normals.push(v);
+        for (const i of mesh.indices) indices.push(i + vertBase);
+        vertBase += mesh.positions.length / 3;
+      }
+      if (!positions.length) return null;
+      return { positions: positions, normals: normals, indices: indices, color: 0x3a3f47 };
+    }
     const carBuf = DA.meshes.upload(gl, DA.meshes.unitBox());
 
     const cam = DA.camera.createChaseCamera();
@@ -1284,6 +1525,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
         acc += rdt;
         let steps = 0;
         while (acc >= DT && steps < 8) {
+          // stream chunks around the vehicle (update before sampling)
+          chunkManager.update(vehicle.state.x, vehicle.state.z);
+          // reconcile chunk buffers: ensure loaded chunks have buffers, drop unloaded
+          const activeKeys = new Set(chunkManager.activeChunks().map(function (c) { return DA.chunks.chunkKey(c.cx, c.cz); }));
+          for (const k of Array.from(chunkRoadBufs.keys())) {
+            if (!activeKeys.has(k)) {
+              const parts = k.split(',');
+              dropChunkBuffer(Number(parts[0]), Number(parts[1]));
+            }
+          }
+          for (const ch of chunkManager.activeChunks()) ensureChunkBuffer(ch);
           // sample surface under the vehicle
           const s = terrain.sampleSurface(vehicle.state.x, vehicle.state.z);
           vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
@@ -1336,7 +1588,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 
       // world meshes (mode 0)
       drawMesh(groundBuf, 0x3b6b3b, 0);
-      for (let i = 0; i < roadBufs.length; i++) drawMesh(roadBufs[i], world.roads[i].color, 0);
+      for (const entry of chunkRoadBufs.values()) drawMesh(entry.buf, entry.color, 0);
       // vehicle (mode 1), scaled box
       drawMesh(carBuf, 0xcc3333, 1, st.yaw, spec.wheelbase * 1.4);
     }

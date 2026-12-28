@@ -12,6 +12,7 @@ const MODULES = [
   'src/core/prng.js',
   'src/core/math.js',
   'src/world/network.js',
+  'src/world/chunks.js',
   'src/world/terrain.js',
   'src/world/build.js',
   'src/vehicle/specs.js',

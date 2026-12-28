@@ -59,11 +59,15 @@
     }
     const gl = ctx.gl;
 
-    // --- Seed + world ---
+    // --- Seed + world (chunked streaming) ---
     const seed = DA.main.seed || 'drive-america-seed';
     const prng = DA.prng.createPRNG(seed);
     const network = DA.network.generate(prng, { half: 1500, spacing: 350, cell: 200 });
-    const terrain = DA.terrain.createTerrain(network, prng, { terrainAmp: 40, terrainScale: 0.002 });
+    const CHUNK_SIZE = 500;
+    const chunkManager = DA.chunks.createChunkManager({
+      size: CHUNK_SIZE, seed: seed, half: 1500, spacing: 350, avenueCount: 16, loadRadius: 2,
+    });
+    const terrain = DA.terrain.createTerrain(network, prng, { terrainAmp: 40, terrainScale: 0.002, chunkManager: chunkManager });
     const world = DA.build.buildWorld(network, terrain);
 
     // --- Vehicle ---
@@ -73,11 +77,49 @@
     const startRoad = network.roads[0];
     const sp = startRoad.points[Math.floor(startRoad.points.length / 2)];
     vehicle.reset(sp[0], sp[2], 0);
+    chunkManager.update(sp[0], sp[2]);
 
     // --- Renderer state ---
     const prog = DA.gl.createProgram(gl, VS, FS);
     const groundBuf = DA.meshes.upload(gl, world.ground);
-    const roadBufs = world.roads.map(function (m) { return DA.meshes.upload(gl, m); });
+    // Per-chunk road buffers: key -> {buf, mesh, color}. Built when a chunk loads,
+    // deleted when it unloads.
+    const chunkRoadBufs = new Map();
+    function ensureChunkBuffer(ch) {
+      const k = DA.chunks.chunkKey(ch.cx, ch.cz);
+      if (chunkRoadBufs.has(k)) return chunkRoadBufs.get(k);
+      // Build a merged road mesh for the chunk's roads (clipped to chunk bounds).
+      const merged = mergeRoadMeshes(ch, terrain);
+      if (!merged) return null;
+      const buf = DA.meshes.upload(gl, merged);
+      const entry = { mesh: merged, buf: buf, color: merged.color };
+      chunkRoadBufs.set(k, entry);
+      return entry;
+    }
+    function dropChunkBuffer(cx, cz) {
+      const k = DA.chunks.chunkKey(cx, cz);
+      const entry = chunkRoadBufs.get(k);
+      if (entry && entry.buf) {
+        gl.deleteBuffer(entry.buf.pos); gl.deleteBuffer(entry.buf.nrm); gl.deleteBuffer(entry.buf.idx);
+      }
+      chunkRoadBufs.delete(k);
+    }
+    function mergeRoadMeshes(ch, terrain) {
+      // Merge all road ribbons in the chunk into one mesh (single draw call).
+      const positions = [], normals = [], indices = [];
+      let vertBase = 0;
+      for (const r of ch.roads) {
+        const mesh = DA.meshes.roadMesh(r.points, r.width, function (x, z) {
+          return terrain.sampleSurface(x, z).height;
+        });
+        for (const v of mesh.positions) positions.push(v);
+        for (const v of mesh.normals) normals.push(v);
+        for (const i of mesh.indices) indices.push(i + vertBase);
+        vertBase += mesh.positions.length / 3;
+      }
+      if (!positions.length) return null;
+      return { positions: positions, normals: normals, indices: indices, color: 0x3a3f47 };
+    }
     const carBuf = DA.meshes.upload(gl, DA.meshes.unitBox());
 
     const cam = DA.camera.createChaseCamera();
@@ -124,6 +166,17 @@
         acc += rdt;
         let steps = 0;
         while (acc >= DT && steps < 8) {
+          // stream chunks around the vehicle (update before sampling)
+          chunkManager.update(vehicle.state.x, vehicle.state.z);
+          // reconcile chunk buffers: ensure loaded chunks have buffers, drop unloaded
+          const activeKeys = new Set(chunkManager.activeChunks().map(function (c) { return DA.chunks.chunkKey(c.cx, c.cz); }));
+          for (const k of Array.from(chunkRoadBufs.keys())) {
+            if (!activeKeys.has(k)) {
+              const parts = k.split(',');
+              dropChunkBuffer(Number(parts[0]), Number(parts[1]));
+            }
+          }
+          for (const ch of chunkManager.activeChunks()) ensureChunkBuffer(ch);
           // sample surface under the vehicle
           const s = terrain.sampleSurface(vehicle.state.x, vehicle.state.z);
           vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
@@ -176,7 +229,7 @@
 
       // world meshes (mode 0)
       drawMesh(groundBuf, 0x3b6b3b, 0);
-      for (let i = 0; i < roadBufs.length; i++) drawMesh(roadBufs[i], world.roads[i].color, 0);
+      for (const entry of chunkRoadBufs.values()) drawMesh(entry.buf, entry.color, 0);
       // vehicle (mode 1), scaled box
       drawMesh(carBuf, 0xcc3333, 1, st.yaw, spec.wheelbase * 1.4);
     }

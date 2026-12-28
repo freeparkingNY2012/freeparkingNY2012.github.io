@@ -5,6 +5,7 @@
 import '../src/core/prng.js';
 import '../src/core/math.js';
 import '../src/world/network.js';
+import '../src/world/chunks.js';
 import '../src/world/terrain.js';
 import '../src/vehicle/specs.js';
 import '../src/vehicle/physics.js';

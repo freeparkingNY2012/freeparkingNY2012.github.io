@@ -154,5 +154,65 @@
     };
   }
 
-  return { SURFACE: SURFACE, generate: generate, closestOnPolyline: closestOnPolyline };
+  // Position-based road generation for a region. Deterministic and seam-consistent:
+  // the grid roads are a pure function of position, and seeded avenues are derived
+  // from (seed, index), so any two chunks deriving the same road produce identical
+  // centerline geometry. This is the foundation for chunk streaming (SPEC §3.2).
+  function roadsInRegion(prng, options, minX, minZ, maxX, maxZ) {
+    options = options || {};
+    const half = options.half || 2000;
+    const spacing = options.spacing || 500;
+    const roads = [];
+    let roadId = 0;
+
+    function addRoad(ax, az, bx, bz, surface, ctrl) {
+      const points = [];
+      if (ctrl) {
+        const steps = 16;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const u = 1 - t;
+          const x = u * u * ax + 2 * u * t * ctrl[0] + t * t * bx;
+          const z = u * u * az + 2 * u * t * ctrl[1] + t * t * bz;
+          points.push([x, 0, z]);
+        }
+      } else {
+        points.push([ax, 0, az], [bx, 0, bz]);
+      }
+      roads.push({ id: roadId++, points: points, surface: surface, width: surface.width, speedLimit: surface.speedLimit });
+      return roads[roads.length - 1];
+    }
+
+    // Interior grid roads: vertical lines at x = i*spacing, horizontal at z = j*spacing.
+    const iLo = Math.ceil(minX / spacing), iHi = Math.floor(maxX / spacing);
+    const jLo = Math.ceil(minZ / spacing), jHi = Math.floor(maxZ / spacing);
+    // Determine perimeter lines (highway) vs interior (arterial).
+    const hi = Math.round(half / spacing);
+    for (let i = iLo; i <= iHi; i++) {
+      const x = i * spacing;
+      const isPerimeter = (i === -hi || i === hi);
+      addRoad(x, minZ, x, maxZ, isPerimeter ? SURFACE.HIGHWAY : SURFACE.ARTERIAL);
+    }
+    for (let j = jLo; j <= jHi; j++) {
+      const z = j * spacing;
+      const isPerimeter = (j === -hi || j === hi);
+      addRoad(minX, z, maxX, z, isPerimeter ? SURFACE.HIGHWAY : SURFACE.ARTERIAL);
+    }
+
+    // Seeded avenues: deterministic per-index curves. Include those overlapping the region.
+    const avenueCount = options.avenueCount != null ? options.avenueCount : 24;
+    for (let k = 0; k < avenueCount; k++) {
+      const ap = DA.prng.createPRNG((options.seed || 'drive-america') + ':avenue:' + k);
+      const ax = ap.range(-half, half), az = ap.range(-half, half);
+      const bx = ap.range(-half, half), bz = ap.range(-half, half);
+      // bounding box overlap test
+      if (Math.max(ax, bx) < minX || Math.min(ax, bx) > maxX ||
+          Math.max(az, bz) < minZ || Math.min(az, bz) > maxZ) continue;
+      const surface = ap.chance(0.4) ? SURFACE.ARTERIAL : SURFACE.LOCAL;
+      addRoad(ax, az, bx, bz, surface, [ap.range(ax, bx), ap.range(az, bz)]);
+    }
+    return roads;
+  }
+
+  return { SURFACE: SURFACE, generate: generate, roadsInRegion: roadsInRegion, closestOnPolyline: closestOnPolyline };
 });
