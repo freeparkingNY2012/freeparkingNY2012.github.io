@@ -1,18 +1,18 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 3.2.2.3 — Dirt/damage surface layering (next leaf, partial honest scope)
+## 8.3.2.1 — Saved benchmark profiles (next leaf)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
   were anti-spam-refused 2026-12-28 — spaced single mutations only.
-- **Objective:** dirt layering part: pure helper (new src/dirtVisuals.js
-  or thermalVisuals section) accumulating a dirt level from surface
-  exposure (grass/gravel/desert add dirt at speed; asphalt slowly
-  cleans; rain washes faster) + tint/roughness mapping; renderer tints
-  player (and police) paint material toward dusty brown by dirt level.
-  Damage part is DEFERRED honestly: no collision-impulse model exists
-  yet — document, do not fake scratches.
-- **Acceptance:** helper unit-tested (accumulates offroad, decays on
-  asphalt, rain wash-off, bounded 0..1, garbage-safe); player-loop
-  integration; chase/hood framing unchanged; traffic unaffected.
+- **Objective:** persist benchmark results (frame-time percentiles,
+  quality tier used, device-ish label user-chosen) into the save
+  (settings/profile area of src/save.js with sanitization + migration),
+  list saved profiles, allow delete/apply-quality. Pure helpers in a
+  small module (src/benchmarkProfiles.js) + minimal UI wiring where
+  the existing benchmark lives in main.js. No browser benchmark claims:
+  profiles store whatever the in-page benchmark measured that session.
+- **Acceptance:** helpers unit-tested (sanitize hostile shapes/NaN,
+  cap count, round-trip through save migration, apply maps to known
+  quality tiers only); existing save tests still pass.
 - **Validation:** `npm test && npm run build && npm run check`.
 
 ## Done since this file was written
@@ -21,7 +21,8 @@
   travel/damping (#10) v0.2.1 · tyre load-sensitivity v0.2.2 ·
   4.9.2.1 tyre temp/wear + engine cooling v0.2.3 ·
   3.2.2.2 brake glow + tyre deformation v0.2.4 ·
-  7.4.2.1 interior/exterior audio mix v0.2.5.
+  7.4.2.1 interior/exterior audio mix v0.2.5 ·
+  3.2.2.3 dirt layering (damage deferred) v0.2.6.
   All on PR #341 (pending review/merge on main). Issues #9/#261/#11
   closes were anti-spam-refused 2026-12-28 — retry spaced, once each.
 

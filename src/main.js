@@ -10,8 +10,9 @@ import { instrumentState } from './instruments.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 import { thermalVisualState } from './thermalVisuals.js';
+import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.js';
 
-const BUILD = '0.2.5';
+const BUILD = '0.2.6';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -628,6 +629,7 @@ function buildCarMesh(spec, opts = {}) {
     const tl = new THREE.Mesh(GEO.box, tailMat); tl.scale.set(W * 0.22, 0.12, 0.06); tl.position.set(sx * W * 0.32, 0.32 + bodyH * 0.72, -L * 0.505); g.add(tl);
   }
   g.userData.lampMat = lampMat; g.userData.tailMat = tailMat;
+  if (opts.player) g.userData.paintMat = paint; // dirt tint target (3.2.2.3)
   // Wheels
   const wheels = [];
   const wb = L * 0.58, track = W * 0.5;
@@ -703,9 +705,19 @@ function syncCarMesh(mesh, spec, state, steerVis) {
       });
     }
   }
+  // Dirt layering (task 3.2.2.3): player paint tints dusty-brown and
+  // roughens with accumulated surface dirt. Player mesh only.
+  if (mesh.userData.paintMat) {
+    const c = spec.color;
+    const base = [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
+    const [r, gch, b] = dirtTint(playerDirt, base);
+    mesh.userData.paintMat.color.setRGB(r, gch, b);
+    mesh.userData.paintMat.roughness = dirtRoughness(playerDirt, 0.32);
+  }
 }
 
 // ---------- player ----------
+let playerDirt = 0; // surface dirt level 0..1 (task 3.2.2.3, dirt part only)
 let playerSpec = getVehicle(settings.vehicleId);
 let player = createVehicleState(playerSpec);
 let playerMesh = buildCarMesh(playerSpec, { player: true });
@@ -1297,6 +1309,10 @@ function animate() {
       if (snap.throttle > 0.3 && player.gear === -1) inp.reverse = false;
     }
     const surf = surfaceAt(player.x, player.z);
+    // Dirt accumulation (task 3.2.2.3): offroad surfaces dirty the paint,
+    // asphalt/rain clean it. Damage deferred — no collision impulses yet.
+    playerDirt = dirtStep(playerDirt, surfaceKeyOf(surf), Math.abs(player.speed), rawDt,
+      settings.weather === 'rain' || settings.weather === 'storm');
     // Per-wheel ground heights for the suspension model (task 4.2.2.1):
     // relative to chassis-centre ground so bumps compress individual wheels.
     const wbP = Math.max(2.2, playerSpec.length * 0.58), trP = playerSpec.width * 0.5;

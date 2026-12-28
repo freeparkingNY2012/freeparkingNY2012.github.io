@@ -226,3 +226,15 @@ browser/device pass still owed. See CURRENT_STATE.md.
   forward/upmix-free by design); true positional audio for traffic
   remains deferred. Browser listening check owed under #1.
 - Verification: `npm test` 91/91, build + standalone gate pass.
+
+## v0.2.6 — Dirt layering (task 3.2.2.3, dirt part)
+- Pure model in `src/dirtVisuals.js` (tested): dirt accumulates from
+  surface exposure (desert > grass > gravel at speed), asphalt miles
+  polish it off, rain washes it faster (even parked).
+- Player loop feeds surface key + speed + rain each frame; player
+  paint material tints toward dusty brown (≤55% blend, colour stays
+  recognisable) and roughens. Traffic/police unchanged.
+- Honest scope: damage/scratches NOT included — there is no
+  collision-impulse model to drive them yet, so VEH-009 is Partial,
+  not Implemented. Browser look check owed under #1.
+- Verification: `npm test` 93/93, build + standalone gate pass.

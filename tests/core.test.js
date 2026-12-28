@@ -524,10 +524,10 @@ test('interchanges: distance queries find ramps and reject far points', async ()
 test('main.js imports every helper module it uses (missing-import regression guard)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  for (const mod of ['./hudPresets.js', './instruments.js', './interchanges.js']) {
+  for (const mod of ['./hudPresets.js', './instruments.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'instrumentState', 'distToRamps', 'rampArcs']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'instrumentState', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -761,4 +761,53 @@ test('GameAudio without a context is a safe no-op (headless/Node)', async () => 
   a.thud(0.5);
   a.setMuted(true); a.setVolume(0.5);
   assert.equal(a.started, false);
+});
+
+// ---------- dirt layering (task 3.2.2.3, dirt part; damage deferred) ----------
+test('dirtStep: offroad accumulates, asphalt cleans, rain washes faster', async () => {
+  const { dirtStep, dirtRateForSurface } = await import('../src/dirtVisuals.js');
+  const run = (from, key, secs, speed, rain) => {
+    let d = from;
+    for (let t = 0; t < secs; t += 1 / 60) d = dirtStep(d, key, speed, 1 / 60, rain);
+    return d;
+  };
+  assert.ok(dirtRateForSurface('desert') > dirtRateForSurface('grass'));
+  assert.ok(dirtRateForSurface('grass') > dirtRateForSurface('gravel'));
+  assert.ok(dirtRateForSurface('gravel') > 0);
+  assert.ok(dirtRateForSurface('asphalt') < 0);
+  assert.equal(dirtRateForSurface('__proto__'), 0);
+  assert.equal(dirtRateForSurface('nope'), 0);
+  const dirty = run(0, 'grass', 20, 15, false);
+  assert.ok(dirty > 0.05, `20 s on grass at speed should dirty visibly, got ${dirty}`);
+  assert.ok(run(0, 'grass', 20, 15, false) > run(0, 'grass', 20, 2, false), 'faster = dirtier');
+  const cleaned = run(dirty, 'asphalt', 20, 15, false);
+  assert.ok(cleaned < dirty, `asphalt miles should clean ${dirty} -> ${cleaned}`);
+  const rained = run(dirty, 'asphalt', 20, 15, true);
+  assert.ok(rained < cleaned, `rain should wash faster ${cleaned} -> ${rained}`);
+  // stationary on asphalt: no polishing; parked in rain: still washes
+  assert.equal(run(0.5, 'asphalt', 5, 0, false), 0.5);
+  assert.ok(run(0.5, 'desert', 5, 0, true) < 0.5, 'rain wash beats slow deposition when parked');
+  // bounds + garbage safety
+  assert.equal(run(0, 'desert', 600, 30, false), 1);
+  assert.equal(dirtStep(NaN, 'grass', NaN, NaN, false), 0);
+  assert.ok(dirtStep(2, 'asphalt', 10, 1, false) <= 1);
+  assert.ok(dirtStep(-1, 'grass', 10, 1, false) >= 0);
+  assert.ok(Number.isFinite(dirtStep(0.5, 'grass', 10, 99, false))); // dt clamped
+});
+test('dirtTint/dirtRoughness: clean = base paint, filthy = dusty but recognisable', async () => {
+  const { dirtTint, dirtRoughness, surfaceKeyOf } = await import('../src/dirtVisuals.js');
+  const { SURFACES } = await import('../src/physics.js');
+  const base = [0.8, 0.1, 0.1]; // red car
+  assert.deepEqual(dirtTint(0, base), base);
+  const filthy = dirtTint(1, base);
+  assert.ok(filthy[0] < base[0] && filthy[1] > base[1] && filthy[2] > base[2], `tint should move toward dust brown: ${filthy}`);
+  assert.ok(filthy[0] > 0.4, 'red channel retained (blend capped at 55%)');
+  assert.ok(dirtTint(0.5, base)[0] > filthy[0] && dirtTint(0.5, base)[0] < base[0], 'monotone in dirt');
+  assert.ok(dirtRoughness(0) === 0.32);
+  assert.ok(dirtRoughness(1) > dirtRoughness(0.5) && dirtRoughness(0.5) > dirtRoughness(0));
+  assert.ok(dirtRoughness(1) <= 1);
+  assert.equal(surfaceKeyOf(SURFACES.grass), 'grass');
+  assert.equal(surfaceKeyOf(SURFACES.asphalt), 'asphalt');
+  assert.equal(surfaceKeyOf({}), 'asphalt');
+  assert.equal(surfaceKeyOf(undefined), 'asphalt');
 });
