@@ -8,6 +8,7 @@ import '../src/world/network.js';
 import '../src/world/chunks.js';
 import '../src/world/heightfield.js';
 import '../src/world/intersections.js';
+import '../src/world/structures.js';
 import '../src/world/props.js';
 import '../src/world/terrain.js';
 import '../src/render/terrainmesh.js';

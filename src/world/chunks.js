@@ -40,6 +40,12 @@
       size: size,
       roads: roads,
       intersections: DA.intersections.generateIntersections(roads, options),
+      getStructures: function (terrainHeight) {
+        if (!this._structures) {
+          this._structures = DA.structures.generateChunkStructures(this, terrainHeight, options);
+        }
+        return this._structures;
+      },
       // Heightfield terrain data (deterministic per seed+chunk). Generated lazily
       // via getHeightfield() to avoid cost when only roads are needed.
       heightfield: null,
