@@ -1,25 +1,42 @@
-# DRIVE AMERICA — TEST PLAN
+# Drive America — Test Plan
 
-## Automated Verification Layers
+## Automated (Node, runs anywhere) — `npm test`, `npm run build`, `npm run check`
+13 unit tests in `tests/core.test.js` cover the pure core:
+- Determinism: `mulberry32` repeatability/seed divergence; `terrainHeight`,
+  `districtAt`, chunk tiling (`ROAD_SPACING*2 = CHUNK_SIZE`, negative coords).
+- Physics invariants: launch acceleration, auto-shift, braking to standstill
+  (no creep), 60 s full-throttle bounded top speed (finite, drag-limited),
+  steering yaw integration, wet-vs-dry grip difference, torque/rpm sanity.
+- Save: v1→v2 migration, garbage clamping; sim-profile assist tables.
+- Vehicles: catalogue sanity + "unverified" labelling present.
 
-1. **Unit & Physics Invariants (`tests/run-tests.mjs`)**
-   - Deterministic PRNG repeatability and seed divergence.
-   - Math helper correctness (clamp, lerp, angle wrapping, unit conversions).
-   - Fixed-timestep accumulator stability across varying frame deltas.
-   - Vehicle static weight distribution & axle load conservation.
-   - Longitudinal braking/acceleration load transfer direction and magnitude.
-   - Tire slip ratio/angle and combined-slip grip saturation behavior.
-   - Engine torque curve interpolation, RPM clamping, rev limiter, and gear ratios.
-   - Aerodynamic drag scaling with speed squared.
-   - Procedural world determinism for identical seeds and chunk coordinates.
-   - Road surface height continuity and friction differentiation (asphalt vs shoulder vs grass).
-   - Save/load versioning and migration safety.
+Gates (`tools/check-standalone.mjs`): single file exists; no `.wasm`; no
+external `<script src>`/stylesheet/`src|href` URLs; sane size; game marker.
 
-2. **Standalone Artifact Verification (`scripts/verify-standalone.mjs`)**
-   - Confirms `dist/drive-america.html` exists and is non-empty.
-   - Rejects any occurrence of `.wasm`, `WebAssembly`, external `<script src="http...">`, external `<link href="http...">`, `@import url(http...)`, or `fetch("http...")`.
-   - Confirms `index.html` matches `dist/drive-america.html` for GitHub Pages deployment.
+## Manual browser pass (owed — track in TASKS phase 9)
+Sandbox has no browser; the following are real-browser checks a human/agent
+with a browser must run and record honestly (never fabricate results):
+1. Load `index.html` from `file://` and from GitHub Pages preview.
+2. Boot→Enter→Free Drive; drive 2 min (WASD), confirm no console errors.
+3. Cross ≥4 chunk boundaries in each district ring; confirm streaming, no
+   missing ground, no non-finite positions in HUD/minimap.
+4. Garage swap vehicle; settings seed change (world rebuilds); weather rain
+   (grip visibly lower, rain points), fog, night headlights.
+5. Speed in city >2 s ⇒ police appears; stop ⇒ busted; R restarts.
+6. Gamepad if available (steer/gas/brake/shift/rumble); touch device/emulator
+   (buttons drive the car). Cameras C: chase/hood/cinematic.
+7. Pause/resume; mute M; reload ⇒ save restored; Reset save ⇒ defaults.
+8. Perf overlay on: numbers correlate with Settings→Run benchmark output.
+9. Low-end sanity: quality Low still drives; Auto steps down under load.
 
-3. **Build Check (`scripts/build.mjs`)**
-   - Bundles all modules into a single self-contained HTML file with zero syntax errors.
-   - Checks JavaScript syntax via `node --check`.
+## Performance validation
+- In-game benchmark = real timed renders of live scene (no synthetic claims).
+- Perf overlay FPS/ms/calls/tris come from `renderer.info` + clock (measured).
+- Regression watch: build size, chunk build hitches, auto-tier oscillation.
+
+## Distinguish value kinds (SPEC §16)
+Measured (FPS, benchmark) vs simulated (physics) vs estimated (none claimed)
+vs externally verified (none claimed for vehicle data) — labelled as such.
+
+Suite note (v0.1.3): `npm test` also runs `tests/*.test.mjs` (parallel-branch
+pure core: RNG/world/physics/save/vehicle suites, 31 tests).

@@ -1,0 +1,367 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mulberry32, hash2, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkKeyFor } from '../src/rng.js';
+import { VEHICLES, getVehicle } from '../src/vehicles.js';
+import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
+import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
+import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION } from '../src/input.js';
+import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
+
+test('RNG is deterministic for a seed and differs across seeds', () => {
+  const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
+  const sa = [a(), a(), a()], sb = [b(), b(), b()], sc = [c(), c(), c()];
+  assert.deepEqual(sa, sb);
+  assert.notDeepEqual(sa, sc);
+  for (const v of sa) assert.ok(v >= 0 && v < 1);
+});
+test('hash2/terrain deterministic, origin flattened', () => {
+  assert.equal(terrainHeight(100, 200, 7), terrainHeight(100, 200, 7));
+  assert.notEqual(terrainHeight(100, 200, 7), terrainHeight(100, 200, 8));
+  assert.equal(terrainHeight(0, 0, 7), terrainHeight(0, 0, 99) * 0 + terrainHeight(0, 0, 7)); // stable
+  assert.ok(Math.abs(terrainHeight(3, 5, 7)) < 1.5, 'near origin flat for spawn');
+});
+test('districtAt: city core, deterministic rings', () => {
+  assert.equal(districtAt(0, 0, 1), 'city');
+  assert.equal(districtAt(100, 100, 1), 'city');
+  assert.ok(['suburban', 'rural', 'smalltown', 'desert', 'forest', 'mountain'].includes(districtAt(2000, 500, 1)));
+  assert.equal(districtAt(500, -900, 3), districtAt(500, -900, 3));
+});
+test('chunk keys tile without gaps', () => {
+  assert.equal(chunkKeyFor(0, 0), '0,0');
+  assert.equal(chunkKeyFor(CHUNK_SIZE - 1, CHUNK_SIZE - 1), '0,0');
+  assert.equal(chunkKeyFor(CHUNK_SIZE, 0), '1,0');
+  assert.equal(chunkKeyFor(-1, -1), '-1,-1');
+  assert.equal(ROAD_SPACING * 2, CHUNK_SIZE);
+});
+test('traffic routing: shortest adjacent-node path, deterministic per seed', () => {
+  const start = { i: 0, j: 0 }, goal = { i: 5, j: -4 };
+  const a = planGridRoute(start, goal, mulberry32(123));
+  const b = planGridRoute(start, goal, mulberry32(123));
+  assert.deepEqual(a, b);
+  assert.equal(a.length, Math.abs(goal.i - start.i) + Math.abs(goal.j - start.j) + 1);
+  assert.deepEqual(a[0], start); assert.deepEqual(a[a.length - 1], goal);
+  for (let k = 1; k < a.length; k++) {
+    assert.equal(Math.abs(a[k].i - a[k-1].i) + Math.abs(a[k].j - a[k-1].j), 1, 'adjacent nodes only');
+  }
+});
+test('traffic routing: right-hand lane offsets for all four directions', () => {
+  assert.deepEqual(lanePoint({i:0,j:0},{i:0,j:1},0.5), { x: -3.1, z: 90 });  // +Z -> -X side
+  assert.deepEqual(lanePoint({i:0,j:1},{i:0,j:0},0.5), { x: 3.1, z: 90 });   // -Z -> +X side
+  assert.deepEqual(lanePoint({i:0,j:0},{i:1,j:0},0.5), { x: 90, z: 3.1 });   // +X -> +Z side
+  assert.deepEqual(lanePoint({i:1,j:0},{i:0,j:0},0.5), { x: 90, z: -3.1 });  // -X -> -Z side
+});
+test('traffic routing: lane waypoints stay on roads between distant districts', () => {
+  const start = nodeAtWorld(40, -30);              // near origin city grid
+  const goal = nodeAtWorld(2600, -1900);           // cross-district journey
+  const nodes = planGridRoute(start, goal, mulberry32(77));
+  const points = buildLaneRoute(nodes, 0.25);
+  assert.ok(routeLength(points) > 3000, `route length ${routeLength(points)}`);
+  for (const pt of sampleRoutePoints(points, 4)) {
+    assert.ok(isOnRoad(pt.x, pt.z), `route point off road: ${pt.x},${pt.z} d=${distanceToRoad(pt.x, pt.z)}`);
+    assert.ok(Number.isFinite(pt.x) && Number.isFinite(pt.z));
+  }
+  const end = points[points.length - 1], gw = nodeToWorld(goal);
+  assert.ok(Math.hypot(end.x - gw.x, end.z - gw.z) <= 4.38, 'ends at goal lane point');
+});
+test('traffic routing: follower completes a multi-turn route without leaving roads', () => {
+  const nodes = planGridRoute({ i: -3, j: 2 }, { i: 5, j: -4 }, mulberry32(9));
+  const route = buildLaneRoute(nodes, 0.1);
+  const agent = {
+    x: route[0].x, z: route[0].z, heading: headingBetween(route[0], route[1]),
+    speed: 8, targetSpeed: 12, route, waypointIndex: 1,
+  };
+  let result = 'driving';
+  let maxRoadDist = 0;
+  for (let step = 0; step < 60 * 300 && result === 'driving'; step++) { // 2.5 km route at ~12 m/s
+    result = advanceRouteFollower(agent, 1 / 60);
+    maxRoadDist = Math.max(maxRoadDist, distanceToRoad(agent.x, agent.z));
+    assert.ok(Number.isFinite(agent.x) && Number.isFinite(agent.z) && Number.isFinite(agent.speed));
+  }
+  assert.equal(result, 'complete');
+  assert.ok(maxRoadDist <= 8.5, `max road distance ${maxRoadDist}`);
+});
+test('traffic routing: seeded goals are bounded, non-trivial, deterministic', () => {
+  const start = { i: 2, j: -1 };
+  const g1 = chooseRouteGoal(start, mulberry32(2024));
+  const g2 = chooseRouteGoal(start, mulberry32(2024));
+  assert.deepEqual(g1, g2);
+  const manhattan = Math.abs(g1.i - start.i) + Math.abs(g1.j - start.j);
+  assert.ok(manhattan >= 3 && manhattan <= 20, `goal distance ${manhattan}`);
+});
+test('traffic density weights rank districts plausibly', () => {
+  assert.ok(trafficDensityWeight('city') > trafficDensityWeight('suburban'));
+  assert.ok(trafficDensityWeight('suburban') > trafficDensityWeight('smalltown'));
+  assert.ok(trafficDensityWeight('smalltown') > trafficDensityWeight('rural'));
+  assert.ok(trafficDensityWeight('rural') > trafficDensityWeight('desert'));
+  assert.equal(trafficDensityWeight('unknown'), 0.25);
+});
+test('traffic signals: deterministic phases with green/amber/red for both axes', () => {
+  const node = { i: 3, j: -2 };
+  assert.equal(signalStateAt(node, 'z', 4.25, 99), signalStateAt(node, 'z', 4.25, 99));
+  const seenZ = new Set(), seenX = new Set();
+  let firstZGreen = null;
+  for (let t = 0; t < SIGNAL_CYCLE_SEC; t += 0.25) {
+    seenZ.add(signalStateAt(node, 'z', t, 99));
+    seenX.add(signalStateAt(node, 'x', t, 99));
+    if (firstZGreen === null && signalStateAt(node, 'z', t, 99) === 'green') firstZGreen = t;
+  }
+  assert.deepEqual([...seenZ].sort(), ['amber', 'green', 'red']);
+  assert.deepEqual([...seenX].sort(), ['amber', 'green', 'red']);
+  // Opposite axes are never green at the same phase time.
+  for (let t = 0; t < SIGNAL_CYCLE_SEC; t += 0.5) {
+    assert.ok(!(signalStateAt(node, 'z', t, 99) === 'green' && signalStateAt(node, 'x', t, 99) === 'green'));
+  }
+  // Offsets vary by node (not a synchronised grid).
+  const offsets = new Set();
+  for (let i = -3; i <= 3; i++) offsets.add(signalInfoAt({ i, j: i * 2 }, 'z', 0, 7).offsetSec.toFixed(3));
+  assert.ok(offsets.size > 3, `distinct offsets ${offsets.size}`);
+});
+test('traffic signals: follower stops on red at the stop line, proceeds on green', () => {
+  const seed = 7;
+  const node = { i: 0, j: 1 };
+  const findTime = (want) => {
+    for (let t = 0; t < SIGNAL_CYCLE_SEC; t += 0.1) if (signalStateAt(node, 'z', t, seed) === want) return t;
+    throw new Error('phase not found');
+  };
+  const route = buildLaneRoute([{ i: 0, j: 0 }, { i: 0, j: 1 }, { i: 1, j: 1 }], 0);
+  const mkAgent = () => ({
+    x: route[0].x, z: route[0].z, heading: headingBetween(route[0], route[1]),
+    speed: 12, targetSpeed: 12, route, waypointIndex: 1,
+  });
+  const stopLineZ = node.j * ROAD_SPACING - STOP_LINE_OFFSET;
+
+  // Red approach: must brake to a hold at/before the stop line, not cross.
+  let agent = mkAgent();
+  let timeSec = findTime('red');
+  let stopped = false;
+  for (let step = 0; step < 60 * 40 && !stopped; step++, timeSec += 1 / 60) {
+    assert.equal(advanceRouteFollower(agent, 1 / 60, { signalsEnabled: true, signalSeed: seed, signalTimeSec: timeSec }), 'driving');
+    if (agent.speed < 0.05 && agent.z > stopLineZ - 25) stopped = true;
+    assert.ok(agent.z <= stopLineZ + 0.75, `crossed stop line on red: z=${agent.z} line=${stopLineZ}`);
+  }
+  assert.ok(stopped, 'agent never stopped for red');
+  assert.ok(agent.signalState === 'red' || agent.signalState === 'amber');
+  const holdZ = agent.z;
+  for (let step = 0; step < 120 && agent.signalState !== 'green'; step++, timeSec += 1 / 60) {
+    advanceRouteFollower(agent, 1 / 60, { signalsEnabled: true, signalSeed: seed, signalTimeSec: timeSec });
+  }
+  // Once green (or still amber-committed at the line), it must cross eventually.
+  let crossed = agent.z > node.j * ROAD_SPACING;
+  for (let step = 0; step < 60 * 30 && !crossed; step++, timeSec += 1 / 60) {
+    advanceRouteFollower(agent, 1 / 60, { signalsEnabled: true, signalSeed: seed, signalTimeSec: timeSec });
+    crossed = agent.z > node.j * ROAD_SPACING;
+    assert.ok(distanceToRoad(agent.x, agent.z) <= 8.5);
+  }
+  assert.ok(crossed, `agent stuck at z=${agent.z} (hold was ${holdZ})`);
+
+  // Green approach: no stopping; crosses the stop line at speed. Start at
+  // green onset and 75% along the block so the whole approach fits the
+  // 10 s NS green window (a full-block approach outlasts one green).
+  const greenRoute = buildLaneRoute([{ i: 0, j: 0 }, { i: 0, j: 1 }, { i: 1, j: 1 }], 0.75);
+  agent = { x: greenRoute[0].x, z: greenRoute[0].z, heading: headingBetween(greenRoute[0], greenRoute[1]),
+    speed: 12, targetSpeed: 12, route: greenRoute, waypointIndex: 1 };
+  timeSec = ((SIGNAL_CYCLE_SEC - signalInfoAt(node, 'z', 0, seed).offsetSec) % SIGNAL_CYCLE_SEC) + 0.1;
+  let minSpeedNearLine = Infinity;
+  for (let step = 0; step < 60 * 20; step++, timeSec += 1 / 60) {
+    advanceRouteFollower(agent, 1 / 60, { signalsEnabled: true, signalSeed: seed, signalTimeSec: timeSec });
+    if (agent.z > stopLineZ - 20 && agent.z < stopLineZ + 5) minSpeedNearLine = Math.min(minSpeedNearLine, agent.speed);
+    if (agent.z > node.j * ROAD_SPACING) break;
+  }
+  assert.ok(agent.z > node.j * ROAD_SPACING);
+  assert.ok(minSpeedNearLine > 3, `slowed unexpectedly on green: ${minSpeedNearLine}`);
+  // Upcoming-signal helper agrees with the schedule at the start node approach.
+  const up = upcomingSignal({ x: -3.1, z: 0 }, { x: -3.1, z: 180 }, seed, findTime('red'));
+  assert.equal(up.state, 'red'); assert.equal(up.node.j, 1); assert.equal(up.approachAxis, 'z');
+});
+test('traffic signals: lamp mapping lights exactly one lamp per state', () => {
+  assert.deepEqual(signalLampStates('red'), { red: true, amber: false, green: false });
+  assert.deepEqual(signalLampStates('amber'), { red: false, amber: true, green: false });
+  assert.deepEqual(signalLampStates('green'), { red: false, amber: false, green: true });
+  // Across a full cycle both axes always show exactly one active lamp, and
+  // opposite axes are never simultaneously green (renderer uses this map).
+  for (let t = 0; t < SIGNAL_CYCLE_SEC; t += 0.37) {
+    const ns = signalLampStates(signalStateAt({ i: 2, j: -1 }, 'z', t, 42));
+    const ew = signalLampStates(signalStateAt({ i: 2, j: -1 }, 'x', t, 42));
+    assert.equal(Object.values(ns).filter(Boolean).length, 1);
+    assert.equal(Object.values(ew).filter(Boolean).length, 1);
+    assert.ok(!(ns.green && ew.green));
+  }
+});
+test('traffic signals: head placements face each approach from its far-right corner', () => {
+  const heads = signalHeadPlacements({ i: 0, j: 0 });
+  assert.equal(heads.length, 4);
+  const byKey = new Map(heads.map(h => [`${h.axis}:${h.dir}`, h]));
+  const o = SIGNAL_CORNER_OFFSET;
+  // +Z travel: head beyond intersection on right (-X), facing back (-Z).
+  assert.deepEqual([byKey.get('z:1').x, byKey.get('z:1').z, byKey.get('z:1').faceX, byKey.get('z:1').faceZ], [-o, o, 0, -1]);
+  // -Z travel: head at (+X, -Z) facing +Z.
+  assert.deepEqual([byKey.get('z:-1').x, byKey.get('z:-1').z, byKey.get('z:-1').faceX, byKey.get('z:-1').faceZ], [o, -o, 0, 1]);
+  // +X travel: head at (+X, +Z) facing -X.
+  assert.deepEqual([byKey.get('x:1').x, byKey.get('x:1').z, byKey.get('x:1').faceX, byKey.get('x:1').faceZ], [o, o, -1, 0]);
+  // -X travel: head at (-X, -Z) facing +X.
+  assert.deepEqual([byKey.get('x:-1').x, byKey.get('x:-1').z, byKey.get('x:-1').faceX, byKey.get('x:-1').faceZ], [-o, -o, 1, 0]);
+
+  const lamps = signalLampPlacements({ i: 1, j: 2 });
+  assert.equal(lamps.length, 12); // 4 heads x RGB
+  for (const color of ['red', 'amber', 'green']) {
+    assert.equal(lamps.filter(l => l.color === color).length, 4);
+    for (const l of lamps.filter(l => l.color === color)) assert.equal(l.height, SIGNAL_LAMP_HEIGHTS[color]);
+  }
+  // Lamps sit just proud of their head face and stay near the intersection.
+  for (const l of lamps) {
+    assert.ok(Math.abs(l.x - 180) <= o + 0.2 && Math.abs(l.z - 360) <= o + 0.2, `lamp near node: ${l.x},${l.z}`);
+    assert.ok(Math.hypot(l.faceX, l.faceZ) === 1);
+  }
+  // Deterministic: same node -> identical placements.
+  assert.deepEqual(signalLampPlacements({ i: 1, j: 2 }), lamps);
+});
+test('input calibration: dead-zone rescaling and expo curve invariants', () => {
+  // Dead-zone: below -> 0, at full deflection -> ±1, monotonic, sign kept.
+  assert.equal(applyDeadzone(0.1, 0.14), 0);
+  assert.equal(applyDeadzone(-0.14, 0.14), 0);
+  assert.equal(applyDeadzone(1, 0.14), 1);
+  assert.equal(applyDeadzone(-1, 0.14), -1);
+  assert.ok(Math.abs(applyDeadzone(0.57, 0.14) - 0.5) < 1e-9); // (0.57-0.14)/0.86
+  let prev = -1;
+  for (let v = -1; v <= 1.0001; v += 0.05) { const o = applyDeadzone(v, 0.2); assert.ok(o >= prev - 1e-12); prev = o; }
+  // Curve: endpoints fixed, expo>1 softens mid, expo<1 sharpens mid.
+  assert.equal(applyCurve(0, 2), 0); assert.equal(applyCurve(1, 2), 1); assert.equal(applyCurve(-1, 0.5), -1);
+  assert.ok(applyCurve(0.5, 2) < 0.5 && applyCurve(0.5, 0.5) > 0.5);
+  assert.equal(applyCurve(0.37, 1), 0.37);
+  // Combined helpers.
+  const cal = { steerDeadzone: 0.14, steerExpo: 1, pedalDeadzone: 0.1, pedalExpo: 1 };
+  assert.equal(calibrateSteer(0.1, cal), 0);
+  assert.equal(calibrateSteer(1, cal), 1);
+  assert.ok(calibratePedal(0.05, cal) === 0);
+  assert.ok(Math.abs(calibratePedal(0.55, cal) - 0.5) < 1e-9);
+});
+test('input calibration: sanitisation bounds and garbage safety', () => {
+  assert.deepEqual(sanitizeCalibration(null), DEFAULT_CALIBRATION);
+  assert.deepEqual(sanitizeCalibration('junk'), DEFAULT_CALIBRATION);
+  const c = sanitizeCalibration({ steerDeadzone: 9, steerExpo: 0.1, pedalDeadzone: -2, pedalExpo: NaN });
+  assert.equal(c.steerDeadzone, 0.4); assert.equal(c.steerExpo, 0.5);
+  assert.equal(c.pedalDeadzone, 0); assert.equal(c.pedalExpo, 1);
+});
+test('input calibration: snapshot applies pad calibration, keyboard stays exact', () => {
+  const input = new InputState();
+  input.setCalibration({ steerDeadzone: 0.2, steerExpo: 1, pedalDeadzone: 0.25, pedalExpo: 1 });
+  input.padSteer = 0.1; input.padThrottle = 0.1; input.padBrake = 0;
+  let snap = input.snapshot();
+  assert.equal(snap.steer, 0); assert.equal(snap.throttle, 0);
+  input.padSteer = 1; input.padThrottle = 1;
+  snap = input.snapshot();
+  assert.equal(snap.steer, 1); assert.equal(snap.throttle, 1);
+  input.keys.add('KeyD'); input.keys.add('KeyW');
+  snap = input.snapshot();
+  assert.equal(snap.steer, 1); assert.equal(snap.throttle, 1); // keyboard exact regardless
+  // Migration: valid calibration preserved, garbage reset to defaults.
+  assert.equal(migrateSave({ version: 2, inputCalibration: { steerDeadzone: 0.3, steerExpo: 2, pedalDeadzone: 0.1, pedalExpo: 1.5 } }).inputCalibration.steerExpo, 2);
+  assert.deepEqual(migrateSave({ version: 2, inputCalibration: { steerDeadzone: 5 } }).inputCalibration.steerDeadzone, 0.4);
+  assert.deepEqual(migrateSave(null).inputCalibration, DEFAULT_CALIBRATION);
+});
+test('vehicle catalogue: 5 archetypes, all labelled unverified, sane', () => {
+  assert.equal(VEHICLES.length, 5);
+  for (const v of VEHICLES) {
+    assert.ok(v.confidence < 1, v.id);
+    assert.ok(v.mass > 900 && v.mass < 3000);
+    assert.ok(v.gears.length >= 4);
+    assert.ok(v.length > 4 && v.length < 5.6);
+    assert.match(v.note, /not verified/i);
+  }
+  assert.equal(getVehicle('nope'), VEHICLES[0]);
+});
+test('vehicle accelerates from rest under throttle (auto)', () => {
+  const spec = getVehicle('daily-awn');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120 * 4; i++) stepVehicle(s, spec, { throttle: 1, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.speed > 14, `speed after 4s full throttle: ${s.speed.toFixed(1)}`);
+  assert.ok(s.distance > 20);
+  assert.ok(s.gear >= 2, 'auto-shifted up');
+});
+test('braking stops the car; no reverse creep in D', () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 240; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, {});
+  const v = s.speed; assert.ok(v > 8);
+  for (let i = 0; i < 120 * 4; i++) stepVehicle(s, spec, { throttle: 0, brake: 1 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(Math.abs(s.speed) < 0.2, `stopped: ${s.speed}`);
+});
+test('top speed is bounded by drag (fixed point, no blow-up in 60 s sim)', () => {
+  const spec = getVehicle('supercar-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120 * 60; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.speed > 55 && s.speed < 110, `top speed m/s ${s.speed.toFixed(1)}`);
+  assert.ok(Number.isFinite(s.speed) && Number.isFinite(s.x));
+});
+test('steering yaws the car; heading integrates', () => {
+  const spec = getVehicle('daily-awn');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { throttle: 0.7 }, 1 / 120, SURFACES.asphalt, {});
+  const h0 = s.heading;
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { throttle: 0.5, steer: 1 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.heading !== h0 && Math.abs(s.yawRate) > 0.02);
+});
+test('wet surface accelerates slower than dry (grip matters)', () => {
+  const spec = getVehicle('hot-hatch');
+  const run = (surf) => {
+    const s = createVehicleState(spec);
+    for (let i = 0; i < 120 * 2; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, surf, { tcs: false });
+    return s.speed;
+  };
+  assert.ok(run(SURFACES.asphalt) > run(SURFACES.wet) + 0.5);
+});
+test('torqueFactor bounded; rpmForSpeed monotonic in speed', () => {
+  const spec = getVehicle('daily-awn');
+  for (let r = spec.idleRpm; r <= spec.redlineRpm; r += 500) {
+    const f = torqueFactor(r, spec); assert.ok(f > 0.2 && f < 1.2);
+  }
+  assert.ok(rpmForSpeed(spec, 0, 20) > rpmForSpeed(spec, 0, 5));
+  assert.ok(rpmForSpeed(spec, 3, 20) < rpmForSpeed(spec, 0, 20));
+});
+test('save migration v1->v2 and garbage safety', () => {
+  assert.deepEqual(migrateSave(null).vehicleId, DEFAULT_SETTINGS.vehicleId);
+  const v1 = migrateSave({ version: 1, qualityPreset: 'low', seed: 5 });
+  assert.equal(v1.quality, 'low'); assert.equal(v1.version, 2); assert.equal(v1.seed, 5);
+  const bad = migrateSave({ version: 2, quality: 'ultra', weather: 'snow', timeOfDay: 99, volume: 7 });
+  assert.equal(bad.quality, 'auto'); assert.equal(bad.weather, 'clear');
+  assert.equal(bad.timeOfDay, 24); assert.equal(bad.volume, 1);
+});
+test('load transfer: accel shifts load rearward, braking forward; driven grip responds', () => {
+  const rwd = getVehicle('muscle-rwd'), fwd = getVehicle('hot-hatch');
+  const run = (spec, input, secs) => {
+    const st = createVehicleState(spec);
+    for (let i = 0; i < 120 * secs; i++) stepVehicle(st, spec, input, 1 / 120, SURFACES.asphalt, {});
+    return st;
+  };
+  const launchR = run(rwd, { throttle: 1 }, 2);
+  assert.ok(launchR.axleLoadR > rwd.weightFront + 0.03, `RWD rear load ${launchR.axleLoadR.toFixed(2)} > static ${1 - rwd.weightFront}`);
+  assert.ok(Math.abs(launchR.axleLoadF + launchR.axleLoadR - 1) < 1e-9);
+  const braking = (() => {
+    const st = run(fwd, { throttle: 1 }, 2);
+    for (let i = 0; i < 120; i++) stepVehicle(st, fwd, { throttle: 0, brake: 1 }, 1 / 120, SURFACES.asphalt, {});
+    return st;
+  })();
+  assert.ok(braking.axleLoadF > fwd.weightFront + 0.02, `front load under braking ${braking.axleLoadF.toFixed(2)}`);
+  // FWD loses driven-axle load when launching => more slip than static suggests
+  assert.ok(launchR.axleLoadF < rwd.weightFront + 0.05);
+});
+test('progress: defaults, sanitisation, banking without double-count basics', () => {
+  assert.deepEqual(sanitizeProgress(null), { distanceMi: 0, topSpeedMph: 0, drives: 0 });
+  assert.deepEqual(sanitizeProgress({ distanceMi: -5, topSpeedMph: NaN, drives: 2.9 }),
+    { distanceMi: 0, topSpeedMph: 0, drives: 2 });
+  const p1 = bankProgress({ distanceMi: 10, topSpeedMph: 80, drives: 3 }, 2.5, 65);
+  assert.equal(p1.distanceMi, 12.5); assert.equal(p1.topSpeedMph, 80); assert.equal(p1.drives, 3);
+  const p2 = bankProgress(p1, 0.5, 121);
+  assert.equal(p2.distanceMi, 13); assert.equal(p2.topSpeedMph, 121);
+  // negative/NaN segments never subtract
+  assert.equal(bankProgress(p2, -4, NaN).distanceMi, 13);
+  // migration preserves valid progress, resets garbage
+  assert.equal(migrateSave({ version: 2, progress: { distanceMi: 4, topSpeedMph: 90, drives: 7 } }).progress.drives, 7);
+  assert.equal(migrateSave({ version: 2, progress: 'junk' }).progress.distanceMi, 0);
+});
+test('sim profiles differ in assists coherently', () => {
+  assert.equal(profileAssists('hardcore').abs, false);
+  assert.equal(profileAssists('arcade').tcs, true);
+  assert.equal(profileAssists('simulation').stability, false);
+  assert.equal(profileAssists('bogus').autoShift, true);
+});

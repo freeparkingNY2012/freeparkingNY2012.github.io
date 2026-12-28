@@ -1,14 +1,22 @@
-# DRIVE AMERICA — COMPATIBILITY MATRIX
+# Drive America — Compatibility Matrix
 
-| Capability / API | Primary Path | Fallback Path | Browser Reality / Notes |
-|---|---|---|---|
-| Rendering | WebGL2 Forward Renderer | Canvas2D 3D-Projection Fallback | WebGPU probed for future backend; WebGL2 broadly supported across desktop & mobile. |
-| WebAssembly (WASM) | **PROHIBITED** | Pure JavaScript | Hard constraint (`SPEC.md` Section 2.2). |
-| Native SIMD (AVX/AVX2/AVX-512/NEON) | Not exposed in JS | Scalar / TypedArray math | Ordinary browser JS cannot invoke native CPU intrinsics. |
-| Audio | Web Audio API procedural synthesis | Silent no-op | Unlocked on first user gesture per browser autoplay policy. |
-| Keyboard Input | DOM KeyboardEvent | N/A | Always available on desktop. |
-| Gamepad / Controller | Standard Gamepad API | Keyboard / Touch | Axis mapping, deadzones, and sensitivity curves configurable. |
-| Touchscreen Controls | Pointer/Touch Events | Keyboard / Gamepad | On-screen steering/pedals enabled automatically on touch devices or via toggle. |
-| Steering Wheel FFB | WebHID investigation (future adapter) | Standard Gamepad + Rumble distinction | True torque-based force feedback is **not** available via standard Gamepad API. Rumble is distinct from steering torque. |
-| Persistence | `localStorage` versioned JSON | In-memory defaults | Safe fallback when storage quota or privacy mode blocks persistence. |
-| Hosting | Static GitHub Pages / local `file://` | N/A | Single self-contained HTML file requires no server. |
+Honest status: verified in sandbox = Node build/tests/standalone gate.
+Browser rows are *targets with expected behaviour*, not fabricated test runs;
+real-browser validation is owed (see TEST_PLAN.md "Manual browser pass").
+
+| Area | Requirement | Behaviour / fallback |
+|---|---|---|
+| WebGL | WebGL2 + three r188 (bundled) | No WebGL ⇒ explanatory `#nogl` screen, no crash-blank page. WebGL1-only devices unsupported in v0.1.0 |
+| Browser (target) | Current Chrome/Edge/Firefox/Safari w/ WebGL2 | Full game; `powerPreference: high-performance` |
+| HTML file | Runs from `file://` or any static host / GitHub Pages | No modules/fetch of siblings ⇒ works from `file://`; localStorage may be in-memory-only there (handled) |
+| Audio | WebAudio (`AudioContext`) | Absent/blocked ⇒ silent game, no crash. Starts on user gesture (Enter/Drive) |
+| Gamepad | `navigator.getGamepads`, vibrationActuator optional | Absent ⇒ keyboard/touch. Rumble only — **not** torque FFB (ADR-008) |
+| Touch | Pointer events + touch buttons | Buttons shown when touch detected; responsive HUD |
+| Storage | localStorage | Unavailable/private mode ⇒ defaults each load, try/catch guarded |
+| DPR/scale | `devicePixelRatio` clamped by quality tier (≤2) | Auto tier adapts from measured frame times |
+| Network | **None required** | Explicitly zero: no CDN, fonts, fetch, analytics (gate-checked) |
+| WASM | **None** | Gate-checked (`\.wasm` absent from shipped file) |
+| Hardware tiers | high/medium/low/auto | Pixel ratio, shadows, fog far, vegetation/building density, traffic count |
+
+Device detection used: maxTouchPoints/`ontouchstart`, DPR, connected gamepads,
+WebGL renderer string (boot screen). No UA-sniffing claims beyond that.

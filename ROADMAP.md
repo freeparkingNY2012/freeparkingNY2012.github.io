@@ -1,27 +1,46 @@
-# DRIVE AMERICA — ROADMAP
+# Drive America — Roadmap (no time estimates, per MASTER_PROMPT §6)
 
-Phases are ordered by dependency. No time estimates, schedules, or deadlines are used.
+Phases are dependency-ordered; leaf tasks live in TASKS.md (≥4-level IDs).
 
-- **Phase 1: Bootstrap, Architecture & Constraints Verification**
-  - Disqualify Godot WASM export (`ADR-0002`).
-  - Select zero-dependency WebGL2 + Canvas2D fallback stack (`ADR-0003`).
-  - Establish repository docs, traceability, build bundler, standalone verifier, and test runner.
-- **Phase 2: Core Foundation (`src/core/`)**
-  - Deterministic PRNG, math utilities, fixed-timestep loop, versioned persistence.
-- **Phase 3: Procedural World & Road Network (`src/world/`)**
-  - Deterministic seeded chunk manager, American road hierarchy (Interstate, Arterial, Collector, Local), elevation, terrain, surface friction, roadside objects, signs, markings, vegetation, buildings.
-- **Phase 4: Unified Vehicle Dynamics (`src/sim/`)**
-  - Vehicle database (muscle, supercar, daily driver, German performance, Japanese sports cars).
-  - Mass/weight distribution, load transfer, suspension, Ackermann steering, tire combined-slip/temp/wear, engine torque curve, transmission/drivetrain, braking/ABS, aerodynamics.
-  - Civilian traffic & police AI.
-- **Phase 5: Rendering, Audio & Input (`src/render/`, `src/audio/`, `src/input/`)**
-  - Capability detection, procedural textures, WebGL2 forward renderer + Canvas2D fallback, dynamic sky/fog/lighting/headlights.
-  - Real frame-time benchmark & adaptive quality.
-  - Keyboard, Gamepad, Touch controls with deadzones/sensitivity.
-  - Procedural Web Audio synthesizer.
-- **Phase 6: Game-First UX & Presets (`src/ui/`)**
-  - Boot/loading, Main Menu, Garage, Driving HUD, Pause, Settings, Input Config, Benchmark Setup.
-  - 6 configurable UI presets: Driving, Casual, Light Racing, Competitive Racing, Performance Monitoring, Debugging.
-  - 4 simulation depth profiles: Arcade, Assisted, Simulation, Hardcore.
-- **Phase 7: Advanced Rendering, Physics & World Expansion**
-  - Road interchanges, bridges/tunnels, weather/wetness/puddles/rain, reflections, shadows, vehicle damage visuals, WebHID steering wheel adapters.
+## Phase 1 — Bootstrap & toolchain (done v0.1.0)
+Docs set, requirement IDs, task tree, GitHub issues, esbuild single-file build,
+standalone gate, Node test harness. (Tasks 1.x)
+
+## Phase 2 — Deterministic world core (done v0.1.0, hardening next)
+Seeded RNG/noise, districts, grid+interstate roads, terrain-following strips,
+chunk streaming, instanced scenery, colliders. Next: bridges/tunnels,
+interchanges, richer signs. (2.x)
+
+## Phase 3 — Vehicle catalogue & presentation (v0.1.0 base)
+5 archetypes + procedural meshes (wheels steer/spin, lights, paint, police
+livery). Next: interiors/cockpit, dirt/damage, brake glow, more categories
+with sourced data discipline. (3.x)
+
+## Phase 4 — Dynamics core (v0.1.0 base)
+Pure physics model done; next: suspension travel model, tyre temperature/
+wear, drivetrain losses, damage/failures, thermal systems. (4.x)
+
+## Phase 5 — Rendering & environment (v0.1.0 base)
+Day/night, weather, rain, fog, headlights, ACES, shadows, MSAA.
+Next: evaluate post chain (SMAA/bloom options), reflections, volumetrics —
+each via prototype+measurement per SPEC §18, never by nameplate. (5.x)
+
+## Phase 6 — Traffic & police AI (v0.1.0 base)
+Grid lane following + pursuit. Next: routing on road graph, intersections/
+lights, lane changes, merge/yield, density by district. (6.x)
+
+## Phase 7 — Inputs & audio (v0.1.0 base)
+Keyboard/gamepad/touch, procedural audio. Next: remapping UI, calibration/
+dead-zones UI, wheel/pedal adapters where browser APIs permit. (7.x)
+
+## Phase 8 — UX, saves, performance systems (v0.1.0 base)
+Menus/HUD/presets-lite, versioned save, tiers/auto/benchmark.
+Next: full UI presets (Driving…Debugging), profiles export, deeper telemetry. (8.x)
+
+## Phase 9 — Validation & release hardening
+Real-browser/device manual pass, perf regression checks, Pages verification.
+Gate: QUALITY_GATES.md. (9.x)
+
+## Phase 10 — Advanced catalogues (research-track)
+SPEC §5/§7 technique inventories: prototype-and-measure each candidate
+(renderer compatibility first), record implement/defer/reject per §18.
