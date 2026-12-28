@@ -151,6 +151,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
     <div class="col">
       <label class="f">Quality (Auto = measured FPS adaptation)<select id="set-quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
       <label class="f">Target FPS<select id="set-targetfps"><option>30</option><option>60</option><option>90</option><option>120</option></select></label>
+      <label class="f">Post-processing (experimental, off by default)<select id="set-postfx"><option value="off">Off (default)</option><option value="soft">Soft — vignette + grain</option><option value="full">Full — soft + FXAA</option></select></label>
       <label class="f">Time of day <span id="timeVal"></span><input type="range" id="set-time" min="0" max="24" step="0.25"></label>
       <label class="f">Weather<select id="set-weather"><option value="clear">Clear</option><option value="rain">Rain (wet roads)</option><option value="fog">Fog</option><option value="storm">Storm (heavy rain + dark)</option></select></label>
       <label class="f">HUD preset (keys 1–6 while driving; widgets below stay individually configurable)

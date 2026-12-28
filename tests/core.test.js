@@ -6,6 +6,7 @@ import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } 
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
 import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION, sanitizeKeymap, rebindPrimary, keyLabel, DEFAULT_KEYMAP, KEYMAP_ACTIONS } from '../src/input.js';
 import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
+import { sanitizePostFx, postFxPasses, VIGNETTE_SHADER, POSTFX_MODES } from '../src/postfx.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
   const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
@@ -1180,7 +1181,7 @@ test('module boundary: src/main.js bundle imports only the shipped line', async 
     }
   }
   // Sanity: the walk really reached the known shipped core.
-  for (const must of ['physics.js', 'traffic.js', 'input.js', 'save.js', 'vehicles.js', 'rng.js']) {
+  for (const must of ['physics.js', 'traffic.js', 'input.js', 'save.js', 'vehicles.js', 'rng.js', 'postfx.js']) {
     assert.ok(seen.has(resolve(srcDir, must)), `expected shipped module ${must} in bundle graph`);
   }
 });
@@ -1289,4 +1290,31 @@ test('profiles: save migration seeds from legacy losslessly and round-trips', as
   assert.deepEqual(again.inputProfiles, two.inputProfiles, 'migration is stable (idempotent)');
   assert.equal(again.inputCalibration.steerDeadzone, 0.3);
   assert.deepEqual(migrateSave(null).inputProfiles.profiles[0].calibration, DEFAULT_CALIBRATION);
+});
+
+// ---------- post-processing prototype (task 5.5.2.1, #12) ----------
+test('postfx: modes, pass planning, and shader contract are pure and safe', () => {
+  assert.deepEqual(POSTFX_MODES, ['off', 'soft', 'full']);
+  for (const mode of POSTFX_MODES) assert.equal(sanitizePostFx(mode), mode);
+  for (const bad of [null, undefined, '', 'bloom', 0, {}, ['soft']]) {
+    assert.equal(sanitizePostFx(bad), 'off', `invalid mode ${String(bad)} falls back to off`);
+  }
+  assert.deepEqual(postFxPasses('off'), []);
+  assert.deepEqual(postFxPasses('soft'), ['vignette']);
+  assert.deepEqual(postFxPasses('full'), ['fxaa', 'vignette']);
+  assert.deepEqual(postFxPasses('invalid'), [], 'invalid modes cannot build a composer');
+  assert.equal(VIGNETTE_SHADER.name, 'DriveAmericaVignette');
+  assert.equal(VIGNETTE_SHADER.uniforms.tDiffuse.value, null);
+  assert.match(VIGNETTE_SHADER.vertexShader, /gl_Position/);
+  assert.match(VIGNETTE_SHADER.fragmentShader, /texture2D\(tDiffuse, vUv\)/);
+  assert.match(VIGNETTE_SHADER.fragmentShader, /smoothstep\(0\.35, 0\.85/);
+});
+test('postfx: save defaults, valid persistence, and garbage fallback', () => {
+  assert.equal(DEFAULT_SETTINGS.postFx, 'off', 'post-processing is opt-in');
+  assert.equal(migrateSave(null).postFx, 'off');
+  assert.equal(migrateSave({ version: 2, postFx: 'soft' }).postFx, 'soft');
+  assert.equal(migrateSave({ version: 2, postFx: 'full' }).postFx, 'full');
+  assert.equal(migrateSave({ version: 2, postFx: 'not-a-mode' }).postFx, 'off');
+  const saved = migrateSave({ version: 2, postFx: 'full' });
+  assert.equal(migrateSave(saved).postFx, 'full', 'valid mode survives migration');
 });

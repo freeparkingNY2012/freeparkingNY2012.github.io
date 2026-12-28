@@ -293,6 +293,22 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.17 — Opt-in post-processing prototype (5.5.2.1 remainder, Issue #12)
+- Added a settings-gated EffectComposer chain: RenderPass + OutputPass,
+  custom vignette/grain ShaderPass, and optional FXAA. Modes are `off`
+  (default), `soft`, and `full`; `postFx` is persisted and sanitized by
+  save migration. The off path still calls the plain renderer directly.
+- Composer construction/render failures permanently fall back to the plain
+  renderer for the session. Mode switches dispose old passes/render targets;
+  resize and quality-tier changes synchronize composer size/pixel ratio.
+- Pure `src/postfx.js` helpers and shader contract tests cover mode
+  sanitization, pass ordering, and save fallback. Suite **118/118**;
+  build + standalone gate pass. Bundle is about 864 KiB (about 18 KiB
+  larger than v0.2.16), with three.js addons bundled inline.
+- This is a prototype, not completion of the broader bloom/SMAA/TAA visual
+  specification. Real-browser visual quality, console, and FPS measurement
+  remain owed under #1/#6; no browser numbers are claimed here.
+
 ## v0.2.16 — Per-device input profiles (task 7.3 remainder, Issue #254)
 - Named input profiles (max 6), each bundling its own calibration +
   keyboard bindings: pure `src/inputProfiles.js` (sanitize/upsert/
@@ -307,9 +323,9 @@ browser/device pass still owed. See CURRENT_STATE.md.
   immutability, legacy-seed + idempotent round-trip. Suite 116/116.
 
 ## v0.2.15 — Module-line reconciliation (Phase 10 integrity, no behaviour change)
-- Inventory in CURRENT_STATE.md: 17 shipped modules (transitive imports of
-  src/main.js) vs 26 unshipped parallel-line files, each now carrying an
-  UNSHIPPED header banner.
+- Inventory in CURRENT_STATE.md: 17 imported feature/helper modules plus
+  the entrypoint (18 files total) vs 26 unshipped parallel-line files, each
+  now carrying an UNSHIPPED header banner.
 - Guard test walks the bundle import graph and fails if any parallel
   module (src/js/, src/core/, src/render/, src/ui/, src/vehicle/,
   src/world/, src/audio/, src/input/) is ever pulled into the shipped

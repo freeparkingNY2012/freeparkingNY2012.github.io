@@ -16,8 +16,14 @@ import { thermalVisualState } from './thermalVisuals.js';
 import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.js';
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
+import { VIGNETTE_SHADER, sanitizePostFx, postFxPasses } from './postfx.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 
-const BUILD = '0.2.16';
+const BUILD = '0.2.17';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -44,6 +50,95 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 container.appendChild(renderer.domElement);
+
+// ---------- post-processing (task 5.5.2.1, issue #12) ----------
+// Settings-gated EffectComposer chain behind `settings.postFx`
+// ('off'|'soft'|'full'). Fail-safe: any build OR render exception
+// permanently (for this session) disables the chain and we fall back to
+// the plain renderer. Default is 'off', so the default render path
+// remains the plain renderer until the user opts in.
+let postfxComposer = null;
+let postfxModeBuilt = null;   // mode the built composer matches, or null
+let postfxFailed = false;     // permanent fallback flag for this session
+let postfxVignettePass = null;
+
+function clearPostfxComposer() {
+  const old = postfxComposer;
+  postfxComposer = null; postfxVignettePass = null; postfxModeBuilt = null;
+  if (!old) return;
+  // EffectComposer.dispose() only owns its render targets; individual
+  // passes own their materials and fullscreen quad resources.
+  for (const pass of old.passes || []) {
+    if (typeof pass.dispose === 'function') {
+      try { pass.dispose(); } catch { /* best-effort cleanup */ }
+    }
+  }
+  try { old.dispose(); } catch { /* best-effort cleanup */ }
+}
+
+function syncPostfxSize() {
+  if (!postfxComposer) return;
+  postfxComposer.setPixelRatio(renderer.getPixelRatio());
+  postfxComposer.setSize(innerWidth, innerHeight);
+}
+
+function buildComposer(mode) {
+  clearPostfxComposer();
+  if (sanitizePostFx(mode) === 'off' || postfxFailed) return;
+  try {
+    const composer = new EffectComposer(renderer);
+    // Publish the composer early so the catch path can dispose a
+    // partially constructed chain as well.
+    postfxComposer = composer;
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(innerWidth, innerHeight);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new OutputPass());
+    for (const p of postFxPasses(mode)) {
+      if (p === 'fxaa') composer.addPass(new FXAAPass());
+      else if (p === 'vignette') {
+        const sp = new ShaderPass(VIGNETTE_SHADER);
+        postfxVignettePass = sp;
+        composer.addPass(sp);
+      }
+    }
+    postfxModeBuilt = mode;
+  } catch (e) {
+    console.warn('Post-processing disabled (composer build failed):', e);
+    clearPostfxComposer();
+    postfxFailed = true;
+  }
+}
+
+function ensureComposer() {
+  const mode = sanitizePostFx(settings.postFx);
+  if (postfxFailed) return;
+  if (mode === 'off') { clearPostfxComposer(); return; }
+  if (postfxModeBuilt !== mode) buildComposer(mode);
+}
+
+function renderFrame() {
+  // Keep the default path exactly the old plain renderer call. The
+  // composer is only inspected when a non-off mode (or an existing
+  // composer) actually needs it.
+  if (sanitizePostFx(settings.postFx) === 'off' && !postfxComposer) {
+    renderer.render(scene, camera);
+    return;
+  }
+  try {
+    ensureComposer();
+    if (postfxComposer) {
+      if (postfxVignettePass) postfxVignettePass.uniforms.uTime.value = performance.now() / 1000;
+      postfxComposer.render();
+      return;
+    }
+  } catch (e) {
+    console.warn('Post-processing disabled (render failed):', e);
+    postfxFailed = true;
+    clearPostfxComposer();
+  }
+  renderer.render(scene, camera);
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87b5d9);
@@ -936,6 +1031,7 @@ function applyQuality(q) {
   appliedQuality = q;
   const c = QUALITY[q];
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, c.pr));
+  syncPostfxSize();
   if (c.shadow === 0) { sun.castShadow = false; }
   else {
     sun.castShadow = true;
@@ -996,6 +1092,7 @@ function syncSettingsUI() {
   $('set-time').value = settings.timeOfDay; $('timeVal').textContent = fmtClock(settings.timeOfDay);
   $('set-weather').value = settings.weather; $('set-showperf').checked = settings.showPerf;
   $('set-mute').checked = settings.muted; $('set-volume').value = settings.volume;
+  $('set-postfx').value = sanitizePostFx(settings.postFx);
   const cal = settings.inputCalibration || sanitizeCalibration(null);
   $('set-cal-steer-dz').value = cal.steerDeadzone; $('calSteerDzVal').textContent = cal.steerDeadzone.toFixed(2);
   $('set-cal-steer-expo').value = cal.steerExpo; $('calSteerExpoVal').textContent = cal.steerExpo.toFixed(2);
@@ -1138,6 +1235,7 @@ function readSettingsUI() {
   settings.timeOfDay = parseFloat($('set-time').value);
   settings.weather = $('set-weather').value; settings.showPerf = $('set-showperf').checked;
   settings.muted = $('set-mute').checked; settings.volume = parseFloat($('set-volume').value);
+  settings.postFx = sanitizePostFx($('set-postfx').value);
   settings.inputCalibration = sanitizeCalibration({
     steerDeadzone: parseFloat($('set-cal-steer-dz').value),
     steerExpo: parseFloat($('set-cal-steer-expo').value),
@@ -1151,7 +1249,7 @@ function readSettingsUI() {
   $('timeVal').textContent = fmtClock(settings.timeOfDay);
   save();
 }
-for (const id of ['set-seed','set-profile','set-abs','set-tcs','set-manual','set-units','set-camera','set-traffic','set-quality','set-targetfps','set-time','set-weather','set-showperf','set-mute','set-volume','set-cal-steer-dz','set-cal-steer-expo','set-cal-pedal-dz','set-cal-pedal-expo']) {
+for (const id of ['set-seed','set-profile','set-abs','set-tcs','set-manual','set-units','set-camera','set-traffic','set-quality','set-targetfps','set-time','set-weather','set-showperf','set-mute','set-volume','set-postfx','set-cal-steer-dz','set-cal-steer-expo','set-cal-pedal-dz','set-cal-pedal-expo']) {
   $(id).addEventListener('input', () => {
     const seedBefore = settings.seed, qBefore = settings.quality, densBefore = traffic.length;
     readSettingsUI(); syncSettingsUI();
@@ -1253,9 +1351,9 @@ function runBenchmark() {
   const measure = (q) => new Promise((res) => {
     applyQuality(q);
     ensureChunks(player.x, player.z);
-    renderer.render(scene, camera);
+    renderFrame();
     const t0 = performance.now();
-    for (let i = 0; i < 180; i++) renderer.render(scene, camera);
+    for (let i = 0; i < 180; i++) renderFrame();
     const ms = (performance.now() - t0) / 180;
     res({ q, ms, fps: 1000 / ms });
   });
@@ -1618,7 +1716,7 @@ function animate() {
   sun.target.position.set(player.x, 0, player.z);
 
   if (driving) updateHUD(rawDt);
-  renderer.render(scene, camera);
+  renderFrame();
 
   // measured fps + auto quality
   const ft = performance.now() - t0;
@@ -1640,6 +1738,7 @@ function animate() {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  syncPostfxSize();
 });
 
 // ---------- boot ----------

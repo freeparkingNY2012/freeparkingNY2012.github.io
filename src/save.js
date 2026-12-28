@@ -3,6 +3,7 @@ import { sanitizeCalibration, DEFAULT_CALIBRATION, sanitizeKeymap } from './inpu
 import { sanitizeHudConfig } from './hudPresets.js';
 import { sanitizeBenchmarkProfiles } from './benchmarkProfiles.js';
 import { sanitizeProfiles, defaultProfiles, activeProfile } from './inputProfiles.js';
+import { sanitizePostFx } from './postfx.js';
 export const SAVE_KEY = 'drive-america-save';
 export const SAVE_VERSION = 2;
 
@@ -24,6 +25,8 @@ export const DEFAULT_SETTINGS = {
   showPerf: false,
   trafficDensity: 0.6,
   minimap: true,
+  // Post-processing prototype (task 5.5.2.1, issue #12): see src/postfx.js.
+  postFx: 'off', // off|soft|full
   // HUD preset + per-widget overrides (task 7.1.1.1): see src/hudPresets.js.
   hud: { preset: 'casual', widgets: null },
   // Saved benchmark profiles (task 8.3.2.1): see src/benchmarkProfiles.js.
@@ -72,6 +75,7 @@ export function migrateSave(raw) {
   out.version = SAVE_VERSION;
   if (typeof out.seed !== 'number' || !Number.isFinite(out.seed)) out.seed = DEFAULT_SETTINGS.seed;
   if (!['auto', 'high', 'medium', 'low'].includes(out.quality)) out.quality = 'auto';
+  out.postFx = sanitizePostFx(out.postFx);
   if (!['arcade', 'assisted', 'simulation', 'hardcore'].includes(out.simProfile)) out.simProfile = 'assisted';
   if (!['chase', 'hood', 'cinematic'].includes(out.camera)) out.camera = 'chase';
   if (!['clear', 'rain', 'fog', 'storm'].includes(out.weather)) out.weather = 'clear';

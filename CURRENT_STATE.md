@@ -1,19 +1,16 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
+- `npm test` ✅ **118/118 pass** across shipped-line core tests and the
+  retained pure-core suites (determinism, physics, saves/progress, traffic,
+  cockpit helpers, and fixed-step soak coverage).
+- `npm run build` ✅ (~864 KiB single file; no WASM or external runtime refs)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm test` ✅ **99/99 pass** combined suites: shipped-line core tests (incl. HUD presets, interchange ramps, thermal, damage) + canonical cockpit helper tests (src/cockpit.js, PR #336) + fixed-step chunking soak (PR #338). NOTE v0.2.9 reconciliation: this branch's duplicate cockpit implementation (src/instruments.js) was dropped in favour of main's merged cockpit (PR #339); see RELEASE_NOTES.
-  (determinism, physics, load transfer, saves/progress, and traffic routing:
-  adjacent-node shortest paths, right-hand lane offsets, sampled on-road
-  routes, seeded goals, multi-turn follower completion, signal phases +
-  stop-on-red/proceed-on-green, signal lamp mapping/placement) + 31 retained
-  pure-core tests from `tests/*.test.mjs`.
 - GitHub Pages API reported `status: built` for main `/` before this merge
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.16 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.17 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), **graph-routed traffic with district density gating and signal stop/go
@@ -23,7 +20,8 @@ day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,
 keyboard/gamepad(rumble, calibrated)/touch input, procedural WebAudio,
 versioned
 localStorage save with lifetime progress, quality tiers + measured-FPS
-auto mode + real-render benchmark.
+auto mode + real-render benchmark, and an opt-in post-processing prototype
+(vignette/grain + optional FXAA; default off, v0.2.17).
 Retained alongside the shipped game: the parallel branch's tested pure-core
 library `src/js/{rng,math3d,vehicles,world,physics,traffic,save}.js`, the
 generated 1,669-row `REQUIREMENT_TRACEABILITY_FULL.md`, and CI workflow
@@ -37,10 +35,10 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 
 ## Known limitations
 WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
-lane changes / full priority
-negotiation not modelled (signal compliance only) ·
-no post chain beyond ACES · vehicle figures are labelled
-gameplay archetypes, not verified factory data.
+turning conflicts use a dominant-axis priority approximation · the post
+chain is an opt-in prototype (vignette/grain/FXAA), not bloom/SMAA/TAA;
+real-browser visual/FPS validation remains owed (#1/#6) · vehicle figures
+are labelled gameplay archetypes, not verified factory data.
 
 ## Branch / repo coordination
 - Main merged PR #66 (parallel bootstrap reconciliation, v0.1.3) at
@@ -56,7 +54,7 @@ gameplay archetypes, not verified factory data.
   #13 calibration by v0.1.7; #9 cockpit visuals by v0.1.8 (helper via #336).
   Next: NEXT_TASK.md.
 
-## Module inventory — shipped vs parallel (v0.2.15)
+## Module inventory — shipped vs parallel (v0.2.17)
 - **Shipped bundle** (transitive imports of `src/main.js`, what `index.html`
   actually runs; guarded by the module-boundary test in tests/core.test.js):
   - `src/audio.js`
@@ -71,6 +69,7 @@ gameplay archetypes, not verified factory data.
   - `src/interchanges.js`
   - `src/main.js`
   - `src/physics.js`
+  - `src/postfx.js`
   - `src/rng.js`
   - `src/save.js`
   - `src/thermalVisuals.js`
@@ -107,5 +106,7 @@ gameplay archetypes, not verified factory data.
   - `src/world/roadGraph.js`
   - `src/world/terrain.js`
   - `src/world/traffic.js`
-- Decision rule: new shipped features land in the shipped line only.
-  Merging either physics model into the other is its own future leaf.
+- Count: 19 shipped files including `src/main.js` (18 imported
+  feature/helper modules plus the entrypoint). The parallel line remains
+  unshipped; merging either physics model into the other is its own future
+  leaf. Decision rule: new shipped features land in the shipped line only.

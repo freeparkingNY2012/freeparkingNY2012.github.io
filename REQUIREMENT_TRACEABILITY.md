@@ -70,7 +70,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | VIS-005 | Rain particles | Implemented | Points pool → 5.3.2.2 | manual pass owed |
 | VIS-006 | MSAA (WebGL antialias) + ACES tone mapping | Implemented | renderer opts → 5.4.1.1 | visual pass owed |
 | VIS-007 | SSAO/GI/probes/reflections/volumetrics | Deferred (evaluate §18) | — → 5.5.x | research tasks exist |
-| VIS-008 | Post chain (bloom/SMAA/TAA…) | Deferred | — → 5.5.2.x | prototype-first |
+| VIS-008 | Post chain (bloom/SMAA/TAA…) | Prototype implemented; broader post chain incomplete | `src/postfx.js` + EffectComposer vignette/grain/optional FXAA, default off (5.5.2.1 remainder, v0.2.17); pure helper/save tests ✓; bloom/SMAA/TAA and real-browser visual/FPS measurement remain #1/#6 |
 | VIS-009 | Vegetation/terrain/props | Implemented | instanced flora/rocks → 5.6.1.1 | visual pass owed |
 
 ## Optimization (SPEC §7)
