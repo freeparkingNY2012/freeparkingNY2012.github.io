@@ -1,5 +1,18 @@
 # Drive America — Release Notes
 
+## v0.1.8 — Cockpit interior + visual fixes (task 3.2.2.1, Issue #9)
+- Cockpit in hood camera: dash, twin gauge faces with live needles, steering
+  wheel with spokes that turns with steering, redline/brake warning lamps,
+  A-pillars and mirror — all driven per-frame by `mapCockpitInstruments`
+  (merged from PR #336) over real physics state. Hidden in chase/cinematic.
+- Exterior detail pass: bumpers, grille, mirrors, plate, exhaust, class
+  features (supercar/hatch wing, muscle hood scoop, SUV roof rails).
+- World fixes: tree trunk/canopy geometry now stands on the ground instead
+  of half-buried; building windows glow at night (emissive window map).
+- Also integrated PR #159 content (fixed-step soak test + `npm run verify`)
+  which conflicted on package.json after #336. Combined `npm test` 61/61,
+  build + standalone gate pass. Manual hood-cam/browser check owed #1.
+
 ## v0.1.7 — Input calibration (task 7.3.1.1, Issue #13)
 - Pure helpers in `src/input.js`: rescaled symmetric dead-zone, sign-preserving
   expo curve, bounded `sanitizeCalibration` (defaults = previous feel:
@@ -48,21 +61,6 @@
   (21 shipped-line core tests incl. routing + 31 retained pure-core tests),
   build + standalone gate pass.
 
-
-## v0.1.8 — Cockpit instruments (3.2.2.1 completion)
-
-- Procedural cockpit shell in the player car: dashboard slab, two backlit
-  gauge pods (speedometer, tachometer with redline arc), center caps, three-
-  spoke steering wheel with column — all procedural, zero external assets.
-- Speed/RPM needles driven per frame from real physics telemetry via
-  `src/cockpit.js mapCockpitInstruments()` (needle sweep, clamping, redline
-  flag — merged v0.1.7 helper); steering wheel follows driver input.
-- Visible only in hood camera; chase/cinematic rendering unchanged.
-- `src/cockpitMesh.js`, per-frame instrument update in `src/main.js`;
-  `tests/cockpitMesh.test.js` structural tests. **Browser verification still
-  owed under #1 — never claimed from sandbox.**
-
-**Test evidence:** `npm test` 62/62 · `npm run build` ✅ · `npm run check` ✅ (815 KiB, no WASM/external refs).
 
 ## v0.1.3 — Parallel-branch reconciliation (PR #66)
 Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,

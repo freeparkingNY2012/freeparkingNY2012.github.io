@@ -1,19 +1,19 @@
 # Drive America — Current State (verified, no fabrications)
 
-## v0.1.8 (this increment, branch arena/f03ee632-freeparkingny2012-github-io)
-3.2.2.1 cockpit completed on top of main v0.1.7: procedural cockpit shell +
-per-frame needle/wheel telemetry in hood camera (src/cockpitMesh.js,
-tests/cockpitMesh.test.js). `npm test` 62/62 · build ✅ · standalone gate ✅
-(815 KiB). Browser pass still owed (#1). NOTE: this branch was first
-bootstrapped from base 5a19739 as a parallel rebuild; it was reconciled to
-main (merge 6702e29) and the duplicate shell was retired from the tree to
-preserve mainline (its commits remain in branch history). Duplicate issues
-#302–#334 were closed as superseded by the canonical issue tree.
+## Branch note: reconciliation to main v0.1.8 (this branch, arena/f03ee632)
+This branch was bootstrapped from base 5a19739 as a parallel rebuild, then
+reconciled to main (merge 6702e29). An independent cockpit implementation
+built here for 3.2.2.1 was superseded by main's shipped v0.1.8 cockpit
+(PR #339, commit 88fdf57) and retired from the tree (commits remain in
+branch history); the tree now carries main's implementation, docs and tests
+unchanged. Earlier duplicate issues #302–#334 were closed as superseded by
+the canonical issue tree; duplicate parallel-session PR #341 remains open
+(flagged to the user — left untouched).
 
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm test` ✅ **59/59 pass** combined suites: 28 shipped-line core tests
+- `npm test` ✅ **61/61 pass** combined suites (incl. cockpit helper + fixed-step chunking soak from PRs #336/#159)
   (determinism, physics, load transfer, saves/progress, and traffic routing:
   adjacent-node shortest paths, right-hand lane offsets, sampled on-road
   routes, seeded goals, multi-turn follower completion, signal phases +
@@ -23,7 +23,7 @@ preserve mainline (its commits remain in branch history). Duplicate issues
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.1.7 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.1.8 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **graph-
@@ -47,7 +47,8 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 - In-browser boot/drive confirmation on the live Pages URL (#7 remainder).
 
 ## Known limitations
-WebGL2 required · no interiors · lane changes / full priority
+WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
+lane changes / full priority
 negotiation not modelled (signal compliance only) ·
 no post chain beyond ACES · suspension
 travel/damping model pending (#10 remainder) · vehicle figures are labelled
@@ -64,5 +65,5 @@ gameplay archetypes, not verified factory data.
   to the same leaves as #1–#16). Canonical: #1–#14 validation/features;
   #16 closed by v0.1.1; #33 completed by v0.1.4; #35 signal leaves by
   v0.1.5/v0.1.6 (lane changes/right-of-way remainder in 6.1.2.2 backlog);
-  #13 calibration by v0.1.7.
+  #13 calibration by v0.1.7; #9 cockpit visuals by v0.1.8 (helper via #336).
   Next: NEXT_TASK.md.

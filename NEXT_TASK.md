@@ -1,60 +1,34 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 3.2.2.1 — DONE pending browser verification (v0.1.8)
-Cockpit shell + per-frame needle/wheel telemetry shipped. Browser hood-cam
-check still owed under #1 — record honestly, never claim from sandbox.
-
-## Next ready leaves (claim separately, comment on the issue first)
-- #10 — suspension travel remainder (4.2.2.1)
-- #12 — post-processing probe (bloom)
-- #28 — fixed-step frame-chunk soak test
-- #25 — WebGPU capability probe (research)
-- #45 — WebHID FFB research
-- Key remapping + per-device profiles (7.3 backlog)
-Interchange leaves: #11/#32. Oblige yourself to the canonical backlog in
-TASKS.md; reconcile duplicate issues #19–#95 before claiming from them.
-
-## Blocked-on-browser queue (do not fake; run when a real browser exists)
-#1 smoke → #2 chunk crossing → #14 sweep → #3 police → #5 save/pause → #6
-low-tier → #7 Pages in-browser → #4 devices.
-
-## Historical entry (for reference)
-## 3.2.2.1 — Vehicle interior/cockpit with dashboard instruments
-- **Requirements:** VEH-003 · **GitHub:** #9 · **Phase:** 3 vehicles
-- **Objective:** A visible cockpit in the hood/first-person camera whose
-  instruments are driven by real physics state (not decorative constants).
+## 4.2.2.1-remainder — Suspension travel/damping model
+- **Requirements:** PHY-002 · **GitHub:** #10 (remainder) · **Phase:** 4 dynamics
+- **Objective:** Replace the visual lean proxy with per-axle spring/damper
+  travel driven by longitudinal/lateral load transfer, feeding body
+  pitch/roll visible motion (and, if stable, load-sensitive grip).
 - **Exact scope:**
-  1. Pure instrument mapping helpers (speed/RPM/gear -> gauge fractions +
-     warning flags) in a small module or `src/vehicles.js`-adjacent helper,
-     unit-tested (clamping, redline flag, gear label incl. R/N).
-  2. Cockpit shell + dash + gauge needles/bar meshes attached to the player
-     car, visible only in hood camera (hidden in chase/cinematic), using
-     procedural materials only (no external assets).
-  3. Per-frame update from `player.rpm/speed/gear` (reuse HUD conversions).
-- **Non-goals:** full manufacturer interiors, steering-wheel FFB, interior
-  mirrors/passenger detail, per-vehicle bespoke cabins (one coherent shell
-  scaled per vehicle is acceptable — document as such).
-- **Dependencies:** vehicle mesh builder + hood camera (shipped, v0.1.0).
-- **Expected files:** `src/main.js`, new pure helper module if warranted,
-  `tests/core.test.js`, docs.
-- **Acceptance:** mapping tests pass; hood camera shows instruments moving
-  with RPM/speed in manual browser check (owed under #1 — record honestly,
-  never claim from sandbox); chase camera unchanged; combined `npm test`
-  passes; build + standalone gate pass.
-- **Validation:** `npm test && npm run build && npm run check` + manual
-  hood-camera procedure.
-- **Risk & rollback:** cockpit geometry must not block the hood view or
-  break chase framing; keep it a toggleable subgroup so reverting restores
-  v0.1.7 visuals exactly.
-- **Claim:** comment on #9 with this session branch before starting
-  (AGENT_PROTOCOL §3); remove `status:ready`, add `status:claimed`.
+  1. Add per-axle travel + velocity state to `createVehicleState` (front/
+     rear compression, damped spring toward load equilibrium, clamped).
+  2. Step it in `stepVehicle` from existing axle loads + lateral accel proxy
+     (yawRate*speed); expose travel in state for the renderer.
+  3. Renderer: body pitch/roll/heave from travel (replace lean proxy),
+     wheel vertical offset hint if cheap. Keep 120 Hz stability.
+- **Non-goals:** full multi-body rig, per-wheel terrain following, tyre
+  vertical viscoelastics (separate leaves).
+- **Dependencies:** longitudinal load transfer (v0.1.2, shipped).
+- **Expected files:** `src/physics.js`, `src/main.js`, `tests/core.test.js`, docs.
+- **Acceptance:** unit tests prove travel responds to accel/brake/steer,
+  settles without oscillation blow-up over 60 s sim, stays clamped/finite;
+  all prior physics tests still pass; combined `npm test` + build + gate.
+- **Validation:** `npm test && npm run build && npm run check` (+ `npm run verify`).
+- **Risk & rollback:** damping must be conservative (overdamped defaults);
+  reverting the travel state restores v0.1.8 visuals/physics.
+- **Claim:** comment on #10 with this session branch before starting.
 
 ### Blocked-on-browser queue (do not fake; run when a real browser exists)
-#1 9.1.1.1 smoke → #2 chunk crossing → #14 feature sweep → #3 police loop →
-#5 save/pause → #6 low-tier → #7 Pages in-browser confirmation → #4 devices.
+#1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
+#6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after 3.2.2.1
-#10 suspension travel remainder (4.2.2.1) · #11/#32 interchanges ·
-#12 post-processing probe · #28 framerate soak test · #25 WebGPU probe ·
-#45 WebHID FFB research · #38 manufacturer-spec validation · key remapping
-+ per-device profiles (7.3 backlog). Reconcile duplicates (#19-#95).
+### Other ready leaves after 4.2.2.1-remainder
+#11/#32 interchanges · #12 post-processing probe · #25 WebGPU probe ·
+#45 WebHID FFB research · #38 manufacturer-spec validation · lane changes
+(6.1.2.2 remainder) · key remapping/per-device profiles (7.3 backlog).
