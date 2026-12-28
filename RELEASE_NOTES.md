@@ -352,3 +352,18 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 110/110 (helper curves, manual-gear
   over-rev accumulation, stall latch/recovery, gentle-driving
   safety), build + standalone + verify pass.
+
+## v0.2.14 — Wheel/pedal/shifter adapters (task 7.2.2.1)
+- Pure helpers in src/input.js (tested): detectWheelLike (name
+  heuristic over common wheel IDs, plain gamepads excluded),
+  pedalFromAxis, mapWheelPad (axes[0] steer, axes[2]/[3] pedal axes
+  resting at -1 combined by max() with analog triggers, paddles on
+  buttons[5]/[4]).
+- InputState.pollGamepad routes wheel-like pads through the adapter
+  and records padKind; the HUD controller label shows WHEEL.
+  Standard pad path is unchanged.
+- Honest scope: assumed DirectInput-style pedal layout without
+  hardware to verify against (check owed under #4); detection can
+  false-positive/negative on unusual IDs. No torque FFB claimed —
+  rumble only, as before.
+- Verification: `npm test` 113/113, build + standalone + verify pass.

@@ -14,7 +14,7 @@ import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.j
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
 
-const BUILD = '0.2.13';
+const BUILD = '0.2.14';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -1342,7 +1342,7 @@ function updateHUD(dt) {
   if (settings.assists.abs || prof.abs) parts.push('ABS');
   if (settings.assists.tcs || prof.tcs) parts.push('TCS');
   $('hudAssists').textContent = parts.join(' ') || 'no assists';
-  $('hudCtrl').textContent = lastPad ? 'PAD' : ('ontouchstart' in window ? 'TOUCH' : 'KB');
+  $('hudCtrl').textContent = lastPad ? (input.padKind === 'wheel' ? 'WHEEL' : 'PAD') : ('ontouchstart' in window ? 'TOUCH' : 'KB');
   $('hudPolice').style.display = policeActive && policeMesh.visible ? '' : 'none';
   if (hudWidgets.race) {
     const topTxt = settings.units === 'mph' ? speedMph(player.topSpeedSeen).toFixed(0) + ' mph' : speedKmh(player.topSpeedSeen).toFixed(0) + ' km/h';

@@ -96,6 +96,56 @@ export function keyLabel(code) {
   return code;
 }
 
+// ---------- wheel / pedal / shifter adapters (task 7.2.2.1) ----------
+// Many racing wheels present as standard gamepads. Detection is a
+// name heuristic (documented, false positives/negatives possible —
+// hardware check owed under #4). Assumed wheel layout: axes[0] steering,
+// axes[2]/axes[3] pedal axes resting at -1 (DirectInput convention),
+// analog triggers buttons[7]/[6] still honoured via max(), paddle
+// shifters on buttons[5]/[4]. No torque FFB is claimed (rumble only).
+const WHEEL_ID_PATTERNS = [
+  /wheel/i, /racing/i, /thrustmaster/i, /fanatec/i, /simagic/i, /moza/i,
+  /\bg29\b/i, /\bg920\b/i, /\bg923\b/i, /\bg27\b/i, /\bg25\b/i,
+  /\bt300\b/i, /\bt500\b/i, /\bcsl\b/i, /direct\s*drive/i, /formula\s*wheel/i,
+];
+export function detectWheelLike(padId) {
+  if (typeof padId !== 'string' || !padId) return false;
+  return WHEEL_ID_PATTERNS.some(re => re.test(padId));
+}
+function clampAxis(v, dflt = 0) {
+  return Math.max(-1, Math.min(1, Number.isFinite(v) ? v : dflt));
+}
+// Pedal axis resting at -1 (unpressed) to +1 (fully pressed) -> 0..1.
+export function pedalFromAxis(v) {
+  return Math.max(0, Math.min(1, (clampAxis(v, -1) + 1) / 2));
+}
+function buttonValue(buttons, i) {
+  const b = Array.isArray(buttons) ? buttons[i] : null;
+  if (!b) return 0;
+  if (Number.isFinite(b.value)) return Math.max(0, Math.min(1, b.value));
+  return b.pressed ? 1 : 0;
+}
+function buttonPressed(buttons, i) {
+  const b = Array.isArray(buttons) ? buttons[i] : null;
+  return !!(b && (b.pressed || b.value > 0.5));
+}
+// Map a Gamepad-shaped object {id, axes, buttons} through the wheel
+// layout. Pure and garbage-safe; returns pressed booleans for shifters
+// (edge detection stays in InputState.pollGamepad).
+export function mapWheelPad(pad) {
+  const axes = pad && Array.isArray(pad.axes) ? pad.axes : [];
+  const buttons = pad && Array.isArray(pad.buttons) ? pad.buttons : [];
+  return {
+    wheelLike: detectWheelLike(pad && pad.id),
+    steer: clampAxis(axes[0], 0),
+    throttle: Math.max(buttonValue(buttons, 7), pedalFromAxis(axes[2])),
+    brake: Math.max(buttonValue(buttons, 6), pedalFromAxis(axes[3])),
+    shiftUp: buttonPressed(buttons, 5),
+    shiftDown: buttonPressed(buttons, 4),
+    handbrakeButton: buttonPressed(buttons, 0),
+  };
+}
+
 export class InputState {
   constructor() {
     this.keys = new Set();
@@ -104,6 +154,7 @@ export class InputState {
     this.shiftUpPressed = false; this.shiftDownPressed = false;
     this._lastShiftUp = false; this._lastShiftDown = false;
     this.handbrake = false;
+    this.padKind = null; // 'wheel' | 'pad' | null (task 7.2.2.1)
     this._attached = false;
     this.calibration = sanitizeCalibration(null);
     this.keymap = sanitizeKeymap(null);
@@ -138,13 +189,25 @@ export class InputState {
     const pads = navigator.getGamepads();
     let pad = null;
     for (const p of pads) if (p && p.connected) { pad = p; break; }
-    if (!pad) return null;
-    const ax = pad.axes && pad.axes[0] ? pad.axes[0] : 0;
-    this.padSteer = Math.max(-1, Math.min(1, Number.isFinite(ax) ? ax : 0)); // raw; snapshot calibrates
-    this.padThrottle = pad.buttons[7] ? pad.buttons[7].value : 0;
-    this.padBrake = pad.buttons[6] ? pad.buttons[6].value : 0;
-    const up = !!(pad.buttons[5] && pad.buttons[5].pressed);
-    const dn = !!(pad.buttons[4] && pad.buttons[4].pressed);
+    if (!pad) { this.padKind = null; return null; }
+    let up, dn;
+    if (detectWheelLike(pad.id)) {
+      // Wheel-like device: pedal axes + paddles via the adapter mapping.
+      const m = mapWheelPad(pad);
+      this.padKind = 'wheel';
+      this.padSteer = m.steer; // raw; snapshot calibrates
+      this.padThrottle = m.throttle;
+      this.padBrake = m.brake;
+      up = m.shiftUp; dn = m.shiftDown;
+    } else {
+      this.padKind = 'pad';
+      const ax = pad.axes && pad.axes[0] ? pad.axes[0] : 0;
+      this.padSteer = Math.max(-1, Math.min(1, Number.isFinite(ax) ? ax : 0)); // raw; snapshot calibrates
+      this.padThrottle = pad.buttons[7] ? pad.buttons[7].value : 0;
+      this.padBrake = pad.buttons[6] ? pad.buttons[6].value : 0;
+      up = !!(pad.buttons[5] && pad.buttons[5].pressed);
+      dn = !!(pad.buttons[4] && pad.buttons[4].pressed);
+    }
     this.shiftUpPressed = up && !this._lastShiftUp;
     this.shiftDownPressed = dn && !this._lastShiftDown;
     this._lastShiftUp = up; this._lastShiftDown = dn;

@@ -467,7 +467,7 @@ test('main.js imports every helper module it uses (missing-import regression gua
   for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -1176,4 +1176,100 @@ test('failures: normal auto-shift driving does not damage the engine; legacy saf
   stepVehicle(legacy, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
   assert.equal(legacy.engineDamage, 0);
   assert.equal(legacy.overheatStall, false);
+});
+
+// ---------- wheel/pedal/shifter adapters (task 7.2.2.1) ----------
+test('detectWheelLike: wheel ids match, standard pads and garbage do not', async () => {
+  const { detectWheelLike } = await import('../src/input.js');
+  assert.equal(detectWheelLike('Logitech G29 Driving Force Racing Wheel'), true);
+  assert.equal(detectWheelLike('Thrustmaster T300RS GT Edition'), true);
+  assert.equal(detectWheelLike('Fanatec CSL Elite Wheel Base'), true);
+  assert.equal(detectWheelLike('MOZA Racing Direct Drive'), true);
+  assert.equal(detectWheelLike('Xbox 360 Controller'), false);
+  assert.equal(detectWheelLike('Sony Wireless Controller'), false);
+  assert.equal(detectWheelLike('0514:0x28de (Xbox One)'), false);
+  assert.equal(detectWheelLike('Logitech Gamepad F310'), false, 'plain Logitech pad must not false-positive');
+  assert.equal(detectWheelLike(''), false);
+  assert.equal(detectWheelLike(null), false);
+  assert.equal(detectWheelLike(42), false);
+  assert.equal(detectWheelLike(undefined), false);
+});
+test('pedalFromAxis + mapWheelPad: layout mapping, clamps, garbage-safe', async () => {
+  const { pedalFromAxis, mapWheelPad } = await import('../src/input.js');
+  assert.equal(pedalFromAxis(-1), 0);
+  assert.equal(pedalFromAxis(1), 1);
+  assert.equal(pedalFromAxis(0), 0.5);
+  assert.equal(pedalFromAxis(NaN), 0);
+  assert.equal(pedalFromAxis(5), 1);
+  assert.equal(pedalFromAxis(-5), 0);
+  const btn = (pressed, value = 0) => ({ pressed, value });
+  const pad = {
+    id: 'Thrustmaster T300RS', connected: true,
+    axes: [0.5, 0.1, 1, -1], // steer .5, accel fully in, brake pedal resting
+    buttons: [btn(false), btn(false), btn(false), btn(false), btn(false), btn(true), btn(false), btn(false, 0.25)],
+  };
+  const m = mapWheelPad(pad);
+  assert.equal(m.wheelLike, true);
+  assert.equal(m.steer, 0.5);
+  assert.equal(m.throttle, 1); // pedal axis wins over trigger 0.25
+  assert.equal(m.brake, 0);
+  assert.equal(m.shiftUp, true);
+  assert.equal(m.shiftDown, false);
+  // triggers still honoured when pedal axes rest
+  const m2 = mapWheelPad({ id: 'x', axes: [0, 0, -1, -1], buttons: [btn(false), btn(false), btn(false), btn(false), btn(true), btn(false), btn(false, 0.8), btn(false, 0.3)] });
+  assert.equal(m2.throttle, 0.3);
+  assert.equal(m2.brake, 0.8);
+  assert.equal(m2.shiftDown, true);
+  // garbage shapes never throw and yield zeros
+  for (const junk of [null, undefined, {}, { axes: 'no', buttons: null }, { axes: [NaN, undefined], buttons: [null] }]) {
+    const g = mapWheelPad(junk);
+    assert.equal(g.steer, 0); assert.equal(g.throttle, 0); assert.equal(g.brake, 0);
+    assert.equal(g.shiftUp, false); assert.equal(g.wheelLike, false);
+  }
+  assert.equal(mapWheelPad({ id: 'Xbox 360 Controller', axes: [2], buttons: [] }).steer, 1, 'steer clamped');
+});
+test('pollGamepad: wheel-like pad feeds snapshot; standard pad path unchanged', async () => {
+  const { InputState } = await import('../src/input.js');
+  const btn = (pressed, value = 0) => ({ pressed, value });
+  const wheelPad = {
+    id: 'Logitech G923 Racing Wheel', connected: true,
+    axes: [-0.5, 0, 0.6, -1],
+    buttons: [btn(false), btn(false), btn(false), btn(false), btn(false), btn(false), btn(false), btn(false)],
+  };
+  const stdPad = {
+    id: 'Xbox 360 Controller', connected: true,
+    axes: [0.25, 0, -1, -1],
+    buttons: [btn(false), btn(false), btn(false), btn(false), btn(false), btn(true), btn(false, 0.4), btn(false, 0.9)],
+  };
+  const origDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  let installed = false;
+  try {
+    Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [wheelPad] }, configurable: true });
+    installed = true;
+  } catch { installed = false; }
+  try {
+    const inp = new InputState();
+    if (installed) {
+      const pad = inp.pollGamepad();
+      assert.ok(pad, 'wheel pad should be found');
+      assert.equal(inp.padKind, 'wheel');
+      let s = inp.snapshot();
+      assert.ok(s.steer < -0.1, `wheel steer should flow through calibration, got ${s.steer}`);
+      assert.ok(s.throttle > 0.5, `pedal axis throttle ${s.throttle}`);
+      // swap to a standard pad: legacy trigger path
+      Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [stdPad] }, configurable: true });
+      inp.pollGamepad();
+      assert.equal(inp.padKind, 'pad');
+      s = inp.snapshot();
+      assert.equal(s.throttle, 0.9);
+      assert.equal(s.brake, 0.4);
+      assert.equal(inp.shiftUpPressed, true, 'standard paddle edge still works');
+    } else {
+      // environment cannot stub navigator: pollGamepad must still be safe
+      assert.equal(inp.pollGamepad(), null);
+      assert.equal(inp.padKind, null);
+    }
+  } finally {
+    if (origDesc) { try { Object.defineProperty(globalThis, 'navigator', origDesc); } catch { /* ignore */ } }
+  }
 });

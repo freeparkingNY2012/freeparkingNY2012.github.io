@@ -1,21 +1,20 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 7.2.2.1 — Wheel/pedal/shifter gamepad adapters (next leaf)
+## 8.2.2.1-remainder — Garage collection tracking (no locks) (next leaf)
 - **Status:** unclaimed. Re-check GitHub before starting; mutations
   were anti-spam-refused 2026-12-28 — spaced single mutations only.
-- **Objective:** pure mapping helpers in src/input.js for racing-wheel
-  style gamepads (SPEC §8 devices): detectWheelLike(padId) heuristic,
-  mapWheelAxes({axes, buttons}) -> {steer(-1..1 scaled by wheel range),
-  throttle, brake, clutch ignored-documented, shiftUp/Down edges from
-  paddle buttons}. Integrate into InputState.pollGamepad: when a
-  wheel-like pad is connected, its axes feed padSteer/padThrottle/
-  padBrake through the existing calibration; standard pads unchanged.
-  No FFB claims (rumble only, existing adapter note stays).
-- **Acceptance:** unit tests (detection heuristics incl. false-positive
-  guards, axis mapping/clamps/edges, garbage axes safe, standard-pad
-  path unchanged); InputState snapshot with synthetic wheel pad.
+- **Prerequisite:** record ADR in DECISIONS.md first: collection is
+  informational (vehicles actually driven), NO unlock locks invented
+  (SPEC defines no unlock rules; all vehicles stay selectable).
+- **Objective:** progress.vehiclesDriven (sanitized id list, dedupe,
+  cap) in src/save.js + progressWithVehicle() pure helper; bankProgress
+  preserves it; main.js marks the current vehicle driven on entering
+  driving mode (setMode hook) and persists; garage shows an
+  "In collection" badge per driven vehicle.
+- **Acceptance:** unit tests (sanitize garbage/dedupe/cap, helper
+  idempotent + garbage-id no-op, bank preserves, migration round-trip,
+  defaults unpolluted); garage badge wired.
 - **Validation:** `npm test && npm run build && npm run check && npm run verify`.
-  Hardware/browser check still owed under #4 — helpers only claim mapping.
 
 ## Done since this file was written
 - 3.2.2.1 cockpit (#9) v0.1.8 (main PR #339; this branch's duplicate
@@ -35,7 +34,7 @@
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after 7.2.2.1
+### Other ready leaves after 8.2.2.1-remainder
 #12 post-processing probe · #25 WebGPU probe · #45 WebHID FFB research ·
 #38 manufacturer-spec validation · key remapping/per-device profiles
 (7.3 backlog) · bridges/tunnels rules (2.2.2.2).
