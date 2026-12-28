@@ -252,3 +252,17 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Honest scope: profiles store what the in-page benchmark measured
   in that session/browser only — no cross-device claims.
 - Verification: `npm test` 96/96, build + standalone gate pass.
+
+## v0.2.8 — Impact damage + handling degradation (task 4.10.2.1)
+- Pure model `src/damage.js` (tested): impacts below 2 m/s free,
+  cost grows with impact speed, single hit capped +0.35, saturates
+  at 1.0. Grip −25% / power −30% at full damage, unity when clean.
+- Wiring: prop and traffic collision sites feed pre-damp impact
+  speed into playerDamage; physics consumes env.damage (launch
+  wheelspin limit, power, ABS cap on low-mu surfaces — raw brake
+  hardware force intentionally unaffected); paint darkens toward
+  bent-dark steel; race panel shows DMG%; garage entry repairs.
+- Honest scope: no mechanical failures (engine death, tyre blowout)
+  and no steering pull — documented, not faked. Traffic/police cars
+  take no damage in v1.
+- Verification: `npm test` 99/99, build + standalone gate pass.

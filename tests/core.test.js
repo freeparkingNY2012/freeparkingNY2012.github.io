@@ -524,10 +524,10 @@ test('interchanges: distance queries find ramps and reject far points', async ()
 test('main.js imports every helper module it uses (missing-import regression guard)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  for (const mod of ['./hudPresets.js', './instruments.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js']) {
+  for (const mod of ['./hudPresets.js', './instruments.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'instrumentState', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'instrumentState', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -875,4 +875,62 @@ test('benchmark profiles survive save migration round-trip', async () => {
   // mutating the migrated copy must not pollute defaults
   fresh.benchmarkProfiles.push(prof);
   assert.equal(DEFAULT_SETTINGS.benchmarkProfiles.length, 0);
+});
+
+// ---------- impact damage (task 4.10.2.1) ----------
+test('impactDamageStep: taps free, fast hits costly, single hit capped, bounded', async () => {
+  const { impactDamageStep } = await import('../src/damage.js');
+  assert.equal(impactDamageStep(0, 0), 0);
+  assert.equal(impactDamageStep(0, 1.9), 0);
+  assert.equal(impactDamageStep(0, 2), 0);
+  const tap = impactDamageStep(0, 4);
+  assert.ok(tap > 0 && tap < 0.03, `slow tap should be near-free, got ${tap}`);
+  const hit = impactDamageStep(0, 15);
+  assert.ok(hit > tap && hit <= 0.35, `fast hit ${hit}`);
+  assert.equal(impactDamageStep(0, 60), 0.35); // single-hit cap
+  assert.ok(impactDamageStep(hit, 15) > hit, 'repeat hits accumulate');
+  assert.equal(impactDamageStep(0.99, 40), 1); // saturates, never exceeds
+  assert.equal(impactDamageStep(NaN, NaN), 0);
+  assert.ok(impactDamageStep(2, 10) <= 1);
+});
+test('damageFactors/damageTint: unity/clean at 0, bounded derate and darkening', async () => {
+  const { damageFactors, damageTint } = await import('../src/damage.js');
+  assert.deepEqual(damageFactors(0), { grip: 1, power: 1 });
+  const full = damageFactors(1);
+  assert.equal(full.grip, 0.75);
+  assert.ok(Math.abs(full.power - 0.7) < 1e-12);
+  assert.ok(damageFactors(0.5).grip > full.grip && damageFactors(0.5).grip < 1);
+  assert.deepEqual(damageTint(0, [0.8, 0.1, 0.1]), [0.8, 0.1, 0.1]);
+  const dark = damageTint(1, [0.8, 0.1, 0.1]);
+  assert.ok(dark[0] < 0.8 && dark[0] > 0.3, `blend capped at 50%: ${dark}`);
+  assert.ok(dark.every(c => c >= 0 && c <= 1));
+  assert.deepEqual(damageTint(undefined, undefined), [1, 1, 1]); // garbage-safe (d=0)
+});
+test('damage derates physics via env.damage (launch + braking), never negative', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const run = (dmg, input, secs, assists = {}) => {
+    const s = createVehicleState(spec);
+    for (let i = 0; i < 120 * secs; i++) stepVehicle(s, spec, input, 1 / 120, SURFACES.asphalt, assists, { damage: dmg });
+    return s;
+  };
+  const clean = run(0, { throttle: 1 }, 2);
+  const bent = run(1, { throttle: 1 }, 2);
+  assert.ok(bent.distance < clean.distance * 0.92, `damaged launch should lag: ${bent.distance} vs ${clean.distance}`);
+  assert.ok(clean.speed > 0 && bent.speed > 0);
+  const brakeClean = run(0, { throttle: 0, brake: 1 }, 2, { abs: true });
+  // start both from speed: set speed directly, then brake
+  // On asphalt the raw brake force binds below the ABS cap, so damage
+  // grip derate shows where grip actually limits: low-mu gravel.
+  const fromSpeed = (dmg, secs) => {
+    const s = createVehicleState(spec); s.speed = 25;
+    for (let i = 0; i < 120 * secs; i++) stepVehicle(s, spec, { throttle: 0, brake: 1 }, 1 / 120, SURFACES.gravel, { abs: true }, { damage: dmg });
+    return s;
+  };
+  const bc = fromSpeed(0, 2), bb = fromSpeed(1, 2);
+  assert.ok(bb.speed > bc.speed, `damaged car brakes longer: ${bb.speed} vs ${bc.speed}`);
+  assert.ok(brakeClean.speed >= 0 && bb.speed >= 0);
+  // no env at all = undamaged (legacy callers incl. traffic/police)
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(s.damageGripFactor, 1);
 });

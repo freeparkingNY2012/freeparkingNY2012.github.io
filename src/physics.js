@@ -3,6 +3,8 @@
 // This is a coherent arcade-sim model (SPEC §10): same model across depth
 // profiles; profiles change assists (ABS/TCS), steering smoothing and damage.
 
+import { damageFactors } from './damage.js';
+
 export const SURFACES = {
   asphalt: { mu: 1.0, rolling: 0.012, label: 'Asphalt' },
   wet: { mu: 0.55, rolling: 0.016, label: 'Wet asphalt' },
@@ -79,7 +81,8 @@ export function suspensionTargets(state, spec, ground = null) {
  * handbrake bool, shiftUp bool, shiftDown bool, manual bool, reverse bool}
  * assists: {abs, tcs, autoShift}
  * surface: SURFACES entry. dt seconds (caller substeps at 120 Hz).
- * env (optional): {ground: [FL,FR,RL,RR] relative wheel ground heights m}
+ * env (optional): {ground: [FL,FR,RL,RR] relative wheel ground heights m,
+ * damage: 0..1 impact damage derating grip/power (task 4.10.2.1)}
  */
 
 // Tyre load sensitivity (task 4.2.2.1 remainder, issue #10): real tyres
@@ -168,6 +171,9 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
   // Tyre grip factor from previous substep's thermal state (4.9.2.1).
   const tyreGF = tyreGripFactor(state.tyreTemp, state.tyreWear);
   state.tyreGripFactor = tyreGF;
+  // Impact damage derates (task 4.10.2.1): env.damage 0..1 from caller.
+  const dmgF = damageFactors(env && env.damage);
+  state.damageGripFactor = dmgF.grip;
   {
     const targets = suspensionTargets(state, spec, env && env.ground);
     const K = 140, C = 18; // spring / damper rates (near-critical at 120 Hz)
@@ -198,7 +204,7 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
     driveForce = tq * ratio * spec.finalDrive / Math.max(0.05, spec.wheelRadius);
     if (state.gear === -1) driveForce = -Math.abs(driveForce) * 0.55;
     // Launch wheelspin proxy when torque overwhelms grip (TCS cuts it).
-    const gripLimit = surface.mu * spec.grip * tyreGF * (spec.mass * 9.81) * 0.62 * (0.55 + 0.45 * drivenFactor);
+    const gripLimit = surface.mu * spec.grip * tyreGF * dmgF.grip * (spec.mass * 9.81) * 0.62 * (0.55 + 0.45 * drivenFactor);
     let slip = Math.max(0, Math.abs(driveForce) - gripLimit) / Math.max(1, gripLimit);
     slip = Math.min(1, slip);
     // Wheelspin wastes drive force; TCS cuts it harder (at the cost of the
@@ -208,13 +214,14 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
     state.slip += (slip - state.slip) * Math.min(1, dt * 8);
     driveForce *= (spec.drivetrain === 'FWD' ? 0.92 : spec.drivetrain === 'AWD' ? 1.05 : 1.0);
     driveForce *= engineTempFactor(state.coolantTemp); // hot engine derates (4.9.2.1)
+    driveForce *= dmgF.power; // collision damage saps power (4.10.2.1)
   }
 
   // Brakes with simple fade + ABS modelled as force cap (no lock-up skid).
   const brakeHeat = Math.min(1, state.brakeTemp);
   let brakeForce = state.brake * spec.brakeForce * (1 - brakeHeat * 0.45);
   if (input.handbrake) brakeForce += spec.brakeForce * 0.55;
-  if (abs) brakeForce = Math.min(brakeForce, surface.mu * spec.grip * tyreGF * spec.mass * 9.81 * 0.95 * weightedSens);
+  if (abs) brakeForce = Math.min(brakeForce, surface.mu * spec.grip * tyreGF * dmgF.grip * spec.mass * 9.81 * 0.95 * weightedSens);
 
   // Resistances: aero drag + rolling + grade ignored (flat follow terrain in renderer).
   const v = state.speed;

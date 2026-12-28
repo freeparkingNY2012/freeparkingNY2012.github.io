@@ -12,8 +12,9 @@ import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } 
 import { thermalVisualState } from './thermalVisuals.js';
 import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.js';
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
+import { impactDamageStep, damageTint } from './damage.js';
 
-const BUILD = '0.2.7';
+const BUILD = '0.2.8';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -706,12 +707,13 @@ function syncCarMesh(mesh, spec, state, steerVis) {
       });
     }
   }
-  // Dirt layering (task 3.2.2.3): player paint tints dusty-brown and
-  // roughens with accumulated surface dirt. Player mesh only.
+  // Dirt layering (task 3.2.2.3) + damage darkening (task 4.10.2.1):
+  // player paint tints dusty-brown/roughens with dirt, then darkens
+  // toward bent-dark steel with impact damage. Player mesh only.
   if (mesh.userData.paintMat) {
     const c = spec.color;
     const base = [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
-    const [r, gch, b] = dirtTint(playerDirt, base);
+    const [r, gch, b] = damageTint(playerDamage, dirtTint(playerDirt, base));
     mesh.userData.paintMat.color.setRGB(r, gch, b);
     mesh.userData.paintMat.roughness = dirtRoughness(playerDirt, 0.32);
   }
@@ -719,6 +721,7 @@ function syncCarMesh(mesh, spec, state, steerVis) {
 
 // ---------- player ----------
 let playerDirt = 0; // surface dirt level 0..1 (task 3.2.2.3, dirt part only)
+let playerDamage = 0; // impact damage 0..1 (task 4.10.2.1; garage repairs)
 let playerSpec = getVehicle(settings.vehicleId);
 let player = createVehicleState(playerSpec);
 let playerMesh = buildCarMesh(playerSpec, { player: true });
@@ -1155,6 +1158,8 @@ function runBenchmark() {
 }
 
 function renderGarage() {
+  // Garage repairs impact damage (task 4.10.2.1 repair rule).
+  if (playerDamage > 0) { playerDamage = 0; toast('Damage repaired in the garage.'); }
   const list = $('vehicleList'); list.innerHTML = '';
   for (const v of VEHICLES) {
     const div = document.createElement('div');
@@ -1308,7 +1313,7 @@ function updateHUD(dt) {
     const topTxt = settings.units === 'mph' ? speedMph(player.topSpeedSeen).toFixed(0) + ' mph' : speedKmh(player.topSpeedSeen).toFixed(0) + ' km/h';
     $('racePanel').textContent =
       `TELEMETRY\nSESSION ${(player.distance * 0.000621371).toFixed(2)} mi · TOP ${topTxt}\n` +
-      `BRAKE ${Math.round((player.brakeTemp || 0) * 100)}% · SLIP ${(player.slip || 0).toFixed(2)}\n` +
+      `BRAKE ${Math.round((player.brakeTemp || 0) * 100)}% · SLIP ${(player.slip || 0).toFixed(2)} · DMG ${Math.round(playerDamage * 100)}%\n` +
       `LOAD F ${Math.round((player.axleLoadF || 0.5) * 100)}% R ${Math.round((player.axleLoadR || 0.5) * 100)}%\n` +
       `TYRE ${Math.round((player.tyreTemp || 0) * 100)}% GRIP ${Math.round((player.tyreGripFactor || 1) * 100)}% WEAR ${Math.round((player.tyreWear || 0) * 100)}% · COOL ${Math.round((player.coolantTemp || 0) * 100)}%\n` +
       `STEER ${(player.steering || 0).toFixed(2)} · YAW ${(player.yawRate || 0).toFixed(2)} rad/s`;
@@ -1387,7 +1392,7 @@ function animate() {
     // stability assist: damp yawRate influence by trimming steering at speed
     const sub = 4;
     for (let i = 0; i < sub; i++) {
-      stepVehicle(player, playerSpec, inp, rawDt / sub, surf, assists, { ground: wheelGround });
+      stepVehicle(player, playerSpec, inp, rawDt / sub, surf, assists, { ground: wheelGround, damage: playerDamage });
       if (prof.stability && settings.assists) { /* modelled via steer smoothing in physics */ }
     }
     // Collisions (buildings/trees)
@@ -1399,6 +1404,7 @@ function animate() {
         const d = Math.sqrt(d2);
         player.x = c.x + dx / d * rr; player.z = c.z + dz / d * rr;
         if (Math.abs(player.speed) > 3) { audio.thud(clamp(Math.abs(player.speed) / 40, 0.15, 0.7)); input.setRumble(lastPad, clamp(Math.abs(player.speed) / 35, 0, 1)); }
+        playerDamage = impactDamageStep(playerDamage, Math.abs(player.speed)); // pre-damp impact speed (4.10.2.1)
         player.speed *= 0.35;
       }
     }
@@ -1409,6 +1415,7 @@ function animate() {
       if (d2 < 20 && d2 > 0.01) {
         const d = Math.sqrt(d2);
         player.x = t.x + dx / d * 4.6; player.z = t.z + dz / d * 4.6;
+        playerDamage = impactDamageStep(playerDamage, Math.abs(player.speed)); // pre-damp impact speed (4.10.2.1)
         player.speed *= 0.55; t.speed *= 0.4;
         if (Math.abs(player.speed) > 4) audio.thud(0.4);
       }
