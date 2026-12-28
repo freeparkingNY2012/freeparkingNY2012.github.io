@@ -1,6 +1,14 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/4c62d6b1) — Regression gate documented (8.2.1.1, #332)
+
+- QUALITY_GATES.md: the one command (`npm run verify`), CI mirror, failure
+  semantics (observed: failing test ⇒ exit 1; missing artifact ⇒ exit 1;
+  clean tree ⇒ verify PASS), per-release evidence-line convention. Gate
+  itself was already wired in CI — this ships the doc + the recorded
+  failure-mode check. Browser/device verification never claimed.
+
 ## Unreleased (branch arena/4c62d6b1) — Known-limitations registry (8.2.3.1, #335)
 
 - LIMITATIONS.md: honest registry of verification-owed (#1/#4/#7/#8/#14),
