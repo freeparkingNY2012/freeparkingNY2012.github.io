@@ -1685,11 +1685,11 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | AUD-0001 | Engine sound by RPM and load. | Implemented | 6.4.1.1 | unit test tests/unit/audio/core.test.js (14); full suite 698/698 | Web Audio core: injected AudioContext factory, master/music/sfx gain chain, volume/mute controls with validation, persistence, and graceful degradation without Web Audio |  |
 | AUD-0002 | Intake and exhaust. | Implemented | 6.4.2.1 | unit test tests/unit/audio/engine.test.js (12); full suite 710/710 | Engine sound synthesis: sawtooth oscillator mapped to RPM with throttle-modulated gain/detune, intake noise layer, clean idle stop |  |
 | AUD-0003 | Transmission and drivetrain. | Implemented | 6.4.2.1 | unit test tests/unit/audio/engine.test.js (12); full suite 710/710 | Engine sound synthesis: sawtooth oscillator mapped to RPM with throttle-modulated gain/detune, intake noise layer, clean idle stop |  |
-| AUD-0004 | Tire and road noise. | Proposed | — | — | — |
-| AUD-0005 | Wind and aerodynamic noise. | Proposed | — | — | — |
-| AUD-0006 | Suspension and impact sounds. | Proposed | — | — | — |
-| AUD-0007 | Collision and damage. | Proposed | — | — | — |
-| AUD-0008 | Weather and environment. | Proposed | — | — | — |
+| AUD-0004 | Tire and road noise. | Implemented | 6.4.3.1 | unit test tests/unit/audio/environment.test.js (14); full suite 724/724 | Environment audio: speed/surface-linked tire/road noise with filter sweep, weather-driven wind and precipitation, impact gain-spike responses with decay |  |
+| AUD-0005 | Wind and aerodynamic noise. | Implemented | 6.4.3.1 | unit test tests/unit/audio/environment.test.js (14); full suite 724/724 | Environment audio: speed/surface-linked tire/road noise with filter sweep, weather-driven wind and precipitation, impact gain-spike responses with decay |  |
+| AUD-0006 | Suspension and impact sounds. | Implemented | 6.4.3.1 | unit test tests/unit/audio/environment.test.js (14); full suite 724/724 | Environment audio: speed/surface-linked tire/road noise with filter sweep, weather-driven wind and precipitation, impact gain-spike responses with decay |  |
+| AUD-0007 | Collision and damage. | Implemented | 6.4.3.1 | unit test tests/unit/audio/environment.test.js (14); full suite 724/724 | Environment audio: speed/surface-linked tire/road noise with filter sweep, weather-driven wind and precipitation, impact gain-spike responses with decay |  |
+| AUD-0008 | Weather and environment. | Implemented | 6.4.3.1 | unit test tests/unit/audio/environment.test.js (14); full suite 724/724 | Environment audio: speed/surface-linked tire/road noise with filter sweep, weather-driven wind and precipitation, impact gain-spike responses with decay |  |
 | AUD-0009 | Traffic and police. | Proposed | — | — | — |
 | AUD-0010 | Interior/exterior acoustic differences. | Proposed | — | — | — |
 | AUD-0011 | Spatial audio where supported. | Implemented | 6.4.1.1 | unit test tests/unit/audio/core.test.js (14); full suite 698/698 | Web Audio core: injected AudioContext factory, master/music/sfx gain chain, volume/mute controls with validation, persistence, and graceful degradation without Web Audio |  |
