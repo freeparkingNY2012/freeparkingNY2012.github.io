@@ -10,6 +10,7 @@ import '../src/world/heightfield.js';
 import '../src/world/intersections.js';
 import '../src/world/props.js';
 import '../src/world/terrain.js';
+import '../src/render/terrainmesh.js';
 import '../src/vehicle/specs.js';
 import '../src/vehicle/tire.js';
 import '../src/vehicle/transmission.js';

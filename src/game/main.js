@@ -122,6 +122,29 @@
     }
     const carBuf = DA.meshes.upload(gl, DA.meshes.unitBox());
 
+    // Per-chunk terrain mesh buffers: key -> {buf}. Built from the chunk heightfield
+    // with distance-based LOD. Rebuilt when chunks load/unload.
+    const chunkTerrainBufs = new Map();
+    function ensureTerrainBuffer(ch) {
+      const k = DA.chunks.chunkKey(ch.cx, ch.cz);
+      if (chunkTerrainBufs.has(k)) return chunkTerrainBufs.get(k);
+      const hf = ch.getHeightfield();
+      const mesh = DA.terrainmesh.generateTerrainMesh(hf, vehicle.state.x, vehicle.state.z);
+      if (!mesh) return null;
+      const buf = DA.meshes.upload(gl, mesh);
+      const entry = { buf: buf };
+      chunkTerrainBufs.set(k, entry);
+      return entry;
+    }
+    function dropTerrainBuffer(cx, cz) {
+      const k = DA.chunks.chunkKey(cx, cz);
+      const entry = chunkTerrainBufs.get(k);
+      if (entry && entry.buf) {
+        gl.deleteBuffer(entry.buf.pos); gl.deleteBuffer(entry.buf.nrm); gl.deleteBuffer(entry.buf.idx);
+      }
+      chunkTerrainBufs.delete(k);
+    }
+
     // Per-chunk roadside props cache (for collision + rendering).
     const chunkProps = new Map();
     function propsForChunk(ch) {
@@ -202,10 +225,11 @@
             if (!activeKeys.has(k)) {
               const parts = k.split(',');
               dropChunkBuffer(Number(parts[0]), Number(parts[1]));
+              dropTerrainBuffer(Number(parts[0]), Number(parts[1]));
               dropChunkProps(Number(parts[0]), Number(parts[1]));
             }
           }
-          for (const ch of chunkManager.activeChunks()) ensureChunkBuffer(ch);
+          for (const ch of chunkManager.activeChunks()) { ensureChunkBuffer(ch); ensureTerrainBuffer(ch); }
           // sample surface under the vehicle
           const s = terrain.sampleSurface(vehicle.state.x, vehicle.state.z);
           vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
@@ -258,7 +282,8 @@
         gl.drawElements(gl.TRIANGLES, buf.count, gl.UNSIGNED_SHORT, 0);
       }
 
-      // world meshes (mode 0)
+      // world meshes (mode 0): terrain (elevated) then roads on top
+      for (const entry of chunkTerrainBufs.values()) drawMesh(entry.buf, 0x3b6b3b, 0);
       drawMesh(groundBuf, 0x3b6b3b, 0);
       for (const entry of chunkRoadBufs.values()) drawMesh(entry.buf, entry.color, 0);
       // vehicle (mode 1), scaled box
