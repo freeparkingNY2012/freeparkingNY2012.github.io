@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkOrigin, hash2 } from './rng.js';
 import { VEHICLES, getVehicle } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
-import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS } from './save.js';
+import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
 import { InputState, bindTouchButtons } from './input.js';
 import { GameAudio } from './audio.js';
 
@@ -224,7 +224,7 @@ function buildChunk(cx, cz) {
   const rng = mulberry32((settings.seed ^ (cx * 374761393) ^ (cz * 668265263)) >>> 0);
 
   // Ground
-  const seg = 20;
+  const seg = 36;
   const gg = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, seg, seg);
   gg.rotateX(-Math.PI / 2);
   const pos = gg.attributes.position;
@@ -239,9 +239,10 @@ function buildChunk(cx, cz) {
   ground.receiveShadow = true;
   group.add(ground); disposables.push(gg);
 
-  // Roads on chunk grid lines (vertical at ox, ox+180, ox+360 share edges safely)
-  for (const lx of [ox, ox + ROAD_SPACING, ox + CHUNK_SIZE]) disposables.push(buildRoadStrip(group, true, lx, oz, oz + CHUNK_SIZE));
-  for (const lz of [oz, oz + ROAD_SPACING, oz + CHUNK_SIZE]) disposables.push(buildRoadStrip(group, false, lz, ox, ox + CHUNK_SIZE));
+  // Roads on chunk grid lines. Only origin edges are built per chunk (the
+  // +360 edge belongs to the neighbour) to avoid duplicated z-fighting strips.
+  for (const lx of [ox, ox + ROAD_SPACING]) disposables.push(buildRoadStrip(group, true, lx, oz, oz + CHUNK_SIZE));
+  for (const lz of [oz, oz + ROAD_SPACING]) disposables.push(buildRoadStrip(group, false, lz, ox, ox + CHUNK_SIZE));
 
   const buildings = [], houses = [], roofs = [], trees = [], pines = [], poles = [], lamps = [], rocks = [], barriers = [];
   const bColors = [];
@@ -447,13 +448,29 @@ let player = createVehicleState(playerSpec);
 let playerMesh = buildCarMesh(playerSpec, { player: true });
 scene.add(playerMesh);
 const SPAWN = { x: 3.1, z: 30 };
+// Lifetime progress banking (task 8.2.2.1): fold session metres into the
+// saved totals at safe points so reloads/swaps never lose or double-count.
+let bankedDistanceM = 0;
+function bankProgressNow() {
+  const segM = player.distance - bankedDistanceM;
+  if (segM > 0 || player.topSpeedSeen > 0) {
+    settings.progress = bankProgress(settings.progress, Math.max(0, segM) / 1609.344, speedMph(player.topSpeedSeen));
+    bankedDistanceM = player.distance;
+    save();
+  }
+}
+addEventListener('beforeunload', bankProgressNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) bankProgressNow(); });
 function resetPlayer() {
+  bankProgressNow();
   player = createVehicleState(playerSpec);
+  bankedDistanceM = 0;
   player.x = SPAWN.x; player.z = SPAWN.z; player.heading = 0;
   busted = false; speeding = 0; policeActive = false; bustTimer = 0;
   if (policeMesh) policeMesh.visible = false;
 }
 function setVehicle(id) {
+  bankProgressNow(); // fold current session stats before the state resets
   settings.vehicleId = id; playerSpec = getVehicle(id);
   scene.remove(playerMesh);
   playerMesh.traverse(o => { if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); });
@@ -461,6 +478,7 @@ function setVehicle(id) {
   scene.add(playerMesh);
   const keep = { x: player.x, z: player.z, heading: player.heading, speed: 0 };
   player = createVehicleState(playerSpec);
+  bankedDistanceM = 0;
   Object.assign(player, keep);
   save();
 }
@@ -501,15 +519,20 @@ function stepTraffic(t, dt, px, pz) {
   if (t.axis === 'z') {
     t.z += t.dir * t.speed * dt;
     if (Math.abs(t.z - Math.round(t.z / ROAD_SPACING) * ROAD_SPACING) < t.speed * dt && t.rng() < 0.35) {
-      // Turn at intersection
-      if (t.rng() < 0.5) { t.axis = 'x'; t.dir = t.rng() < 0.5 ? 1 : -1; t.heading = t.dir > 0 ? Math.PI / 2 : -Math.PI / 2; t.z = Math.round(t.z / ROAD_SPACING) * ROAD_SPACING + (t.dir > 0 ? 3.1 : -3.1); t.x += 0; }
+      // Turn at intersection (heading eases toward the new direction below)
+      if (t.rng() < 0.5) { t.axis = 'x'; t.dir = t.rng() < 0.5 ? 1 : -1; t.z = Math.round(t.z / ROAD_SPACING) * ROAD_SPACING + (t.dir > 0 ? 3.1 : -3.1); }
     }
   } else {
     t.x += t.dir * t.speed * dt;
     if (Math.abs(t.x - Math.round(t.x / ROAD_SPACING) * ROAD_SPACING) < t.speed * dt && t.rng() < 0.35) {
-      if (t.rng() < 0.5) { t.axis = 'z'; t.dir = t.rng() < 0.5 ? 1 : -1; t.heading = t.dir > 0 ? 0 : Math.PI; t.x = Math.round(t.x / ROAD_SPACING) * ROAD_SPACING + (t.dir > 0 ? -3.1 : 3.1); }
+      if (t.rng() < 0.5) { t.axis = 'z'; t.dir = t.rng() < 0.5 ? 1 : -1; t.x = Math.round(t.x / ROAD_SPACING) * ROAD_SPACING + (t.dir > 0 ? -3.1 : 3.1); }
     }
   }
+  // Ease mesh heading toward travel direction (no snap turns).
+  const desiredH = t.axis === 'z' ? (t.dir > 0 ? 0 : Math.PI) : (t.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+  let dh = desiredH - t.heading;
+  while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+  t.heading += dh * Math.min(1, dt * 3.2);
   t.wheelSpin += (t.speed / t.spec.wheelRadius) * dt;
   const st = { x: t.x, z: t.z, heading: t.heading, wheelSpin: t.wheelSpin, speed: t.speed, throttle: 0.3, brake: 0, yawRate: 0 };
   syncCarMesh(t.mesh, t.spec, st, 0);
@@ -620,7 +643,8 @@ function syncSettingsUI() {
   $('set-weather').value = settings.weather; $('set-showperf').checked = settings.showPerf;
   $('set-mute').checked = settings.muted; $('set-volume').value = settings.volume;
   $('mainMeta').textContent = `Vehicle: ${getVehicle(settings.vehicleId).name} · Seed ${settings.seed} · ${settings.simProfile} · ${settings.quality}`;
-  $('mainMeta').textContent += ` · renderer: ${renderer.capabilities ? 'WebGL' : 'WebGL'} · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
+  $('mainMeta').textContent += ` · renderer: WebGL · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
+  if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
 }
 function readSettingsUI() {
   settings.seed = parseInt($('set-seed').value, 10) || DEFAULT_SETTINGS.seed;
@@ -658,7 +682,10 @@ document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click'
 }));
 function hudVisibleFix() { $('hud').classList.toggle('on', mode === 'driving'); $('touch').classList.toggle('on', mode === 'driving' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)); }
 function startDrive() {
-  readSettingsUI(); syncSettingsUI();
+  readSettingsUI();
+  settings.progress = { ...settings.progress, drives: (settings.progress.drives || 0) + 1 };
+  save();
+  syncSettingsUI();
   audio.start(settings.volume, settings.muted);
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   if (settings.quality !== 'auto') applyQuality(settings.quality);
@@ -745,8 +772,9 @@ addEventListener('keydown', (e) => {
   }
 });
 function pauseGame() {
+  bankProgressNow();
   mode = 'paused'; show('scr-pause');
-  $('pauseStats').textContent = `${(player.distance * 0.000621371).toFixed(1)} mi driven · top ${settings.units === 'mph' ? speedMph(player.topSpeedSeen).toFixed(0) : speedKmh(player.topSpeedSeen).toFixed(0)} ${settings.units} · seed ${settings.seed}`;
+  $('pauseStats').textContent = `${(player.distance * 0.000621371).toFixed(1)} mi this session · top ${settings.units === 'mph' ? speedMph(player.topSpeedSeen).toFixed(0) : speedKmh(player.topSpeedSeen).toFixed(0)} ${settings.units} · seed ${settings.seed} · Lifetime ${settings.progress.distanceMi.toFixed(1)} mi · all-time top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
   if (audio.engineGain) audio.engineGain.gain.value = 0;
 }
 function cycleCamera() {
@@ -848,7 +876,7 @@ function updateHUD(dt) {
   $('gearBox').textContent = gearLabel;
   $('gearBox').style.color = player.rpm > playerSpec.redlineRpm * 0.9 ? '#ff6b6b' : '';
   $('rpmBar').style.width = clamp((player.rpm - playerSpec.idleRpm) / (playerSpec.redlineRpm - playerSpec.idleRpm) * 100, 0, 100) + '%';
-  $('odo').textContent = (player.distance * 0.000621371).toFixed(1) + ' mi';
+  $('odo').textContent = (settings.progress.distanceMi + Math.max(0, player.distance - bankedDistanceM) / 1609.344).toFixed(1) + ' mi (lifetime)';
   const surf = surfaceAt(player.x, player.z);
   $('hudSurface').textContent = surf.label + (surf === SURFACES.wet ? ' (grip ↓)' : '');
   $('hudDistrict').textContent = districtAt(player.x, player.z, settings.seed);
@@ -869,7 +897,7 @@ function updateHUD(dt) {
 // ---------- main loop ----------
 let lastPad = null;
 let fps = 60, frameMs = 16;
-let autoTimer = 0, autoWindow = 0, autoFrames = 0;
+let autoTimer = 0, autoWindow = 0, autoFrames = 0, bankTimer = 0;
 const clock = new THREE.Clock();
 let menuOrbit = 0;
 const camPos = new THREE.Vector3(30, 16, 40);
@@ -951,6 +979,7 @@ function animate() {
       if (!policeActive && !over) { /* cooldown handled in stepPolice distance check */ }
     }
     audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm' });
+    bankTimer += rawDt; if (bankTimer > 5) { bankTimer = 0; bankProgressNow(); }
     ensureChunks(player.x, player.z);
   } else {
     // idle world life for menu background
