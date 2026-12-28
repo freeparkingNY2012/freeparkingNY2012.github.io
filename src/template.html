@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Drive America — Procedural American Driving Simulator</title>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+
+  <!-- BOOT -->
+  <section id="screen-boot" class="screen">
+    <div class="boot-inner">
+      <div class="game-logo">DRIVE<span>AMERICA</span></div>
+      <div class="boot-sub">Procedural American open-world driving</div>
+      <div class="boot-bar"><div id="boot-bar-fill"></div></div>
+      <div id="boot-status" class="boot-status">Starting…</div>
+      <div id="boot-unsupported" class="unsupported hidden">
+        <h2>WebGL2 unavailable</h2>
+        <p>Drive America needs WebGL2 to render the 3D world. Please use a current version of
+           Chrome, Edge, Firefox or Safari with hardware acceleration enabled, then reload.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN MENU -->
+  <section id="screen-menu" class="screen hidden">
+    <div class="menu-inner">
+      <div class="game-logo big">DRIVE<span>AMERICA</span></div>
+      <div class="menu-tag">Interstates · Small towns · Open road</div>
+      <nav class="menu-list">
+        <button id="btn-menu-drive" class="menu-btn primary">Drive</button>
+        <button id="btn-menu-bench" class="menu-btn">Performance Setup</button>
+        <button id="btn-menu-settings" class="menu-btn">Settings</button>
+        <button id="btn-menu-controls" class="menu-btn">Controls</button>
+      </nav>
+      <div class="menu-foot"><span id="menu-version">v0.1.0</span> · <span id="menu-save-state">Save loaded</span></div>
+    </div>
+  </section>
+
+  <!-- GARAGE -->
+  <section id="screen-garage" class="screen hidden">
+    <header class="screen-head"><button id="btn-garage-back" class="btn ghost">‹ Back</button><h2>Garage</h2><span id="garage-count" class="muted"></span></header>
+    <div class="garage-layout">
+      <div id="garage-grid" class="garage-grid"></div>
+      <aside class="garage-detail panel">
+        <h3 id="g-name">—</h3>
+        <div id="g-class" class="muted">—</div>
+        <dl id="g-specs" class="specs"></dl>
+        <div class="confidence"><span class="badge-warn">Estimated specs</span><span id="g-confidence" class="muted small"></span></div>
+        <h4>Paint</h4>
+        <div id="paint-row" class="paint-row"></div>
+        <label class="small muted">Custom <input id="paint-custom" type="color" value="#c22430"></label>
+        <button id="btn-garage-continue" class="btn primary wide">Continue to World ›</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- WORLD SETUP -->
+  <section id="screen-world" class="screen hidden">
+    <header class="screen-head"><button id="btn-world-back" class="btn ghost">‹ Back</button><h2>World Setup</h2></header>
+    <div class="panel form-panel">
+      <label>World seed <span class="muted">(same seed ⇒ same world)</span></label>
+      <div class="row"><input id="world-seed" type="text" value="route66" maxlength="40"><button id="btn-random-seed" class="btn">Random</button></div>
+      <label>Time of day <span id="world-tod-label" class="accent">10:30</span></label>
+      <input id="world-tod" type="range" min="0" max="24" step="0.25" value="10.5">
+      <label>Weather</label>
+      <select id="world-weather"><option value="clear">Clear</option><option value="rain">Rain</option></select>
+      <label>Simulation profile</label>
+      <select id="world-profile">
+        <option value="arcade">Arcade</option><option value="assisted">Assisted</option>
+        <option value="simulation">Simulation</option><option value="hardcore">Hardcore</option>
+      </select>
+      <p id="world-profile-desc" class="muted small"></p>
+      <div class="row gap"><button id="btn-world-back2" class="btn">Back</button><button id="btn-world-start" class="btn primary grow">Start Driving</button></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="screen-settings" class="screen hidden">
+    <header class="screen-head"><button id="btn-settings-close" class="btn ghost">‹ Close</button><h2>Settings</h2><span id="set-current-quality" class="muted"></span></header>
+    <div class="settings-layout">
+      <nav class="tabs">
+        <button data-tab="graphics" class="tab active">Graphics</button>
+        <button data-tab="audio" class="tab">Audio</button>
+        <button data-tab="input" class="tab">Input</button>
+        <button data-tab="simulation" class="tab">Simulation</button>
+      </nav>
+      <div class="panel settings-panel">
+        <div id="tab-graphics" class="tab-panel">
+          <label>Quality preset</label>
+          <select id="set-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option><option value="custom">Custom</option></select>
+          <label>Render scale <span id="set-renderScale-val" class="accent">100%</span></label>
+          <input id="set-renderScale" type="range" min="0.4" max="1.5" step="0.05">
+          <label class="check"><input id="set-adaptive" type="checkbox"> Adaptive resolution (measured frame time)</label>
+          <label class="check"><input id="set-shadows" type="checkbox"> Shadows</label>
+          <label>Shadow resolution</label>
+          <select id="set-shadowRes"><option value="1024">1024</option><option value="2048">2048</option><option value="4096">4096</option></select>
+          <label>Vegetation density <span id="set-vegetation-val" class="accent"></span></label>
+          <input id="set-vegetation" type="range" min="0" max="1" step="0.1">
+          <label>Traffic density <span id="set-traffic-val" class="accent"></span></label>
+          <input id="set-traffic" type="range" min="0" max="1.6" step="0.1">
+          <label class="check"><input id="set-rain" type="checkbox"> Rain particles (visual; wet grip still applies)</label>
+          <p class="muted small">GPU time is not exposed by WebGL2 in any browser; the benchmark measures frame times only and says so.</p>
+        </div>
+        <div id="tab-audio" class="tab-panel hidden">
+          <label>Master volume <span id="set-volume-val" class="accent"></span></label>
+          <input id="set-volume" type="range" min="0" max="1" step="0.05">
+          <label class="check"><input id="set-mute" type="checkbox"> Mute audio</label>
+          <p class="muted small">Engine, tire, wind and siren are synthesized live (WebAudio). No audio files.</p>
+        </div>
+        <div id="tab-input" class="tab-panel hidden">
+          <p class="muted small">Click a binding, then press a key. Esc cancels.</p>
+          <div id="bindings-list"></div>
+          <label>Gamepad dead zone <span id="set-deadzone-val" class="accent"></span></label>
+          <input id="set-deadzone" type="range" min="0" max="0.4" step="0.01">
+          <label>Steering sensitivity <span id="set-sensitivity-val" class="accent"></span></label>
+          <input id="set-sensitivity" type="range" min="0.4" max="2" step="0.05">
+          <label class="check"><input id="set-rumble" type="checkbox"> Gamepad vibration (rumble — not torque force feedback)</label>
+          <div id="gp-status" class="muted small">Gamepad: checking…</div>
+          <p class="muted small">Steering wheels, pedals and shifters appear as gamepads where the browser/OS exposes them.
+             True torque force feedback is not available through the standard Gamepad API (rumble only) — see Compatibility notes in the repo.</p>
+        </div>
+        <div id="tab-simulation" class="tab-panel hidden">
+          <label>Simulation profile</label>
+          <select id="set-profile"><option value="arcade">Arcade</option><option value="assisted">Assisted</option><option value="simulation">Simulation</option><option value="hardcore">Hardcore</option></select>
+          <p id="set-profile-desc" class="muted small"></p>
+          <label class="check"><input id="as-abs" type="checkbox"> ABS</label>
+          <label class="check"><input id="as-tc" type="checkbox"> Traction control</label>
+          <label class="check"><input id="as-esc" type="checkbox"> Stability control</label>
+          <label class="check"><input id="as-steer" type="checkbox"> Steering assistance</label>
+          <label class="check"><input id="as-auto" type="checkbox"> Automatic transmission</label>
+          <label class="check"><input id="as-damage" type="checkbox"> Mechanical wear / thermal damage effects</label>
+          <label>HUD preset</label>
+          <select id="set-hud"><option value="driving">Driving</option><option value="casual">Casual</option><option value="racing">Light Racing</option><option value="competitive">Competitive Racing</option><option value="performance">Performance Monitoring</option><option value="debugging">Debugging</option></select>
+          <label>Camera</label>
+          <select id="set-camera"><option value="chase">Chase</option><option value="hood">Hood</option><option value="cockpit">Cockpit</option><option value="orbit">Orbit</option><option value="free">Free Debug</option></select>
+          <p class="muted small">One coherent vehicle model underlies every profile — profiles only change assists and complexity (see repo ARCHITECTURE).</p>
+          <button id="btn-open-bench" class="btn">Open Performance Setup</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BENCHMARK / PERFORMANCE SETUP -->
+  <section id="screen-bench" class="screen hidden translucent">
+    <header class="screen-head"><button id="btn-bench-back" class="btn ghost">‹ Back</button><h2>Performance Setup</h2></header>
+    <div class="panel form-panel">
+      <p class="muted small">Runs a scripted drive and measures real frame times. Nothing is faked:
+         GPU time is not exposed by WebGL2, so only CPU frame pacing is reported.</p>
+      <label>Target</label>
+      <select id="bench-target"><option value="30">30 FPS</option><option value="60" selected>60 FPS</option><option value="120">120 FPS</option></select>
+      <label>Preference</label>
+      <select id="bench-pref"><option value="balanced">Balanced</option><option value="quality">Quality first</option><option value="fps">FPS first</option></select>
+      <div class="boot-bar bench-bar"><div id="bench-bar-fill"></div></div>
+      <div id="bench-results" class="bench-results">Not run yet on this device.</div>
+      <div class="row gap"><button id="btn-bench-run" class="btn primary grow">Run Benchmark</button><button id="btn-bench-apply" class="btn hidden">Apply Recommendation</button></div>
+    </div>
+  </section>
+
+  <!-- PAUSE -->
+  <section id="screen-pause" class="screen hidden translucent">
+    <div class="pause-inner panel">
+      <h2>Paused</h2>
+      <button id="btn-resume" class="menu-btn primary">Resume</button>
+      <button id="btn-pause-settings" class="menu-btn">Settings</button>
+      <button id="btn-respawn" class="menu-btn">Respawn on Road</button>
+      <button id="btn-pause-bench" class="menu-btn">Performance Setup</button>
+      <button id="btn-quit-menu" class="menu-btn danger">Quit to Main Menu</button>
+      <button id="btn-reset-save" class="menu-btn danger">Reset Save Data</button>
+    </div>
+  </section>
+
+  <!-- HUD -->
+  <div id="hud" class="hud hidden" data-preset="casual">
+    <div id="hud-topleft" class="widget">
+      <div id="hud-vehicle" class="hud-vehicle">—</div>
+      <div id="hud-profile" class="muted small">—</div>
+    </div>
+    <div id="hud-presetbar" class="widget row">
+      <button data-preset="driving">Driving</button><button data-preset="casual">Casual</button><button data-preset="racing">Light Racing</button><button data-preset="competitive">Competitive</button><button data-preset="performance">Perf</button><button data-preset="debugging">Debug</button>
+    </div>
+    <div id="hud-police" class="police-banner hidden">POLICE PURSUIT — pull over and stop</div>
+    <div id="hud-center-msg" class="center-msg"></div>
+    <canvas id="minimap" width="190" height="190"></canvas>
+    <div id="hud-telemetry" class="widget panel-lite">
+      <div>Time <span id="t-time">0:00</span></div><div>Distance <span id="t-dist">0.0 km</span></div><div>Top <span id="t-top">0 km/h</span></div>
+    </div>
+    <div id="hud-race" class="widget panel-lite">
+      <div class="race-title">TELEMETRY</div>
+      <div>Tire °C FL <span id="c-tireFL">–</span> FR <span id="c-tireFR">–</span></div>
+      <div>RL <span id="c-tireRL">–</span> RR <span id="c-tireRR">–</span> · Wear <span id="c-wear">0%</span></div>
+      <div>Brake °C <span id="c-brake">–</span></div>
+      <div>Loads kg FL <span id="c-loadFL">–</span> FR <span id="c-loadFR">–</span> RL <span id="c-loadRL">–</span> RR <span id="c-loadRR">–</span></div>
+      <div>G lat <span id="c-glat">0.00</span> long <span id="c-glong">0.00</span></div>
+      <div>Slip <span id="c-slip">0.00</span> · Surface <span id="c-surface">road</span></div>
+    </div>
+    <div id="hud-perf" class="widget panel-lite mono">
+      <div>FPS <span id="p-fps">–</span> · <span id="p-ms">–</span> ms</div>
+      <div>Draws <span id="p-draws">–</span> · Tris <span id="p-tris">–</span></div>
+      <div id="p-mem">Memory: n/a</div>
+      <div id="p-quality">Quality: —</div>
+      <div id="p-scale">Render scale: —</div>
+    </div>
+    <div id="hud-debug" class="widget panel-lite mono">
+      <div id="d-coords">pos –</div><div id="d-seed">seed –</div>
+      <div id="d-phys">phys –</div><div id="d-ai">ai –</div>
+      <div id="d-render">render –</div><div id="d-surface">surface –</div>
+      <div id="d-log" class="debug-log"></div>
+    </div>
+    <div id="hud-assists" class="widget">
+      <span id="as-abs-ind" class="assist on">ABS</span><span id="as-tc-ind" class="assist on">TC</span><span id="as-esc-ind" class="assist on">ESC</span><span id="as-light-ind" class="assist">LIGHTS</span>
+    </div>
+    <div id="hud-speedo" class="widget">
+      <div class="speedo-main"><span id="hud-speed">0</span><span class="speedo-unit">km/h</span></div>
+      <div class="rpm-bar"><div id="rpm-fill"></div><div id="rpm-redline"></div></div>
+      <div class="speedo-sub"><span id="hud-gear" class="gear">D1</span><span id="hud-rps">0 rpm</span></div>
+    </div>
+  </div>
+
+  <!-- TOUCH -->
+  <div id="touch-controls" class="hidden">
+    <div class="touch-side left">
+      <button id="touch-left" class="touch-btn">◀</button>
+      <button id="touch-right" class="touch-btn">▶</button>
+    </div>
+    <div class="touch-side right">
+      <button id="touch-hand" class="touch-btn small">BRK</button>
+      <button id="touch-brake" class="touch-btn brake">BRAKE</button>
+      <button id="touch-gas" class="touch-btn gas">GAS</button>
+    </div>
+  </div>
+</div>
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>
