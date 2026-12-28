@@ -50,6 +50,15 @@ every handoff. Read before claiming work.
   pause→settings), HUD, versioned persistence scaffold.
 - ✅ Standalone artifact `dist/index.html` built and verified.
 
+### Release
+- ✅ Tag `v0.1.0` created and pushed; GitHub Release created at
+  https://github.com/freeparkingNY2012/freeparkingNY2012.github.io/releases/tag/v0.1.0
+- ✅ `dist/index.html` committed to the repo at the tag (served via GitHub Pages).
+- ⚠️ Release **asset upload** failed: `uploads.github.com` is not in the sandbox's
+  allowed hosts, so the binary asset cannot be attached to the Release via `gh`.
+  The artifact is fully available from the repo tag and GitHub Pages. Re-attaching
+  the asset from a network-complete environment is the only outstanding release step.
+
 ### Canonical issues marked done (evidence: code + tests)
 - Phase 0/1 foundation + UI issues (#46, #53, #57, #60, #63, #67, #71, #75, #77, #80,
   #82, #85, #88, #95, #109, #181, #183, #185, #187, #189, #191, #193, #203, #205,
