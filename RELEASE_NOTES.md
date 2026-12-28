@@ -1,41 +1,67 @@
-# DRIVE AMERICA — RELEASE NOTES
+# Drive America — Release Notes
 
-## v0.1.0 — First playable (2026-12-28)
+## v0.1.2 — Longitudinal load transfer (task 4.2.2.1, Issue #10)
+- Dynamic axle loads from previous-substep acceleration (per-vehicle
+  weightFront in catalogue): launch squats onto the rear axle, braking dives
+  forward. Driven-axle load modulates grip limit (RWD gains bite, FWD loses
+  it) and body pitch uses the loads. Unit-tested; 15/15 pass.
 
-**Artifact:** `index.html` (125 KB, single self-contained file — no WASM,
-no network, no external assets). Playable at the GitHub Pages root.
+## v0.1.1 — Hotfix + lifetime progress (task 8.2.2.1, Issue #16)
+- Fixed: v0.1.0 `startDrive` referenced `settings.progress` before the save
+  schema defined it (Drive button would throw for fresh saves). Caught by
+  post-merge audit of a parallel-edit race that also dropped the chunk-seam
+  road de-duplication, finer ground mesh (seg 20→36) and traffic heading
+  easing — all restored and verified by grep + gates.
+- Added: lifetime progress persistence (distance/top-speed/drives banked
+  every 5 s, on pause, vehicle swap, tab hide/unload; shown on main menu,
+  pause screen and HUD odometer). Unit-tested (`bankProgress`).
+- Verified: `npm test` 14/14, build + standalone gate pass.
 
-### Highlights
-- Seeded procedural American highway world (deterministic): winding road,
-  elevation, cross streets, roadside props, camera-following terrain.
-- 8-car catalog (parametric meshes, honestly labeled estimated specs),
-  bicycle-model physics with ABS/traction/stability assists, reverse gear,
-  handbrake, weather grip.
-- Traffic with car-following + police pursuit with pull-over interaction.
-- Day/night cycle with headlights, 4 weather presets, 4 cameras
-  (chase/hood/orbit/cinematic), HUD + rotating minimap.
-- Synthesized engine/wind/skid/horn audio (WebAudio, zero audio files).
-- localStorage saves with Continue; touch controls; quality tiers
-  (Low/Medium/High) with WebGL2→WebGL1 fallback.
+## v0.1.0 — First playable procedural drive (single HTML)
+Status: built + unit-tested + standalone-gated. Real-browser manual pass owed
+(see TEST_PLAN.md); do not treat as fully validated.
 
-### Task IDs completed
-1.x foundation/docs/build · 2.x Godot eval + WASM veto (ADR-001) · 3.x world
-gen · 4.x vehicles/physics · 5.x renderer · 6.1/6.3 traffic/police ·
-7.1 input · 8.x UX · 9.1/9.2 audio · 10.1 tiers · 11.1–11.3 validation.
+### Added
+- Single self-contained HTML deliverable (three.js inlined, **no WASM**, no
+  network, no external assets) — works from GitHub Pages or `file://`.
+- Deterministic procedural infinite world: seeded terrain, road grid with
+  wider interstate lines, district rings (city/suburban/smalltown/rural/
+  desert/forest/mountain), chunk streaming (3×3), procedural canvas textures
+  (asphalt+markings, grass, sand, buildings, houses).
+- Driveable car with pure-model physics: torque curve, auto/manual gearbox +
+  reverse, ABS brakes w/ heat fade, aero+rolling drag, bicycle steering,
+  surface grip (asphalt/wet/gravel/grass/sand), wheelspin + TCS, sim-depth
+  profiles (arcade/assisted/simulation/hardcore).
+- 5 vehicle archetypes in a garage (labelled stylised, not verified specs),
+  lane-following traffic, speeding police pursuit with bust/restart.
+- Day/night cycle, weather (clear/rain/fog/storm) with wet roads + rain
+  particles, headlights/lamps at night, chase/hood/cinematic cameras.
+- Full game flow: boot → main menu → garage/settings/how-to → driving HUD
+  (speed/gear/RPM/minimap/odometer) → pause. Keyboard + gamepad (rumble) +
+  touch controls. Procedural WebAudio engine/tyre/rain/collision sounds.
+- Settings + versioned localStorage save (seed, vehicle, quality, assists,
+  weather/time, units, audio, traffic). Quality tiers + measured-FPS auto
+  mode + real-render benchmark + perf overlay.
+- Bootstrap docs per MASTER_PROMPT §4, hierarchical task tree (TASKS.md),
+  requirement traceability, ADRs (incl. Godot rejected: WASM-only export).
 
-### Test evidence
-- Node: world determinism, acceleration/braking/steering/reverse/grip,
-  geometry audit (all meshes finite, indices valid, road normals +Y).
-- Headless smoke drive (fake GL): boot→114 mph→pause→save. Passed.
-- Real-browser GPU verification pending (task 12.1.1) — see
-  COMPATIBILITY_MATRIX.md. No browser exists in the build sandbox.
+### Verification
+- `npm test`: 13/13 pass. `npm run build` + `npm run check`: pass (~800 KiB).
+- One real bug caught by tests pre-release: wheelspin didn't cost acceleration
+  without TCS — fixed in physics model, test kept.
 
 ### Known limitations
-Blob shadows (no shadow maps yet), no rain particles, no gamepad yet,
-lane-following traffic only, wet-steering needs tuning, no damage/fuel.
-Full list in CURRENT_STATE.md.
+WebGL2 required; no vehicle interiors; traffic is grid-lane following (no
+traffic lights/routing); no post-processing beyond tone mapping; manual
+browser/device pass still owed. See CURRENT_STATE.md.
 
-## v0.1.1 (planned)
-Browser hardening: matrix sweep, driver-specific shader fixes, FPS fixes.
-## v0.2.0 (planned)
-Gamepad input, intersection traffic AI, manual gearbox UI, wet-grip tuning.
+## v0.1.3 — Parallel-branch reconciliation (PR #66)
+Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
+based on `5a19739`) into the v0.1.2 line. Shipped game unchanged
+(chunk-streamed three.js build). Added: complete generated requirement
+inventory `REQUIREMENT_TRACEABILITY_FULL.md` (1,669 rows,
+`tools/gen_traceability.py`), tested pure core `src/js/` + suites
+(`tests/*.test.mjs`; combined `npm test` runs both suites), CI workflow,
+and merged bootstrap decisions. The duplicate custom-WebGL2 shell from the
+parallel branch was removed in favour of the shipped renderer.
+Verification: combined `npm test`, `npm run build`, `npm run check` (see PR #66).

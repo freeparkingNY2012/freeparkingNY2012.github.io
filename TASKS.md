@@ -1,149 +1,133 @@
-# DRIVE AMERICA — TASK TREE
+# Drive America — Hierarchical Task Tree
 
-Deeply nested decomposition (≥4 levels in all major epics). IDs are stable;
-GitHub Issues mirror leaf tasks. Status: ✅ done in v0.1.0 · 🔜 next ·
-⏳ queued · 🛑 deferred with rationale · 🚫 rejected.
+IDs: `phase.subphase.task.leaf` (≥4 levels). Status: ✅ done in v0.1.0 ·
+🔄 partial base shipped · ⬜ backlog. GitHub Issues mirror the ✅/🔄 boundary
+tasks + all Phase-9 validation leaves (see repo Issues; numbers recorded in
+CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 
-## 1. Project foundation
-- 1.1 Documentation system
-  - 1.1.1 Requirement catalog with stable IDs (1629 reqs) ✅
-    - 1.1.1.1 Parser (`tools/gen-requirements.js`) — SPEC §3–16 bullets → IDs ✅
-    - 1.1.1.2 SPEC §17 prefix scheme (VIS/OPT/PHY/WRL/VEH/INP/UX/PERF/SYS/AUD/SIM) ✅
-  - 1.1.2 Traceability matrix (req → task → impl → test → status) ✅
-  - 1.1.3 Architecture + decision records ✅
-- 1.2 Repository & release pipeline
-  - 1.2.1 Single-file build (`build.js` inlines 12 modules → `index.html`) ✅
-  - 1.2.2 GitHub Pages serving root `index.html` ✅
-  - 1.2.3 Release process (tag + GitHub Release + artifact) ✅
-    - 1.2.3.1 v0.1.0 first playable ✅
+## 1 Bootstrap & toolchain
+- 1.1 Spec & decisions
+  - 1.1.1.1 ✅ Evaluate Godot first; reject WASM export (ADR-001) [SYS-006]
+  - 1.1.1.2 ✅ Preserve SPEC.md verbatim; assign SYS/WRL/… requirement IDs [SYS-005]
+  - 1.1.1.3 ✅ Write DECISIONS.md ADR-001…008
+- 1.2 Build pipeline
+  - 1.2.1.1 ✅ esbuild bundle three inline → single HTML [SYS-001]
+  - 1.2.1.2 ✅ Standalone gate: no .wasm/external refs (`tools/check-standalone.mjs`) [SYS-002/003]
+  - 1.2.1.3 ✅ Canvas-procedural textures — zero asset files [SYS-010]
+  - 1.2.2.1 ✅ Root `index.html` = Pages deliverable; .gitignore dist/node_modules [SYS-004]
+  - 1.2.2.2 🔄 Dev server (`tools/dev.mjs`, 0.0.0.0:8080) — used for preview
+- 1.3 Documentation set (MASTER_PROMPT §4)
+  - 1.3.1.1 ✅ TRACEABILITY / ARCHITECTURE / DECISIONS / ROADMAP / TASKS
+  - 1.3.1.2 ✅ TEMPLATE / COMPATIBILITY / ASSET_MANIFEST / TEST_PLAN / QUALITY_GATES
+  - 1.3.1.3 ✅ RELEASE_NOTES v0.1.0 / CURRENT_STATE / NEXT_TASK
 
-## 2. Technology evaluation
-- 2.1 Godot evaluation (MASTER_PROMPT §5: evaluate first)
-  - 2.1.1 HTML5 export analysis ✅ → requires WASM module + multi-file payload
-  - 2.1.2 Veto decision recorded (ADR-001) ✅
-- 2.2 Browser-native renderer evaluation
-  - 2.2.1 WebGL2 path (preferred) ✅
-  - 2.2.2 WebGL1 fallback, shared ES 1.00 shaders ✅
-  - 2.2.3 Capability detection + quality tiers ✅
-    - 2.2.3.1 Runtime caps line (API/renderer/max texture) in menu ✅
-    - 2.2.3.2 Honest no-WebGL screen ✅
+## 2 World generation
+- 2.1 Determinism & terrain
+  - 2.1.1.1 ✅ mulberry32 + hash2 seeded RNG [WRL-001] (tests)
+  - 2.1.2.1 ✅ Value-noise terrain, origin-flat, road-centreline flattening [WRL-004] (tests)
+- 2.2 Roads
+  - 2.2.1.1 ✅ 180 m grid + 720 m interstate lines, terrain-following strips [WRL-002]
+  - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]
+  - 2.2.2.1 ⬜ Interchange ramps (prototype, measure) [WRL-003]
+  - 2.2.2.2 ⬜ Bridges/tunnels placement rules [WRL-003]
+- 2.3 Districts
+  - 2.3.1.1 ✅ city/suburban/smalltown/rural/desert/forest/mountain [WRL-005] (tests)
+- 2.4 Roadside placement
+  - 2.4.1.1 ✅ Instanced buildings/houses/trees/pines/rocks/poles/lamps/barriers [WRL-006]
+  - 2.4.1.2 ✅ Per-chunk colliders from same placements [WRL-009]
+- 2.5 Streaming
+  - 2.5.1.1 ✅ 3×3 chunk window build/dispose on crossing [WRL-008]
+  - 2.5.1.2 ✅ Shared groundHeight/surfaceAt for render+physics [WRL-009]
 
-## 3. Procedural world generation (WRL-*)
-- 3.1 Determinism core
-  - 3.1.1 Seeded RNG (mulberry32 + FNV string hash) ✅
-  - 3.1.2 Value-noise 1D/2D + fBm ✅
-- 3.2 Road network
-  - 3.2.1 Primary centerline (curvature + elevation noise) ✅
-  - 3.2.2 Cross streets / intersections every ~520 m ✅
-  - 3.2.3 Parametric road types (lanes param: 2-lane rural ↔ 4-lane highway) ✅
-    - 3.2.3.1 Lane-count parameterization ✅
-    - 3.2.3.2 Elevation regimes (flat→mountain via noise amplitude) ⏳
-  - 3.2.4 Real-world road replication mode 🛑 deferred (SPEC §3.2 optional; needs data pipeline)
-  - 3.2.5 Bridges/tunnels/overpasses 🛑 deferred
-  - 3.2.6 City grid generation ⏳
-- 3.3 Terrain & roadside
-  - 3.3.1 Shared `sampleTerrain(x,z)` sampler ✅
-  - 3.3.2 Road-elevation flattening (spatial grid, 44 m blend) ✅
-  - 3.3.3 Vegetation/rock placement (seeded scatter) ✅
-  - 3.3.4 Buildings/signs/lamps placement ✅
-    - 3.3.4.1 Intersection-biased buildings ✅
-    - 3.3.4.2 Named-route sign content ⏳
+## 3 Vehicles
+- 3.1 Catalogue
+  - 3.1.1.1 ✅ 5 archetypes w/ confidence+unverified labels [VEH-001] (tests)
+  - 3.1.2.1 ⬜ Add categories only w/ sourced-data discipline (never invented-as-verified)
+- 3.2 Presentation
+  - 3.2.1.1 ✅ Procedural exterior mesh (body/cab/nose/glass) [VEH-002]
+  - 3.2.1.2 ✅ Emissive lights + night headlight spotlight [VEH-004]
+  - 3.2.1.3 ✅ Lean/pitch suspension-visual proxy [VEH-005]
+  - 3.2.1.4 ✅ Steer/spin wheels [VEH-006]
+  - 3.2.1.5 ✅ Paint material per vehicle [VEH-008]
+  - 3.2.2.1 ⬜ Interior/cockpit/dashboard [VEH-003]
+  - 3.2.2.2 ⬜ Brake glow + tyre deformation visuals [VEH-007]
+  - 3.2.2.3 ⬜ Dirt/damage surface layering [VEH-009]
 
-## 4. Vehicles & physics (VEH-*, PHY-*)
-- 4.1 Vehicle catalog
-  - 4.1.1 Eight real-car templates, SI units, `verified:false` flags ✅
-  - 4.1.2 Parametric mesh builder (muscle/sports/supercar/truck classes) ✅
-  - 4.1.3 Traffic car variants (3 templates × palette) ✅
-  - 4.1.4 Police cruiser + light bar ✅
-- 4.2 Dynamics
-  - 4.2.1 Bicycle-model core (longitudinal + lateral) ✅
-  - 4.2.2 Powertrain
-    - 4.2.2.1 Engine torque curve + redline limiter ✅
-    - 4.2.2.2 Automatic gearbox (geometric ratios, shift logic) ✅
-    - 4.2.2.3 Reverse gear ✅
-    - 4.2.2.4 Manual gearbox mode ⏳ (physics stub exists; UI pending)
-  - 4.2.3 Tires & surfaces
-    - 4.2.3.1 Load-capped slip model ✅
-    - 4.2.3.2 Surface grip (road/off-road) ✅
-    - 4.2.3.3 Weather grip scaling (rain) ✅
-      - 4.2.3.3.1 Wet over-rotation tuning 🔜 (`NEXT_TASK` #3)
-  - 4.2.4 Assists: ABS ✅ · traction ✅ · stability ✅
-  - 4.2.5 Vertical suspension (spring to road/terrain) ✅
-  - 4.2.6 Advanced systems
-    - 4.2.6.1 Per-wheel load transfer ⏳
-    - 4.2.6.2 Slope gravity on grades ⏳
-    - 4.2.6.3 Thermal model (brake/engine temps — basic stub) ⏳
-    - 4.2.6.4 Aero lift/downforce ⏳
-- 4.3 Damage, fuel, wear 🛑 deferred (post-MVP)
+## 4 Dynamics
+- 4.1 Mass — 4.1.1.1 ✅ spec.mass drives all forces [PHY-001]
+- 4.2 Suspension — 4.2.1.1 🔄 visual lean only + load-based pitch [PHY-002]; 4.2.2.1 🔄 longitudinal load transfer + driven-axle grip (#10, tested); travel/damping model still ⬜
+- 4.3 Steering — 4.3.1.1 ✅ bicycle yaw + speed-sensitive lock [PHY-003] (tests)
+- 4.4 Tyres/surfaces — 4.4.1.1 ✅ grip limit + wheelspin loss [PHY-004];
+  4.4.1.2 ✅ asphalt/wet/gravel/grass/sand table [PHY-010] (tests)
+- 4.5 Engine — 4.5.1.1 ✅ torque curve [PHY-005] (tests)
+- 4.6 Gearbox — 4.6.1.1 ✅ auto/manual/shift/reverse [PHY-006] (tests)
+- 4.7 Brakes — 4.7.1.1 ✅ force + ABS cap [PHY-007] (tests)
+- 4.8 Aero — 4.8.1.1 ✅ Cd·A drag + rolling [PHY-008] (60 s test)
+- 4.9 Thermal — 4.9.1.1 🔄 brakeTemp fade proxy [PHY-009]; 4.9.2.1 ⬜ tyre temp/wear, engine cooling
+- 4.10 Collision/damage — 4.10.1.1 ✅ circle push-out + speed shed [PHY-011];
+  4.10.2.1 ⬜ damage/failures [PHY-012]
+- 4.11 Numerics — 4.11.1.1 ✅ 120 Hz substep tests [PHY-013]
 
-## 5. Rendering (VIS-*)
-- 5.1 GL core + shader program (lit / road / emissive / shadow modes) ✅
-- 5.2 Sky & sun
-  - 5.2.1 Time-of-day sun path + palettes ✅
-  - 5.2.2 Gradient sky + sun disc/glow ✅
-  - 5.2.3 Night stars ✅
-  - 5.2.4 Clouds ⏳
-- 5.3 Terrain + road rendering ✅ (road markings in fragment shader)
-- 5.4 Props rendering (merged static mesh) ✅
-  - 5.4.1 Distance culling / LOD ⏳
-  - 5.4.2 Instancing (WebGL2 only) ⏳
-- 5.5 Vehicle rendering ✅ (spinning/steering wheels, lights, blob shadows)
-- 5.6 Shadows
-  - 5.6.1 Blob shadows ✅
-  - 5.6.2 Shadow-map prototype + perf measurement 🔜
-- 5.7 Weather rendering
-  - 5.7.1 Fog/overcast/rain palettes + wet road darkening ✅
-  - 5.7.2 Rain particles ⏳
-  - 5.7.3 Snow/ice surfaces 🛑 deferred
-- 5.8 Anti-aliasing: context MSAA ✅ · FXAA ⏳
-- 5.9 Reflections (cubemap/SSR) 🛑 deferred (perf budget)
+## 5 Rendering & environment
+- 5.1 Renderer — 5.1.1.1 ✅ three WebGL2, ACES, MSAA [VIS-006]; 5.1.1.2 🔄 benchmark = live-render timing [SYS-007]
+- 5.2 Materials/lighting — 5.2.1.1 ✅ standard materials + canvas maps [VIS-001];
+  5.2.2.1 ✅ PCF soft shadows, tier-sized [VIS-002]
+- 5.3 Environment — 5.3.1.1 ✅ sun cycle/day-night [VIS-003];
+  5.3.2.1 ✅ fog tiers by weather [VIS-004]; 5.3.2.2 ✅ rain points [VIS-005]
+- 5.4 Cameras — 5.4.1.1 ✅ chase/hood/cinematic [UX-001]
+- 5.5 Advanced — 5.5.1.1 ⬜ reflections/probes prototype [VIS-007];
+  5.5.2.1 ⬜ post chain prototype (bloom/SMAA) measured [VIS-008];
+  5.5.3.1 ⬜ volumetrics evaluation [VIS-007]
+- 5.6 Vegetation — 5.6.1.1 ✅ instanced flora density by tier [VIS-009]
 
-## 6. Traffic & police AI
-- 6.1 Lane following + car-following gaps ✅
-- 6.2 Intersection behavior (turning, yielding) 🔜
-- 6.3 Police pursuit + pull-over ✅
-  - 6.3.1 Pursuit speed control ✅
-  - 6.3.2 Pull-over dialogue/banner ✅
-  - 6.3.3 Escalating pursuit / roadblocks ⏳
+## 6 Traffic & police
+- 6.1 Traffic — 6.1.1.1 ✅ lane following + intersection turns [WRL-010];
+  6.1.1.2 ✅ spawn/recycle by radius+density [WRL-013];
+  6.1.2.1 ⬜ graph routing + density by district [WRL-011];
+  6.1.2.2 ⬜ signals/right-of-way/lane changes [WRL-011]
+- 6.2 Police — 6.2.1.1 ✅ speeding detection [WRL-012];
+  6.2.1.2 ✅ pursuit steering + light bar [WRL-012];
+  6.2.1.3 ✅ bust when stopped by patrol; R restart [WRL-012]
 
-## 7. Input (INP-*)
-- 7.1 Keyboard (WASD/arrows, smoothed steering) ✅
-- 7.1.1 Touch controls ✅
-- 7.2 Gamepad & wheel FFB 🔜 (Gamepad API; FFB platform-limited)
-  - 7.2.1 Gamepad mapping + deadzones 🔜
-  - 7.2.2 Force feedback 🛑 platform-limited (no standard web FFB API)
+## 7 Input & audio
+- 7.1 Devices — 7.1.1.1 ✅ keyboard [INP-001]; 7.1.2.1 ✅ gamepad poll [INP-002];
+  7.1.3.1 ✅ touch buttons [INP-003]
+- 7.2 Peripherals — 7.2.1.1 ✅ rumble adapter, labelled not-FFB [INP-005];
+  7.2.2.1 ⬜ wheel/pedal/shifter adapters where APIs allow [INP-004]
+- 7.3 Calibration — 7.3.1.1 ⬜ dead-zones/curves/remap UI [INP-006]
+- 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
+  7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 ⬜ spatial/interior mix [AUD-003]
 
-## 8. UX / UI (UX-*)
-- 8.1 Menu flow (seed/vehicle/paint/quality/weather) ✅
-- 8.2 HUD (speed/gear/RPM/odo/clock/weather) ✅
-- 8.3 Minimap (rotating, traffic + police dots) ✅
-- 8.4 Cameras: chase ✅ hood ✅ orbit ✅ cinematic ✅ · interior ⏳ · rear-view mirror ⏳
-- 8.5 Pause menu + settings + assists ✅
-- 8.6 Save/continue (localStorage) ✅
-- 8.7 Photo mode (cinematic cam + drag orbit) ✅-lite · dedicated mode ⏳
+## 8 UX, saves, performance
+- 8.1 Flow — 8.1.1.1 ✅ boot/menu/garage/settings/how/pause/HUD [UX-001];
+  8.1.1.2 ✅ minimap [UX-003]; 8.1.2.1 ⬜ six UI presets as mixable widgets [UX-002]
+- 8.2 Saves — 8.2.1.1 ✅ versioned settings/seed/vehicle migration [SAV-001] (tests);
+  8.2.2.1 🔄 lifetime distance/top-speed/drives persisted + banked (Issue #16) [SAV-002]; garage collection/unlocks still ⬜
+- 8.3 Performance — 8.3.1.1 ✅ tiers + measured auto + target FPS [PERF-001/002];
+  8.3.1.2 ✅ perf overlay (FPS/ms/calls/tris) [PERF-003];
+  8.3.2.1 ⬜ saved benchmark profiles
 
-## 9. Audio (AUD-*)
-- 9.1 Synthesized engine ✅
-- 9.2 Wind + skid + horn ✅
-- 9.3 Music/radio 🛑 deferred (licensing — procedural ambient loop could substitute)
+## 9 Validation & release hardening (NEXT — browser pass owed)
+- 9.1.1.1 ⬜ Browser pass: boot→drive 2 min, zero console errors (TEST_PLAN §Manual 1–2)
+- 9.1.1.2 ⬜ Chunk-crossing ×4 districts, no holes/non-finite HUD (Manual 3)
+- 9.1.1.3 ⬜ Garage/settings/weather/night feature sweep (Manual 4)
+- 9.1.1.4 ⬜ Police loop: speeding→pursuit→busted→R restart (Manual 5)
+- 9.1.1.5 ⬜ Gamepad + touch device checks (Manual 6)
+- 9.1.1.6 ⬜ Pause/save-reload/reset-save checks (Manual 7)
+- 9.1.1.7 ⬜ Perf overlay vs benchmark correlation (Manual 8)
+- 9.1.1.8 ⬜ Low-tier + auto-step-down sanity (Manual 9)
+- 9.2.1.1 ⬜ GitHub Pages URL verification (root index.html live)
+- 9.2.1.2 ⬜ Record results honestly in RELEASE_NOTES/CURRENT_STATE; bump gates
 
-## 10. Performance & tiers (PERF-*, OPT-*)
-- 10.1 Quality presets (pixel ratio, terrain density, fog) ✅
-- 10.2 Dynamic resolution scaling ⏳
-- 10.3 Benchmark mode ⏳
-- 10.4 Frustum culling + chunked props ⏳
+## 10 Advanced technique research (SPEC §§5/7 catalog)
+- 10.1.1.1 ⬜ Per-technique: benefit → compat → prototype → measure → decide (§18)
+- 10.1.1.2 ⬜ Texture/geometry streaming budgets evaluation [OPT-007]
 
-## 11. Validation
-- 11.1 Node logic tests (determinism, accel/brake/steer/reverse/grip) ✅
-- 11.2 Headless smoke test (fake GL boot→drive→pause→save) ✅
-- 11.3 Geometry audit (finiteness, indices, normals) ✅
-- 11.4 Real-browser matrix verification 🔜 (first: `12.1.1`)
-  - 11.4.1 Chrome/Edge (ANGLE) 🔜
-  - 11.4.2 Firefox 🔜
-  - 11.4.3 Safari (WebGL2 maturity) 🔜
-
-## 12. Releases
-- 12.1 v0.1.0 — first playable single-file build ✅
-  - 12.1.1 Real-browser verification pass 🔜 (immediate next — see NEXT_TASK.md)
-- 12.2 v0.2.0 — gamepad + intersection AI + wet tuning ⏳
-- 12.3 v1.0 — feature-complete vs SPEC acceptance (§19) ⏳
+## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
+Second task tree created concurrently; still-valid ready items (GitHub):
+WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ·
+hamlet/interchange connectors #32 · graph routing #33 (= #8 here) ·
+intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
+validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
+interior audio switch #43 · WebHID FFB research #45 · verify script #47.
+Chunk streaming (their #29) is already implemented on this line — superseded.

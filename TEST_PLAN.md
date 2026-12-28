@@ -1,44 +1,42 @@
-# DRIVE AMERICA — TEST PLAN
+# Drive America — Test Plan
 
-Verification layers, strongest first. A requirement counts as *Implemented*
-only with functioning behavior + a test (SPEC §19) — toggles/placeholders
-do not count.
+## Automated (Node, runs anywhere) — `npm test`, `npm run build`, `npm run check`
+13 unit tests in `tests/core.test.js` cover the pure core:
+- Determinism: `mulberry32` repeatability/seed divergence; `terrainHeight`,
+  `districtAt`, chunk tiling (`ROAD_SPACING*2 = CHUNK_SIZE`, negative coords).
+- Physics invariants: launch acceleration, auto-shift, braking to standstill
+  (no creep), 60 s full-throttle bounded top speed (finite, drag-limited),
+  steering yaw integration, wet-vs-dry grip difference, torque/rpm sanity.
+- Save: v1→v2 migration, garbage clamping; sim-profile assist tables.
+- Vehicles: catalogue sanity + "unverified" labelling present.
 
-## L1 — Node logic tests (headless, run in sandbox)
-Location: ad-hoc scripts; formalize into `tools/` as they stabilize.
-- **World determinism**: same seed → identical centerline (byte-equal points);
-  different seed → different. ✅ v0.1.0
-- **Physics**: full-throttle acceleration (Mustang-class 0→114 mph/10 s),
-  braking distance sanity, steering yaw response, reverse gear engagement,
-  wet-grip slide increase, no NaN/Inf in state after mixed inputs. ✅ v0.1.0
-- **Geometry audit**: all meshes (road/props/sky/shadow/8 cars) finite
-  positions/normals/colors, indices < vertex count, road normals +Y. ✅ v0.1.0
+Gates (`tools/check-standalone.mjs`): single file exists; no `.wasm`; no
+external `<script src>`/stylesheet/`src|href` URLs; sane size; game marker.
 
-## L2 — Headless full-game smoke test (fake DOM + fake WebGL Proxy)
-Boots the real `main.js` wiring: module load → menu build → attract frames →
-Drive click → 600 frames throttle (expect ~114 mph, gear 5) → steering →
-Escape pause → resume → localStorage save present. ✅ v0.1.0 (caught 2 real
-bugs during development: unscoped `lightsOn`, empty-select weather crash).
+## Manual browser pass (owed — track in TASKS phase 9)
+Sandbox has no browser; the following are real-browser checks a human/agent
+with a browser must run and record honestly (never fabricate results):
+1. Load `index.html` from `file://` and from GitHub Pages preview.
+2. Boot→Enter→Free Drive; drive 2 min (WASD), confirm no console errors.
+3. Cross ≥4 chunk boundaries in each district ring; confirm streaming, no
+   missing ground, no non-finite positions in HUD/minimap.
+4. Garage swap vehicle; settings seed change (world rebuilds); weather rain
+   (grip visibly lower, rain points), fog, night headlights.
+5. Speed in city >2 s ⇒ police appears; stop ⇒ busted; R restarts.
+6. Gamepad if available (steer/gas/brake/shift/rumble); touch device/emulator
+   (buttons drive the car). Cameras C: chase/hood/cinematic.
+7. Pause/resume; mute M; reload ⇒ save restored; Reset save ⇒ defaults.
+8. Perf overlay on: numbers correlate with Settings→Run benchmark output.
+9. Low-end sanity: quality Low still drives; Auto steps down under load.
 
-## L3 — Syntax/static gates
-- `node --check` every module. ✅ v0.1.0
-- Build reproducibility: `node build.js` → single `index.html`, no external refs. ✅
+## Performance validation
+- In-game benchmark = real timed renders of live scene (no synthetic claims).
+- Perf overlay FPS/ms/calls/tris come from `renderer.info` + clock (measured).
+- Regression watch: build size, chunk build hitches, auto-tier oscillation.
 
-## L4 — Real-browser verification (pending, task 11.4 / 12.1.1)
-Sandbox has no browser; this layer runs on the published page:
-- Shader compile on ANGLE (D3D11), Metal, OpenGL paths; WebGL1 fallback path
-  (force by disabling WebGL2 in prefs).
-- FPS at Low/Medium/High on integrated GPU; HUD readout documented.
-- Full loop: menu → drive → cameras → night → rain → pause → save/continue.
-- Mobile viewport + touch pedals.
-Record per-browser results in COMPATIBILITY_MATRIX.md.
+## Distinguish value kinds (SPEC §16)
+Measured (FPS, benchmark) vs simulated (physics) vs estimated (none claimed)
+vs externally verified (none claimed for vehicle data) — labelled as such.
 
-## L5 — Regression discipline
-Every release increment reruns L1–L3 and re-checks affected L4 rows.
-Known weak spot to watch: rain steering over-rotation (tire tuning task
-4.2.3.3.1) — re-run L1 grip test after tuning.
-
-## Acceptance mapping
-`REQUIREMENT_TRACEABILITY.md` links each requirement ID → task → code →
-test layer → status (Proposed/Researched/Prototyped/Implemented/Validated/
-Deferred/platform-limited/Rejected per SPEC §19).
+Suite note (v0.1.3): `npm test` also runs `tests/*.test.mjs` (parallel-branch
+pure core: RNG/world/physics/save/vehicle suites, 31 tests).

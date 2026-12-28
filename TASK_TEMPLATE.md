@@ -1,36 +1,21 @@
-# Task Template — GitHub-ready atomic task
+# Task template (copy for every atomic task; ≥4-level numeric ID)
 
-Copy into a new GitHub Issue. One issue = one claimable unit of work
-(AGENT_PROTOCOL). Keep IDs stable forever; never reuse a retired ID.
+## ID / Title
+`<phase>.<subphase>.<task>.<leaf>` — one-line imperative title.
 
----
+- **Requirement IDs:** SYS-…/WRL-…/PHY-… (see REQUIREMENT_TRACEABILITY.md)
+- **Objective:** the single behaviour this delivers.
+- **Exact scope:** files/modules touched; behaviour in/out.
+- **Non-goals:** explicitly excluded neighbours (prevents scope creep).
+- **Dependencies:** task IDs that must be done first; `none` if leaf-ready.
+- **Expected files:** e.g. `src/physics.js`, `tests/core.test.js`.
+- **Acceptance criteria:** checkbox list of observable outcomes.
+- **Validation:** exact command (`npm test`, `npm run build`, `npm run check`)
+  or precise manual steps (browser, input, expected on-screen result).
+- **Risk & rollback:** what could regress; revert path (single commit/revert of named files).
+- **Status:** proposed → claimed → in-progress → validated → done (+ date-free).
+- **GitHub:** Issue #__ · Branch `__` · PR #__
+- **Claim:** agent/session id + claimed task IDs (per AGENT_PROTOCOL §3).
 
-**ID:** `<epic>.<sub>.<task>.<leaf>`
-**Title:** `[<ID>] <imperative one-liner>`
-**Labels:** `status:ready` · `type:implementation|research|test|documentation` · `priority:critical|high|normal`
-**Branch:** `task/<ID>-<slug>`
-
-## Requirement IDs (from REQUIREMENTS.md)
-- e.g. VIS-SKY-00x, PHY-TIR-00x … (list every ID this task will satisfy)
-
-## Context
-Why this exists; link SPEC/MASTER_PROMPT section. What is true today.
-
-## Scope
-Concrete deliverables. Bulleted, checkable.
-
-## Out of scope
-Explicit non-goals (prevents scope creep and fake completion).
-
-## Implementation plan
-Files to touch, approach, fallbacks, performance notes.
-
-## Acceptance criteria
-- [ ] Behavior demonstrable (not a toggle/placeholder)
-- [ ] Test added/run: L1 Node / L2 smoke / L4 browser (name it)
-- [ ] Perf impact measured or argued ≤ budget
-- [ ] Docs updated: REQUIREMENT_TRACEABILITY status/evidence for each ID
-
-## Risks / alternatives
-## Handoff notes (filled on completion)
-- Commit/PR links · test evidence · limitations discovered · next task
+Rules (MASTER_PROMPT §6): one behaviour per leaf; no time estimates anywhere;
+leave CURRENT_STATE/NEXT_TASK updated so a fresh agent can resume cold.

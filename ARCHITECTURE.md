@@ -1,85 +1,68 @@
-# DRIVE AMERICA — ARCHITECTURE
+# Drive America — Architecture
 
-Single-file HTML5 driving game. No engine runtime, no WASM, no network
-after load. Static hosting (GitHub Pages). See `DECISIONS.md` for rationale
-(Godot evaluated first, web export rejected on the WASM veto).
+## Deliverable shape
+One self-contained HTML file (`index.html`, built from `index.template.html` +
+esbuild bundle of `src/main.js`). No WASM, no network, no backend, no external
+assets. Three.js (MIT) is bundled inline at build time; the shipped file has
+zero runtime dependencies (enforced by `tools/check-standalone.mjs`).
 
-## Module map (build order = load order)
-
-| File | Role | Browser-only? |
+## Module boundaries (source of truth in `src/`)
+| Module | Responsibility | Depends on |
 |---|---|---|
-| `src/core/rng.js` | mulberry32 seeded RNG + string-seed hash | No — Node-tested |
-| `src/core/math.js` | clamp/lerp/smoothstep/angle helpers | No |
-| `src/core/noise.js` | seeded value noise 1D/2D + fBm | No |
-| `src/core/world.js` | `generateWorld(seed)`: centerline, cross streets, roadside objects, `sampleTerrain`, bounds, spawn | No |
-| `src/core/vehicles.js` | 8-car catalog (mass, torque, gears, aero, tires), `verified` flags | No |
-| `src/core/vehicle.js` | `createVehicleState` / `stepVehicle`: bicycle model, 240 Hz substeps, gearbox, assists, suspension, surface grip | No |
-| `src/render/gl.js` | context factory (WebGL2→WebGL1), ES 1.00 program compile, buffers, mat4 lib | Yes (WebGL) |
-| `src/render/meshes.js` | MeshBuilder + procedural geometry: cars (parametric), wheels, road ribbon, roadside props, sky dome, blob shadow, road spatial grid | No (pure data) |
-| `src/render/view.js` | scene renderer: shaders (lit/road/emissive/shadow + sky), camera-following terrain, sun/sky/fog palettes, traffic/player/police drawing, camera modes | Yes |
-| `src/input/input.js` | keyboard state + smoothed driving controls, touch flags | Yes (DOM events) |
-| `src/audio/audio.js` | WebAudio synth: engine, wind, skid, horn | Yes (WebAudio) |
-| `src/main.js` | game controller: boot/menu flow, fixed-step loop, traffic + police AI, HUD, minimap, localStorage saves, pause/settings | Yes |
-| `src/template.html` | full UI markup + CSS (menu, HUD, pause, help, touch) | — |
-| `build.js` | inlines all modules into `src/template.html` → root `index.html` | Node |
+| `src/rng.js` | Seeded RNG, value-noise terrain, district classification, chunk math | nothing (pure) |
+| `src/vehicles.js` | Vehicle archetype catalogue (labelled, unverified gameplay data) | nothing |
+| `src/physics.js` | Pure vehicle dynamics: torque curve, gearbox, brakes/ABS, aero+rolling drag, bicycle yaw, surface grip, slip/TCS, brake fade | vehicle spec only |
+| `src/save.js` | Versioned settings persistence + migration, sim-depth profiles | localStorage adapter (injected) |
+| `src/input.js` | Keyboard/gamepad/touch normalisation; rumble adapter (explicitly *not* torque FFB) | DOM events |
+| `src/audio.js` | Procedural WebAudio engine/tyre/rain/collision synthesis | WebAudio |
+| `src/main.js` | Three.js scene, chunk streaming, traffic/police AI, cameras, HUD/menus, quality adaptation, environment | all above |
 
-Design rule: `src/core/` and geometry builders are DOM-free so physics,
-generation, and geometry are **testable in Node** (see `TEST_PLAN.md`).
-Only `view.js`, `input.js`, `audio.js`, and `main.js` touch browser APIs.
+PNG-free: every texture is a canvas texture generated at runtime
+(`src/main.js`): asphalt w/ markings, grass, sand, building windows, houses.
 
-## Data flow
+## World model
+- Infinite deterministic grid: roads every 180 m, every 4th line is a wider
+  "interstate" (SPEC §3.1–3.2, simplified v1). Terrain from seeded value noise,
+  flattened toward road centrelines so road strips, ground, physics surface
+  classification and collisions all derive from the same functions
+  (`groundHeight`, `districtAt`, `roadHalfWidthAt` in `src/main.js`/`rng.js`).
+- Chunk streaming: 360 m chunks in a 3×3 window around the player are built,
+  disposed and rebuilt on crossing. Per-chunk: ground mesh, road strips with
+  following terrain, `InstancedMesh` for buildings/houses/trees/poles/lamps/
+  rocks/barriers (shared geometry/materials), collider circles for solids.
+- Districts by radius+noise: city → suburban/smalltown → rural/desert/forest/
+  mountain. Same seed ⇒ identical world (verified by tests on the pure core).
 
-```
-seed (menu input)
-  → world.generateWorld        (centerline, cross streets, objects, terrain fn)
-  → view.loadWorld             (road mesh, props mesh, road grid, terrain)
-  → vehicles.getVehicle        (player spec + color)
-  → vehicle.createVehicleState (at world.spawn)
-  → traffic init along centerline (s-arclength param) + police unit
+## Simulation loop
+Fixed-substep physics (4 substeps/frame from a clamped frame dt, model runs
+identically at 120 Hz in tests) → mesh sync (wheel spin/steer, lean) →
+traffic/police steps → environment (sun cycle, weather, rain points) →
+camera (chase/hood/cinematic) → render → measured-FPS auto-quality.
 
-per frame (driving):
-  input.update(dt)             (smoothed throttle/brake/steer, touch)
-  vehicle.stepVehicle ×N       (120 Hz outer accumulator → 240 Hz substeps)
-  traffic/police update        (car-following, pursuit, respawn window)
-  view.render(frame)           (sky → terrain → road → props → blob shadows
-                                → traffic → police → player)
-  HUD + minimap + autosave(15 s)
-```
-
-## Key algorithms
-
-- **World**: centerline integrated from curvature noise; elevation from two
-  noise octaves; cross streets every ~520 m; objects scattered with
-  intersection-biased buildings. Deterministic per seed (tested).
-- **Terrain**: camera-following 97² grid (density by quality), heights from
-  `sampleTerrain`, blended to road elevation within 44 m of the centerline
-  (spatial hash grid lookup) so the ribbon never clips.
-- **Vehicle**: longitudinal (engine torque × gear ratio → wheel force,
-  drag, rolling resistance, engine braking, brake force, reverse gear)
-  + lateral bicycle model (slip angles, load-capped tire forces, yaw),
-  speed-sensitive steering, ABS/TCS/stability assists, spring suspension
-  to road/terrain height, weather grip scaling.
-- **Traffic**: param by arc-length `s`; lane offsets ±½·halfWidth (right-hand
-  traffic); gap-based car following; respawn window around the player.
-  Police: pursuit speed control behind the player, strobing light bar,
-  pull-over detection.
-- **Lighting**: analytic sun from time-of-day; palettes for
-  night/dawn/day/dusk × weather; exp² fog; headlight cone in the fragment
-  shader; blob shadows; emissive lamps/vehicle lights at night.
-
-## Performance posture (OPT/PERF)
-
-- Draw calls ≈ 50–70/frame (whole-world static meshes + per-car parts).
-- Whole road/props meshes drawn each frame; fog distance hides the far
-  field. Quality presets: pixel-ratio caps (1 / 1.5 / 2), terrain
-  resolution/spacing, fog density.
-- Known limits (tracked in `REQUIREMENTS.md`): no frustum culling or LOD
-  meshes yet, blob shadows instead of shadow maps, no instancing
-  (WebGL1-safe), no dynamic resolution scaling. See `ROADMAP.md`.
+## Quality system
+Tiers high/medium/low (pixel ratio, shadow size/on-off, fog far, vegetation &
+building density). `auto` starts high/medium by DPR and steps tiers from
+*measured* rolling frame times against a user target FPS. Benchmark button
+times real renders of the live scene (see `runBenchmark` in `src/main.js`).
 
 ## Persistence
+`localStorage` key `drive-america-save`, schema v2 (`src/save.js`): vehicle,
+seed, quality, profile/assists, camera, time, weather, units, audio, traffic,
+perf overlay, minimap. Migration v1 (qualityPreset) → v2 is unit-tested;
+garbage input safely resets to defaults. Works (degrades to in-memory) where
+storage is unavailable (private mode, some `file://` contexts) — try/catch.
 
-`localStorage['drive-america-save-v1']`: seed, vehicle, color, pose,
-speed, time-of-day, weather, quality, odometer. Written on pause, every
-15 s while driving, and `beforeunload`. Continue button appears when a
-save exists.
+## Known architectural limits (honest)
+- WebGL2 required (three r188). No WebGL1 fallback path yet; WebGL absence
+  shows an explanatory screen instead of a blank page.
+- No post-processing chain beyond ACES tone mapping; no SSAO/GI/reflections
+  probes yet (catalogued in SPEC §5, deferred in traceability).
+- Traffic uses grid-lane following, not full routing/intersection right-of-way.
+- Vehicle interiors are not modelled; hood camera is the first-person view.
+
+## Appendix: src/js pure core (parallel branch, retained)
+`src/js/{rng,math3d,vehicles,world,physics,traffic,save}.js` are the tested
+pure modules from the concurrent bootstrap branch; `npm test` runs their
+suites (`tests/*.test.mjs`). They are library code today (not bundled into
+`index.html`); migrating shipped modules onto them is future work.
+Full generated requirement inventory: `REQUIREMENT_TRACEABILITY_FULL.md`.

@@ -1,101 +1,56 @@
-# DRIVE AMERICA — DECISION RECORD
+# Drive America — Decision Records
 
-Architecture Decision Records (ADR). Newest first. Each decision states the
-options considered, the choice, and the evidence. Requirement IDs refer to
-`REQUIREMENTS.md`.
+## ADR-001 — Godot evaluated first, rejected for the shipped game
+- **Constraints (SPEC §2):** one self-contained HTML, *no WASM*, no remote deps.
+- Godot's browser export is a WASM build (Godot 3 HTML5/4 web export both ship
+  wasm + JS glue), so any Godot export violates the hard no-WASM constraint.
+- **Decision:** reject Godot for the deliverable; keep it citable as evaluated.
+  Non-WASM path proceeds with prototypes + measurements (SPEC §18).
+- Status: Accepted. Revisit only if a non-WASM Godot web export ever exists.
 
----
+## ADR-002 — three.js bundled inline (no CDN)
+- CDN would violate "no required network/external runtime dependency".
+- esbuild bundles three r188 into `src/main.js` output; build injects it into
+  the single HTML. Licence (MIT) recorded in `ASSET_MANIFEST.md`.
+- Trade-off: ~800 KiB HTML. Accepted for offline/GitHub Pages robustness.
 
-## ADR-001 — Ship NO WASM; evaluate Godot first, then reject its web export
+## ADR-003 — Deterministic infinite grid world (v1)
+- Grid roads every 180 m with wider interstate lines every 720 m, district
+  rings (city/suburb/rural/desert/forest/mountain), chunk-streamed 3×3.
+- Gives connected roads, lane traffic and collision consistency from one
+  height/surface function family. Real-map replication (SPEC §3.2 optional
+  mode) is deferred, never displacing procedural generation.
 
-**Status:** Accepted (2026-12-28). **Governs:** SYS-*, PERF-*.
-**Mandate (MASTER_PROMPT §5 / SPEC §1):** evaluate Godot first; reject any
-browser export that requires WASM; no runtime engine downloads; the game must
-be ONE self-contained HTML file with no network dependencies.
+## ADR-004 — Pure physics core, no renderer imports
+- `src/physics.js` + `src/rng.js` + `src/save.js` import nothing from three/DOM,
+  so dynamics, determinism and save migration are unit-testable in Node.
+- Model: torque curve, ratio gearbox (auto/manual/reverse), ABS-capped brakes
+  with heat fade, aero+rolling resistance, bicycle yaw, surface grip with
+  wheelspin loss, TCS intervention. Same model across sim-depth profiles.
 
-### Options considered
-1. **Godot 4 HTML5 export.** Godot is a mature open-source engine and the
-   natural first candidate. However, its web platform export serves a
-   `.pck` data file plus a JavaScript glue layer that **instantiates a
-   WebAssembly module** (`godot.wasm`) — the engine core is compiled to
-   WASM. That violates the hard constraints twice over:
-   - "NO WASM in shipped game" (SPEC §1, MASTER_PROMPT §5).
-   - "Single standalone HTML file; no external runtime assets" — the export
-     is multiple files (html + js + wasm + pck) that cannot be inlined into
-     one artifact without the WASM module itself.
-   → **Rejected for the web target.** (Godot remains a valid choice for a
-   future native build; that is out of scope for this repo.)
-2. **Unity / Unreal web exports.** Both rely on WASM for the player runtime
-   in-browser, plus heavy multi-file payloads and runtime downloads.
-   → **Rejected** (same WASM veto).
-3. **Custom WebGL2/WebGL1 renderer in plain JavaScript.** Zero engine
-   runtime, inlines into one HTML file, deterministic procedural world,
-   full control over physics/AI. Cost: we own the renderer.
-   → **Chosen.**
+## ADR-005 — Vehicle archetypes, not claimed real specs
+- SPEC §4.1 forbids presenting invented data as verified. Catalogue entries
+  are stylised archetypes with `confidence: 0.35`, labelled in-game
+  ("Stylised archetype — not verified factory data").
 
-### Decision
-Build the game on a hand-written WebGL renderer (WebGL2 preferred, WebGL1
-fallback, identical GLSL ES 1.00 shaders) with all JS/CSS/data inlined by
-`build.js` into a single `index.html` (~125 KB at v0.1.0). No WASM anywhere
-in the shipped artifact. This satisfies: single-file delivery, no backend,
-no external assets, GitHub Pages hosting, offline-after-load play.
+## ADR-006 — localStorage v2 save with migration
+- Versioned schema, tested migration, garbage-safe clamping. No cookies/backend.
 
-### Consequences
-- We must maintain our own math/physics/AI (acceptable: bicycle-model
-  dynamics + procedural generation are well-understood and Node-testable).
-- Capability tiers are handled by quality presets (pixel-ratio caps,
-  terrain density, fog distance) rather than engine scalability settings.
-- Future shadow mapping / instancing must be re-implemented in raw GL;
-  design keeps draw calls low enough (≤ ~60/frame) that this stays viable.
+## ADR-007 — Measured auto-quality, honest benchmark
+- Auto mode adapts tiers from rolling measured frame times vs target FPS.
+- Benchmark renders the *live scene* N times and reports real ms/FPS/calls.
+  No fabricated numbers anywhere (MASTER_PROMPT §7).
 
----
+## ADR-008 — Rumble ≠ force feedback
+- Browser Gamepad API offers vibration actuators only. We expose rumble and
+  document that torque-based FFB is platform-limited (SPEC §8), not faked.
 
-## ADR-002 — Renderer: WebGL2 → WebGL1 fallback, one shader set
-
-**Status:** Accepted. **Governs:** VIS-*, OPT-*, PERF-*.
-Try `webgl2`, then `webgl`, then `experimental-webgl`. Shaders are GLSL ES
-1.00, which compiles under both. No VAOs, no instancing (WebGL1-safe).
-MSAA via the context `antialias` attribute. If no context exists, the game
-shows an honest platform-limitation screen (SYS validation requirement)
-instead of a blank page.
-
-## ADR-003 — Physics: planar bicycle model, fixed-substep, DOM-free core
-
-**Status:** Accepted. **Governs:** PHY-*.
-Kinematic bicycle longitudinal/lateral model with Pacejka-style saturating
-tire forces (linear region + load-based caps), engine torque curve,
-geometric gear ratios, ABS/TCS/stability assists, vertical spring
-suspension. Fixed 240 Hz internal substeps for determinism (SPEC §6.15).
-The core (`src/core/`) has no DOM/WebGL dependencies and is unit-tested in
-Node — physics correctness is verified headlessly, not by eyeballing.
-
-## ADR-004 — World: seeded procedural generation, streamable-friendly
-
-**Status:** Accepted. **Governs:** WRL-*.
-mulberry32 RNG + value-noise FBM. A primary centerline (curvature + elevation
-noise), perpendicular cross streets, roadside placement, and a shared
-`sampleTerrain` function used by physics, placement, and the renderer so all
-three agree. Same seed ⇒ identical world (verified by test). Real-world
-road replication is a separate, deferred optional mode (SPEC §3.2).
-
-## ADR-005 — Vehicles: real-car templates, honestly labeled specs
-
-**Status:** Accepted. **Governs:** VEH-*.
-Catalog vehicles use plausible public-spec parameters, every entry flagged
-`verified:false` until a source is recorded (SPEC §4.1/§6.15). The UI shows
-"∼ estimated specs". Meshes are parametric (class-aware proportions), built
-from primitives — no third-party models, no licensing exposure.
-
-## ADR-006 — Art/audio: 100% procedural, zero external assets
-
-**Status:** Accepted. **Governs:** VIS-*, AUD-*, SYS asset provenance.
-All geometry is generated from code; all audio is synthesized with WebAudio
-(engine/wind/skid/horn). No downloads, no uncleared redistribution risk.
-Music/radio features requiring licensed tracks are deferred, not faked.
-
-## ADR-007 — Persistence: localStorage saves, advisory GitHub workflow
-
-**Status:** Accepted. **Governs:** SYS-*.
-Save = JSON in localStorage (seed, vehicle, pose, time, weather, odometer).
-GitHub Issues are the claim/task record per AGENT_PROTOCOL; claims are
-advisory. Releases attach the built `index.html` artifact.
+## Parallel-branch reconciliation (v0.1.3)
+Two sessions built from `5a19739` concurrently. Decision: ship the
+chunk-streamed three.js line already on `main` (v0.1.2) as the game; keep the
+parallel branch's generated full traceability inventory and its tested pure
+core (`src/js/`) as library+tests for future migration; drop the duplicate
+custom-WebGL2 shell. Rationale: streaming world + districts shipped > finite
+world duplicate; nothing tested was deleted (both test suites run in CI).
+Consolidation/migration of `src/js` core into the shipped modules is future
+work, tracked in TASKS.md (parallel backlog section).

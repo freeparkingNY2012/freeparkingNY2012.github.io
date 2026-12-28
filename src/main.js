@@ -1,710 +1,1078 @@
-/*
- * main.js — Drive America game controller.
- *
- * Owns: boot/menu flow, fixed-step game loop, traffic + police AI, HUD,
- * minimap, localStorage saves, settings application. Rendering/physics are
- * delegated to DA.view / DA.vehicle (DOM-free cores, Node-testable).
- */
-(function (global) {
-  'use strict';
-  const DA = global.DA || (global.DA = {});
-  const $ = (id) => document.getElementById(id);
-  const clamp = DA.math.clamp;
+import * as THREE from 'three';
+import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkOrigin, hash2 } from './rng.js';
+import { VEHICLES, getVehicle } from './vehicles.js';
+import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
+import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
+import { InputState, bindTouchButtons } from './input.js';
+import { GameAudio } from './audio.js';
 
-  const SAVE_KEY = 'drive-america-save-v1';
-  const CAR_COLORS = [
-    [0.55, 0.08, 0.08], [0.08, 0.2, 0.55], [0.75, 0.75, 0.76], [0.06, 0.06, 0.07],
-    [0.1, 0.35, 0.15], [0.85, 0.5, 0.08], [0.3, 0.15, 0.45], [0.65, 0.62, 0.55],
-  ];
-  const TRAFFIC_COLORS = [
-    [0.6, 0.6, 0.62], [0.15, 0.3, 0.6], [0.6, 0.12, 0.12], [0.12, 0.12, 0.13],
-    [0.55, 0.5, 0.45], [0.2, 0.4, 0.25], [0.7, 0.55, 0.15], [0.35, 0.35, 0.38],
-  ];
-  const WEATHER_GRIP = { clear: 1.0, overcast: 0.9, rain: 0.68, foggy: 0.95 };
-  const TIME_PRESETS = [10.5, 17.4, 19.6, 23.2, 6.4];
+const BUILD = '0.1.0';
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
 
-  const G = {
-    mode: 'menu', // menu | driving | paused
-    renderer: null,
-    world: null,
-    spec: null, vehicleId: 'mustang_gt', colorIdx: 0,
-    state: null, // vehicle physics state
-    playerParts: null, policeOverlay: null,
-    traffic: [], police: null,
-    timeOfDay: 10.5, weather: 'clear', quality: 'medium',
-    camMode: 'chase', lightsOverride: false,
-    assists: { abs: true, traction: true, stability: true },
-    odo: 0, driveTime: 0, saveTimer: 0,
-    input: null, audio: null,
-    hudEls: {},
-    mmCtx: null,
-    lastTs: 0, acc: 0,
-    seed: 'ROUTE-66',
+// ---------- settings ----------
+let settings = loadSave();
+const save = () => persistSave(settings);
+const input = new InputState(); input.attach(window);
+bindTouchButtons(document, input);
+const audio = new GameAudio();
+
+// ---------- renderer ----------
+const container = $('game');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  $('nogl').style.display = 'grid'; throw e;
+}
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b5d9);
+scene.fog = new THREE.Fog(0xa8c4dd, 120, 900);
+
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 6000);
+camera.position.set(30, 18, 40);
+
+const hemi = new THREE.HemisphereLight(0xbdd7ee, 0x5a6b4a, 0.9);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe3b3, 2.2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -160; sun.shadow.camera.right = 160;
+sun.shadow.camera.top = 160; sun.shadow.camera.bottom = -160;
+sun.shadow.camera.far = 900; sun.shadow.bias = -0.0004;
+scene.add(sun); scene.add(sun.target);
+
+// ---------- procedural textures (canvas, no assets) ----------
+function canvasTex(size, draw, rx = 1, ry = 1) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function speckle(ctx, s, n, colors, aMax = 0.25) {
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = colors[(Math.random() * colors.length) | 0];
+    ctx.globalAlpha = Math.random() * aMax;
+    ctx.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 3, 1 + Math.random() * 3);
+  }
+  ctx.globalAlpha = 1;
+}
+const roadTex = canvasTex(256, (ctx, s) => {
+  ctx.fillStyle = '#33373c'; ctx.fillRect(0, 0, s, s);
+  speckle(ctx, s, 2600, ['#454b51', '#2b2f34', '#565d63'], 0.35);
+  ctx.fillStyle = '#e8c832'; ctx.fillRect(4, 0, 5, s); ctx.fillRect(s - 9, 0, 5, s); // edge lines
+  ctx.fillStyle = '#e9edf1';
+  for (let y = 0; y < s; y += 64) ctx.fillRect(s / 2 - 3, y + 8, 6, 38); // centre dashes
+}, 1, 1);
+const groundTex = canvasTex(256, (ctx, s) => {
+  ctx.fillStyle = '#5d7a3c'; ctx.fillRect(0, 0, s, s);
+  speckle(ctx, s, 3200, ['#6b8a45', '#4d6630', '#7d9a55', '#8a7a4a'], 0.4);
+}, 24, 24);
+const desertTex = canvasTex(256, (ctx, s) => {
+  ctx.fillStyle = '#c2a06b'; ctx.fillRect(0, 0, s, s);
+  speckle(ctx, s, 2600, ['#d0af7a', '#ad8d58', '#bd9860'], 0.4);
+}, 24, 24);
+const buildingTex = canvasTex(256, (ctx, s) => {
+  ctx.fillStyle = '#8d9299'; ctx.fillRect(0, 0, s, s);
+  speckle(ctx, s, 900, ['#7c828a', '#9aa0a6'], 0.3);
+  for (let y = 10; y < s - 14; y += 26) for (let x = 8; x < s - 12; x += 24) {
+    ctx.fillStyle = Math.random() < 0.22 ? '#bfe0f2' : '#39424d';
+    ctx.fillRect(x, y, 14, 16);
+  }
+}, 1, 1);
+const houseTex = canvasTex(256, (ctx, s) => {
+  ctx.fillStyle = '#b09a7e'; ctx.fillRect(0, 0, s, s);
+  speckle(ctx, s, 700, ['#a28a6f', '#bfae94'], 0.25);
+  ctx.fillStyle = '#3d4a58'; ctx.fillRect(28, 52, 44, 52); ctx.fillRect(150, 52, 44, 52);
+  ctx.fillStyle = '#6b4a35'; ctx.fillRect(96, 84, 40, 76);
+}, 1, 1);
+
+const MAT = {
+  road: new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.94, metalness: 0.0 }),
+  ground: new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 }),
+  desert: new THREE.MeshStandardMaterial({ map: desertTex, roughness: 1 }),
+  building: new THREE.MeshStandardMaterial({ map: buildingTex, roughness: 0.85 }),
+  house: new THREE.MeshStandardMaterial({ map: houseTex, roughness: 0.9 }),
+  roof: new THREE.MeshStandardMaterial({ color: 0x5a4a3f, roughness: 0.95 }),
+  trunk: new THREE.MeshStandardMaterial({ color: 0x6b4e33, roughness: 1 }),
+  foliage: new THREE.MeshStandardMaterial({ color: 0x3d6030, roughness: 1 }),
+  pine: new THREE.MeshStandardMaterial({ color: 0x2e4d2a, roughness: 1 }),
+  rock: new THREE.MeshStandardMaterial({ color: 0x7a7d80, roughness: 1, flatShading: true }),
+  pole: new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.7, metalness: 0.4 }),
+  lamp: new THREE.MeshStandardMaterial({ color: 0x555555, emissive: 0xffc46b, emissiveIntensity: 0.0 }),
+  barrier: new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.6, metalness: 0.3 }),
+  tyre: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.95 }),
+  hub: new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.35, metalness: 0.8 }),
+};
+const GEO = {
+  box: new THREE.BoxGeometry(1, 1, 1),
+  trunk: new THREE.CylinderGeometry(0.16, 0.24, 2.2, 5),
+  foliage: new THREE.ConeGeometry(1.9, 4.6, 7),
+  pole: new THREE.CylinderGeometry(0.09, 0.12, 6.5, 6),
+  rock: new THREE.DodecahedronGeometry(1.2, 0),
+};
+
+// ---------- terrain / roads ----------
+function groundHeight(x, z) {
+  const base = terrainHeight(x, z, settings.seed);
+  // Flatten toward nearest grid-road centreline height.
+  const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
+  const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
+  const dx = Math.abs(x - rx), dz = Math.abs(z - rz);
+  const dLine = Math.min(dx, dz);
+  if (dLine < 16) {
+    const onX = dz < dx; // closer to a horizontal road (varies with z)
+    const rh = onX ? terrainHeight(x, rz, settings.seed) : terrainHeight(rx, z, settings.seed);
+    const t = clamp(dLine / 16, 0, 1);
+    return lerp(rh, base, t * t);
+  }
+  return base;
+}
+function isHighwayLine(v) { return Math.abs(((v % 720) + 720) % 720) < 1; }
+function roadHalfWidthAt(x, z) {
+  const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
+  const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
+  const hw = x - rx, hz = z - rz;
+  const onV = Math.abs(hw) < 9 && Math.abs(hw) <= Math.abs(hz);
+  const onH = Math.abs(hz) < 9 && Math.abs(hz) < Math.abs(hw);
+  if (!onV && !onH) return 0;
+  const line = onV ? rx : rz;
+  return isHighwayLine(line) ? 10.5 : 5.6;
+}
+function surfaceAt(x, z) {
+  const wet = settings.weather === 'rain' || settings.weather === 'storm';
+  const hw = roadHalfWidthAt(x, z);
+  if (hw > 0) return wet ? SURFACES.wet : SURFACES.asphalt;
+  const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
+  const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
+  if (Math.min(Math.abs(x - rx), Math.abs(z - rz)) < hw + 3) return SURFACES.gravel;
+  const d = districtAt(x, z, settings.seed);
+  if (d === 'desert') return SURFACES.desert;
+  return SURFACES.grass;
+}
+function distToRoad(x, z) {
+  const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
+  const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
+  return Math.min(Math.abs(x - rx), Math.abs(z - rz));
+}
+// Right-hand lane position for traffic travelling along an axis.
+function laneOffset(dirSign) { return 3.1 * dirSign; }
+
+// ---------- chunk streaming ----------
+const chunks = new Map(); // key -> {group, colliders, disposables}
+const qualityFactor = { veg: 1, bld: 1 };
+
+function makeInstanced(geo, mat, mats4, colors) {
+  const m = new THREE.InstancedMesh(geo, mat, Math.max(1, mats4.length));
+  mats4.forEach((mm, i) => m.setMatrixAt(i, mm));
+  if (colors) colors.forEach((c, i) => m.setColorAt(i, c));
+  m.count = mats4.length;
+  m.castShadow = true; m.receiveShadow = true;
+  m.instanceMatrix.needsUpdate = true;
+  if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  return m;
+}
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
+function mat4(x, y, z, ry, sx, sy, sz, rx = 0, rz = 0) {
+  E.set(rx, ry, rz); Q.setFromEuler(E); V.set(x, y, z); S.set(sx, sy, sz);
+  return new THREE.Matrix4().compose(V.clone(), Q.clone(), S.clone());
+}
+
+function buildRoadStrip(group, vertical, line, from, to) {
+  const step = 15, hw = isHighwayLine(line) ? 10.5 : 5.6;
+  const verts = [], uvs = [], idx = [];
+  let vi = 0;
+  for (let d = from; d <= to + step; d += step) {
+    const c = Math.min(d, to);
+    const cx = vertical ? line : c, cz = vertical ? c : line;
+    const y = groundHeight(cx, cz) + 0.07;
+    if (vertical) { verts.push(cx - hw, groundHeight(cx - hw, cz) + 0.07, cz, cx + hw, groundHeight(cx + hw, cz) + 0.07, cz); }
+    else { verts.push(cx, groundHeight(cx, cz - hw) + 0.07, cz - hw, cx, groundHeight(cx, cz + hw) + 0.07, cz + hw); }
+    uvs.push(0, c / 14, 1, c / 14);
+    if (vi > 0) { const a = vi * 2 - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    vi++;
+    if (c >= to) break;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, MAT.road);
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  return g;
+}
+
+function buildChunk(cx, cz) {
+  const { x: ox, z: oz } = chunkOrigin(cx, cz);
+  const group = new THREE.Group();
+  const disposables = [];
+  const colliders = [];
+  const centreX = ox + CHUNK_SIZE / 2, centreZ = oz + CHUNK_SIZE / 2;
+  const district = districtAt(centreX, centreZ, settings.seed);
+  const rng = mulberry32((settings.seed ^ (cx * 374761393) ^ (cz * 668265263)) >>> 0);
+
+  // Ground
+  const seg = 36;
+  const gg = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, seg, seg);
+  gg.rotateX(-Math.PI / 2);
+  const pos = gg.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const wx = ox + pos.getX(i) + CHUNK_SIZE / 2, wz = oz + pos.getZ(i) + CHUNK_SIZE / 2;
+    pos.setY(i, groundHeight(wx, wz));
+  }
+  gg.computeVertexNormals();
+  const groundMat = district === 'desert' ? MAT.desert : MAT.ground;
+  const ground = new THREE.Mesh(gg, groundMat);
+  ground.position.set(ox + CHUNK_SIZE / 2, 0, oz + CHUNK_SIZE / 2);
+  ground.receiveShadow = true;
+  group.add(ground); disposables.push(gg);
+
+  // Roads on chunk grid lines. Only origin edges are built per chunk (the
+  // +360 edge belongs to the neighbour) to avoid duplicated z-fighting strips.
+  for (const lx of [ox, ox + ROAD_SPACING]) disposables.push(buildRoadStrip(group, true, lx, oz, oz + CHUNK_SIZE));
+  for (const lz of [oz, oz + ROAD_SPACING]) disposables.push(buildRoadStrip(group, false, lz, ox, ox + CHUNK_SIZE));
+
+  const buildings = [], houses = [], roofs = [], trees = [], pines = [], poles = [], lamps = [], rocks = [], barriers = [];
+  const bColors = [];
+  const pushBuilding = (x, z, w, h, d, matArr, colorArr, mat) => {
+    const y = groundHeight(x, z);
+    matArr.push(mat4(x, y + h / 2 - 0.3, z, (rng() - 0.5) * 0.03, w, h, d));
+    if (colorArr) colorArr.push(new THREE.Color(colorArr.length && rng() < 0.3 ? 0x9aa3ad : 0xffffff).multiplyScalar(0.85 + rng() * 0.3));
+    colliders.push({ x, z, r: Math.max(w, d) * 0.58 });
+  };
+  const scatterPos = (minRoadDist) => {
+    for (let t = 0; t < 24; t++) {
+      const x = ox + rng() * CHUNK_SIZE, z = oz + rng() * CHUNK_SIZE;
+      if (distToRoad(x, z) > minRoadDist) return [x, z];
+    }
+    return [ox + 30, oz + 30];
   };
 
-  function toast(msg, ms) {
-    const el = $('toast');
-    el.textContent = msg;
-    el.classList.add('show');
-    clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.remove('show'), ms || 2600);
+  if (district === 'city') {
+    const n = Math.round(16 * qualityFactor.bld);
+    for (let i = 0; i < n; i++) {
+      const [x, z] = scatterPos(13);
+      const h = 14 + rng() * 52 * (1 - Math.min(1, Math.hypot(x, z) / 2600));
+      pushBuilding(x, z, 10 + rng() * 14, h, 10 + rng() * 14, buildings, bColors);
+    }
+  } else if (district === 'suburban' || district === 'smalltown') {
+    const n = Math.round((district === 'suburban' ? 13 : 8) * qualityFactor.bld);
+    for (let i = 0; i < n; i++) {
+      const [x, z] = scatterPos(10);
+      const w = 6 + rng() * 3, d = 5 + rng() * 3, h = 3 + rng() * 1.6;
+      pushBuilding(x, z, w, h, d, houses, null);
+      roofs.push(mat4(x, groundHeight(x, z) + h + 0.9, z, rng() * Math.PI, w + 1.2, 1.5, d + 1.2, 0, 0.6));
+      if (rng() < 0.6) { const [tx, tz] = scatterPos(8); trees.push(mat4(tx, groundHeight(tx, tz), tz, rng() * 6.3, 1, 0.8 + rng() * 0.6, 1)); colliders.push({ x: tx, z: tz, r: 0.7 }); }
+    }
+    if (district === 'smalltown') { const [x, z] = scatterPos(14); pushBuilding(x, z, 12, 7, 9, buildings, bColors); }
+  } else if (district === 'rural') {
+    for (let i = 0; i < 3; i++) {
+      const [x, z] = scatterPos(14);
+      pushBuilding(x, z, 7 + rng() * 4, 4 + rng() * 2, 6 + rng() * 4, houses, null);
+      if (rng() < 0.5) { const [sx, sz] = scatterPos(15); pushesilo(sx, sz); }
+    }
+    const n = Math.round(10 * qualityFactor.veg);
+    for (let i = 0; i < n; i++) { const [x, z] = scatterPos(7); trees.push(mat4(x, groundHeight(x, z), z, rng() * 6.3, 1, 0.9 + rng() * 0.7, 1)); colliders.push({ x, z, r: 0.7 }); }
+    function pushesilo(x, z) { houses.push(mat4(x, groundHeight(x, z) + 3.4, z, 0, 2.6, 7.5, 2.6)); colliders.push({ x, z, r: 1.8 }); }
+  } else if (district === 'desert') {
+    for (let i = 0; i < 2; i++) { const [x, z] = scatterPos(14); pushBuilding(x, z, 5 + rng() * 3, 3 + rng() * 2, 5, houses, null); }
+    for (let i = 0; i < Math.round(6 * qualityFactor.veg); i++) { const [x, z] = scatterPos(8); rocks.push(mat4(x, groundHeight(x, z) + 0.3, z, rng() * 6.3, 0.8 + rng(), 0.7 + rng() * 0.8, 0.8 + rng())); colliders.push({ x, z, r: 1.2 }); }
+  } else if (district === 'forest') {
+    const n = Math.round(46 * qualityFactor.veg);
+    for (let i = 0; i < n; i++) {
+      const [x, z] = scatterPos(7);
+      (rng() < 0.55 ? pines : trees).push(mat4(x, groundHeight(x, z), z, rng() * 6.3, 0.9 + rng() * 0.7, 0.9 + rng() * 0.9, 0.9 + rng() * 0.7));
+      colliders.push({ x, z, r: 0.8 });
+    }
+  } else { // mountain
+    for (let i = 0; i < Math.round(16 * qualityFactor.veg); i++) { const [x, z] = scatterPos(7); rocks.push(mat4(x, groundHeight(x, z) + 0.4, z, rng() * 6.3, 1 + rng() * 2.4, 0.8 + rng() * 1.6, 1 + rng() * 2)); colliders.push({ x, z, r: 1.8 }); }
+    for (let i = 0; i < Math.round(12 * qualityFactor.veg); i++) { const [x, z] = scatterPos(8); pines.push(mat4(x, groundHeight(x, z), z, rng() * 6.3, 1, 1 + rng() * 0.6, 1)); colliders.push({ x, z, r: 0.8 }); }
   }
 
-  function fmtClock(h) {
-    const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60);
-    const ap = hh >= 12 ? 'PM' : 'AM';
-    const h12 = hh % 12 === 0 ? 12 : hh % 12;
-    return h12 + ':' + String(mm).padStart(2, '0') + ' ' + ap;
+  // Roadside poles + lamps + highway barriers
+  for (let d = 30; d < CHUNK_SIZE; d += 45) {
+    for (const lx of [ox, ox + ROAD_SPACING]) {
+      const x = lx + 8.2, z = oz + d;
+      poles.push(mat4(x, groundHeight(x, z) + 3.2, z, 0, 1, 1, 1));
+      lamps.push(mat4(x - 1.1, groundHeight(x, z) + 6.2, z, 0, 0.55, 0.4, 0.9));
+      if (isHighwayLine(lx)) barriers.push(mat4(lx, groundHeight(lx, z) + 0.55, z, 0, 0.5, 1.0, 6));
+      const z2 = oz + d, x2 = ox + d;
+      poles.push(mat4(x2, groundHeight(x2, lz2(z2)) + 3.2, lz2(z2) + 8.2, 0, 1, 1, 1));
+    }
+  }
+  function lz2(v) { return oz + Math.round((v - oz) / ROAD_SPACING) * ROAD_SPACING; }
+
+  const addInst = (geo, mat, arr, colors) => { if (arr.length) { const m = makeInstanced(geo, mat, arr, colors); group.add(m); } };
+  addInst(GEO.box, MAT.building, buildings, bColors.length ? bColors : null);
+  addInst(GEO.box, MAT.house, houses);
+  addInst(GEO.box, MAT.roof, roofs);
+  addInst(GEO.trunk, MAT.trunk, trees); addInst(GEO.foliage, MAT.foliage, trees);
+  addInst(GEO.trunk, MAT.trunk, pines); addInst(GEO.foliage, MAT.pine, pines);
+  addInst(GEO.pole, MAT.pole, poles);
+  addInst(GEO.box, MAT.lamp, lamps);
+  addInst(GEO.rock, MAT.rock, rocks);
+  addInst(GEO.box, MAT.barrier, barriers);
+
+  scene.add(group);
+  return { group, colliders, disposables };
+}
+
+function disposeChunk(key) {
+  const c = chunks.get(key); if (!c) return;
+  c.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
+  c.disposables.forEach(g => g.dispose && g.dispose());
+  scene.remove(c.group);
+  chunks.delete(key);
+}
+function ensureChunks(px, pz) {
+  const pcx = Math.floor(px / CHUNK_SIZE), pcz = Math.floor(pz / CHUNK_SIZE);
+  for (const [key] of [...chunks]) {
+    const [cx, cz] = key.split(',').map(Number);
+    if (Math.abs(cx - pcx) > 1 || Math.abs(cz - pcz) > 1) disposeChunk(key);
+  }
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+    const key = `${pcx + dx},${pcz + dz}`;
+    if (!chunks.has(key)) chunks.set(key, buildChunk(pcx + dx, pcz + dz));
+  }
+}
+function nearbyColliders(px, pz) {
+  const out = [];
+  const pcx = Math.floor(px / CHUNK_SIZE), pcz = Math.floor(pz / CHUNK_SIZE);
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+    const c = chunks.get(`${pcx + dx},${pcz + dz}`);
+    if (c) out.push(...c.colliders);
+  }
+  return out;
+}
+
+// Distant ground disc following the player (hides chunk edge).
+const farGround = new THREE.Mesh(new THREE.CircleGeometry(2600, 40), new THREE.MeshStandardMaterial({ color: 0x5d7a3c, roughness: 1 }));
+farGround.rotation.x = -Math.PI / 2; farGround.position.y = -1.2;
+scene.add(farGround);
+
+// ---------- vehicle meshes ----------
+function buildCarMesh(spec, opts = {}) {
+  const g = new THREE.Group();
+  const paint = new THREE.MeshStandardMaterial({ color: opts.police ? 0xf4f4f4 : spec.color, roughness: 0.32, metalness: 0.55 });
+  const accent = new THREE.MeshStandardMaterial({ color: opts.police ? 0x1b3a6b : spec.accent, roughness: 0.5, metalness: 0.3 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x141c24, roughness: 0.12, metalness: 0.7 });
+  const L = spec.length, W = spec.width;
+  const bodyH = spec.height * 0.52;
+  const body = new THREE.Mesh(GEO.box, paint);
+  body.scale.set(W, bodyH, L); body.position.y = 0.32 + bodyH / 2;
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  const nose = new THREE.Mesh(GEO.box, paint);
+  nose.scale.set(W * 0.92, bodyH * 0.62, L * 0.2); nose.position.set(0, 0.32 + bodyH * 0.55, L * 0.48);
+  nose.castShadow = true; g.add(nose);
+  const cab = new THREE.Mesh(GEO.box, glass);
+  cab.scale.set(W * 0.86, spec.height * 0.42, L * (opts.police ? 0.44 : 0.4));
+  cab.position.set(0, 0.32 + bodyH + spec.height * 0.2, -L * 0.03);
+  cab.castShadow = true; g.add(cab);
+  const roof = new THREE.Mesh(GEO.box, accent);
+  roof.scale.set(W * 0.8, 0.07, L * 0.36); roof.position.set(0, cab.position.y + spec.height * 0.22, cab.position.z);
+  g.add(roof);
+  if (opts.police) {
+    const stripe = new THREE.Mesh(GEO.box, accent); stripe.scale.set(W + 0.02, 0.22, L * 0.96); stripe.position.y = 0.62; g.add(stripe);
+    const bar = new THREE.Group();
+    const red = new THREE.Mesh(GEO.box, new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff2222, emissiveIntensity: 2 }));
+    red.scale.set(0.55, 0.18, 0.3); red.position.x = -0.32;
+    const blue = new THREE.Mesh(GEO.box, new THREE.MeshStandardMaterial({ color: 0x000033, emissive: 0x2266ff, emissiveIntensity: 2 }));
+    blue.scale.set(0.55, 0.18, 0.3); blue.position.x = 0.32;
+    bar.add(red, blue); bar.position.set(0, cab.position.y + spec.height * 0.34, cab.position.z);
+    g.add(bar); g.userData.lightBar = { red, blue };
+  }
+  // Lights
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x444444, emissive: 0xffe9b0, emissiveIntensity: 0.4 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff2a2a, emissiveIntensity: 0.6 });
+  for (const sx of [-1, 1]) {
+    const hl = new THREE.Mesh(GEO.box, lampMat); hl.scale.set(W * 0.22, 0.14, 0.06); hl.position.set(sx * W * 0.32, 0.32 + bodyH * 0.7, L * 0.585); g.add(hl);
+    const tl = new THREE.Mesh(GEO.box, tailMat); tl.scale.set(W * 0.22, 0.12, 0.06); tl.position.set(sx * W * 0.32, 0.32 + bodyH * 0.72, -L * 0.505); g.add(tl);
+  }
+  g.userData.lampMat = lampMat; g.userData.tailMat = tailMat;
+  // Wheels
+  const wheels = [];
+  const wb = L * 0.58, track = W * 0.5;
+  for (const [wz, front] of [[wb / 2, true], [-wb / 2, false]]) {
+    for (const sx of [-1, 1]) {
+      const steerG = new THREE.Group(); steerG.position.set(sx * track, spec.wheelRadius, wz);
+      const spin = new THREE.Group();
+      const tyre = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius, spec.wheelRadius, 0.24, 18), MAT.tyre);
+      tyre.rotation.z = Math.PI / 2; tyre.castShadow = true;
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius * 0.55, spec.wheelRadius * 0.55, 0.26, 10), MAT.hub);
+      hub.rotation.z = Math.PI / 2;
+      spin.add(tyre, hub); steerG.add(spin); g.add(steerG);
+      wheels.push({ steerG, spin, front });
+    }
+  }
+  g.userData.wheels = wheels;
+  if (opts.player) {
+    const head = new THREE.SpotLight(0xffe6b0, 0, 160, 0.42, 0.5, 1.2);
+    head.position.set(0, 0.9, L * 0.5);
+    const tgt = new THREE.Object3D(); tgt.position.set(0, 0.2, L * 0.5 + 34);
+    g.add(tgt); head.target = tgt; g.add(head);
+    g.userData.headlight = head;
+    const tailGlow = new THREE.PointLight(0xff3030, 0, 12); tailGlow.position.set(0, 0.8, -L * 0.5); g.add(tailGlow);
+    g.userData.tailGlow = tailGlow;
+  }
+  return g;
+}
+function syncCarMesh(mesh, spec, state, steerVis) {
+  mesh.position.set(state.x, groundHeight(state.x, state.z) + 0.02, state.z);
+  mesh.rotation.set(0, state.heading, 0);
+  // Body lean/pitch visuals (suspension proxy)
+  const pitch = clamp(-state.throttle * 0.012 + state.brake * 0.02 + ((state.axleLoadR ?? 0.5) - (state.axleLoadF ?? 0.5)) * 0.05, -0.05, 0.07);
+  mesh.rotation.x = pitch;
+  mesh.rotation.z = clamp((state.yawRate || 0) * -state.speed * 0.0016, -0.05, 0.05);
+  for (const w of mesh.userData.wheels || []) {
+    w.spin.rotation.x = state.wheelSpin || 0;
+    if (w.front) w.steerG.rotation.y = (steerVis || 0) * 0.5;
+  }
+}
+
+// ---------- player ----------
+let playerSpec = getVehicle(settings.vehicleId);
+let player = createVehicleState(playerSpec);
+let playerMesh = buildCarMesh(playerSpec, { player: true });
+scene.add(playerMesh);
+const SPAWN = { x: 3.1, z: 30 };
+// Lifetime progress banking (task 8.2.2.1): fold session metres into the
+// saved totals at safe points so reloads/swaps never lose or double-count.
+let bankedDistanceM = 0;
+function bankProgressNow() {
+  const segM = player.distance - bankedDistanceM;
+  if (segM > 0 || player.topSpeedSeen > 0) {
+    settings.progress = bankProgress(settings.progress, Math.max(0, segM) / 1609.344, speedMph(player.topSpeedSeen));
+    bankedDistanceM = player.distance;
+    save();
+  }
+}
+addEventListener('beforeunload', bankProgressNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) bankProgressNow(); });
+function resetPlayer() {
+  bankProgressNow();
+  player = createVehicleState(playerSpec);
+  bankedDistanceM = 0;
+  player.x = SPAWN.x; player.z = SPAWN.z; player.heading = 0;
+  busted = false; speeding = 0; policeActive = false; bustTimer = 0;
+  if (policeMesh) policeMesh.visible = false;
+}
+function setVehicle(id) {
+  bankProgressNow(); // fold current session stats before the state resets
+  settings.vehicleId = id; playerSpec = getVehicle(id);
+  scene.remove(playerMesh);
+  playerMesh.traverse(o => { if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); });
+  playerMesh = buildCarMesh(playerSpec, { player: true });
+  scene.add(playerMesh);
+  const keep = { x: player.x, z: player.z, heading: player.heading, speed: 0 };
+  player = createVehicleState(playerSpec);
+  bankedDistanceM = 0;
+  Object.assign(player, keep);
+  save();
+}
+
+// ---------- traffic ----------
+const traffic = [];
+const trafficPool = [];
+function makeTrafficCar(i) {
+  const spec = VEHICLES[i % VEHICLES.length];
+  const mesh = buildCarMesh({ ...spec, color: [0x8f9aa5, 0x7a2e2e, 0x2e4a7a, 0xd8d8d8, 0x3f6b4f, 0x222222][i % 6] });
+  mesh.visible = false; scene.add(mesh);
+  const t = { spec, mesh, x: 0, z: 0, dir: 0, axis: 'z', speed: 10, targetSpeed: 12, rng: mulberry32(999 + i * 77), active: false, heading: 0, wheelSpin: 0 };
+  traffic.push(t); return t;
+}
+function respawnTraffic(t, px, pz, initial) {
+  // Place on a nearby road, ahead-ish of the player, correct lane side.
+  const side = t.rng() < 0.5 ? 1 : -1;
+  const vertical = t.rng() < 0.6;
+  const lineOff = (Math.floor((px) / ROAD_SPACING) + (t.rng() < 0.5 ? side : 0)) * ROAD_SPACING;
+  const along = (vertical ? pz : px) + (initial ? (t.rng() - 0.5) * 500 : side * (260 + t.rng() * 160));
+  const dirSign = along >= (vertical ? pz : px) ? 1 : -1;
+  t.axis = vertical ? 'z' : 'x';
+  t.dir = dirSign;
+  t.heading = vertical ? (dirSign > 0 ? 0 : Math.PI) : (dirSign > 0 ? Math.PI / 2 : -Math.PI / 2);
+  const lane = laneOffset(dirSign) * (vertical ? 1 : 1);
+  if (vertical) { t.x = lineOff + (dirSign > 0 ? -3.1 : 3.1); t.z = along; }
+  else { t.z = lineOff + (dirSign > 0 ? 3.1 : -3.1); t.x = along; }
+  t.speed = 9 + t.rng() * 7; t.targetSpeed = 10 + t.rng() * 8;
+  t.active = true; t.mesh.visible = true;
+}
+function stepTraffic(t, dt, px, pz) {
+  if (!t.active) return;
+  t.speed += (t.targetSpeed - t.speed) * Math.min(1, dt * 0.8);
+  // Slow for player proximity roughly ahead.
+  const dx = player.x - t.x, dz = player.z - t.z;
+  const distP = Math.hypot(dx, dz);
+  if (distP < 16) t.speed = Math.max(0, t.speed - dt * 14);
+  if (t.axis === 'z') {
+    t.z += t.dir * t.speed * dt;
+    if (Math.abs(t.z - Math.round(t.z / ROAD_SPACING) * ROAD_SPACING) < t.speed * dt && t.rng() < 0.35) {
+      // Turn at intersection (heading eases toward the new direction below)
+      if (t.rng() < 0.5) { t.axis = 'x'; t.dir = t.rng() < 0.5 ? 1 : -1; t.z = Math.round(t.z / ROAD_SPACING) * ROAD_SPACING + (t.dir > 0 ? 3.1 : -3.1); }
+    }
+  } else {
+    t.x += t.dir * t.speed * dt;
+    if (Math.abs(t.x - Math.round(t.x / ROAD_SPACING) * ROAD_SPACING) < t.speed * dt && t.rng() < 0.35) {
+      if (t.rng() < 0.5) { t.axis = 'z'; t.dir = t.rng() < 0.5 ? 1 : -1; t.x = Math.round(t.x / ROAD_SPACING) * ROAD_SPACING + (t.dir > 0 ? -3.1 : 3.1); }
+    }
+  }
+  // Ease mesh heading toward travel direction (no snap turns).
+  const desiredH = t.axis === 'z' ? (t.dir > 0 ? 0 : Math.PI) : (t.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+  let dh = desiredH - t.heading;
+  while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+  t.heading += dh * Math.min(1, dt * 3.2);
+  t.wheelSpin += (t.speed / t.spec.wheelRadius) * dt;
+  const st = { x: t.x, z: t.z, heading: t.heading, wheelSpin: t.wheelSpin, speed: t.speed, throttle: 0.3, brake: 0, yawRate: 0 };
+  syncCarMesh(t.mesh, t.spec, st, 0);
+  if (Math.hypot(t.x - px, t.z - pz) > 620) respawnTraffic(t, px, pz, false);
+}
+
+// ---------- police ----------
+let policeActive = false, speeding = 0, bustTimer = 0, busted = false;
+const policeSpec = getVehicle('patrol-suv');
+const policeState = createVehicleState(policeSpec);
+let policeMesh = buildCarMesh(policeSpec, { police: true });
+policeMesh.visible = false; scene.add(policeMesh);
+function activatePolice() {
+  policeActive = true;
+  policeState.x = player.x - Math.sin(player.heading) * 55;
+  policeState.z = player.z - Math.cos(player.heading) * 55;
+  policeState.heading = player.heading; policeState.speed = Math.min(24, Math.abs(player.speed));
+  policeMesh.visible = true;
+  toast('🚨 Police pursuit — slow down and stop to pull over… or outrun them');
+}
+function stepPolice(dt, inputForPlayer) {
+  if (!policeMesh.visible) return;
+  const dx = player.x - policeState.x, dz = player.z - policeState.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist > 420 || (!policeActive && dist > 200)) { policeMesh.visible = false; policeActive = false; return; }
+  const desired = Math.atan2(dx, dz);
+  let diff = desired - policeState.heading;
+  while (diff > Math.PI) diff -= 2 * Math.PI; while (diff < -Math.PI) diff += 2 * Math.PI;
+  const steer = clamp(diff * 1.4, -1, 1);
+  const chaseSpeed = clamp(Math.abs(player.speed) + 3.5, 10, 38);
+  const inp = { throttle: dist > 7 ? 1 : 0.25, brake: dist < 5 ? 0.7 : 0, steer, handbrake: false };
+  const surf = surfaceAt(policeState.x, policeState.z);
+  for (let i = 0; i < 4; i++) stepVehicle(policeState, policeSpec, inp, dt / 4, surf, { abs: true, tcs: true });
+  syncCarMesh(policeMesh, policeSpec, policeState, steer);
+  // Light bar flash ~4 Hz alternating
+  const lb = policeMesh.userData.lightBar;
+  if (lb) { const on = Math.floor(performance.now() / 130) % 2 === 0; lb.red.material.emissiveIntensity = on ? 3 : 0.15; lb.blue.material.emissiveIntensity = on ? 0.15 : 3; }
+  // Bust condition: close + player slow
+  if (dist < 8 && Math.abs(player.speed) < 2.2) {
+    bustTimer += dt;
+    if (bustTimer > 1.6 && !busted) { busted = true; $('hudBusted').style.display = ''; toast('Busted! Press R or resume → restart drive.'); audio.thud(0.6); }
+  } else bustTimer = Math.max(0, bustTimer - dt * 0.5);
+}
+
+// ---------- weather / rain ----------
+const RAIN_N = 1600;
+const rainGeo = new THREE.BufferGeometry();
+{
+  const arr = new Float32Array(RAIN_N * 3);
+  for (let i = 0; i < RAIN_N; i++) { arr[i * 3] = (Math.random() - 0.5) * 90; arr[i * 3 + 1] = Math.random() * 45; arr[i * 3 + 2] = (Math.random() - 0.5) * 90; }
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+}
+const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaac4dd, size: 0.55, transparent: true, opacity: 0.55 }));
+rain.visible = false; rain.frustumCulled = false;
+scene.add(rain);
+
+// ---------- game state / screens ----------
+let mode = 'boot'; // boot menu garage settings how driving paused
+let pausedFrom = 'driving';
+function show(id) {
+  for (const s of ['scr-boot', 'scr-main', 'scr-garage', 'scr-settings', 'scr-how', 'scr-pause']) $(s).classList.toggle('on', s === id);
+  $('hud').classList.toggle('on', mode === 'driving');
+  $('touch').classList.toggle('on', mode === 'driving' && ('ontouchstart' in window || navigator.maxTouchPoints > 0));
+}
+function toast(msg, ms = 4200) {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast._h); toast._h = setTimeout(() => t.style.display = 'none', ms);
+}
+function setMode(m) { mode = m; show(m === 'driving' ? null : 'scr-' + m); }
+
+// ---------- quality ----------
+const QUALITY = {
+  high: { pr: 2, shadow: 2048, far: 950, veg: 1, bld: 1 },
+  medium: { pr: 1.5, shadow: 1024, far: 680, veg: 0.65, bld: 0.8 },
+  low: { pr: 1, shadow: 0, far: 430, veg: 0.35, bld: 0.5 },
+};
+let appliedQuality = 'high';
+function applyQuality(q) {
+  appliedQuality = q;
+  const c = QUALITY[q];
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, c.pr));
+  if (c.shadow === 0) { sun.castShadow = false; }
+  else {
+    sun.castShadow = true;
+    if (sun.shadow.mapSize.x !== c.shadow) {
+      sun.shadow.mapSize.set(c.shadow, c.shadow);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    }
+  }
+  scene.fog.far = c.far * (settings.weather === 'fog' ? 0.38 : settings.weather === 'storm' ? 0.6 : 1);
+  qualityFactor.veg = c.veg; qualityFactor.bld = c.bld;
+  // Rebuild chunks at new density
+  for (const k of [...chunks.keys()]) disposeChunk(k);
+  ensureChunks(player.x, player.z);
+}
+
+// ---------- UI wiring ----------
+function fmtClock(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+function syncSettingsUI() {
+  $('set-seed').value = settings.seed;
+  $('set-profile').value = settings.simProfile;
+  $('set-abs').checked = settings.assists.abs; $('set-tcs').checked = settings.assists.tcs;
+  $('set-manual').checked = settings.manualShift;
+  $('set-units').value = settings.units; $('set-camera').value = settings.camera;
+  $('set-traffic').value = settings.trafficDensity; $('trafficVal').textContent = Math.round(settings.trafficDensity * 100) + '%';
+  $('set-quality').value = settings.quality; $('set-targetfps').value = String(settings.targetFps);
+  $('set-time').value = settings.timeOfDay; $('timeVal').textContent = fmtClock(settings.timeOfDay);
+  $('set-weather').value = settings.weather; $('set-showperf').checked = settings.showPerf;
+  $('set-mute').checked = settings.muted; $('set-volume').value = settings.volume;
+  $('mainMeta').textContent = `Vehicle: ${getVehicle(settings.vehicleId).name} · Seed ${settings.seed} · ${settings.simProfile} · ${settings.quality}`;
+  $('mainMeta').textContent += ` · renderer: WebGL · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
+  if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
+}
+function readSettingsUI() {
+  settings.seed = parseInt($('set-seed').value, 10) || DEFAULT_SETTINGS.seed;
+  settings.simProfile = $('set-profile').value;
+  settings.assists.abs = $('set-abs').checked; settings.assists.tcs = $('set-tcs').checked;
+  settings.manualShift = $('set-manual').checked;
+  settings.units = $('set-units').value; settings.camera = $('set-camera').value;
+  settings.trafficDensity = parseFloat($('set-traffic').value);
+  settings.quality = $('set-quality').value; settings.targetFps = parseInt($('set-targetfps').value, 10) || 60;
+  settings.timeOfDay = parseFloat($('set-time').value);
+  settings.weather = $('set-weather').value; settings.showPerf = $('set-showperf').checked;
+  settings.muted = $('set-mute').checked; settings.volume = parseFloat($('set-volume').value);
+  audio.setMuted(settings.muted); audio.setVolume(settings.volume);
+  $('trafficVal').textContent = Math.round(settings.trafficDensity * 100) + '%';
+  $('timeVal').textContent = fmtClock(settings.timeOfDay);
+  save();
+}
+for (const id of ['set-seed','set-profile','set-abs','set-tcs','set-manual','set-units','set-camera','set-traffic','set-quality','set-targetfps','set-time','set-weather','set-showperf','set-mute','set-volume']) {
+  $(id).addEventListener('input', () => {
+    const seedBefore = settings.seed, qBefore = settings.quality, densBefore = traffic.length;
+    readSettingsUI(); syncSettingsUI();
+    if (parseInt($('set-seed').value, 10) !== seedBefore) {
+      for (const k of [...chunks.keys()]) disposeChunk(k);
+      traffic.forEach(t => { t.active = false; t.mesh.visible = false; });
+      resetPlayer(); ensureChunks(player.x, player.z);
+      toast(`World rebuilt with seed ${settings.seed}`);
+    }
+    if (settings.quality !== qBefore && settings.quality !== 'auto') applyQuality(settings.quality);
+  });
+}
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => {
+  readSettingsUI(); syncSettingsUI();
+  if (mode === 'settings-paused' || mode === 'garage-paused') { mode = 'paused'; show('scr-pause'); hudVisibleFix(); }
+  else setMode('main');
+}));
+function hudVisibleFix() { $('hud').classList.toggle('on', mode === 'driving'); $('touch').classList.toggle('on', mode === 'driving' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)); }
+function startDrive() {
+  readSettingsUI();
+  settings.progress = { ...settings.progress, drives: (settings.progress.drives || 0) + 1 };
+  save();
+  syncSettingsUI();
+  audio.start(settings.volume, settings.muted);
+  if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
+  if (settings.quality !== 'auto') applyQuality(settings.quality);
+  else applyQuality(devicePixelRatio > 1.5 ? 'high' : 'medium');
+  // Traffic pool sized by density
+  const want = Math.round(4 + settings.trafficDensity * 16);
+  while (traffic.length < want) makeTrafficCar(traffic.length);
+  traffic.forEach((t, i) => { if (i < want && !t.active) respawnTraffic(t, player.x, player.z, true); if (i >= want) { t.active = false; t.mesh.visible = false; } });
+  setMode('driving');
+  toast('Free drive — follow the road, watch your speed in town 🚔');
+}
+$('btn-drive').addEventListener('click', startDrive);
+$('btn-garage-drive').addEventListener('click', startDrive);
+$('btn-settings-drive').addEventListener('click', startDrive);
+$('btn-garage').addEventListener('click', () => { renderGarage(); setMode('garage'); });
+$('btn-settings').addEventListener('click', () => { syncSettingsUI(); setMode('settings'); });
+$('btn-how').addEventListener('click', () => setMode('how'));
+$('btn-enter').addEventListener('click', () => { audio.start(settings.volume, settings.muted); setMode('main'); syncSettingsUI(); });
+$('btn-reset-save').addEventListener('click', () => {
+  try { localStorage.removeItem('drive-america-save'); } catch {}
+  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists } };
+  setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
+});
+$('btn-resume').addEventListener('click', () => setMode('driving'));
+$('btn-pause-settings').addEventListener('click', () => { pausedFrom = 'paused'; syncSettingsUI(); setMode('settings-paused'); show('scr-settings'); });
+$('btn-pause-garage').addEventListener('click', () => { renderGarage(); show('scr-garage'); mode = 'garage-paused'; });
+$('btn-quit-main').addEventListener('click', () => { setMode('main'); syncSettingsUI(); });
+$('btn-bench').addEventListener('click', runBenchmark);
+
+function runBenchmark() {
+  // Real measurement: render the actual scene N times, time it. No fabricated numbers.
+  const out = $('benchOut'); out.textContent = 'Benchmarking… rendering live scene 180×';
+  const prev = appliedQuality;
+  const measure = (q) => new Promise((res) => {
+    applyQuality(q);
+    ensureChunks(player.x, player.z);
+    renderer.render(scene, camera);
+    const t0 = performance.now();
+    for (let i = 0; i < 180; i++) renderer.render(scene, camera);
+    const ms = (performance.now() - t0) / 180;
+    res({ q, ms, fps: 1000 / ms });
+  });
+  measure(prev).then(async (base) => {
+    let rec = base.q;
+    if (base.fps < settings.targetFps * 0.8) rec = base.q === 'high' ? 'medium' : 'low';
+    else if (base.fps > settings.targetFps * 1.5 && base.q === 'low') rec = 'medium';
+    out.textContent = `Measured ${base.q}: ${base.ms.toFixed(2)} ms/frame (${base.fps.toFixed(1)} FPS render-only, ${renderer.info.render.calls} calls last frame). Recommended: ${rec} for ${settings.targetFps} FPS target. ${settings.quality === 'auto' ? 'Auto mode is on — it applies this adaptively.' : 'Apply manually in Quality.'}`;
+    if (settings.quality === prev) applyQuality(rec === base.q ? base.q : rec);
+  });
+}
+
+function renderGarage() {
+  const list = $('vehicleList'); list.innerHTML = '';
+  for (const v of VEHICLES) {
+    const div = document.createElement('div');
+    div.className = 'vehicle' + (v.id === settings.vehicleId ? ' sel' : '');
+    const hex = '#' + v.color.toString(16).padStart(6, '0');
+    div.innerHTML = `<h3><span class="swatch" style="background:${hex}"></span>${v.name}</h3>
+      <p>${v.category} · ${v.drivetrain} · ${v.mass} kg · ~${v.powerKw} kW (gameplay) · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
+      <p>${v.note} Confidence ${v.confidence}.</p>`;
+    div.addEventListener('click', () => { setVehicle(v.id); renderGarage(); syncSettingsUI(); });
+    list.appendChild(div);
+  }
+}
+
+// Keyboard extras
+let prevKeydown = {};
+addEventListener('keydown', (e) => {
+  const first = !e.repeat;
+  if (mode === 'driving') {
+    if (e.code === 'Escape' || e.code === 'KeyP') { if (first) pauseGame(); }
+    if (e.code === 'KeyC' && first) cycleCamera();
+    if (e.code === 'KeyE' && first) input.markKeyShiftEdge(true);
+    if (e.code === 'KeyQ' && first) input.markKeyShiftEdge(false);
+    if (e.code === 'KeyR' && first) {
+      if (busted) { resetPlayer(); toast('Restarted drive.'); }
+      else { player.gear = -1; }
+    }
+    if (e.code === 'KeyM' && first) { settings.muted = !settings.muted; audio.setMuted(settings.muted); save(); toast(settings.muted ? 'Audio muted' : 'Audio on'); }
+  } else if (mode === 'paused') {
+    if (e.code === 'Escape' || e.code === 'KeyP') setMode('driving');
+  } else if (e.code === 'Escape' && (mode === 'settings-paused' || mode === 'garage-paused')) {
+    show('scr-pause'); mode = 'paused';
+  }
+});
+function pauseGame() {
+  bankProgressNow();
+  mode = 'paused'; show('scr-pause');
+  $('pauseStats').textContent = `${(player.distance * 0.000621371).toFixed(1)} mi this session · top ${settings.units === 'mph' ? speedMph(player.topSpeedSeen).toFixed(0) : speedKmh(player.topSpeedSeen).toFixed(0)} ${settings.units} · seed ${settings.seed} · Lifetime ${settings.progress.distanceMi.toFixed(1)} mi · all-time top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
+  if (audio.engineGain) audio.engineGain.gain.value = 0;
+}
+function cycleCamera() {
+  const order = ['chase', 'hood', 'cinematic'];
+  settings.camera = order[(order.indexOf(settings.camera) + 1) % 3];
+  $('set-camera').value = settings.camera; save();
+  toast('Camera: ' + settings.camera);
+}
+
+// ---------- environment ----------
+const skyDay = new THREE.Color(0x87b5d9), skyNight = new THREE.Color(0x0a1220), skyDawn = new THREE.Color(0xf2b27a);
+const fogDay = new THREE.Color(0xa8c4dd), fogNight = new THREE.Color(0x101824);
+function updateEnvironment(dt) {
+  settings.timeOfDay = (settings.timeOfDay + dt / 600) % 24; // 10 min real = 1 game hour... 600s per hour
+  const h = settings.timeOfDay;
+  const dayT = clamp(1 - Math.abs(h - 12.5) / 6.5, 0, 1); // 1 midday, 0 midnight
+  const sunAngle = ((h - 6) / 12) * Math.PI; // sunrise 6, sunset 18
+  const elev = Math.sin(sunAngle);
+  const isDay = elev > -0.05;
+  sun.position.set(player.x + Math.cos(sunAngle) * 400, Math.max(12, elev * 420), player.z + 180);
+  sun.target.position.set(player.x, 0, player.z);
+  const night = clamp(1 - dayT * 1.6, 0, 1);
+  const storm = settings.weather === 'storm';
+  sun.intensity = isDay ? (storm ? 0.5 : 2.2) * clamp(elev * 1.4 + 0.25, 0.12, 1) : 0.14;
+  sun.color.setHSL(0.09, elev < 0.25 && isDay ? 0.55 : 0.25, 0.72);
+  hemi.intensity = lerp(0.18, 0.9, dayT) * (storm ? 0.7 : 1);
+  const sky = skyNight.clone().lerp(skyDay, clamp(dayT * 1.5, 0, 1));
+  if (elev > -0.12 && elev < 0.28) sky.lerp(skyDawn, 0.45);
+  if (storm) sky.lerp(new THREE.Color(0x3c4654), 0.65);
+  if (settings.weather === 'fog') sky.lerp(new THREE.Color(0xb8c0c8), 0.5);
+  scene.background.copy(sky);
+  const fogC = fogNight.clone().lerp(fogDay, clamp(dayT * 1.5, 0, 1));
+  if (settings.weather === 'fog') { fogC.lerp(new THREE.Color(0xb8c0c8), 0.7); scene.fog.near = 8; scene.fog.far = QUALITY[appliedQuality].far * 0.32; }
+  else { scene.fog.near = 120; scene.fog.far = QUALITY[appliedQuality].far * (storm ? 0.55 : 1); }
+  scene.fog.color.copy(fogC);
+  MAT.lamp.emissiveIntensity = night * 2.2;
+  const raining = settings.weather === 'rain' || settings.weather === 'storm';
+  rain.visible = raining;
+  if (raining) {
+    rain.position.set(player.x, groundHeight(player.x, player.z) + 2, player.z);
+    const arr = rainGeo.attributes.position;
+    const fall = dt * (storm ? 55 : 34);
+    for (let i = 0; i < RAIN_N; i++) {
+      let y = arr.getY(i) - fall; if (y < 0) y = 45;
+      arr.setY(i, y);
+    }
+    arr.needsUpdate = true;
+  }
+  // far ground tint by district
+  const d = districtAt(player.x, player.z, settings.seed);
+  farGround.material.color.set(d === 'desert' ? 0xc2a06b : d === 'forest' ? 0x49663a : 0x5d7a3c);
+  farGround.position.x = player.x; farGround.position.z = player.z;
+  farGround.position.y = groundHeight(player.x, player.z) - 1.6;
+  // headlights at night
+  const hl = playerMesh.userData.headlight;
+  if (hl) hl.intensity = night * 220;
+  if (playerMesh.userData.lampMat) playerMesh.userData.lampMat.emissiveIntensity = 0.4 + night * 2.4;
+  if (playerMesh.userData.tailGlow) playerMesh.userData.tailGlow.intensity = (night * 6 + (player.brake > 0.1 ? 14 : 0));
+  $('hudClock').textContent = `${fmtClock(h)} · ${settings.weather}`;
+  return night;
+}
+
+// ---------- HUD ----------
+const mmCtx = $('minimap').getContext('2d');
+function drawMinimap() {
+  const c = mmCtx, S = 170, range = 650;
+  c.clearRect(0, 0, S, S);
+  c.fillStyle = 'rgba(18,28,20,.9)'; c.fillRect(0, 0, S, S);
+  c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2;
+  const toMap = (wx, wz) => [S / 2 + (wx - player.x) / range * S, S / 2 + (wz - player.z) / range * S];
+  const x0 = Math.floor((player.x - range) / ROAD_SPACING) * ROAD_SPACING, x1 = player.x + range;
+  const z0 = Math.floor((player.z - range) / ROAD_SPACING) * ROAD_SPACING, z1 = player.z + range;
+  c.beginPath();
+  for (let x = x0; x <= x1; x += ROAD_SPACING) { const [mx] = toMap(x, player.z); c.moveTo(mx, 0); c.lineTo(mx, S); }
+  for (let z = z0; z <= z1; z += ROAD_SPACING) { const [, mz] = toMap(player.x, z); c.moveTo(0, mz); c.lineTo(S, mz); }
+  c.stroke();
+  for (const t of traffic) {
+    if (!t.active) continue;
+    const [mx, mz] = toMap(t.x, t.z);
+    if (mx < 0 || mx > S || mz < 0 || mz > S) continue;
+    c.fillStyle = '#ffd43b'; c.beginPath(); c.arc(mx, mz, 2.4, 0, 7); c.fill();
+  }
+  if (policeMesh.visible) {
+    const [mx, mz] = toMap(policeState.x, policeState.z);
+    c.fillStyle = (Math.floor(performance.now() / 250) % 2) ? '#ff4040' : '#4080ff';
+    c.beginPath(); c.arc(mx, mz, 3.4, 0, 7); c.fill();
+  }
+  // player arrow (heading 0 = +z = down on map; rotate accordingly)
+  c.save(); c.translate(S / 2, S / 2); c.rotate(Math.PI - player.heading);
+  c.fillStyle = '#ffb020'; c.beginPath(); c.moveTo(0, -7); c.lineTo(5, 6); c.lineTo(-5, 6); c.closePath(); c.fill(); c.restore();
+}
+let hudTimer = 0;
+function updateHUD(dt) {
+  hudTimer += dt; if (hudTimer < 0.08) return; hudTimer = 0;
+  const sp = settings.units === 'mph' ? speedMph(Math.abs(player.speed)) : speedKmh(Math.abs(player.speed));
+  $('speedNum').textContent = Math.round(sp);
+  $('speedUnit').textContent = settings.units;
+  const gearLabel = player.gear === -1 ? 'R' : player.gear === 0 ? 'N' : (settings.manualShift ? '' : 'D') + player.gear;
+  $('gearBox').textContent = gearLabel;
+  $('gearBox').style.color = player.rpm > playerSpec.redlineRpm * 0.9 ? '#ff6b6b' : '';
+  $('rpmBar').style.width = clamp((player.rpm - playerSpec.idleRpm) / (playerSpec.redlineRpm - playerSpec.idleRpm) * 100, 0, 100) + '%';
+  $('odo').textContent = (settings.progress.distanceMi + Math.max(0, player.distance - bankedDistanceM) / 1609.344).toFixed(1) + ' mi (lifetime)';
+  const surf = surfaceAt(player.x, player.z);
+  $('hudSurface').textContent = surf.label + (surf === SURFACES.wet ? ' (grip ↓)' : '');
+  $('hudDistrict').textContent = districtAt(player.x, player.z, settings.seed);
+  const parts = [];
+  const prof = profileAssists(settings.simProfile);
+  if (settings.assists.abs || prof.abs) parts.push('ABS');
+  if (settings.assists.tcs || prof.tcs) parts.push('TCS');
+  $('hudAssists').textContent = parts.join(' ') || 'no assists';
+  $('hudCtrl').textContent = lastPad ? 'PAD' : ('ontouchstart' in window ? 'TOUCH' : 'KB');
+  $('hudPolice').style.display = policeActive && policeMesh.visible ? '' : 'none';
+  if (settings.showPerf) {
+    const p = $('perf'); p.style.display = 'block';
+    p.textContent = `${fps.toFixed(0)} FPS · ${frameMs.toFixed(1)} ms · ${renderer.info.render.calls} calls · ${renderer.info.render.triangles.toLocaleString()} tris · ${appliedQuality}${settings.quality === 'auto' ? ' (auto)' : ''}`;
+  } else $('perf').style.display = 'none';
+  if (settings.minimap !== false) drawMinimap();
+}
+
+// ---------- main loop ----------
+let lastPad = null;
+let fps = 60, frameMs = 16;
+let autoTimer = 0, autoWindow = 0, autoFrames = 0, bankTimer = 0;
+const clock = new THREE.Clock();
+let menuOrbit = 0;
+const camPos = new THREE.Vector3(30, 16, 40);
+
+function animate() {
+  requestAnimationFrame(animate);
+  const rawDt = Math.min(0.1, clock.getDelta());
+  const t0 = performance.now();
+  const driving = mode === 'driving';
+  lastPad = input.pollGamepad();
+
+  if (driving) {
+    const snap = input.snapshot();
+    const prof = profileAssists(settings.simProfile);
+    const assists = {
+      abs: settings.assists.abs || prof.abs,
+      tcs: settings.assists.tcs || prof.tcs,
+      autoShift: !settings.manualShift,
+    };
+    const inp = {
+      throttle: snap.throttle, brake: snap.brake,
+      steer: snap.steer * (1 - (prof.steerAssist || 0) * 0.25),
+      handbrake: snap.handbrake,
+      manual: settings.manualShift,
+      shiftUp: settings.manualShift && snap.shiftUp,
+      shiftDown: settings.manualShift && snap.shiftDown,
+      reverse: snap.reverse,
+    };
+    input.consumeShiftEdges();
+    // Reverse logic: brake pedal at standstill in D engages reverse in auto mode
+    if (!settings.manualShift) {
+      if (player.speed < 0.3 && snap.brake > 0.5 && snap.throttle < 0.05) inp.reverse = true;
+      if (snap.throttle > 0.3 && player.gear === -1) inp.reverse = false;
+    }
+    const surf = surfaceAt(player.x, player.z);
+    // stability assist: damp yawRate influence by trimming steering at speed
+    const sub = 4;
+    for (let i = 0; i < sub; i++) {
+      stepVehicle(player, playerSpec, inp, rawDt / sub, surf, assists);
+      if (prof.stability && settings.assists) { /* modelled via steer smoothing in physics */ }
+    }
+    // Collisions (buildings/trees)
+    const cols = nearbyColliders(player.x, player.z);
+    for (const c of cols) {
+      const dx = player.x - c.x, dz = player.z - c.z;
+      const rr = c.r + 1.15, d2 = dx * dx + dz * dz;
+      if (d2 < rr * rr && d2 > 0.0001) {
+        const d = Math.sqrt(d2);
+        player.x = c.x + dx / d * rr; player.z = c.z + dz / d * rr;
+        if (Math.abs(player.speed) > 3) { audio.thud(clamp(Math.abs(player.speed) / 40, 0.15, 0.7)); input.setRumble(lastPad, clamp(Math.abs(player.speed) / 35, 0, 1)); }
+        player.speed *= 0.35;
+      }
+    }
+    // Traffic collision (gentle)
+    for (const t of traffic) {
+      if (!t.active) continue;
+      const dx = player.x - t.x, dz = player.z - t.z, d2 = dx * dx + dz * dz;
+      if (d2 < 20 && d2 > 0.01) {
+        const d = Math.sqrt(d2);
+        player.x = t.x + dx / d * 4.6; player.z = t.z + dz / d * 4.6;
+        player.speed *= 0.55; t.speed *= 0.4;
+        if (Math.abs(player.speed) > 4) audio.thud(0.4);
+      }
+    }
+    syncCarMesh(playerMesh, playerSpec, player, inp.steer);
+    // traffic + police
+    for (const t of traffic) if (t.active) stepTraffic(t, rawDt, player.x, player.z);
+    // speeding enforcement
+    const district = districtAt(player.x, player.z, settings.seed);
+    const limit = (district === 'city' || district === 'suburban' || district === 'smalltown') ? 13.5 : 29;
+    const over = Math.abs(player.speed) > limit;
+    if (over && district !== 'rural') {
+      speeding += rawDt;
+      if (speeding > 2.2 && !policeMesh.visible) activatePolice();
+    } else speeding = Math.max(0, speeding - rawDt * 0.7);
+    if (policeMesh.visible) {
+      if (!over && Math.abs(player.speed) < limit * 0.6) { policeActive = false; }
+      stepPolice(rawDt, inp);
+      if (!policeActive && !over) { /* cooldown handled in stepPolice distance check */ }
+    }
+    audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm' });
+    bankTimer += rawDt; if (bankTimer > 5) { bankTimer = 0; bankProgressNow(); }
+    ensureChunks(player.x, player.z);
+  } else {
+    // idle world life for menu background
+    for (const t of traffic) if (t.active) stepTraffic(t, rawDt, player.x, player.z);
+    syncCarMesh(playerMesh, playerSpec, player, 0);
+    if (audio.engineGain && mode !== 'driving') audio.engineGain.gain.value = mode === 'paused' ? 0 : (audio.engineGain.gain.value || 0);
   }
 
-  function showFatal(msg) {
-    const f = $('fatal');
-    f.querySelector('.fatal-msg').textContent = msg;
-    f.classList.add('show');
-  }
+  updateEnvironment(driving ? rawDt : rawDt * 0.1);
 
-  // ---------- world / vehicle setup ----------
-  function buildWorld(seed) {
-    G.world = DA.world.generateWorld(seed, { lanes: 1, length: 4200 });
-    G.renderer.loadWorld(G.world);
-    G.traffic = [];
-    G.police = null;
-  }
-
-  function spawnPlayer(fromSave) {
-    const spec = DA.vehicles.getVehicle(G.vehicleId);
-    G.spec = spec;
-    let st;
-    if (fromSave) {
-      st = DA.vehicle.createVehicleState(spec, G.world, {
-        x: fromSave.x, y: fromSave.y, z: fromSave.z, heading: fromSave.heading,
-      });
-      st.u = fromSave.u || 0;
+  // Camera
+  if (mode === 'driving' || mode === 'paused') {
+    if (settings.camera === 'hood') {
+      const fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
+      camera.position.copy(playerMesh.position).add(fwd.clone().multiplyScalar(playerSpec.length * 0.18)).add(new THREE.Vector3(0, 1.12, 0));
+      camera.lookAt(camera.position.clone().add(fwd.multiplyScalar(10)));
+      camera.fov = lerp(camera.fov, 66 + Math.abs(player.speed) * 0.12, 0.05); camera.updateProjectionMatrix();
+    } else if (settings.camera === 'cinematic') {
+      menuOrbit += rawDt * 0.25;
+      const t = menuOrbit;
+      camera.position.set(player.x + Math.sin(t) * 14, groundHeight(player.x, player.z) + 4.5, player.z + Math.cos(t) * 14);
+      camera.lookAt(player.x, groundHeight(player.x, player.z) + 1, player.z);
+      camera.fov = lerp(camera.fov, 55, 0.05); camera.updateProjectionMatrix();
     } else {
-      st = DA.vehicle.createVehicleState(spec, G.world, G.world.spawn);
+      const back = 8.5 + Math.abs(player.speed) * 0.05;
+      const desired = new THREE.Vector3(
+        player.x - Math.sin(player.heading) * back,
+        groundHeight(player.x, player.z) + 3.1 + Math.abs(player.speed) * 0.008,
+        player.z - Math.cos(player.heading) * back);
+      camPos.lerp(desired, clamp(rawDt * 5, 0, 1));
+      camera.position.copy(camPos);
+      camera.lookAt(player.x + Math.sin(player.heading) * 7, groundHeight(player.x, player.z) + 1.1, player.z + Math.cos(player.heading) * 7);
+      camera.fov = lerp(camera.fov, 62 + Math.abs(player.speed) * 0.1, 0.05); camera.updateProjectionMatrix();
     }
-    G.state = st;
-    if (G.playerParts) {
-      // free old GPU meshes
-      DA.gl.deleteMesh(G.renderer.gl, G.playerParts.body);
-      DA.gl.deleteMesh(G.renderer.gl, G.playerParts.emissive);
-      DA.gl.deleteMesh(G.renderer.gl, G.playerParts.wheel);
-    }
-    G.playerParts = G.renderer.buildCarMeshes(spec, CAR_COLORS[G.colorIdx]);
-    G.policeOverlay = G.renderer.buildPoliceMeshes(spec);
-    G.renderer.camSmooth = null;
-    G.renderer.orbitYaw = Math.PI + (st.heading || 0);
-    G.odo = fromSave && fromSave.odo ? fromSave.odo : 0;
+  } else {
+    menuOrbit += rawDt * 0.12;
+    camera.position.set(player.x + Math.sin(menuOrbit) * 26, groundHeight(player.x, player.z) + 9, player.z + Math.cos(menuOrbit) * 26);
+    camera.lookAt(player.x, groundHeight(player.x, player.z) + 1.5, player.z);
+    camPos.copy(camera.position);
   }
+  // sun shadow follows player
+  sun.position.x = player.x + sun.position.x - player.x; // keep offset direction; target follows
+  sun.target.position.set(player.x, 0, player.z);
 
-  function trafficPartsVariant(variant) {
-    const spec = DA.vehicles.getVehicle(['civic_si', 'mustang_gt', 'f150'][variant % 3]);
-    const color = TRAFFIC_COLORS[variant % TRAFFIC_COLORS.length];
-    return G.renderer.buildCarMeshes(spec, color);
-  }
+  if (driving) updateHUD(rawDt);
+  renderer.render(scene, camera);
 
-  let trafficVariants = [];
-  function initTraffic() {
-    trafficVariants = [0, 1, 2].map(trafficPartsVariant);
-    const rng = DA.rng.createRng('traffic-' + G.seed);
-    const total = G.world.length;
-    const playerS = playerArcS();
-    for (let i = 0; i < 12; i++) {
-      const dir = rng.chance(0.5) ? 1 : -1;
-      let s = clamp(playerS + rng.range(-1300, 1300), 80, total - 80);
-      G.traffic.push(makeTrafficCar(s, dir, rng.range(16, 27), i % 3));
-    }
-    // police cruiser (starts parked ahead, will pursue when close)
-    G.police = makeTrafficCar(clamp(playerS + 300, 80, total - 80), 1, 0, 0);
-    G.police.isPolice = true;
-    G.police.tint = [0.92, 0.92, 0.94];
-    G.police.stoppedTimer = 0;
-    G.police.announced = false;
-  }
-
-  function makeTrafficCar(s, dir, speed, variant) {
-    return {
-      s, dir, speed: speed || 0, targetSpeed: speed || 0,
-      parts: trafficVariants[variant], variant,
-      laneOffset: dir > 0 ? G.world.halfWidth * 0.5 : -G.world.halfWidth * 0.5,
-      wheelSpin: 0, x: 0, y: 0, z: 0, heading: 0,
-      tint: [1, 1, 1],
-    };
-  }
-
-  function pointAtS(world, s, laneOffset) {
-    const pts = world.points;
-    const f = clamp(s / world.ds, 0, pts.length - 1.001);
-    const i = Math.floor(f), t = f - i;
-    const p0 = pts[i], p1 = pts[Math.min(pts.length - 1, i + 1)];
-    const x = DA.math.lerp(p0.x, p1.x, t), y = DA.math.lerp(p0.y, p1.y, t), z = DA.math.lerp(p0.z, p1.z, t);
-    const nx = DA.math.lerp(p0.nx, p1.nx, t), nz = DA.math.lerp(p0.nz, p1.nz, t);
-    const tx = DA.math.lerp(p0.tx, p1.tx, t), tz = DA.math.lerp(p0.tz, p1.tz, t);
-    return {
-      x: x + nx * laneOffset, y, z: z + nz * laneOffset,
-      heading: Math.atan2(tz, tx),
-    };
-  }
-
-  function playerArcS() {
-    const st = G.state;
-    if (!st || !G.world) return 0;
-    const near = DA.world.nearestPoint(G.world, st.x, st.z);
-    return near.index * G.world.ds;
-  }
-
-  function updateTraffic(dt, playerS) {
-    const world = G.world;
-    const rng = updateTraffic._rng || (updateTraffic._rng = DA.rng.createRng(987654));
-    const cars = G.traffic;
-    for (const c of cars) {
-      // simple car-following within same direction
-      let desired = c.targetSpeed;
-      for (const o of cars) {
-        if (o === c || o.dir !== c.dir) continue;
-        const gap = (o.s - c.s) * c.dir;
-        if (gap > 0 && gap < 34) desired = Math.min(desired, o.speed * clamp(gap / 30, 0.25, 1));
-      }
-      const lead = c.dir > 0 ? c.speed : -c.speed;
-      c.speed += clamp(desired - c.speed, -9 * dt, 4.5 * dt);
-      c.s += c.speed * c.dir * dt;
-      if (c.s < 40 || c.s > world.length - 40 || Math.abs(c.s - playerS) > 1550) {
-        const side = rng.chance(0.5) ? 1 : -1;
-        c.s = clamp(playerS + side * rng.range(1000, 1450), 60, world.length - 60);
-        c.dir = rng.chance(0.55) ? (side > 0 ? 1 : -1) : (rng.chance(0.5) ? 1 : -1);
-        c.laneOffset = c.dir > 0 ? world.halfWidth * 0.5 : -world.halfWidth * 0.5;
-        c.speed = c.targetSpeed;
-      }
-      const p = pointAtS(world, c.s, c.laneOffset);
-      c.x = p.x; c.y = p.y; c.z = p.z;
-      c.heading = p.heading + (c.dir > 0 ? 0 : Math.PI);
-      c.wheelSpin += (c.speed * dt) / c.parts.spec.wheelRadius;
-      c.steerAngle = 0;
-    }
-    // police pursuit
-    const pol = G.police;
-    if (pol) {
-      const st = G.state;
-      const distBehind = playerS - pol.s;
-      let want = 0;
-      if (distBehind > 25) want = Math.abs(st.u) + clamp(distBehind * 0.12, 0, 22);
-      else if (distBehind < 6) want = Math.max(0, Math.abs(st.u) - 4);
-      else want = Math.abs(st.u);
-      pol.speed += clamp(want * (pol.dir > 0 ? 1 : 1) - pol.speed, -14 * dt, 10 * dt);
-      if (pol.dir < 0) pol.dir = 1;
-      pol.s += pol.speed * dt;
-      pol.laneOffset = world.halfWidth * 0.5;
-      pol.s = clamp(pol.s, 30, world.length - 30);
-      const p = pointAtS(world, pol.s, pol.laneOffset);
-      pol.x = p.x; pol.y = p.y; pol.z = p.z; pol.heading = p.heading;
-      pol.wheelSpin += (pol.speed * dt) / pol.parts.spec.wheelRadius;
-      const phase = (performance.now() / 180) % 2;
-      pol.policeTint = phase < 1 ? [2.2, 0.15, 0.15] : [0.15, 0.3, 2.2];
-      pol.policeBoost = 1.6;
-      // pulled-over detection
-      const gapM = Math.abs(playerS - pol.s);
-      if (gapM < 45 && Math.abs(st.u) < 2.5) {
-        pol.stoppedTimer += dt;
-        if (pol.stoppedTimer > 2.2 && !pol.announced) {
-          pol.announced = true;
-          toast('🚔 Officer says: "License and registration, please." Press R to roll on.', 5000);
-        }
-      } else {
-        pol.stoppedTimer = 0;
-        if (Math.abs(st.u) > 4) pol.announced = false;
-      }
+  // measured fps + auto quality
+  const ft = performance.now() - t0;
+  frameMs = lerp(frameMs, Math.max(ft, rawDt * 1000 * 0.4), 0.05);
+  fps = lerp(fps, 1000 / Math.max(1, rawDt * 1000), 0.05);
+  if (settings.quality === 'auto' && mode === 'driving') {
+    autoTimer += rawDt; autoWindow += rawDt * 1000; autoFrames++;
+    if (autoTimer > 2.5) {
+      const avg = autoWindow / Math.max(1, autoFrames);
+      const targetMs = 1000 / settings.targetFps;
+      if (avg > targetMs * 1.35 && appliedQuality !== 'low') applyQuality(appliedQuality === 'high' ? 'medium' : 'low');
+      else if (avg < targetMs * 0.55 && appliedQuality === 'low') applyQuality('medium');
+      else if (avg < targetMs * 0.5 && appliedQuality === 'medium') applyQuality('high');
+      autoTimer = 0; autoWindow = 0; autoFrames = 0;
     }
   }
+}
 
-  // ---------- HUD / minimap ----------
-  function cacheHud() {
-    G.hudEls = {
-      speed: $('hudSpeed'), gear: $('hudGear'), rpmFill: $('hudRpmFill'),
-      odo: $('hudOdo'), clock: $('hudClock'), weather: $('hudWeather'),
-      offroad: $('offroad'), banner: $('banner'), mph: $('hudMph'),
-      fps: $('fpsLine'), cam: $('hudCam'),
-    };
-    G.mmCtx = $('minimap').getContext('2d');
-  }
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
 
-  function gearLabel(st) {
-    if (st.reversing || st.u < -0.3) return 'R';
-    if (Math.abs(st.u) < 0.3 && st.throttle < 0.05) return 'N';
-    return String(st.gear + 1);
-  }
-
-  function updateHud() {
-    const st = G.state, el = G.hudEls;
-    if (!st || !el.speed) return;
-    el.speed.textContent = Math.round(Math.abs(st.speedMph));
-    el.mph.textContent = 'mph';
-    el.gear.textContent = gearLabel(st);
-    const rpmPct = clamp((st.rpm - 800) / (G.spec.redlineRpm - 800), 0, 1) * 100;
-    el.rpmFill.style.width = rpmPct.toFixed(1) + '%';
-    el.rpmFill.style.background = rpmPct > 88 ? '#e33' : rpmPct > 70 ? '#e90' : '#3a6';
-    el.odo.textContent = (G.odo / 1609.34).toFixed(1) + ' mi';
-    el.clock.textContent = fmtClock(G.timeOfDay);
-    el.weather.textContent = (G.weather || 'clear').replace(/^./, (c) => c.toUpperCase());
-    el.cam.textContent = { chase: 'Chase cam', hood: 'Hood cam', orbit: 'Orbit cam', cinematic: 'Cinematic' }[G.camMode];
-    el.offroad.style.opacity = st.onRoad ? '0' : '1';
-    const pol = G.police;
-    const playerS = playerArcS();
-    const pursuing = pol && Math.abs(st.u) > 6 && Math.abs(playerS - pol.s) < 220 && pol.s < playerS + 30;
-    el.banner.textContent = pursuing ? '🚔 POLICE PURSUIT — pull over or hit R to roll on' : '';
-    el.banner.style.opacity = pursuing ? '1' : '0';
-    if (G.renderer) {
-      el.fps.textContent = (1000 / Math.max(1, lastFrameMs)).toFixed(0) + ' fps · ' +
-        G.renderer.ctx.api + ' · ' + G.renderer.drawCalls + ' calls';
-    }
-  }
-
-  let lastFrameMs = 16;
-  function drawMinimap() {
-    const ctx = G.mmCtx;
-    if (!ctx || !G.world || !G.state) return;
-    const W = 176, H = 176, cx = W / 2, cy = H / 2, scale = 0.32;
-    const st = G.state;
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(8,12,10,0.55)';
-    ctx.beginPath(); ctx.arc(cx, cy, 86, 0, Math.PI * 2); ctx.fill();
-    const h = st.heading;
-    const fx = Math.cos(h), fz = Math.sin(h);
-    const rx = fz, rz = -fx; // right vector (matches velocity v dir)
-    function proj(x, z) {
-      const dx = x - st.x, dz = z - st.z;
-      const right = dx * rx + dz * rz;
-      const fwd = dx * fx + dz * fz;
-      return [cx + right * scale, cy - fwd * scale];
-    }
-    ctx.strokeStyle = 'rgba(90,200,140,0.85)';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    let pen = false;
-    const pts = G.world.points;
-    for (let i = 0; i < pts.length; i += 2) {
-      const [sx, sy] = proj(pts[i].x, pts[i].z);
-      if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) { pen = false; continue; }
-      if (!pen) { ctx.moveTo(sx, sy); pen = true; } else ctx.lineTo(sx, sy);
-    }
-    ctx.stroke();
-    // traffic dots
-    ctx.fillStyle = '#ffd54d';
-    for (const c of G.traffic) {
-      const [sx, sy] = proj(c.x, c.z);
-      if (sx > 4 && sx < W - 4 && sy > 4 && sy < H - 4) ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3);
-    }
-    if (G.police) {
-      const [sx, sy] = proj(G.police.x, G.police.z);
-      if (sx > 2 && sx < W - 2 && sy > 2 && sy < H - 2) {
-        ctx.fillStyle = (Math.floor(performance.now() / 200) % 2) ? '#f33' : '#35f';
-        ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-    // player triangle
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - 8); ctx.lineTo(cx - 6, cy + 6); ctx.lineTo(cx + 6, cy + 6);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(cx, cy, 86, 0, Math.PI * 2); ctx.stroke();
-  }
-
-  // ---------- save ----------
-  function saveGame() {
-    if (!G.state || G.mode !== 'driving') return;
-    try {
-      const st = G.state;
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        seed: G.seed, vehicleId: G.vehicleId, colorIdx: G.colorIdx,
-        x: st.x, y: st.y, z: st.z, heading: st.heading, u: st.u,
-        timeOfDay: G.timeOfDay, weather: G.weather, quality: G.quality, odo: G.odo,
-      }));
-    } catch (e) { /* storage unavailable */ }
-  }
-  function loadSave() {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) { return null; }
-  }
-
-  // ---------- flow ----------
-  function enterDriving(fromSaveData) {
-    G.audio.start();
-    $('menu').classList.remove('open');
-    $('pauseMenu').classList.remove('open');
-    $('hud').classList.add('open');
-    G.mode = 'driving';
-    G.camMode = 'chase';
-    G.renderer.camSmooth = null;
-    G.lastTs = performance.now();
-    if (fromSaveData) {
-      const seed = $('seedInput').value.trim() || G.seed;
-      G.seed = seed;
-      buildWorld(seed);
-      spawnPlayer(fromSaveData);
-      initTraffic();
-      if (fromSaveData.timeOfDay !== undefined) G.timeOfDay = fromSaveData.timeOfDay;
-      if (fromSaveData.weather) G.weather = fromSaveData.weather;
-      toast('Welcome back, driver. W/↑ to roll.', 3000);
-    } else {
-      toast('Ignition on. W/↑ gas · S/↓ brake · A/D steer · C camera · Esc pause', 4200);
-    }
-  }
-
-  function startFresh() {
-    const seed = $('seedInput').value.trim() || 'ROUTE-66';
-    G.seed = seed;
-    G.quality = $('qualitySel').value || 'medium';
-    G.weather = $('weatherSel').value || 'clear';
-    G.renderer.setQuality(G.quality);
-    buildWorld(seed);
-    spawnPlayer(null);
-    initTraffic();
-    enterDriving(null);
-  }
-
-  function continueGame() {
-    const sv = loadSave();
-    if (!sv) return;
-    G.seed = sv.seed || 'ROUTE-66';
-    G.vehicleId = sv.vehicleId || 'mustang_gt';
-    G.colorIdx = sv.colorIdx || 0;
-    G.quality = sv.quality || 'medium';
-    $('seedInput').value = G.seed;
-    $('qualitySel').value = G.quality;
-    G.renderer.setQuality(G.quality);
-    enterDriving(sv);
-  }
-
-  function rebuildMenuWorld() {
-    const seed = $('seedInput').value.trim() || 'ROUTE-66';
-    G.seed = seed;
-    buildWorld(seed);
-    spawnPlayer(null);
-    initTraffic();
-  }
-
-  function openPause() {
-    if (G.mode !== 'driving') return;
-    G.mode = 'paused';
-    $('pauseMenu').classList.add('open');
-    $('pauseQuality').value = G.quality;
-    $('pauseWeather').value = G.weather;
-    $('timeSlider').value = G.timeOfDay;
-    $('timeLabel').textContent = fmtClock(G.timeOfDay);
-    $('absChk').checked = G.assists.abs;
-    $('tcsChk').checked = G.assists.traction;
-    $('stabChk').checked = G.assists.stability;
-    saveGame();
-  }
-  function closePause() {
-    if (G.mode !== 'paused') return;
-    G.mode = 'driving';
-    $('pauseMenu').classList.remove('open');
-    G.lastTs = performance.now();
-    G.acc = 0;
-  }
-
-  function resetCarToRoad() {
-    const st = G.state;
-    const near = DA.world.nearestPoint(G.world, st.x, st.z);
-    const p = near.point;
-    st.x = p.x; st.z = p.z; st.y = p.y + 0.55;
-    st.heading = p.theta; st.u = 0; st.v = 0; st.r = 0;
-    st._suspV = 0;
-    if (G.police) { G.police.s = clamp(playerArcS() - 160, 40, G.world.length - 40); G.police.announced = false; G.police.stoppedTimer = 0; }
-    G.renderer.camSmooth = null;
-    toast('Back on the road.', 1800);
-  }
-
-  // ---------- main loop ----------
-  function frame(ts) {
-    requestAnimationFrame(frame);
-    const dtReal = clamp((ts - G.lastTs) / 1000, 0, 0.05);
-    G.lastTs = ts;
-    lastFrameMs = dtReal * 1000;
-    if (!G.renderer || !G.state) return;
-
-    const input = G.input;
-    input.update(dtReal);
-
-    // global keys
-    if (G.mode === 'driving') {
-      if (input.anyPressedEscapeOrP()) { openPause(); }
-      if (input.consumePressed('KeyC') || input.consumePressed('KeyV')) {
-        const modes = ['chase', 'hood', 'orbit', 'cinematic'];
-        G.camMode = modes[(modes.indexOf(G.camMode) + 1) % modes.length];
-        G.renderer.camSmooth = null;
-        toast('Camera: ' + G.camMode, 1200);
-      }
-      if (input.consumePressed('KeyL')) {
-        G.lightsOverride = !G.lightsOverride;
-        toast('Headlights ' + (G.lightsOverride ? 'on' : 'auto'), 1200);
-      }
-      if (input.consumePressed('KeyR')) resetCarToRoad();
-      if (input.consumePressed('KeyT')) {
-        const presets = TIME_PRESETS;
-        let nx = presets.find((p) => p > G.timeOfDay + 0.4);
-        G.timeOfDay = nx === undefined ? presets[0] : nx;
-        toast('Time: ' + fmtClock(G.timeOfDay), 1400);
-      }
-      if (input.consumePressed('KeyM')) {
-        const m = $('muteChk').checked;
-        $('muteChk').checked = !m;
-        G.audio.setMuted(!m);
-      }
-      if (input.consumePressed('KeyF')) {
-        if (document.fullscreenElement) document.exitFullscreen();
-        else document.documentElement.requestFullscreen().catch(() => {});
-      }
-    } else if (G.mode === 'paused') {
-      if (input.anyPressedEscapeOrP()) closePause();
-    }
-
-    const st = G.state;
-    const paused = G.mode === 'paused';
-
-    if (!paused && G.mode === 'driving') {
-      // fixed-step physics accumulator (120 Hz outer, 240 Hz inner in vehicle)
-      G.acc += dtReal;
-      const step = 1 / 120;
-      const grip = WEATHER_GRIP[G.weather] || 1;
-      let guard = 0;
-      while (G.acc >= step && guard++ < 12) {
-        DA.vehicle.stepVehicle(st, {
-          throttle: input.throttle, brake: input.brake, steer: input.steer,
-          handbrake: input.handbrake,
-        }, step, G.world, { assists: G.assists, gripScale: grip });
-        G.acc -= step;
-      }
-      G.odo += Math.abs(st.u) * dtReal;
-      G.driveTime += dtReal;
-      G.saveTimer += dtReal;
-      if (G.saveTimer > 15) { G.saveTimer = 0; saveGame(); }
-    } else if (G.mode === 'menu' && !paused) {
-      // parked attract: keep engine idle visuals; traffic flows
-      G.driveTime += dtReal;
-    }
-
-    const playerS = playerArcS();
-    if (!paused) updateTraffic(dtReal, playerS);
-
-    // audio
-    if (G.audio && G.audio.started) {
-      G.audio.update({
-        rpm: st.rpm, u: st.u, v: st.v, throttle: input.throttle,
-        horn: !!input.keys.KeyH || !!input.keys.KeyQ,
-      });
-    }
-
-    // render
-    const trafficView = G.traffic.map((c) => ({
-      x: c.x, y: c.y, z: c.z, heading: c.heading, parts: c.parts,
-      wheelSpin: c.wheelSpin, steerAngle: 0, tint: c.tint || [1, 1, 1],
-    }));
-    const polView = null;
-    if (G.police) {
-      const p = G.police;
-      trafficView.push({
-        x: p.x, y: p.y, z: p.z, heading: p.heading,
-        parts: p.parts, wheelSpin: p.wheelSpin, steerAngle: 0,
-        tint: p.tint || [1, 1, 1],
-        policeMesh: G.policeOverlay, policeTint: p.policeTint || [2, 0.2, 0.2], policeBoost: 1.8,
-      });
-    }
-    G.renderer.render({
-      player: {
-        x: st.x, y: st.y - 0.55, z: st.z, heading: st.heading,
-        pitch: st.pitch, roll: st.roll, parts: G.playerParts,
-        wheelSpin: st.wheelSpin, steerAngle: st.steer * 0.45,
-      },
-      traffic: trafficView,
-      timeOfDay: G.timeOfDay,
-      weather: G.weather,
-      lightsOn: G.lightsOverride,
-      camMode: G.mode === 'menu' ? 'cinematic' : G.camMode,
-      dt: dtReal,
-    });
-
-    if (G.mode === 'driving' && !paused) {
-      updateHud();
-      drawMinimap();
-    }
-  }
-
-  // ---------- UI wiring ----------
-  function buildMenu() {
-    const grid = $('vehicleGrid');
-    grid.innerHTML = '';
-    for (const v of DA.vehicles.CATALOG) {
-      const card = document.createElement('div');
-      card.className = 'vcard' + (v.id === G.vehicleId ? ' sel' : '');
-      card.dataset.id = v.id;
-      card.innerHTML =
-        '<div class="vname">' + v.name + '</div>' +
-        '<div class="vclass">' + v.cls + '</div>' +
-        '<div class="vstats">' + Math.round(v.powerKw * 1.341) + ' hp · ' + v.mass + ' kg · ' +
-        v.drive.toUpperCase() + '</div>' +
-        '<div class="vest">' + (v.verified ? '✓ verified specs' : '∼ estimated specs') + '</div>';
-      card.addEventListener('click', () => {
-        G.vehicleId = v.id;
-        grid.querySelectorAll('.vcard').forEach((c) => c.classList.remove('sel'));
-        card.classList.add('sel');
-        spawnPlayer(null);
-      });
-      grid.appendChild(card);
-    }
-    const crow = $('colorRow');
-    crow.innerHTML = '';
-    CAR_COLORS.forEach((c, i) => {
-      const b = document.createElement('button');
-      b.className = 'swatch' + (i === G.colorIdx ? ' sel' : '');
-      b.style.background = 'rgb(' + Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255) + ',' + Math.round(c[2] * 255) + ')';
-      b.addEventListener('click', () => {
-        G.colorIdx = i;
-        crow.querySelectorAll('.swatch').forEach((s) => s.classList.remove('sel'));
-        b.classList.add('sel');
-        spawnPlayer(null);
-      });
-      crow.appendChild(b);
-    });
-  }
-
-  function wireTouch() {
-    const bind = (id, prop) => {
-      const el = $(id);
-      if (!el) return;
-      const on = (e) => { e.preventDefault(); G.input.touch[prop] = true; el.classList.add('on'); };
-      const off = (e) => { e.preventDefault(); G.input.touch[prop] = false; el.classList.remove('on'); };
-      el.addEventListener('pointerdown', on);
-      el.addEventListener('pointerup', off);
-      el.addEventListener('pointerleave', off);
-      el.addEventListener('pointercancel', off);
-    };
-    bind('tLeft', 'left'); bind('tRight', 'right');
-    bind('tGas', 'gas'); bind('tBrake', 'brake'); bind('tHand', 'handbrake');
-  }
-
-  function wireOrbitDrag(canvas) {
-    let dragging = false, lx = 0, ly = 0;
-    canvas.addEventListener('pointerdown', (e) => {
-      if (G.camMode === 'orbit' || G.camMode === 'cinematic') {
-        dragging = true; lx = e.clientX; ly = e.clientY;
-        canvas.setPointerCapture(e.pointerId);
-      }
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
-      const dx = e.clientX - lx, dy = e.clientY - ly;
-      lx = e.clientX; ly = e.clientY;
-      G.renderer.orbitYaw -= dx * 0.006;
-      G.renderer.orbitPitch = clamp(G.renderer.orbitPitch + dy * 0.005, 0.05, 1.35);
-    });
-    const end = () => { dragging = false; };
-    canvas.addEventListener('pointerup', end);
-    canvas.addEventListener('pointercancel', end);
-    canvas.addEventListener('wheel', (e) => {
-      if (G.camMode === 'orbit' || G.camMode === 'cinematic') {
-        G.renderer.orbitDist = clamp(G.renderer.orbitDist + Math.sign(e.deltaY) * 1.2, 5, 40);
-      }
-    }, { passive: true });
-  }
-
-  function resize() {
-    const w = window.innerWidth, h = window.innerHeight;
-    if (G.renderer && G.renderer.resize) G.renderer.resize(w, h);
-  }
-
-  function boot() {
-    const canvas = $('gl');
-    G.input = DA.inputMod.createInput();
-    G.audio = DA.audioMod.createAudio();
-    cacheHud();
-
-    const renderer = DA.view.createRenderer(canvas, { antialias: true });
-    if (!renderer) {
-      showFatal('WebGL is not available in this browser, so Drive America cannot render the 3D world. ' +
-        'Try a recent Chrome, Edge, Firefox, or Safari with hardware acceleration enabled.');
-      return;
-    }
-    G.renderer = renderer;
-    const caps = renderer.capabilities();
-    $('capsLine').textContent =
-      (caps.isWebGL2 ? 'WebGL2' : 'WebGL1 (fallback)') + ' · ' + caps.renderer + ' · max tex ' + caps.maxTextureSize;
-
-    // seed default from date for variety
-    const saved = loadSave();
-    if (!saved) {
-      const d = new Date();
-      $('seedInput').value = 'US-' + (d.getMonth() + 1) + '-' + d.getDate() + '-' + (d.getFullYear() % 100);
-    } else {
-      $('continueBtn').classList.add('show');
-      $('seedInput').value = saved.seed || 'ROUTE-66';
-      G.vehicleId = saved.vehicleId || 'mustang_gt';
-      G.colorIdx = saved.colorIdx || 0;
-    }
-
-    buildMenu();
-    rebuildMenuWorld();
-    wireTouch();
-    wireOrbitDrag(canvas);
-    resize();
-    window.addEventListener('resize', resize);
-    window.addEventListener('beforeunload', saveGame);
-
-    // menu buttons
-    $('driveBtn').addEventListener('click', startFresh);
-    $('continueBtn').addEventListener('click', continueGame);
-    $('regenBtn').addEventListener('click', () => {
-      const s = $('seedInput').value.trim();
-      if (s) { rebuildMenuWorld(); toast('New world generated from seed “' + s + '”.', 2200); }
-    });
-    $('howBtn').addEventListener('click', () => $('helpModal').classList.add('open'));
-    $('helpClose').addEventListener('click', () => $('helpModal').classList.remove('open'));
-    $('seedInput').addEventListener('change', () => rebuildMenuWorld());
-
-    // pause controls
-    $('resumeBtn').addEventListener('click', closePause);
-    $('restartBtn').addEventListener('click', () => {
-      $('pauseMenu').classList.remove('open');
-      G.mode = 'driving';
-      spawnPlayer(null);
-      initTraffic();
-      G.renderer.camSmooth = null;
-      toast('Restarted from spawn.', 1800);
-    });
-    $('quitBtn').addEventListener('click', () => {
-      saveGame();
-      G.mode = 'menu';
-      $('pauseMenu').classList.remove('open');
-      $('hud').classList.remove('open');
-      $('menu').classList.add('open');
-      G.renderer.camSmooth = null;
-    });
-    $('pauseQuality').addEventListener('change', (e) => {
-      G.quality = e.target.value;
-      G.renderer.setQuality(G.quality);
-      resize();
-    });
-    $('pauseWeather').addEventListener('change', (e) => {
-      G.weather = e.target.value;
-      toast('Weather: ' + G.weather + ' (grip ' + Math.round((WEATHER_GRIP[G.weather] || 1) * 100) + '%)', 2000);
-    });
-    $('timeSlider').addEventListener('input', (e) => {
-      G.timeOfDay = parseFloat(e.target.value);
-      $('timeLabel').textContent = fmtClock(G.timeOfDay);
-    });
-    $('absChk').addEventListener('change', (e) => { G.assists.abs = e.target.checked; });
-    $('tcsChk').addEventListener('change', (e) => { G.assists.traction = e.target.checked; });
-    $('stabChk').addEventListener('change', (e) => { G.assists.stability = e.target.checked; });
-    $('muteChk').addEventListener('change', (e) => G.audio.setMuted(e.target.checked));
-
-    G.lastTs = performance.now();
-    requestAnimationFrame(frame);
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
-})(typeof window !== 'undefined' ? window : globalThis);
+// ---------- boot ----------
+async function boot() {
+  const log = (m) => { $('bootLog').textContent = m; };
+  $('bootVer').textContent = BUILD;
+  log('Checking WebGL renderer…');
+  await new Promise(r => setTimeout(r, 30));
+  const gl = renderer.getContext();
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  const rendererName = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'WebGL';
+  $('bootMeta').textContent = `Renderer: ${rendererName} · ${innerWidth}×${innerHeight}`;
+  log('Generating deterministic world (seed ' + settings.seed + ')…');
+  await new Promise(r => setTimeout(r, 30));
+  resetPlayer();
+  applyQuality(settings.quality === 'auto' ? 'high' : settings.quality);
+  ensureChunks(player.x, player.z);
+  // Pre-spawn some ambient traffic for the menu backdrop
+  const want = Math.round(4 + settings.trafficDensity * 16);
+  while (traffic.length < want) makeTrafficCar(traffic.length);
+  traffic.forEach(t => respawnTraffic(t, player.x, player.z, true));
+  log('Ready. Procedural world live — highways, city, desert & forest streaming around you.');
+  $('btn-enter').disabled = false;
+  syncSettingsUI(); renderGarage();
+  setMode('boot'); show('scr-boot');
+  window.__driveAmerica = { version: BUILD, settings, player, THREE, renderer, scene };
+}
+boot();
+animate();

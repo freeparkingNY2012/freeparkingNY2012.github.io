@@ -1,75 +1,56 @@
-# DRIVE AMERICA — CURRENT STATE
+# Drive America — Current State (verified, no fabrications)
 
-**Version:** v0.1.0 (first playable increment)
-**Date:** 2026-12-28
-**Artifact:** `index.html` — 125 KB single self-contained file (no WASM, no network, no external assets)
+## Verified in this environment (Node sandbox, no browser available)
+- `npm run build` ✅ → `index.html` + `dist/drive-america.html` (~800 KiB single file)
+- `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
+- `npm test` ✅ 13/13 pass (determinism, physics incl. 60 s bounded top speed,
+  wet<dty grip, save migration, catalogue labelling)
+- Bug found by tests pre-release and fixed: wheelspin cost without TCS.
 
-## What works (verified)
+## Shipped in v0.1.0 (real behaviour, traceable in REQUIREMENT_TRACEABILITY.md)
+Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
+7 district types), 5 driveable archetype vehicles, pure-model physics with
+surfaces/ABS/TCS/manual+auto gears, lane traffic, police pursuit/bust,
+day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,
+keyboard/gamepad(rumble)/touch input, procedural WebAudio, versioned
+localStorage save, quality tiers + measured auto-quality + real benchmark.
 
-- **Boot & capability detection** — WebGL2 → WebGL1 fallback with identical
-  ES 1.00 shaders; honest platform-limitation screen if WebGL is absent.
-  Menu shows detected API + GPU renderer string.
-- **Main menu** over a live 3D attract scene (cinematic orbit around the
-  parked car): vehicle picker (8 cars), paint colors, world-seed input with
-  Regenerate, quality + weather selects, Continue (when a save exists),
-  How-to-drive modal.
-- **Procedural world** — deterministic from seed: winding highway with
-  elevation, cross streets/intersections, roadside trees/rocks/bushes/
-  buildings/signs/lamps, camera-following terrain flattened onto the road.
-  Same seed ⇒ same world (Node-tested).
-- **Driving** — bicycle-model physics (240 Hz substeps, deterministic):
-  engine torque curve, automatic gearbox, speed-sensitive steering,
-  braking + reverse gear, handbrake slides, off-road grip loss, rain grip
-  reduction, suspension follows road/terrain. ABS / traction / stability
-  assists toggleable in the pause menu.
-- **Traffic & police** — 12 cars with car-following behavior on both
-  directions; a police cruiser pursues with red/blue strobes and a
-  pull-over interaction.
-- **Cameras** — chase, hood, orbit (drag + wheel zoom), cinematic. `C` cycles.
-- **Day/night** — sun cycle (T key or pause slider), dusk colors, night
-  stars, headlights (`L`), street-light glow via emissive lamp heads.
-- **Weather** — clear / overcast / rain / foggy affecting light, fog, road
-  wetness darkening, and tire grip.
-- **HUD** — speed (mph), gear, RPM bar, odometer, clock, weather, off-road
-  warning, pursuit banner, rotating minimap with traffic + police dots,
-  FPS/API/draw-call readout.
-- **Audio** — synthesized engine (RPM-pitched), wind, tire skid, horn (H).
-  M mutes. Starts on user gesture (Start driving).
-- **Saves** — localStorage auto-save (15 s + pause + unload) with Continue.
-- **Touch controls** — steer/gas/brake/handbrake buttons on coarse pointers.
-- **Build** — `node build.js` → single `index.html`; GitHub Pages-ready.
+## NOT yet verified (owed, Phase 9 — never claim otherwise)
+- Real-browser/device play pass (visuals, console errors, gamepad, touch).
+- GitHub Pages live-URL check after merge to main.
+- Long-drive chunk hitching / perf on low-end hardware.
 
-## Verification evidence (this increment)
+## Known limitations
+WebGL2 required · no interiors · no traffic lights/routing · no post chain
+beyond ACES · suspension is visual proxy · damage/thermal systems partial ·
+vehicle figures are labelled gameplay archetypes, not verified factory data.
 
-- `node --check` on all 12 modules: clean.
-- Node physics/world tests: determinism (same seed identical centerline),
-  acceleration (0→114 mph / 10 s Mustang-class), braking, steering yaw,
-  reverse gear, rain grip effect, zero NaNs.
-- Geometry audit: road/objects/sky/shadow/all 8 cars finite, indices
-  in-range, road normals all +Y.
-- Headless full-game smoke test (stub DOM + fake WebGL): boot → menu
-  frames → Drive → throttle to 114 mph in 5th → steering → pause/resume →
-  save written. **Passed.** (Caught and fixed 2 real bugs.)
-- **Not yet verified in a real browser GPU** — no browser exists in the
-  build sandbox. First manual check: open the published page, confirm
-  shaders compile and frame rate is acceptable; see `COMPATIBILITY_MATRIX.md`.
+## Branch / repo
+Work branch: `arena/0a2723ae-freeparkingny2012-github-io` (from main @ 5a19739).
+Deliverable for Pages: root `index.html`. Source: `src/`, build: `tools/`.
 
-## Known limitations (honest list)
+GitHub Issues (live task records): #1 9.1.1.1 browser smoke · #2 9.1.1.2 chunks ·
+#3 9.1.1.4 police loop · #4 9.1.1.5 gamepad/touch · #5 9.1.1.6 save/pause ·
+#6 9.1.1.8 low-tier · #7 9.2.1.1 Pages verify · #8 6.1.2.1 traffic routing ·
+#9 3.2.2.1 interiors · #10 4.2.2.1 suspension · #11 2.2.2.1 interchanges ·
+#12 5.5.2.1 post-processing probe · #13 7.3.1.1 calibration UI ·
+#14 9.1.1.3 feature sweep. Next claimable: #1 (see NEXT_TASK.md).
 
-- No shadow maps (blob shadows only); no reflections/cubemaps; no rain
-  particles (rain = fog + darkening + grip); no FXAA (context MSAA instead).
-- No frustum culling/LOD/instancing — whole static meshes drawn; fog caps
-  visible distance. Fine at current world scale; revisit if FPS suffers.
-- Traffic AI is lane-following only (no turns at intersections, no signals).
-- Physics: no per-wheel load transfer detail, no slope gravity on grades,
-  no damage/fuel; rain steering can over-rotate (needs tire-model tuning).
-- No gamepad/wheel input yet (keyboard + touch only).
-- World is one parametric road type (no distinct city grid / mountain pass
-  hand-authored routes); vehicles are parametric low-poly (no interiors).
-- Specs are estimates (`verified:false`), per SPEC labeling rules.
-
-## Next increments
-
-See `ROADMAP.md` and `TASKS.md`. Immediate candidates: real-browser
-verification pass, gamepad support, intersection traffic behavior,
-shadow mapping evaluation, tire-model tuning for wet grip.
+## Parallel-branch reconciliation (PR #66, v0.1.3)
+A second agent session (branch `arena/90e6cb29-…`) independently built a
+bootstrap increment from the same base commit (`5a19739`) while this line
+advanced v0.1.0→v0.1.2. Reconciled by merge (no work discarded silently):
+- **Shipped game = this line's implementation** (`src/*.js` + three.js,
+  chunk-streamed infinite world, `index.html` via `tools/build.mjs`).
+  The parallel branch's alternative custom-WebGL2 shell (`src/js/renderer.js`,
+  `ui.js`, `main.js`, template/CSS) was superseded and removed in the merge.
+- **Retained from the parallel branch:** the complete generated requirement
+  inventory `REQUIREMENT_TRACEABILITY_FULL.md` (1,669 SPEC rows, 4-digit IDs,
+  `tools/gen_traceability.py`) alongside this file's curated status mapping;
+  the tested pure core library `src/js/{rng,math3d,vehicles,world,physics,
+  traffic,save}.js` with its suites in `tests/*.test.mjs` (BFS graph
+  connectivity, surface consistency, physics determinism) — `npm test` now
+  runs both suites; bootstrap docs decisions (spec-confidence labeling);
+  CI workflow `.github/workflows/ci.yml`; first-wave issues #25–#55.
+- Still owed (unchanged): real-browser/device pass (#1), Pages live check
+  (#7) after this merge. See NEXT_TASK.md.

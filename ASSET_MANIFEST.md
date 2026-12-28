@@ -1,18 +1,20 @@
-# DRIVE AMERICA — ASSET MANIFEST
+# Drive America — Asset Manifest
 
-Provenance record (SPEC: no uncleared public redistribution). The shipped
-game contains **zero external assets**: no downloads, no CDN, no fonts,
-no images, no audio files, no 3D models.
+Policy (SPEC §15): public assets must be cleared for redistribution.
+**v0.1.0 ships zero external assets.** Everything is generated at runtime.
 
-| Asset class | Source | License / rights | Notes |
-|---|---|---|---|
-| All 3D geometry (cars, road, terrain, props, sky) | Generated in code (`src/render/meshes.js`, `src/core/world.js`) | Original work, this repo | Parametric low-poly; no third-party models |
-| All textures | Procedural in fragment shaders (asphalt noise, markings) | Original | No image files |
-| All audio (engine/wind/skid/horn) | Synthesized live via WebAudio (`src/audio/audio.js`) | Original | No audio files |
-| Vehicle specifications | Plausible public-spec estimates (`src/core/vehicles.js`) | Facts (not copyrightable); values flagged `verified:false` | UI labels them "estimated specs"; no brand logos/trademarks rendered |
-| Fonts | System font stack only | OS-provided | No webfonts |
-| Code | This repository (MIT-style open project code) | See repo | All modules written for this project |
+| Asset | Source | Licence / rights | Distribution | Notes |
+|---|---|---|---|---|
+| three.js r188 (bundled inline) | npm `three` | MIT (three.js authors) | Public — bundled in index.html | Build-time only; shipped file needs no network |
+| esbuild (build tool only) | npm | MIT | Not shipped | Dev dependency, not in output |
+| Road/ground/sand/building/house textures | Procedural canvas (`src/main.js`) | Original code, this repo | Public | Generated per-load, deterministic speckle via seeded helpers where world-facing |
+| Terrain heightfield, districts | Procedural (`src/rng.js`) | Original code | Public | Seeded; seed in save |
+| Vehicle meshes, traffic, police | Procedural boxes/cylinders (`src/main.js`) | Original code | Public | Archetypes only — no manufacturer models/badges (ADR-005) |
+| Vehicle data table | Gameplay parameters (`src/vehicles.js`) | Original, labelled unverified | Public | `confidence: 0.35`; UI states figures are not factory data |
+| Audio (engine/tyre/rain/thud) | Procedural WebAudio (`src/audio.js`) | Original code | Public | No samples |
+| Fonts/icons | System font stack + unicode glyphs | OS/browser fonts | — | No webfont downloads |
+| Box geometry shared | `THREE.BoxGeometry` unit box scaled | three.js MIT | Public | Instancing keeps memory low |
 
-Future asset rule: anything added must be (a) generated procedurally, or
-(b) CC0/public-domain with source recorded here, or (c) kept out of the
-shipped file. Licensed music is deferred indefinitely for this reason.
+Uncleared/personal assets: none present, none permitted in this public repo
+(SPEC §15). Future assets must be added here *before* commit with source,
+licence, modifications and intended distribution.

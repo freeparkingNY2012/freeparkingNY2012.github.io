@@ -1,34 +1,27 @@
-# DRIVE AMERICA — QUALITY GATES
+# Drive America — Quality Gates
 
-A change may not advance a release until its gate passes. Gates are binary
-and evidence-based (SPEC §19: functioning behavior + validation, no
-placeholder credit).
+A change may merge/release only if every applicable gate passes; results are
+recorded, never invented (MASTER_PROMPT §§7,18–19).
 
-## G1 — Correctness gate (every increment)
-- [ ] `node --check` clean on all modules.
-- [ ] L1 logic tests pass (determinism + physics + geometry audit).
-- [ ] L2 smoke drive passes (boot → drive → pause → save).
-- [ ] No console errors in a real browser (L4) for release candidates.
+## Build & packaging gates
+- [x] `npm run build` succeeds (esbuild bundle → single HTML, placeholder guard).
+- [x] `npm run check` standalone: no WASM, no external runtime refs, sane size.
+- [x] Shipped `index.html` == `dist/drive-america.html` content (same build step).
 
-## G2 — Performance gate (every release)
-- [ ] Draw calls ≤ 120/frame (HUD readout).
-- [ ] ≥30 fps at Low preset on integrated GPU (L4 measurement).
-- [ ] Single-file size ≤ 400 KB (current: 125 KB) — watch asset creep.
+## Behaviour gates
+- [x] `npm test` green (pure core: determinism, physics, saves, catalogue).
+- [ ] Manual browser pass (TEST_PLAN.md) — **owed for v0.1.0**; must run in a
+  real browser before claiming "Validated" beyond Prototyped/Implemented-core.
+- [x] No fabricated claims: benchmark/FPS measured; vehicle data labelled; FFB
+  described as rumble-only; limitations listed in CURRENT_STATE.md.
 
-## G3 — Honesty gate (every release)
-- [ ] Every SPEC bullet is cataloged (REQUIREMENTS.md count = SPEC bullets).
-- [ ] Traceability statuses match reality (Implemented ⇒ test evidence;
-      Deferred/Rejected carry rationale).
-- [ ] No external requests in shipped file (grep for http src/href = 0
-      besides license comments); no WASM (grep `\.wasm` = 0 in artifact).
-- [ ] Vehicle spec labels truthful (`verified` only with a recorded source).
+## Spec-integrity gates
+- [x] SPEC.md preserved untouched (requirements catalogued, not deleted).
+- [x] Every implemented feature traces ID → task → file → test/limitation
+  (REQUIREMENT_TRACEABILITY.md). Acceptance standard: no toggle-without-behaviour.
+- [x] Docs updated in same change: TASKS/CURRENT_STATE/NEXT_TASK/traceability.
 
-## G4 — UX gate (every release)
-- [ ] Menu → drive → pause → resume → quit-to-menu loop works.
-- [ ] Save/Continue round-trips (pose, seed, vehicle, odometer).
-- [ ] All documented keys work (help modal list vs input map).
-- [ ] Touch controls appear and function on coarse pointers.
-
-## Release rule
-Tag `vX.Y.Z`, attach built `index.html` to a GitHub Release with summary,
-task IDs, test evidence, and known limitations (MASTER_PROMPT §11).
+## Release gate
+- [x] RELEASE_NOTES entry + version bump consistent (`package.json`, BUILD const).
+- [x] GitHub Pages path: root `index.html` is the deliverable.
+- [ ] Browser manual pass recorded in the release issue before "Validated" tag.
