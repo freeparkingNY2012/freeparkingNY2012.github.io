@@ -55,20 +55,24 @@
   no WebHID implementation, wheel compatibility, or hardware/browser test is
   claimed. Review pending.
 
-## Next engineering task — #32 shipped connector integration
+## Architecture gate before #32 shipped connector integration
 
 ## 3.2.1.6 — Interchange-grade highway connectors (Issue #32)
-- **Requirements:** WRL-003 · **Status:** pure curved connector geometry and
-  shared surface tests exist; the shipped renderer/driving acceptance remains
-  open. Reconcile with upstream at-grade ramps before editing.
-- **Objective:** integrate the retained pure World's curved ring/arterial
-  connectors with the actual shipped road renderer and driving/surface path, or
-  record a safe architecture decision if the finite and infinite grids cannot
-  be reconciled.
-- **Acceptance:** connectors render and are drivable in the shipped game, with
-  `surfaceAt = road` along centerlines and connected graph/routing behavior.
-- **Validation:** `npm run verify` plus a real-browser ring↔arterial drive pass
-  when available. Node tests alone are not a rendered-drive pass.
+- **Requirements:** WRL-003 · **Status:** pure curved connector geometry,
+  graph chains, BFS connectivity, and pure shared-surface tests are complete.
+  ADR-011 now records the shipped-world architecture decision; the issue stays
+  open and no shipped-rendering or driving claim is made.
+- **Decision:** do not import, replace, or overlay the finite World's ellipse
+  on the shipped infinite grid. A future separately scoped task must choose a
+  canonical layout (explicit finite-World mode or an infinite-grid network
+  redesign) before implementation.
+- **Acceptance still owed:** connectors render and are drivable in the shipped
+  game, with road surfaces along centerlines and connected graph/routing
+  behavior; the existing at-grade ramps do not satisfy this elliptical
+  ring/arterial acceptance.
+- **Validation still owed:** `npm run verify` after the canonical-layout
+  implementation plus a real-browser ring↔arterial drive. Node tests alone are
+  not a rendered-drive pass.
 
 ## Completed data-only tasks — do not duplicate
 - **#232 intersection generation:** GitHub labels the issue `status:done`.
@@ -77,31 +81,6 @@
 - **#244 deterministic regeneration**, **#242 predictive streaming policy**, and
   **#250 district/building placement**: implemented and tested as described
   above; do not recreate those helpers.
-
-## Deferred coordinated implementation — #32 rendered integration
-
-### 3.2.1.6 — Interchange-grade highway connectors (Issue #32)
-- **Requirements:** WRL-003 · **Status:** re-check GitHub labels before claiming;
-  the pure geometry portion has been implemented on this branch, but the issue's
-  rendered/drivable acceptance remains open. Reconcile with Issue #234's ready
-  overlapping interchange scope and upstream PR #341 before editing.
-- **Objective:** integrate the pure World's curved ring/arterial connector roads
-  with the actual shipped road renderer and driving/surface path, or record an
-  explicit architecture decision if the finite pure World and infinite shipped
-  grid cannot be reconciled safely.
-- **Scope:** preserve deterministic seeded curved road ribbons, corresponding
-  graph edges/nodes, and `surfaceAt = road` along centerlines. Keep existing full
-  graph BFS connectivity green. Distinguish the retained pure World,
-  `src/interchange.js` prototype, and shipped infinite-grid ramps.
-- **Non-goals:** grade-separated junction physics beyond surface/contour
-  conformance; duplicating PR #341's merged at-grade highway ramps; renderer or
-  physics-model rewrite without a separately approved task.
-- **Acceptance:** connectors render and are drivable in the shipped game, with
-  road surfaces on their centerlines and connected graph/routing behavior;
-  combined tests and standalone build pass.
-- **Validation:** `npm run verify` plus a real-browser chunk/visual/ring↔arterial
-  drive pass when available. Manual driving validation must not be claimed from
-  Node tests. Current pure-core surface tests are not a rendered-drive pass.
 
 ## Completed research — do not duplicate #45
 The WebHID research deliverable is complete in `DECISIONS.md` (ADR-010),

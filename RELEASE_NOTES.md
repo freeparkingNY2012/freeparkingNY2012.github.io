@@ -66,9 +66,11 @@
   World's straight nearest-node boundary links with 20 seeded cubic road
   centerlines and graph chains. Added shared spatial/surface coverage for every
   dense centerline sample, deterministic geometry tests, and a pure connector
-  helper. Full Node suite: **119/119**; standalone artifact remains **847 KiB**.
-  This is not a shipped-renderer or browser-drive validation claim; that
-  integration remains owed.
+  helper. Full Node suite: **119/119** at that checkpoint; standalone artifact
+  remains **847 KiB**. ADR-011 now records that the finite World cannot be
+  directly imported or overlaid on the shipped infinite grid. This is not a
+  shipped-renderer or browser-drive validation claim; #32 remains open pending
+  a separately scoped canonical-layout decision and real-browser drive.
 - **7.3.2.1 — Primary keyboard remapping:** added sanitized per-action key
   lists (up to three, first-action-wins conflicts), primary/alternate rebinding,
   friendly key labels, captured-key InputState snapshots, save migration, and

@@ -46,6 +46,14 @@ PNG-free: every texture is a canvas texture generated at runtime
 - `src/world/interchanges.js` is a separate data-only generator for grade-separated
   interchange topology and bridge/tunnel elevation profiles. It does not replace
   the infinite grid, render structures, or alter the shipped surface function.
+- The finite elliptical ring/arterial connectors in `src/js/world.js` and
+  `src/js/connectors.js` remain pure library geometry. They are **not** the
+  shipped infinite grid's road network. ADR-011 records why direct import,
+  replacement, or overlay is unsafe: terrain, road layout, chunk ownership,
+  surfaces, and grid-adjacent traffic routing differ. Issue #32 therefore
+  remains open for shipped rendering/driving; the existing at-grade ramps are
+  a separate feature and are not a substitute for its elliptical ring/arterial
+  acceptance.
 
 ## Simulation loop
 Fixed-substep physics (4 substeps/frame from a clamped frame dt, model runs
@@ -75,8 +83,11 @@ storage is unavailable (private mode, some `file://` contexts) — try/catch.
 - Vehicle interiors are not modelled; hood camera is the first-person view.
 
 ## Appendix: src/js pure core (parallel branch, retained)
-`src/js/{rng,math3d,vehicles,world,physics,traffic,save}.js` are the tested
-pure modules from the concurrent bootstrap branch; `npm test` runs their
-suites (`tests/*.test.mjs`). They are library code today (not bundled into
-`index.html`); migrating shipped modules onto them is future work.
+`src/js/{rng,math3d,vehicles,world,connectors,physics,traffic,save}.js` are the
+tested pure modules from the concurrent bootstrap branch; `npm test` runs their
+suites (`tests/*.test.mjs` and `tests/connectors.test.js`). They are library
+code today (not bundled into `index.html`); migrating shipped modules onto them
+is future work gated by ADR-011. In particular, importing `createWorld` would
+not integrate its curved connectors into the shipped infinite-grid scene or
+traffic system.
 Full generated requirement inventory: `REQUIREMENT_TRACEABILITY_FULL.md`.

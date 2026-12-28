@@ -1,5 +1,17 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Current #32 architecture checkpoint
+- ADR-011 records the canonical-layout decision: the finite pure World's
+  elliptical ring/arterial connectors will not be imported, replaced into, or
+  overlaid on the shipped infinite grid without a separately scoped redesign.
+  The existing at-grade highway ramps remain a separate feature. Issue #32 is
+  still open: shipped ring/arterial rendering, connected curved routing, and a
+  real-browser ring↔arterial drive are not claimed. The retained pure-World
+  geometry, graph BFS connectivity, and shared `surfaceAt` tests remain valid.
+  This documentation checkpoint passes `npm test` **158/158** and
+  `npm run verify` (build, standalone/no-WASM/no-network gate, and artifact
+  match at **847 KiB**). No browser or manual ring↔arterial drive was run.
+
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~822 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)

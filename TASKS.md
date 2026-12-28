@@ -28,7 +28,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 2.2 Roads
   - 2.2.1.1 ✅ 180 m grid + 720 m interstate lines, terrain-following strips [WRL-002]
   - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]
-  - 2.2.2.1 🔄 At-grade ramps integrated upstream (PR #341, tested); pure #11 prototype retained; #32 pure ring/arterial curved connectors implemented and tested in the retained World, shipped renderer integration ⬜ [WRL-003]
+  - 2.2.2.1 🔄 At-grade ramps integrated upstream (PR #341, tested); pure #11 prototype retained; #32 pure ring/arterial curved connectors implemented and tested in the retained World. ADR-011 blocks direct finite-World import/overlay; canonical-layout decision and shipped renderer/drive integration remain ⬜ [WRL-003]
   - 2.2.3.1 / Issue #234 ✅ Deterministic data-only interchange templates, bridge/tunnel elevation profiles, and validation in `src/world/interchanges.js` (5 focused tests; no rendering)
   - 2.2.2.2 🔄 Data-only bridge/tunnel placement and elevation implemented by #234; rendered structures and #32 shipped drive remain ⬜ [WRL-003]
 - 2.3 Districts
@@ -138,7 +138,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):
 WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ✅ integrated (fixed-step chunking soak in tests/physics.test.mjs) ·
-hamlet/interchange connectors #32 🔄 pure curved connectors complete; shipped renderer/drive owed · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
+hamlet/interchange connectors #32 🔄 pure curved connectors complete; ADR-011 canonical-layout gate plus shipped renderer/drive owed · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
 interior audio switch #43 🔄 camera mix implemented (manual listening owed) · roster expansion #40 🔄 estimated variants tested · WebHID FFB research #45 ✅ documentation complete; exact-device implementation gated · verify script #47 ✅ local gate integrated.

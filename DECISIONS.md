@@ -88,6 +88,37 @@
 - **Status:** Research complete, pending PR review; implementation remains
   gated by hardware evidence. See `WEBHID_FFB_RESEARCH.md`.
 
+## ADR-011 — Finite pure World connectors are not the shipped world (Issue #32)
+- **Task / requirement:** Issue #32, 3.2.1.6, WRL-003.
+- **Evidence:** the retained `src/js/world.js` is a finite World with an
+  elliptical highway ring (`rx=1030`, `rz=890`), arterial lines at ±200/±600/
+  ±1000 m, and its own terrain/graph. The shipped `src/main.js` is an infinite
+  180 m grid with 720 m highway lines, different terrain and chunk functions,
+  and grid-adjacent traffic routing. The existing at-grade ramps in
+  `src/interchanges.js` are a separate shipped feature.
+- **Decision:** do not import the finite World into, replace, or overlay its
+  ellipse/connectors on the shipped infinite grid as part of #32. Preserve the
+  infinite grid as the shipped game world and the finite World as retained
+  library/test code. A wholesale replacement would discard the shipped layout;
+  an overlay would create competing roads, surface/height ambiguity, chunk
+  seams, prop-placement conflicts, and routes that violate the grid router's
+  adjacent-node contract.
+- **Consequence:** #32 is not complete. The pure connector geometry, graph
+  chains, BFS connectivity, and shared pure-World `surfaceAt` tests remain
+  valid, but they do not prove shipped rendering, driving, or routing. The
+  existing at-grade highway ramps must not be relabelled as the elliptical
+  ring/arterial connectors.
+- **Future implementation gate:** choose one canonical layout through a new,
+  separately scoped architecture task: either an explicit finite-World mode
+  with complete renderer/traffic migration, or a redesigned infinite-grid
+  ring/arterial network. That task must define chunk ownership and road
+  elevation/surface ownership, preserve or migrate the infinite grid, extend
+  graph routing to curved edges, and pass `npm run verify` plus a real-browser
+  ring↔arterial drive. No such mode or network redesign is silently included
+  here.
+- **Status:** Accepted; shipped connector integration remains blocked pending
+  that canonical-layout decision. See `ARCHITECTURE.md` and `NEXT_TASK.md`.
+
 ## Parallel-branch reconciliation (v0.1.3)
 Two sessions built from `5a19739` concurrently. Decision: ship the
 chunk-streamed three.js line already on `main` (v0.1.2) as the game; keep the
