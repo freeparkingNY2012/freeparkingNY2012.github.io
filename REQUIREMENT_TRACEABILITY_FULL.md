@@ -944,7 +944,7 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | PHY-0373 | PHY | SPEC §6.15 Numerical quality and validation | Real-world performance validation | Proposed | — | — |
 | PHY-0374 | PHY | SPEC §6.15 Numerical quality and validation | Professional driver testing where available | Proposed | — | — |
 | PHY-0375 | PHY | SPEC §6.15 Numerical quality and validation | Engineering validation | Proposed | — | — |
-| PHY-0376 | PHY | SPEC §6.15 Numerical quality and validation | Telemetry validation | Proposed | — | — |
+| PHY-0376 | PHY | SPEC §6.15 Numerical quality and validation | Telemetry validation | Implemented | #290 `src/vehicle/telemetry.js` DOM-free recorder and invariant/stream validators | `tests/integration/vehicle/validation.test.js` real-physics reference and known-bad regression scenarios ✓ (8 focused) |
 | PHY-0377 | PHY | SPEC §6.15 Numerical quality and validation | Repeatable physics testing | Proposed | — | — |
 | PHY-0378 | PHY | SPEC §6.15 Numerical quality and validation | Deterministic physics where appropriate | Proposed | — | — |
 | PHY-0379 | PHY | SPEC §6.15 Numerical quality and validation | Consistent physics behavior | Proposed | — | — |
@@ -1661,7 +1661,7 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | SYS-0011 | SYS | SPEC §16 | Procedural determinism. | Proposed | — | — |
 | SYS-0012 | SYS | SPEC §16 | Road graph connectivity. | Proposed | — | — |
 | SYS-0013 | SYS | SPEC §16 | Road geometry and collision consistency. | Proposed | — | — |
-| SYS-0014 | SYS | SPEC §16 | Vehicle physics invariants. | Proposed | — | — |
+| SYS-0014 | SYS | SPEC §16 | Vehicle physics invariants. | Implemented | #290 finite/range/shape checks and monotonic stream validation | `tests/integration/vehicle/validation.test.js` reference scenarios pass; injected non-finite, speed, load, and distance failures detected ✓ |
 | SYS-0015 | SYS | SPEC §16 | Tire and suspension stability. | Proposed | — | — |
 | SYS-0016 | SYS | SPEC §16 | Fixed-timestep behavior. | Proposed | — | — |
 | SYS-0017 | SYS | SPEC §16 | Input calibration. | Proposed | — | — |

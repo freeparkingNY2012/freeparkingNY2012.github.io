@@ -17,8 +17,15 @@
 - **2.3.2.1 / Issue #242 — Predictive chunk policy:** added the DOM-free
   `src/world/streaming.js` radius neighborhood, distant-chunk release,
   directional predictive loading, duplicate-load prevention, and deterministic
-  snapshots. Focused tests: **5/5**; current full suite: **133/133**. Scene and
+  snapshots. Focused tests: **5/5**; its checkpoint full suite: **133/133**. Scene and
   renderer integration are not claimed.
+- **4.2.2.1 / Issue #290 — Telemetry and validation:** added DOM-free telemetry
+  snapshots, bounded recording, invariant and monotonic-stream checks, and
+  fixed-step scenario recording in `src/vehicle/telemetry.js`. Real-physics
+  reference scenarios pass, and injected non-finite, speed, load, and distance
+  failures are detected. Focused tests: **8/8**; current full suite: **144/144**.
+- **Traffic determinism:** replaced unseeded recycling offsets with the existing
+  seeded RNG and made zero-duration updates a no-op; added 3 regression tests.
 - **12.1.1.1 / Issue #45 — WebHID torque-FFB research:** recorded a conditional
   exact-device prototype path and safety/evidence gates in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`. Gamepad effects remain rumble, not torque FFB.

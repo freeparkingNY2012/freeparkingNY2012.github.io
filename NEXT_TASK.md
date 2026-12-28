@@ -32,22 +32,28 @@
   predictive policy, duplicate-load prevention, and deterministic snapshots
   are implemented in `src/world/streaming.js`. Focused tests **5/5**, current
   full suite **133/133**; scene management remains caller-owned.
+- **#290 / 4.2.2.1:** DOM-free telemetry snapshots, bounded recording,
+  invariant/stream validators, and fixed-step scenario recording are implemented
+  in `src/vehicle/telemetry.js`. Focused real-physics tests **8/8**, including
+  known-bad regression detection; current full suite **144/144**. No UI.
+- **Traffic determinism:** seeded recycling and zero-timestep no-op are fixed;
+  3 focused regression tests pass.
 - **#45 WebHID research:** ADR-010 and `WEBHID_FFB_RESEARCH.md` record a
   conditional exact-device path and evidence requirements. Documentation only;
   no WebHID implementation, wheel compatibility, or hardware/browser test is
   claimed. Review pending.
 
-## Next engineering task — #245 deterministic vegetation placement
+## Next engineering task — #250 buildings and district variation
 
-## 2.4.1.3 — Deterministic vegetation placement (Issue #245)
-- **Requirements:** WRL-0006/0041 · **Status:** ready; inspect the existing
-  placement implementation before choosing the smallest additive increment.
-- **Objective:** establish deterministic per-chunk vegetation placement data
-  with road-aware exclusion and stable seed-derived results.
-- **Acceptance:** same seed/chunk produce the same placements, road exclusions
-  are honored, and results remain independent of DOM and render iteration order.
-- **Validation:** focused pure-world tests followed by `npm run verify`. Do not
-  claim rendered-scene validation or a driving pass.
+## 2.4.3.1 — Buildings and district variation (Issue #250)
+- **Requirements:** inspect the issue and existing world/render placement before
+  claiming; Issue #245 is separately marked `status:claimed` and is not this task.
+- **Objective:** implement the missing deterministic building/district data or
+  integration increment without duplicating the existing prop placement.
+- **Acceptance:** deterministic per-seed placement, district-aware variation,
+  road-aware exclusion, and focused pure-world validation where possible.
+- **Validation:** focused tests followed by `npm run verify`; do not claim a
+  rendered or browser pass without a real browser inspection.
 
 ## Completed data-only tasks — do not duplicate
 - **#232 intersection generation:** GitHub labels the issue `status:done`.
@@ -122,6 +128,8 @@ must be reconciled with the upstream ramps rather than duplicated.
   integration tests are complete; do not duplicate the helper.
 - **2.3.2.1 / Issue #242:** radius/release/predictive streaming policy and its
   focused tests are complete; do not duplicate the policy layer.
+- **4.2.2.1 / Issue #290:** telemetry recording, invariants, and regression
+  scenarios are complete; do not duplicate the module or tests.
 - **6.1.2.2 / Issue #35:** traffic signal behavior and visual heads shipped.
 - **#38/#40/#103/#43:** provenance, estimated roster expansion, grade dynamics,
   and camera audio are implemented and in review as listed above.
@@ -140,7 +148,7 @@ IDs against this file and GitHub labels before claiming.
 - Ordinary upstream merge `0249ca0` (PR #341), keyboard remapping `478252e`,
   and pure connector `7567957` commits are on this branch; no force-push was
   used. The WebHID research documents are a docs-only follow-up. The latest
-  gate passes **133/133** tests, build, standalone gate, and artifact match.
+  gate passes **144/144** tests, build, standalone gate, and artifact match.
 - No open PR for this branch was present when checked. A PR-creation attempt
   after `8d162ab` failed with `GraphQL: was submitted too quickly
   (createPullRequest)`; no new PR was created. Earlier attempts also received

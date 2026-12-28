@@ -71,5 +71,7 @@ world, physics, save, vehicle, and fixed-step validation suites) and the
 `tests/integration/world/*.test.js` regeneration integration tests. The #234
 interchange tests validate deterministic topology and elevation/clearance data
 only; #244 tests validate byte-identical cache regeneration; #242 tests validate
-policy radius, release, and prefetch behavior. None is a rendered-structure,
-scene-management, or driving validation.
+policy radius, release, and prefetch behavior. #290 integration tests exercise
+actual fixed-step physics, telemetry snapshots, invariants, deterministic
+replay, and known-bad regression detection. None is a rendered-structure,
+scene-management, browser, device, or driving validation.

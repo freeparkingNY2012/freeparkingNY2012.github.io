@@ -34,8 +34,15 @@
 - Issue #242 predictive streaming policy is implemented in
   `src/world/streaming.js`: radius neighborhoods, distant release, directional
   prefetching, duplicate-load prevention, and deterministic snapshots. The
-  focused suite is **5/5** and the current complete suite is **133/133** tests.
+  focused suite is **5/5**; its checkpoint complete suite was **133/133** tests.
   This is a policy layer only; scene management remains caller-owned.
+- Issue #290 telemetry and validation is implemented in
+  `src/vehicle/telemetry.js`: immutable runtime snapshots, bounded recording,
+  physical invariant/stream checks, and fixed-step scenario recording. Focused
+  real-physics tests are **8/8**, including known-bad regression detection;
+  the current complete suite is **144/144** tests. No telemetry UI is included.
+- Traffic recycling now uses the seeded RNG and zero-duration updates are a
+  no-op; its three focused regression tests pass.
 - Issue #45 WebHID research is documented in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`: conditional exact-device prototype only, with
   security, protocol, fail-to-zero, and hardware-evidence gates. No WebHID

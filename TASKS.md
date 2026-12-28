@@ -41,6 +41,10 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 2.5.1.2 ✅ Shared groundHeight/surfaceAt for render+physics [WRL-009]
   - 2.3.3.1 / Issue #244 ✅ Seeded chunk regeneration, cache clearing, and byte-identical integration snapshots in `src/world/chunks.js` (4 focused tests)
   - 2.3.2.1 / Issue #242 ✅ DOM-free radius loading, distant release, and directional predictive policy in `src/world/streaming.js` (5 focused tests; no scene management)
+- 4.2 Numerical validation
+  - 4.2.2.1 / Issue #290 ✅ DOM-free telemetry snapshots, invariant checks, and real-physics regression scenarios in `src/vehicle/telemetry.js` (8 focused tests)
+- 6.1 Traffic determinism
+  - Seeded recycling and zero-timestep no-op fixed in `src/world/traffic.js` (3 focused tests)
 
 ## 3 Vehicles
 - 3.1 Catalogue

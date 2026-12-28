@@ -100,4 +100,4 @@ SAV-002 progress/garage-state — Implemented in part (lifetime distance/top-spe
 ## Testing requirements (SPEC §16) status: see TEST_PLAN.md.
 Determinism ✓ · connectivity-by-construction ✓ · physics invariants ✓ ·
 fixed-timestep ✓ incl. #28 frame-chunk soak · save/load ✓ (logic) · fallback (WebGL screen) ✓ code ·
-standalone/no-WASM/no-remote ✓ gates · interchange pure prototype ✓ (#11; rendered chunk cost owed) · #234 data-only interchange/elevation validation ✓ · #244 deterministic cache regeneration ✓ · #242 predictive streaming policy ✓ · Pages — owed 9.x · perf regression — owed 9.x.
+standalone/no-WASM/no-remote ✓ gates · interchange pure prototype ✓ (#11; rendered chunk cost owed) · #234 data-only interchange/elevation validation ✓ · #244 deterministic cache regeneration ✓ · #242 predictive streaming policy ✓ · #290 telemetry/invariant/regression validation ✓ · Pages — owed 9.x · perf regression — owed 9.x.
