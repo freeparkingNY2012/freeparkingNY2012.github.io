@@ -9,6 +9,10 @@ updated. Listening pass still owed under #1.
 R&T) in vehicles.js `sources`/`verifiedFields`; headline stats are factory
 figures; aero/gearing/brakes remain labelled estimates; confidence 0.9.
 
+## 12.1.1.1 — DONE (research): WebHID torque FFB — no-go (documented)
+See RESEARCH_WEBHID_FFB.md. ADR-008 stands; FFB only if a platform PID/FFB
+API or a volunteer with a test wheel appears.
+
 ## 3.2.3.2 — DONE in PR (this branch, pending merge): distinct elevation regimes
 Interstate centrelines use long-wavelength, 0.75x-amplitude profile
 (roadCenterElevation, scale 0.0045); grid roads keep rolling base terrain.

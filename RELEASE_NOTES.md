@@ -126,6 +126,17 @@
 - tests/webgpuProbe.test.js: static checks (probe guarded, self-contained,
   ADR present). Combined suites 75/75.
 
+## Unreleased (branch arena/f03ee632) — WebHID FFB research note (task 12.1.1.1, #45)
+
+- RESEARCH_WEBHID_FFB.md: no-go for shipping torque FFB. WebHID is
+  Chrome/Edge-only, speaks vendor HID protocols (no platform FFB API), cannot
+  do USB control transfers (Thrustmaster start-up mode unreachable), Windows
+  Chrome scrambles array usages (needs dynamic descriptor parsing), and real
+  projects (LibreCorsa, Open Grid Racing) ship it only behind strict safety
+  invariants and with per-device gaps. Sources cited. ADR-008 stands (rumble
+  ≠ FFB); revisit criteria recorded. Real-wheel testing owed by whoever
+  attempts it (no hardware/browser in sandbox — nothing claimed).
+
 ## v0.1.3 — Parallel-branch reconciliation (PR #66)
 Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
 based on `5a19739`) into the v0.1.2 line. Shipped game unchanged
