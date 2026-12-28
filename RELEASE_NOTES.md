@@ -60,5 +60,14 @@ Deferred, platform-limited, and rejected items are tracked in
 
 ### Artifact
 
-`dist/drive-america.html` is attached to the GitHub Release as a downloadable
-asset and is identical to the deployed `index.html`.
+`dist/drive-america.html` is the release artifact and is identical to the
+deployed `index.html`. It is committed in the repository and served live at
+`https://freeparkingny2012.github.io/`.
+
+**Asset upload note:** attaching the file as a GitHub Release download asset
+was attempted twice and failed — this build environment's network policy
+blocks `uploads.github.com`, and a failed asset upload rolls back release
+creation. The release therefore ships with complete notes; the artifact
+itself is in-repo (`dist/drive-america.html`) and deployed, which is the
+substantive delivery path. The asset can be attached from an environment
+with access to `uploads.github.com` if a binary download is required.
