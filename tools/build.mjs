@@ -13,6 +13,7 @@ const MODULES = [
   'src/core/math.js',
   'src/world/network.js',
   'src/world/chunks.js',
+  'src/world/heightfield.js',
   'src/world/props.js',
   'src/world/terrain.js',
   'src/world/build.js',

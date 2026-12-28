@@ -21,8 +21,15 @@
 
       let chunkManager = options.chunkManager || null;
 
-      // Terrain height from deterministic noise (plain, deterministic per seed).
+      // Terrain height. When a chunk heightfield is available, sample it (bilinear,
+      // seam-consistent); otherwise fall back to deterministic multi-octave noise.
       function terrainHeight(x, z) {
+        if (chunkManager) {
+          const size = chunkManager.size;
+          const ch = chunkManager.get(Math.floor(x / size), Math.floor(z / size));
+          const hf = ch.getHeightfield();
+          return DA.heightfield.sampleHeightfield(hf, x, z);
+        }
         // multi-octave for smoother variation, all deterministic
         let h = 0, amp = 1, freq = terrainScale, sum = 0;
         for (let o = 0; o < 3; o++) {

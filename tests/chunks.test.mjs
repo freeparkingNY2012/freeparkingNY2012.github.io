@@ -73,7 +73,7 @@ export const tests = [
     if (typeof s.height !== 'number' || Number.isNaN(s.height)) throw new Error('bad height with chunk manager');
     if (!s.onRoad) throw new Error('grid intersection not detected as on-road under chunk manager');
   }],
-  ['Terrain: chunk-mode and full-network sampleSurface agree at a grid point', () => {
+  ['Terrain: chunk-mode and full-network sampleSurface agree on road data', () => {
     const seed = 'agree';
     const net = DA.network.generate(DA.prng.createPRNG(seed), { half: 2000, spacing: 500 });
     const fullTerr = DA.terrain.createTerrain(net, DA.prng.createPRNG(seed), { terrainAmp: 40 });
@@ -81,13 +81,53 @@ export const tests = [
     const cm = DA.chunks.createChunkManager({ size: 500, seed: seed, half: 2000, spacing: 500, loadRadius: 2 });
     cmTerr.setChunkManager(cm);
     cm.update(250, 250);
-    // compare several points
+    // Road data (onRoad, surfaceType, speedLimit) must agree between modes.
+    // Height representation differs (heightfield vs noise) but each is internally consistent.
     for (const [x, z] of [[0, 0], [250, 250], [100, 400]]) {
       const a = fullTerr.sampleSurface(x, z);
       const b = cmTerr.sampleSurface(x, z);
       if (a.onRoad !== b.onRoad) throw new Error('onRoad mismatch at (' + x + ',' + z + ')');
-      if (Math.abs(a.height - b.height) > 1e-6) throw new Error('height mismatch at (' + x + ',' + z + ')');
       if (a.surfaceType !== b.surfaceType) throw new Error('surfaceType mismatch at (' + x + ',' + z + ')');
     }
+  }],
+  ['Heightfield: generateHeightfield is deterministic for a chunk', () => {
+    const cm = DA.chunks.createChunkManager({ size: 500, seed: 'hf', half: 2000, spacing: 500 });
+    const ch = cm.get(0, 0);
+    const a = DA.heightfield.generateHeightfield(ch, { seed: 'hf', resolution: 16 });
+    const b = DA.heightfield.generateHeightfield(ch, { seed: 'hf', resolution: 16 });
+    if (a.heights.length !== b.heights.length) throw new Error('height array length differs');
+    for (let i = 0; i < a.heights.length; i++) {
+      if (a.heights[i] !== b.heights[i]) throw new Error('height differs at ' + i);
+    }
+  }],
+  ['Heightfield: heights vary across the chunk (terrain is not flat)', () => {
+    const cm = DA.chunks.createChunkManager({ size: 500, seed: 'hf2', half: 2000, spacing: 500 });
+    const ch = cm.get(0, 0);
+    const hf = DA.heightfield.generateHeightfield(ch, { seed: 'hf2', resolution: 16 });
+    let min = Infinity, max = -Infinity;
+    for (let i = 0; i < hf.heights.length; i++) {
+      if (hf.heights[i] < min) min = hf.heights[i];
+      if (hf.heights[i] > max) max = hf.heights[i];
+    }
+    if (max - min < 1) throw new Error('terrain too flat: range=' + (max - min).toFixed(2));
+  }],
+  ['Heightfield: grades (slopes) are non-negative and finite', () => {
+    const cm = DA.chunks.createChunkManager({ size: 500, seed: 'hf3', half: 2000, spacing: 500 });
+    const ch = cm.get(0, 0);
+    const hf = DA.heightfield.generateHeightfield(ch, { seed: 'hf3', resolution: 16 });
+    for (let i = 0; i < hf.grades.length; i++) {
+      if (!(hf.grades[i] >= 0)) throw new Error('negative grade at ' + i);
+      if (!Number.isFinite(hf.grades[i])) throw new Error('non-finite grade at ' + i);
+    }
+  }],
+  ['Heightfield: sampleHeightfield is seam-consistent at chunk boundary', () => {
+    const cm = DA.chunks.createChunkManager({ size: 500, seed: 'hf4', half: 2000, spacing: 500 });
+    // chunk (0,0) covers [0,500]; chunk (1,0) covers [500,1000]. Sample the
+    // boundary x=500 in both — heights must match (pure function of position/seed).
+    const a = cm.get(0, 0).getHeightfield();
+    const b = cm.get(1, 0).getHeightfield();
+    const hA = DA.heightfield.sampleHeightfield(a, 500, 250);
+    const hB = DA.heightfield.sampleHeightfield(b, 500, 250);
+    if (Math.abs(hA - hB) > 1e-6) throw new Error('heightfield seam mismatch: ' + hA + ' vs ' + hB);
   }],
 ];

@@ -39,6 +39,17 @@
       bounds: { minX: minX, minZ: minZ, maxX: maxX, maxZ: maxZ },
       size: size,
       roads: roads,
+      // Heightfield terrain data (deterministic per seed+chunk). Generated lazily
+      // via getHeightfield() to avoid cost when only roads are needed.
+      heightfield: null,
+      getHeightfield: function () {
+        if (!this.heightfield) {
+          this.heightfield = DA.heightfield.generateHeightfield(this, {
+            seed: options.seed, resolution: options.heightfieldResolution || 32,
+          });
+        }
+        return this.heightfield;
+      },
     };
   }
 
