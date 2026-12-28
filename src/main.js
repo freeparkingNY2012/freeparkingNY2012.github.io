@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkOrigin, hash2 } from './rng.js';
 import { VEHICLES, getVehicle } from './vehicles.js';
-import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
+import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph, applyImpactDamage, conditionSummary } from './physics.js';
+import { generateCloudPlacements, cloudCoverageForWeather, cloudWorldPosition, CLOUD_WIND } from './clouds.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
 import { GameAudio } from './audio.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.7';
+const BUILD = '0.1.8';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -446,6 +447,17 @@ function buildCarMesh(spec, opts = {}) {
   const roof = new THREE.Mesh(GEO.box, accent);
   roof.scale.set(W * 0.8, 0.07, L * 0.36); roof.position.set(0, cab.position.y + spec.height * 0.22, cab.position.z);
   g.add(roof);
+  // Dirt/damage surface state (task 3.2.2.3): translucent grime band whose
+  // opacity follows the physics dirtLevel; paint roughness/colour follow too.
+  const dirtMat = new THREE.MeshStandardMaterial({ color: 0x6b5a43, roughness: 1, transparent: true, opacity: 0, depthWrite: false });
+  const dirtBand = new THREE.Mesh(GEO.box, dirtMat);
+  dirtBand.scale.set(W + 0.03, bodyH * 0.55, L * 0.995);
+  dirtBand.position.y = 0.32 + bodyH * 0.28;
+  g.add(dirtBand);
+  g.userData.paintMat = paint; g.userData.dirtMat = dirtMat;
+  g.userData.paintBase = new THREE.Color(spec.color);
+  g.userData.grimeColor = new THREE.Color(0x77664e);
+  g.userData.bodyParts = { body, nose, noseBaseZ: nose.position.z, noseBaseScaleZ: nose.scale.z, bodyBaseScaleY: body.scale.y };
   if (opts.police) {
     const stripe = new THREE.Mesh(GEO.box, accent); stripe.scale.set(W + 0.02, 0.22, L * 0.96); stripe.position.y = 0.62; g.add(stripe);
     const bar = new THREE.Group();
@@ -471,12 +483,17 @@ function buildCarMesh(spec, opts = {}) {
     for (const sx of [-1, 1]) {
       const steerG = new THREE.Group(); steerG.position.set(sx * track, spec.wheelRadius, wz);
       const spin = new THREE.Group();
+      const defG = new THREE.Group(); // tyre deformation (task 3.2.2.2)
       const tyre = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius, spec.wheelRadius, 0.24, 18), MAT.tyre);
       tyre.rotation.z = Math.PI / 2; tyre.castShadow = true;
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius * 0.55, spec.wheelRadius * 0.55, 0.26, 10), MAT.hub);
       hub.rotation.z = Math.PI / 2;
-      spin.add(tyre, hub); steerG.add(spin); g.add(steerG);
-      wheels.push({ steerG, spin, front });
+      // Brake disc: outboard of the hub, emissive glow driven by brakeTemp.
+      const discMat = new THREE.MeshStandardMaterial({ color: 0x8a8f94, metalness: 0.85, roughness: 0.35, emissive: 0xff4400, emissiveIntensity: 0 });
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius * 0.68, spec.wheelRadius * 0.68, 0.035, 18), discMat);
+      disc.rotation.z = Math.PI / 2; disc.position.x = sx * 0.135;
+      defG.add(tyre, hub, disc); spin.add(defG); steerG.add(spin); g.add(steerG);
+      wheels.push({ steerG, spin, defG, discMat, front });
     }
   }
   g.userData.wheels = wheels;
@@ -498,9 +515,39 @@ function syncCarMesh(mesh, spec, state, steerVis) {
   const pitch = clamp(-state.throttle * 0.012 + state.brake * 0.02 + ((state.axleLoadR ?? 0.5) - (state.axleLoadF ?? 0.5)) * 0.05, -0.05, 0.07);
   mesh.rotation.x = pitch;
   mesh.rotation.z = clamp((state.yawRate || 0) * -state.speed * 0.0016, -0.05, 0.05);
+  // Dirt + damage visuals (tasks 3.2.2.2/3.2.2.3), driven by physics state.
+  const dirt = clamp(state.dirtLevel || 0, 0, 1);
+  const dmgBody = clamp(state.damageBody || 0, 0, 1);
+  const dmgTyres = clamp(state.damageTyres || 0, 0, 1);
+  if (mesh.userData.dirtMat) mesh.userData.dirtMat.opacity = dirt * 0.62;
+  if (mesh.userData.paintMat) {
+    const pm = mesh.userData.paintMat;
+    pm.color.copy(mesh.userData.paintBase || pm.color).lerp(mesh.userData.grimeColor, clamp(dirt * 0.45 + dmgBody * 0.30, 0, 0.75));
+    pm.roughness = 0.32 + dirt * 0.42 + dmgBody * 0.26;
+  }
+  if (mesh.userData.bodyParts) {
+    const bp = mesh.userData.bodyParts;
+    bp.nose.scale.z = bp.noseBaseScaleZ * (1 - dmgBody * 0.16);
+    bp.nose.position.z = bp.noseBaseZ - dmgBody * 0.10;
+    bp.body.scale.y = bp.bodyBaseScaleY * (1 - dmgBody * 0.07);
+  }
+  const brakeTempN = clamp(state.brakeTemp ?? 0.25, 0, 1);
+  const dmgBrakes = clamp(state.damageBrakes || 0, 0, 1);
   for (const w of mesh.userData.wheels || []) {
     w.spin.rotation.x = state.wheelSpin || 0;
     if (w.front) w.steerG.rotation.y = (steerVis || 0) * 0.5;
+    // Tyre deformation: squash under load/slip/damage, bulge fore-aft.
+    if (w.defG) {
+      const axleLoad = w.front ? (state.axleLoadF ?? 0.5) : (state.axleLoadR ?? 0.5);
+      const squash = clamp(0.03 + (state.slip || 0) * 0.12 + dmgTyres * 0.14 + Math.max(0, axleLoad - 0.5) * 0.18, 0, 0.24);
+      w.defG.scale.set(1 + squash * 0.35, 1 - squash, 1);
+    }
+    // Brake disc glow: fronts run hotter; damaged brakes glow less evenly.
+    if (w.discMat) {
+      const t = clamp(brakeTempN * (w.front ? 1.06 : 0.9) - dmgBrakes * 0.12, 0, 1);
+      const glow = clamp((t - 0.55) / 0.4, 0, 1);
+      w.discMat.emissiveIntensity = glow * 3.2;
+    }
   }
 }
 
@@ -513,6 +560,19 @@ const SPAWN = { x: 3.1, z: 30 };
 // Lifetime progress banking (task 8.2.2.1): fold session metres into the
 // saved totals at safe points so reloads/swaps never lose or double-count.
 let bankedDistanceM = 0;
+let lastImpactAt = -10, lastImpactWarnAt = -10;
+// Register a collision impact into the damage model (task 4.10.2.1).
+// Cooldown prevents repeated damage while a collider overlap resolves.
+function registerImpact(impactSpeedMps, frontFactor = 0.65) {
+  if (simTimeSec - lastImpactAt < 0.6) return 0;
+  lastImpactAt = simTimeSec;
+  const added = applyImpactDamage(player, impactSpeedMps, { frontFactor });
+  if (added > 0.04 && simTimeSec - lastImpactWarnAt > 6) {
+    lastImpactWarnAt = simTimeSec;
+    toast(`💥 Impact! Vehicle damage ${Math.round((player.damageOverall || 0) * 100)}% — handling affected. R at a stop resets the drive.`);
+  }
+  return added;
+}
 function bankProgressNow() {
   const segM = player.distance - bankedDistanceM;
   if (segM > 0 || player.topSpeedSeen > 0) {
@@ -675,6 +735,63 @@ const rainGeo = new THREE.BufferGeometry();
 const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaac4dd, size: 0.55, transparent: true, opacity: 0.55 }));
 rain.visible = false; rain.frustumCulled = false;
 scene.add(rain);
+
+// ---------- deterministic cloud layer ----------
+// Player-following sprite clouds: seeded placements (src/clouds.js), wind
+// drift with wrap-around, coverage by weather, density by quality tier.
+const cloudTex = canvasTex(256, (ctx, s) => {
+  ctx.clearRect(0, 0, s, s / 2);
+  const r = mulberry32(20240);
+  for (let i = 0; i < 30; i++) {
+    const cx = s * (0.18 + r() * 0.64), cy = s * 0.25 + r() * s * 0.22;
+    const rad = 18 + r() * 46;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    g.addColorStop(0, 'rgba(255,255,255,0.32)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+  }
+}, 1, 1);
+cloudTex.wrapS = cloudTex.wrapT = THREE.ClampToEdgeWrapping;
+const CLOUD_COUNT = 90;
+const cloudMats = [0, 1, 2].map(() => new THREE.SpriteMaterial({
+  map: cloudTex, transparent: true, depthWrite: false, opacity: 0.8, fog: false,
+}));
+const cloudSprites = [];
+for (let i = 0; i < CLOUD_COUNT; i++) {
+  const sp = new THREE.Sprite(cloudMats[i % 3]);
+  sp.renderOrder = 5;
+  scene.add(sp);
+  cloudSprites.push(sp);
+}
+let cloudPlacements = null;
+let cloudSeedUsed = null;
+let cloudTimeSec = 0;
+function updateClouds(dt) {
+  cloudTimeSec += dt;
+  if (cloudSeedUsed !== settings.seed) {
+    cloudSeedUsed = settings.seed;
+    cloudPlacements = generateCloudPlacements(settings.seed, CLOUD_COUNT);
+    cloudSprites.forEach((sp, i) => {
+      const pl = cloudPlacements[i];
+      sp.scale.set(pl.scale, pl.scale * 0.42, 1);
+      sp.userData.shadeIdx = Math.min(2, Math.floor(pl.shade * 3));
+      sp.material = cloudMats[sp.userData.shadeIdx];
+    });
+  }
+  const coverage = cloudCoverageForWeather(settings.weather);
+  const qualityF = appliedQuality === 'low' ? 0.55 : appliedQuality === 'medium' ? 0.8 : 1;
+  const visibleFrac = coverage * qualityF;
+  const gy = groundHeight(player.x, player.z);
+  cloudSprites.forEach((sp, i) => {
+    sp.visible = (i / CLOUD_COUNT) < visibleFrac;
+    if (!sp.visible) return;
+    const pl = cloudPlacements[i];
+    const pos = cloudWorldPosition(pl, player.x, player.z, cloudTimeSec, CLOUD_WIND);
+    sp.position.set(pos.x, gy + pos.y, pos.z);
+  });
+  return coverage;
+}
 
 // ---------- game state / screens ----------
 let mode = 'boot'; // boot menu garage settings how driving paused
@@ -861,7 +978,11 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyE' && first) input.markKeyShiftEdge(true);
     if (e.code === 'KeyQ' && first) input.markKeyShiftEdge(false);
     if (e.code === 'KeyR' && first) {
-      if (busted) { resetPlayer(); toast('Restarted drive.'); }
+      if (busted || (Math.abs(player.speed) < 0.6 && (player.damageOverall || 0) > 0.02)) {
+        const wasBusted = busted;
+        resetPlayer();
+        toast(wasBusted ? 'Restarted drive.' : 'Repaired & restarted drive.');
+      }
       else { player.gear = -1; }
     }
     if (e.code === 'KeyM' && first) { settings.muted = !settings.muted; audio.setMuted(settings.muted); save(); toast(settings.muted ? 'Audio muted' : 'Audio on'); }
@@ -923,6 +1044,16 @@ function updateEnvironment(dt) {
     }
     arr.needsUpdate = true;
   }
+  const cloudCov = updateClouds(dt);
+  {
+    const nightDim = lerp(0.22, 1, 1 - night);
+    const wetDim = settings.weather === 'rain' || settings.weather === 'storm' ? 0.72 : 1;
+    for (const m of cloudMats) {
+      m.opacity = 0.82 * (0.35 + 0.65 * cloudCov);
+      const c = nightDim * wetDim;
+      m.color.setRGB(c, c, c * (settings.weather === 'fog' ? 0.98 : 1));
+    }
+  }
   // far ground tint by district
   const d = districtAt(player.x, player.z, settings.seed);
   farGround.material.color.set(d === 'desert' ? 0xc2a06b : d === 'forest' ? 0x49663a : 0x5d7a3c);
@@ -980,6 +1111,15 @@ function updateHUD(dt) {
   const surf = surfaceAt(player.x, player.z);
   $('hudSurface').textContent = surf.label + (surf === SURFACES.wet ? ' (grip ↓)' : '');
   $('hudDistrict').textContent = districtAt(player.x, player.z, settings.seed);
+  {
+    const cond = conditionSummary(player);
+    const el = $('hudCondition');
+    if (el) {
+      const tyreC = Math.round((cond.tyreTempF + cond.tyreTempR) / 2);
+      el.textContent = `🌡 ${Math.round(cond.coolantTempC)}°C coolant · tyres ${tyreC}°C · wear ${Math.round(cond.tyreWear * 100)}% · damage ${Math.round(cond.damageOverall * 100)}%`;
+      el.className = 'pill' + (cond.overheated || cond.damageOverall > 0.55 ? ' bad' : (cond.damageOverall > 0.18 || cond.tyreWear > 0.6 || cond.warnings.length ? ' warn' : ''));
+    }
+  }
   const parts = [];
   const prof = profileAssists(settings.simProfile);
   if (settings.assists.abs || prof.abs) parts.push('ABS');
@@ -1049,8 +1189,10 @@ function animate() {
       const rr = c.r + 1.15, d2 = dx * dx + dz * dz;
       if (d2 < rr * rr && d2 > 0.0001) {
         const d = Math.sqrt(d2);
+        const impactSpeed = Math.abs(player.speed);
         player.x = c.x + dx / d * rr; player.z = c.z + dz / d * rr;
-        if (Math.abs(player.speed) > 3) { audio.thud(clamp(Math.abs(player.speed) / 40, 0.15, 0.7)); input.setRumble(lastPad, clamp(Math.abs(player.speed) / 35, 0, 1)); }
+        if (impactSpeed > 3) { audio.thud(clamp(impactSpeed / 40, 0.15, 0.7)); input.setRumble(lastPad, clamp(impactSpeed / 35, 0, 1)); }
+        registerImpact(impactSpeed, 0.7);
         player.speed *= 0.35;
       }
     }
@@ -1060,9 +1202,11 @@ function animate() {
       const dx = player.x - t.x, dz = player.z - t.z, d2 = dx * dx + dz * dz;
       if (d2 < 20 && d2 > 0.01) {
         const d = Math.sqrt(d2);
+        const impactSpeed = Math.abs(player.speed) * 0.75 + Math.abs(t.speed) * 0.35;
         player.x = t.x + dx / d * 4.6; player.z = t.z + dz / d * 4.6;
         player.speed *= 0.55; t.speed *= 0.4;
-        if (Math.abs(player.speed) > 4) audio.thud(0.4);
+        registerImpact(impactSpeed, 0.5);
+        if (impactSpeed > 4) audio.thud(0.4);
       }
     }
     syncCarMesh(playerMesh, playerSpec, player, inp.steer);

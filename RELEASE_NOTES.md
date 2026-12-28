@@ -1,5 +1,25 @@
 # Drive America — Release Notes
 
+## v0.1.8 — Vehicle condition systems + cloud layer (tasks 4.9.2.1, 4.10.2.1, 3.2.2.2, 3.2.2.3, 5.3.2.3)
+- `src/physics.js`: per-axle tyre temperature/wear/pressure with grip
+  factors (cold/optimal/overheated bands), coolant+oil thermostat model
+  (82-92 C) with overheat power derate, dirt accumulation, and a pure
+  `applyImpactDamage` component model (body/suspension/steering/tyres/
+  brakes/engine/cooling) whose damage derates torque, steering authority,
+  braking and grip. Legacy plain-object states are lazily initialised.
+- `src/main.js`: collision impacts (props + traffic) feed the damage
+  model with a resolve cooldown; brake-disc emissive glow and tyre
+  deformation squash are driven by physics state; dirt band + paint
+  grime/roughness + nose/body damage proxy visuals; HUD condition pill
+  (coolant/tyre/wear/damage). Deterministic seeded cloud layer
+  (`src/clouds.js`): player-following sprites, wind drift with wrap,
+  weather coverage, quality-tier density.
+- Verified: combined `npm test` 67/67 (thermal convergence/derate, tyre
+  heating/wear/grip curve, damage thresholds/bounds/derate, cloud
+  determinism/coverage/drift-wrap), build + standalone gate pass.
+  In-browser visual/drive confirmation still owed under #1 (no browser
+  in the build sandbox); cockpit meshes remain in flight on #9.
+
 ## v0.1.7 — Input calibration (task 7.3.1.1, Issue #13)
 - Pure helpers in `src/input.js`: rescaled symmetric dead-zone, sign-preserving
   expo curve, bounded `sanitizeCalibration` (defaults = previous feel:

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mulberry32, hash2, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkKeyFor } from '../src/rng.js';
 import { VEHICLES, getVehicle } from '../src/vehicles.js';
-import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
+import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed, applyImpactDamage, engineOutputFactor, tyreGripFactor, tyreTemperatureGripFactor, conditionSummary, ensureConditionState } from '../src/physics.js';
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
 import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION } from '../src/input.js';
 import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
@@ -364,4 +364,69 @@ test('sim profiles differ in assists coherently', () => {
   assert.equal(profileAssists('arcade').tcs, true);
   assert.equal(profileAssists('simulation').stability, false);
   assert.equal(profileAssists('bogus').autoShift, true);
+});
+
+test('thermal: coolant/oil converge bounded; stationary full-throttle overheats and derates', () => {
+  const spec = getVehicle('daily-awn');
+  // Gentle driving cruise: temperatures settle in a sane warm band.
+  const cruise = createVehicleState(spec);
+  for (let i = 0; i < 120 * 60; i++) stepVehicle(cruise, spec, { throttle: 0.35 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(Number.isFinite(cruise.coolantTempC) && cruise.coolantTempC > 45 && cruise.coolantTempC < 115,
+    `cruise coolant ${cruise.coolantTempC.toFixed(1)}C`);
+  assert.ok(cruise.oilTempC >= cruise.coolantTempC - 25);
+  // Heat soak: held stationary against the brake at full throttle -> no
+  // airflow, coolant climbs past the thermostat range and derates (bounded).
+  const hot = createVehicleState(spec);
+  for (let i = 0; i < 120 * 150; i++) { stepVehicle(hot, spec, { throttle: 1, brake: 1, steer: 0 }, 1 / 120, SURFACES.asphalt, {}); hot.speed = 0; }
+  assert.ok(hot.coolantTempC <= 140, `coolant bounded: ${hot.coolantTempC}`);
+  assert.ok(hot.coolantTempC > 104, `stationary full throttle overheats: ${hot.coolantTempC.toFixed(1)}C`);
+  assert.equal(hot.overheated, true);
+  assert.ok(engineOutputFactor(hot) < 0.75, `derate factor ${engineOutputFactor(hot)}`);
+  assert.ok(conditionSummary(hot).warnings.some((w) => /overheat/i.test(w)));
+});
+
+test('tyres: slip heats driven axle, wear accumulates, cold/worn grip factors behave', () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  const coldGrip = tyreGripFactor(s, 'R');
+  assert.ok(coldGrip < 1, `cold tyre grip <1: ${coldGrip}`);
+  // Burnout: full throttle from rest on dry asphalt.
+  for (let i = 0; i < 120 * 6; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, { tcs: false });
+  assert.ok(s.tyreTempR > s.tyreTempF, `RWD rear heats more: F${s.tyreTempF.toFixed(1)} R${s.tyreTempR.toFixed(1)}`);
+  assert.ok(s.tyreTempR > 30, `rear tyre warmed: ${s.tyreTempR.toFixed(1)}C`);
+  assert.ok(s.tyreWearR > 0 && s.tyreWearR >= s.tyreWearF);
+  assert.ok(Number.isFinite(s.tyrePressureR) && s.tyrePressureR > 0.9);
+  // Temperature grip curve: cold < optimal < overheated falloff.
+  assert.ok(tyreTemperatureGripFactor(10) < tyreTemperatureGripFactor(80));
+  assert.equal(tyreTemperatureGripFactor(80), 1);
+  assert.ok(tyreTemperatureGripFactor(150) < 0.9);
+  // Worn/damaged tyres grip less than fresh ones at the same temperature.
+  const fresh = createVehicleState(spec); fresh.tyreTempF = fresh.tyreTempR = 80;
+  const worn = createVehicleState(spec); worn.tyreTempF = worn.tyreTempR = 80; worn.tyreWearF = worn.tyreWearR = 0.9;
+  assert.ok(tyreGripFactor(worn) < tyreGripFactor(fresh) - 0.08);
+});
+
+test('damage: tap does nothing, severe impacts accumulate bounded and derate handling', () => {
+  const spec = getVehicle('muscle-rwd');
+  assert.equal(applyImpactDamage(createVehicleState(spec), 2.0), 0, 'parking tap: no damage');
+  const tap = createVehicleState(spec); applyImpactDamage(tap, 6);
+  const severe = createVehicleState(spec); applyImpactDamage(severe, 24);
+  assert.ok(severe.damageOverall > tap.damageOverall, `severe ${severe.damageOverall} > tap ${tap.damageOverall}`);
+  assert.ok(severe.damageBody > 0.3 && severe.damageSuspension > 0.1 && severe.damageSteering > 0.05);
+  assert.ok(severe.damageEngine > 0, 'frontal factor damages engine');
+  for (let i = 0; i < 12; i++) applyImpactDamage(severe, 28);
+  for (const k of ['damageBody','damageSuspension','damageSteering','damageTyres','damageBrakes','damageEngine','damageCooling','damageOverall']) {
+    assert.ok(severe[k] >= 0 && severe[k] <= 1, `${k} bounded: ${severe[k]}`);
+  }
+  assert.ok(engineOutputFactor(severe) < 0.8, 'engine damage derates output');
+  // Damaged car accelerates slower than an identical pristine car.
+  const run = (st) => { for (let i = 0; i < 120 * 2; i++) stepVehicle(st, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, {}); return st.speed; };
+  const pristine = run(createVehicleState(spec));
+  const damaged = createVehicleState(spec); applyImpactDamage(damaged, 26);
+  const damagedSpeed = run(damaged);
+  assert.ok(damagedSpeed < pristine - 0.8, `damaged ${damagedSpeed.toFixed(1)} < pristine ${pristine.toFixed(1)}`);
+  // Legacy plain-object states are safely initialised by the stepper.
+  const legacy = { speed: 0, gear: 1, rpm: spec.idleRpm, steering: 0, yawRate: 0, heading: 0, x: 0, z: 0, wheelSpin: 0, throttle: 0, brake: 0, slip: 0, brakeTemp: 0.25, prevAccel: 0, axleLoadF: 0.5, axleLoadR: 0.5, distance: 0, topSpeedSeen: 0 };
+  stepVehicle(legacy, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(Number.isFinite(legacy.coolantTempC) && Number.isFinite(legacy.tyreTempF));
 });

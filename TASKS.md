@@ -50,8 +50,8 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 3.2.1.4 ✅ Steer/spin wheels [VEH-006]
   - 3.2.1.5 ✅ Paint material per vehicle [VEH-008]
   - 3.2.2.1 ⬜ Interior/cockpit/dashboard [VEH-003]
-  - 3.2.2.2 ⬜ Brake glow + tyre deformation visuals [VEH-007]
-  - 3.2.2.3 ⬜ Dirt/damage surface layering [VEH-009]
+  - 3.2.2.2 ✅ Brake glow + tyre deformation visuals [VEH-007] (v0.1.8: emissive brake discs by brakeTemp, defG squash by slip/load/damage in syncCarMesh)
+  - 3.2.2.3 ✅ Dirt/damage surface layering [VEH-009] (v0.1.8: dirt band opacity + paint grime/roughness + nose/body damage proxy from physics condition state)
 
 ## 4 Dynamics
 - 4.1 Mass — 4.1.1.1 ✅ spec.mass drives all forces [PHY-001]
@@ -63,9 +63,9 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 4.6 Gearbox — 4.6.1.1 ✅ auto/manual/shift/reverse [PHY-006] (tests)
 - 4.7 Brakes — 4.7.1.1 ✅ force + ABS cap [PHY-007] (tests)
 - 4.8 Aero — 4.8.1.1 ✅ Cd·A drag + rolling [PHY-008] (60 s test)
-- 4.9 Thermal — 4.9.1.1 🔄 brakeTemp fade proxy [PHY-009]; 4.9.2.1 ⬜ tyre temp/wear, engine cooling
+- 4.9 Thermal — 4.9.1.1 ✅ brakeTemp fade + coolant/oil thermostat model with overheat derate [PHY-009] (v0.1.8, tested); 4.9.2.1 ✅ tyre temp/wear/pressure per axle + engine cooling [PHY-009] (v0.1.8, tested)
 - 4.10 Collision/damage — 4.10.1.1 ✅ circle push-out + speed shed [PHY-011];
-  4.10.2.1 ⬜ damage/failures [PHY-012]
+  4.10.2.1 ✅ damage/failures: impact-energy accumulation + handling/performance modifiers [PHY-012] (v0.1.8, tested; debris/detached components remain future non-goals)
 - 4.11 Numerics — 4.11.1.1 ✅ 120 Hz substep tests [PHY-013]
 
 ## 5 Rendering & environment
@@ -73,7 +73,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 5.2 Materials/lighting — 5.2.1.1 ✅ standard materials + canvas maps [VIS-001];
   5.2.2.1 ✅ PCF soft shadows, tier-sized [VIS-002]
 - 5.3 Environment — 5.3.1.1 ✅ sun cycle/day-night [VIS-003];
-  5.3.2.1 ✅ fog tiers by weather [VIS-004]; 5.3.2.2 ✅ rain points [VIS-005]
+  5.3.2.1 ✅ fog tiers by weather [VIS-004]; 5.3.2.2 ✅ rain points [VIS-005]; 5.3.2.3 ✅ deterministic cloud layer (seeded sprites, wind drift, weather coverage) [VIS-004] (v0.1.8, placement tests)
 - 5.4 Cameras — 5.4.1.1 ✅ chase/hood/cinematic [UX-001]
 - 5.5 Advanced — 5.5.1.1 ⬜ reflections/probes prototype [VIS-007];
   5.5.2.1 ⬜ post chain prototype (bloom/SMAA) measured [VIS-008];
