@@ -16,6 +16,7 @@ real-browser validation is owed (see TEST_PLAN.md "Manual browser pass").
 | Touch | Pointer events + touch buttons | Buttons shown when touch detected; responsive HUD |
 | Storage | localStorage | Unavailable/private mode ⇒ defaults each load, try/catch guarded |
 | DPR/scale | `devicePixelRatio` clamped by quality tier (≤2) | Auto tier adapts from measured frame times |
+| Police outcomes | Deterministic interaction state + saved counters | Warning/ticket once per stop; drive-off/escape starts cooldown; R restart retained (ADR-013) |
 | Network | **None required** | Explicitly zero: no CDN, fonts, fetch, analytics (gate-checked) |
 | WASM | **None** | Gate-checked (`\.wasm` absent from shipped file) |
 | Hardware tiers | high/medium/low/auto | Pixel ratio, shadows, fog far, vegetation/building density, traffic count |

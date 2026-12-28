@@ -16,6 +16,7 @@ import { thermalVisualState } from './thermalVisuals.js';
 import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.js';
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
+import { createPoliceInteraction, startPolicePursuit, updatePoliceInteraction, policeOutcomeMessage, sanitizePoliceProgress, POLICE_PHASES } from './policeOutcomes.js';
 import { VIGNETTE_SHADER, sanitizePostFx, postFxPasses } from './postfx.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -23,7 +24,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 
-const BUILD = '0.2.23';
+const BUILD = '0.2.24';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -879,8 +880,11 @@ function resetPlayer() {
   player = createVehicleState(playerSpec);
   bankedDistanceM = 0;
   player.x = SPAWN.x; player.z = SPAWN.z; player.heading = 0;
-  busted = false; speeding = 0; policeActive = false; bustTimer = 0;
+  policeRestart = false; speeding = 0; policeActive = false;
+  policeInteraction = createPoliceInteraction(settings.police);
   if (policeMesh) policeMesh.visible = false;
+  $('hudBusted').style.display = 'none';
+  $('hudPolice').style.display = 'none';
 }
 function setVehicle(id) {
   bankProgressNow(); // fold current session stats before the state resets
@@ -982,41 +986,102 @@ function stepTraffic(t, dt, px, pz) {
 }
 
 // ---------- police ----------
-let policeActive = false, speeding = 0, bustTimer = 0, busted = false;
+let policeActive = false, speeding = 0, policeRestart = false;
+let policeInteraction = createPoliceInteraction(settings.police);
 const policeSpec = getVehicle('patrol-suv');
 const policeState = createVehicleState(policeSpec);
 let policeMesh = buildCarMesh(policeSpec, { police: true });
 policeMesh.visible = false; scene.add(policeMesh);
-function activatePolice() {
-  policeActive = true;
+
+function syncPoliceProgress() {
+  settings.police = sanitizePoliceProgress({
+    warnings: policeInteraction.warnings, tickets: policeInteraction.tickets,
+    outcomes: policeInteraction.outcomes, lastOutcome: policeInteraction.lastOutcome,
+  });
+  save();
+}
+function endPolicePursuit(message = '') {
+  policeActive = false; policeRestart = false;
+  policeMesh.visible = false;
+  $('hudBusted').style.display = 'none';
+  if (message) toast(message);
+}
+function presentPolicePursuit() {
+  policeActive = true; policeRestart = false;
   policeState.x = player.x - Math.sin(player.heading) * 55;
   policeState.z = player.z - Math.cos(player.heading) * 55;
   policeState.heading = player.heading; policeState.speed = Math.min(24, Math.abs(player.speed));
   policeMesh.visible = true;
+  $('hudBusted').style.display = 'none';
   toast('🚨 Police pursuit — slow down and stop to pull over… or outrun them');
 }
-function stepPolice(dt, inputForPlayer) {
+function activatePolice() {
+  const result = startPolicePursuit(policeInteraction);
+  if (!result.events.length) return false;
+  policeInteraction = result.state;
+  presentPolicePursuit();
+  return true;
+}
+function handlePoliceEvents(events) {
+  for (const e of events) {
+    if (e.type === 'outcome') {
+      policeRestart = true;
+      syncPoliceProgress();
+      const message = policeOutcomeMessage(policeInteraction);
+      $('hudBusted').textContent = `${message} · R restart`;
+      $('hudBusted').style.display = '';
+      toast(`${message}. Press R to restart or drive off.`);
+      audio.thud(e.outcome === 'ticket' ? 0.6 : 0.25);
+    } else if (e.type === 'driveOff') {
+      endPolicePursuit(`Driving off — ${e.outcome || 'outcome'} recorded; police cooldown.`);
+    } else if (e.type === 'escaped') {
+      endPolicePursuit('Police pursuit ended — cooldown.');
+    } else if (e.type === 'stopped') {
+      toast('Pull over — hold still for the officer.');
+    } else if (e.type === 'stopCancelled') {
+      toast('Stop cancelled — hold still to complete the pull-over.');
+    }
+  }
+}
+function stepPolice(dt) {
   if (!policeMesh.visible) return;
   const dx = player.x - policeState.x, dz = player.z - policeState.z;
   const dist = Math.hypot(dx, dz);
-  if (dist > 420 || (!policeActive && dist > 200)) { policeMesh.visible = false; policeActive = false; return; }
+  const escaped = dist > 420 || (!policeActive && dist > 200);
+  if (escaped) {
+    const result = updatePoliceInteraction(policeInteraction, { escaped: true, dt });
+    policeInteraction = result.state;
+    handlePoliceEvents(result.events);
+    endPolicePursuit();
+    return;
+  }
   const desired = Math.atan2(dx, dz);
   let diff = desired - policeState.heading;
   while (diff > Math.PI) diff -= 2 * Math.PI; while (diff < -Math.PI) diff += 2 * Math.PI;
   const steer = clamp(diff * 1.4, -1, 1);
-  const chaseSpeed = clamp(Math.abs(player.speed) + 3.5, 10, 38);
-  const inp = { throttle: dist > 7 ? 1 : 0.25, brake: dist < 5 ? 0.7 : 0, steer, handbrake: false };
+  const holding = policeInteraction.phase === POLICE_PHASES.STOPPED || policeInteraction.phase === POLICE_PHASES.OUTCOME;
+  const inp = holding
+    ? { throttle: 0, brake: 1, steer: 0, handbrake: false }
+    : { throttle: dist > 7 ? 1 : 0.25, brake: dist < 5 ? 0.7 : 0, steer, handbrake: false };
+  if (holding) policeState.speed = 0;
   const surf = surfaceAt(policeState.x, policeState.z);
   for (let i = 0; i < 4; i++) stepVehicle(policeState, policeSpec, inp, dt / 4, surf, { abs: true, tcs: true });
   syncCarMesh(policeMesh, policeSpec, policeState, steer);
-  // Light bar flash ~4 Hz alternating
+  // Light bar flash ~4 Hz alternating.
   const lb = policeMesh.userData.lightBar;
   if (lb) { const on = Math.floor(performance.now() / 130) % 2 === 0; lb.red.material.emissiveIntensity = on ? 3 : 0.15; lb.blue.material.emissiveIntensity = on ? 0.15 : 3; }
-  // Bust condition: close + player slow
-  if (dist < 8 && Math.abs(player.speed) < 2.2) {
-    bustTimer += dt;
-    if (bustTimer > 1.6 && !busted) { busted = true; $('hudBusted').style.display = ''; toast('Busted! Press R or resume → restart drive.'); audio.thud(0.6); }
-  } else bustTimer = Math.max(0, bustTimer - dt * 0.5);
+  const result = updatePoliceInteraction(policeInteraction, {
+    close: dist < 8, slow: Math.abs(player.speed) < 2.2,
+    pursuitRequested: policeActive, drivingOff: Math.abs(player.speed) >= 4,
+    escaped: false, dt,
+  });
+  policeInteraction = result.state;
+  handlePoliceEvents(result.events);
+}
+function tickPoliceCooldown(dt) {
+  if (policeInteraction.phase !== POLICE_PHASES.COOLDOWN) return;
+  const result = updatePoliceInteraction(policeInteraction, { dt, pursuitRequested: false });
+  policeInteraction = result.state;
 }
 
 // ---------- weather / rain ----------
@@ -1328,6 +1393,7 @@ $('btn-reset-save').addEventListener('click', () => {
   try { localStorage.removeItem('drive-america-save'); } catch {}
   settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, keymap: sanitizeKeymap(null), inputProfiles: sanitizeProfiles(null) };
   input.setCalibration(settings.inputCalibration); input.setKeymap(settings.keymap); syncSettingsToActiveProfile();
+  resetPlayer();
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
 });
 $('btn-keymap-reset').addEventListener('click', () => {
@@ -1438,7 +1504,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyE' && first) input.markKeyShiftEdge(true);
     if (e.code === 'KeyQ' && first) input.markKeyShiftEdge(false);
     if (e.code === 'KeyR' && first) {
-      if (busted) { resetPlayer(); toast('Restarted drive.'); }
+      if (policeRestart) { resetPlayer(); toast('Restarted drive.'); }
       else { player.gear = -1; }
     }
     if (e.code === 'KeyM' && first) { settings.muted = !settings.muted; audio.setMuted(settings.muted); save(); toast(settings.muted ? 'Audio muted' : 'Audio on'); }
@@ -1564,7 +1630,15 @@ function updateHUD(dt) {
   if (settings.assists.tcs || prof.tcs) parts.push('TCS');
   $('hudAssists').textContent = parts.join(' ') || 'no assists';
   $('hudCtrl').textContent = lastPad ? 'PAD' : ('ontouchstart' in window ? 'TOUCH' : 'KB');
-  $('hudPolice').style.display = policeActive && policeMesh.visible ? '' : 'none';
+  const policeVisible = policeActive && policeMesh.visible;
+  const policePhase = policeInteraction.phase;
+  $('hudPolice').style.display = policeVisible && policePhase !== POLICE_PHASES.OUTCOME ? '' : 'none';
+  if (policeVisible && policePhase === POLICE_PHASES.STOPPED) $('hudPolice').textContent = '⚠ PULL OVER — hold still';
+  else if (policeVisible) $('hudPolice').textContent = '⚠ POLICE PURSUIT — slow down and stop';
+  if (policeRestart && policePhase === POLICE_PHASES.OUTCOME) {
+    $('hudBusted').textContent = `${policeOutcomeMessage(policeInteraction)} · R restart`;
+    $('hudBusted').style.display = '';
+  } else $('hudBusted').style.display = 'none';
   if (hudWidgets.race) {
     const topTxt = settings.units === 'mph' ? speedMph(player.topSpeedSeen).toFixed(0) + ' mph' : speedKmh(player.topSpeedSeen).toFixed(0) + ' km/h';
     $('racePanel').textContent =
@@ -1687,11 +1761,8 @@ function animate() {
       speeding += rawDt;
       if (speeding > 2.2 && !policeMesh.visible) activatePolice();
     } else speeding = Math.max(0, speeding - rawDt * 0.7);
-    if (policeMesh.visible) {
-      if (!over && Math.abs(player.speed) < limit * 0.6) { policeActive = false; }
-      stepPolice(rawDt, inp);
-      if (!policeActive && !over) { /* cooldown handled in stepPolice distance check */ }
-    }
+    if (policeMesh.visible) stepPolice(rawDt);
+    else tickPoliceCooldown(rawDt);
     audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm', interior: interiorForCamera(settings.camera), dt: rawDt });
     bankTimer += rawDt; if (bankTimer > 5) { bankTimer = 0; bankProgressNow(); }
     ensureChunks(player.x, player.z);

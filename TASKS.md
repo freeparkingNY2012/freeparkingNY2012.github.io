@@ -89,7 +89,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   6.1.2.2 🔄 signals/right-of-way/lane changes [WRL-011] — 6.1.2.2.1 ✅ pure signal phase + 6.1.2.2.2 ✅ follower stop-on-red (v0.1.5, tested); 6.1.2.2.3 ✅ visual signal heads synced to phases (v0.1.6, tested mapping/placement); lane changes (overtake v1) ✅ (v0.2.10, tested); intersection priority/right-of-way ✅ box-occupancy + arrival order + fail-open timeout (v0.2.12, tested) — 6.1.2.2 complete
 - 6.2 Police — 6.2.1.1 ✅ speeding detection [WRL-012];
   6.2.1.2 ✅ pursuit steering + light bar [WRL-012];
-  6.2.1.3 ✅ bust when stopped by patrol; R restart [WRL-012]
+  6.2.1.3 ✅ pursuit + R restart; 6.3.1.2 ✅ one-shot warning/ticket outcomes + cooldown/re-arm (v0.2.24, #36) [WRL-012]
 
 ## 7 Input & audio
 - 7.1 Devices — 7.1.1.1 ✅ keyboard [INP-001]; 7.1.2.1 ✅ gamepad poll [INP-002];
@@ -129,7 +129,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 Second task tree created concurrently; still-valid ready items (GitHub):
 WebGPU probe #25 🔄 (dev probe + ADR-009; browser evidence pending) · three.js-vs-custom revisit #27 🔄 (ADR-010 size measurement; custom baseline/load cost pending) · framerate soak test #28 ✅ integrated (fixed-step chunking soak in tests/physics.test.mjs) ·
 hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
-intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
+intersection priority/lights #35 · police outcomes #36 ✅ v0.2.24 · manufacturer-spec
 validation #38 ✅ field-scoped Ford entry v0.2.23 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
 interior acoustic transition #43 🔄 (pure smoothing shipped v0.2.19; manual listen owed) · WebHID FFB research #45 🔄 (ADR-011 + read-only probe v0.2.22; shipped torque FFB no-go, hardware evidence pending) · verify script #47.
 Chunk streaming (their #29) is already implemented on this line — superseded.

@@ -293,6 +293,21 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.24 — One-shot police outcomes and cooldown (6.3.1.2, Issue #36)
+- Added pure `src/policeOutcomes.js`: pursue → stopped → outcome → cooldown,
+  with a 1.6 s close/slow stop, first-warning/later-ticket accounting, and an
+  8 s cooldown. Outcomes cannot duplicate for one stop; driving off or escape
+  re-arms through cooldown, while cancelling a stop records nothing.
+- Wired the existing police physics and speeding trigger to the state machine,
+  HUD pursuit/pull-over/warning/ticket messages, and R restart. The old
+  terminal-only bust path is replaced for these outcomes (ADR-013).
+- Persisted sanitized warning/ticket/outcome counters and `lastOutcome` in the
+  existing save schema without a version bump; active timers remain
+  session-local. Added transition, migration, and shipped-wiring tests.
+  Suite **138/138**, build + standalone gate pass; measured output: HTML
+  **892,427 bytes** (gzip **238,982**), inline JS **874,453 bytes** (gzip
+  **233,475**). Manual browser scenario remains owed.
+
 ## v0.2.23 — Field-scoped manufacturer vehicle provenance (7.1.2.1, Issue #38)
 - Converted only the stable `muscle-rwd` entry to the cited 2024 Ford Mustang
   GT Fastback manual record. Ford’s EU technical specification (accessed

@@ -26,7 +26,9 @@ with a browser must run and record honestly (never fabricate results):
    sourced-vs-estimated labels are visible; settings seed change (world
    rebuilds); weather rain
    (grip visibly lower, rain points), fog, night headlights.
-5. Speed in city >2 s ⇒ police appears; stop ⇒ busted; R restarts.
+5. Speed in city >2 s ⇒ police appears; stop close/slow ⇒ one warning
+   (later stops ⇒ ticket); drive off ⇒ cooldown and later re-pursuit; R
+   restarts after an outcome. Record the observed scenario, not just tests.
 6. Gamepad if available (steer/gas/brake/shift/rumble); touch device/emulator
    (buttons drive the car). Cameras C: chase/hood/cinematic.
 7. Pause/resume; mute M; reload ⇒ save restored; Reset save ⇒ defaults.

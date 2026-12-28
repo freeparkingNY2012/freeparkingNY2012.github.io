@@ -130,6 +130,27 @@
   the source URL and access date as inert text, not a runtime link. No
   manufacturer media or badge assets are copied.
 
+## ADR-013 — Police outcomes are one-shot and re-armable (Issue #36)
+- **Decision:** use the pure `src/policeOutcomes.js` state machine for the
+  existing pursuit interaction: `idle → pursue → stopped → outcome → cooldown
+  → idle`. A close (<8 m), slow (<2.2 m/s) stop must hold for 1.6 s. The first
+  completed stop records a warning; later completed stops record tickets.
+- **One-shot behavior:** an outcome remains until the player drives off or
+  escapes. It cannot be issued repeatedly for the same stop. Driving off or
+  escaping starts an 8 s cooldown; after cooldown, a new speeding trigger can
+  start another pursuit. Cancelling a stop before the outcome returns to
+  pursuit without recording an outcome.
+- **Compatibility with existing controls:** the old terminal-only `busted`
+  path is replaced for warning/ticket outcomes by `policeRestart`. R still
+  restarts the drive after an outcome; driving off is also a valid way to
+  clear the outcome and begin cooldown. Police vehicle physics and the existing
+  speeding trigger are reused.
+- **Persistence:** warning/ticket/outcome counters and `lastOutcome` are
+  sanitized and stored in the existing save object (`settings.police`). Active
+  pursuit, stop timers, and cooldown remain session-local; no SAVE_VERSION
+  bump is needed. HUD text exposes pursuit, pull-over, warning, and ticket
+  states. Real-browser scenario validation remains owed.
+
 ## Parallel-branch reconciliation (v0.1.3)
 Two sessions built from `5a19739` concurrently. Decision: ship the
 chunk-streamed three.js line already on `main` (v0.1.2) as the game; keep the

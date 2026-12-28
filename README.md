@@ -9,7 +9,8 @@ self-contained HTML file** — no WASM, no downloads, no network. Open
   **E/Q** shift (manual) · **R** reverse/restart · **Esc** pause · **M** mute
 - Gamepad: stick steer, RT/LT pedals, bumpers shift (rumble only, not FFB) ·
   Touch pedals appear on mobile.
-- Speed in town and a police patrol will come after you.
+- Speed in town and a police patrol will come after you. Stop close and slow
+  for a warning or ticket; drive off to re-arm the interaction after cooldown.
 
 ## What's inside
 Seeded infinite world (interstates, city, suburbs, desert, forest,

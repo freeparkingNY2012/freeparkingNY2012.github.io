@@ -1,54 +1,53 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 6.3.1.2 — Police interaction outcomes (Issue #36)
-- **Requirements:** WRL, UX · **GitHub:** #36 · **Phase:** 6 police
-- **Objective:** Complete the stop interaction with warning/ticket states,
-  cooldowns, and HUD messaging when pulled over.
+## 3.2.1.6 — Interchange-grade highway connectors (Issue #32)
+- **Requirements:** WRL · **GitHub:** #32 · **Phase:** 3 road presentation /
+  2 road network
+- **Objective:** Replace nearest-node highway connectors with seeded, curved
+  connector polylines between ring roads and arterials, including graph edges
+  and drivable road ribbons.
 - **Exact scope:**
-  1. Inspect the existing `src/main.js` police pursuit/bust flow and the
-     versioned save schema first. Reuse the current speeding detection and
-     patrol behavior; do not replace them with a parallel police system.
-  2. Add a small, pure, tested state machine for `pursue → stopped → outcome
-     → cooldown`, including warning/ticket outcome selection, a cooldown, and
-     one-shot completion. Keep it deterministic and independent of rendering.
-  3. Persist only the necessary outcome/cooldown/progress fields with save
-     migration and garbage-safe sanitization. Do not change SAVE_VERSION
-     casually; if a schema change is required, test v1/v2 migration explicitly.
-  4. Wire the state machine to the existing HUD and police update loop:
-     speeding triggers pursuit; stopping completes an outcome once; driving
-     off re-arms the interaction after the cooldown. No on-foot interaction
-     or vehicle seizure.
-  5. Add unit tests for one-shot outcomes, cooldown/re-trigger behavior,
-     malformed save data, and HUD messaging. Run the full suite and a manual
-     browser scenario when a browser is available; never claim the manual
-     scenario from Node tests.
-- **Non-goals:** on-foot police, vehicle seizure, new patrol vehicles, or a
-  broad rewriting of traffic/police routing.
-- **Expected files:** a pure police-outcome module, `src/main.js`, `src/save.js`
-  only if persistence requires it, focused tests, and task/release/traceability
-  documentation.
-- **Acceptance:** deterministic transition tests pass; speeding/stopping and
-  driving-off behavior are implemented without duplicate outcomes; save data
-  remains safe; manual scenario remains explicitly owed until observed.
+  1. Inspect the current `src/interchanges.js`, road ribbon generation, graph
+     routing, and `surfaceAt` use first. Preserve the existing at-grade
+     interchange prototype and deterministic seed behavior.
+  2. Generate curved connector centerlines with bounded curvature and enough
+     samples for both rendering and collision/surface queries. Add matching
+     graph edges without duplicating nodes or changing unrelated road rules.
+  3. Make the connectors render as road ribbons and ensure `surfaceAt` returns
+     road along their centerlines. Keep bridges/grade separation out of this
+     leaf; tunnels require a separate ridge-crossing design.
+  4. Add deterministic geometry/connectivity tests: every connector is
+     finite, sampled in order, connected to the intended graph nodes, and
+     drivable at its centerline. Run the existing full graph/connectivity
+     suites and a physics smoke drive where practical.
+  5. Record a manual ring↔arterial drive as owed until actually observed in a
+     browser; do not claim visual or driving validation from geometry tests.
+- **Non-goals:** grade-separated junction physics, tunnels, a new world seed,
+  or replacing the established graph router with an unrelated network.
+- **Expected files:** `src/interchanges.js` and only the road/graph modules
+  that directly consume its connector data, focused tests, and task/release/
+  traceability documentation.
+- **Acceptance:** deterministic connectors render and are road-surface
+  drivable along centerlines; graph remains fully connected; tests and build
+  gates pass; manual drive remains explicitly owed.
 - **Validation:** `npm test && npm run build && npm run check`; after commit,
   `npm run verify`.
-- **Risk & rollback:** incorrect state transitions could cause repeated busts
-  or lost progress; keep the state machine small and revert if migration or
-  interaction behavior is not proven.
-- **Claim:** comment on #36 with this session branch before starting.
+- **Risk & rollback:** bad curvature or edge wiring can create holes or
+  disconnected routes; keep changes scoped to connector generation and revert
+  if centerline/surface tests fail.
+- **Claim:** comment on #32 with this session branch before starting.
 
-### Completed since the previous next-task note
-#38 manufacturer-source validation is implemented in v0.2.23 as one
-field-scoped Ford Mustang GT record (ADR-012); the other seven entries remain
-estimated. #45 WebHID research is a no-go for shipped torque FFB, with only a
-read-only development probe; rumble remains rumble.
+### Recently completed
+#36 police outcomes shipped in v0.2.24 with pure transition/migration tests;
+manual browser validation remains owed. #38 manufacturer provenance and #45
+WebHID research are also recorded in the release notes and ADR-012/ADR-011.
 
 ### Browser/device evidence still owed
-#25 WebGPU probe · #1–#7 and #14 browser/device passes · #45 hardware evidence
-for any future torque-FFB prototype (the shipped decision remains no-go).
+#25 WebGPU probe · #1–#7 and #14 browser/device passes · #36 police scenario ·
+#45 hardware evidence for any future torque-FFB prototype (shipped decision
+remains no-go).
 
 ### Other ready leaves
-Interchange-grade connectors #32 (connectors must remain drivable and the graph
-connected) · texture/geometry streaming-budget evaluation · tunnels only with
-a ridge-crossing design. Do not start a leaf by presenting its prototype as a
-finished browser-validated feature.
+Texture/geometry streaming-budget evaluation · tunnels only with a
+ridge-crossing design. Do not present a prototype as browser-validated without
+an actual browser pass.
