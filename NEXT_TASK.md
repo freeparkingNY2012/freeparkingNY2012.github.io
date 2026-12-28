@@ -1,8 +1,11 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 7.3 key remapping (primary bindings v1) (next leaf)
-- **Status:** unclaimed. Re-check GitHub before starting; mutations
-  were anti-spam-refused 2026-12-28 — spaced single mutations only.
+## 7.3 key remapping (primary bindings v1) — DONE in this branch, pending merge
+Shipped: sanitizeKeymap/rebindPrimary/keyLabel + settings capture UI +
+save round-trip (tests/keymap.test.js, 123/123). Browser click-through
+owed under #4. Next leaf: #35 priority right-of-way or #12 bloom probe.
+## 7.3 key remapping (primary bindings v1) (next leaf) [archived]
+- **Status:** superseded by the entry above.
 - **Objective:** remappable primary keyboard bindings in src/input.js:
   DEFAULT_KEYMAP {throttle,brake,steerLeft,steerRight,handbrake} (lists,
   defaults = current KeyW/Arrows/etc.), sanitizeKeymap (valid codes only,

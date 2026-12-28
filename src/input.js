@@ -34,6 +34,76 @@ export function calibrateSteer(v, cal) {
   const c = sanitizeCalibration(cal);
   return applyCurve(applyDeadzone(v, c.steerDeadzone), c.steerExpo);
 }
+// ---------- primary key remapping (task 7.3.1 / key remapping v1) ----------
+// Remappable primary bindings only; reverse/shift stay fixed for v1.
+export const DEFAULT_KEYMAP = {
+  throttle: ['KeyW', 'ArrowUp'],
+  brake: ['KeyS', 'ArrowDown'],
+  steerLeft: ['KeyA', 'ArrowLeft'],
+  steerRight: ['KeyD', 'ArrowRight'],
+  handbrake: ['Space'],
+};
+export const KEYMAP_ACTIONS = [
+  { id: 'throttle', label: 'Accelerate' },
+  { id: 'brake', label: 'Brake / reverse' },
+  { id: 'steerLeft', label: 'Steer left' },
+  { id: 'steerRight', label: 'Steer right' },
+  { id: 'handbrake', label: 'Handbrake' },
+];
+const KEY_LABELS = {
+  ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+  Space: 'Space', Enter: 'Enter', Escape: 'Esc', Tab: 'Tab', Backspace: 'Backspace',
+  ShiftLeft: 'L Shift', ShiftRight: 'R Shift', ControlLeft: 'L Ctrl', ControlRight: 'R Ctrl',
+  AltLeft: 'L Alt', AltRight: 'R Alt', CapsLock: 'Caps Lock',
+  Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\',
+  Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backquote: '`',
+};
+export function keyLabel(code) {
+  if (typeof code !== 'string' || !code) return String(code ?? '');
+  if (KEY_LABELS[code]) return KEY_LABELS[code];
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+  if (/^Numpad[0-9]$/.test(code)) return 'Num ' + code.slice(6);
+  if (/^F([1-9]|1[0-2])$/.test(code)) return code;
+  return code; // honest passthrough for anything unusual
+}
+export function isValidKeyCode(code) {
+  if (typeof code !== 'string') return false;
+  return /^(Key[A-Za-z0-9]|Digit[0-9]|Numpad[0-9]|Arrow(Up|Down|Left|Right)|Space|Enter|Escape|Tab|Backspace|Delete|CapsLock|ShiftLeft|ShiftRight|ControlLeft|ControlRight|AltLeft|AltRight|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Backquote|F([1-9]|1[0-2]))$/.test(code);
+}
+const uniqueCodes = (list, cap = 3) => {
+  const seen = new Set(); const out = [];
+  for (const c of Array.isArray(list) ? list : []) {
+    if (!isValidKeyCode(c) || seen.has(c)) continue;
+    seen.add(c); out.push(c); if (out.length >= cap) break;
+  }
+  return out;
+};
+// Sanitize: valid codes only, dedupe, cap 3/action, first-action-wins on
+// cross-action conflicts, empty action falls back to its default.
+export function sanitizeKeymap(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {}; const claimed = new Set();
+  for (const { id } of KEYMAP_ACTIONS) {
+    let list = uniqueCodes(src[id]);
+    list = list.filter(c => !claimed.has(c));
+    if (list.length === 0) list = DEFAULT_KEYMAP[id].filter(c => !claimed.has(c));
+    for (const c of list) claimed.add(c);
+    out[id] = list.length ? list : [...DEFAULT_KEYMAP[id]];
+  }
+  return out;
+}
+// Rebind the primary binding of an action; the code is moved from any other
+// actions that hold it (first-action-wins does not apply to an explicit rebind).
+export function rebindPrimary(action, code, map) {
+  if (!KEYMAP_ACTIONS.some(a => a.id === action)) return sanitizeKeymap(map);
+  const out = sanitizeKeymap(map);
+  if (!isValidKeyCode(code)) return out;
+  for (const a of Object.keys(out)) out[a] = out[a].filter(c => c !== code);
+  out[action] = [code, ...out[action].filter(c => c !== code)].slice(0, 3);
+  return sanitizeKeymap(out);
+}
+
 export function calibratePedal(v, cal) {
   const c = sanitizeCalibration(cal);
   const x = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
@@ -50,20 +120,24 @@ export class InputState {
     this.handbrake = false;
     this._attached = false;
     this.calibration = sanitizeCalibration(null);
+    this.keymap = sanitizeKeymap(null);
   }
+  setKeymap(map) { this.keymap = sanitizeKeymap(map); return this.keymap; }
+  _actionHeld(action) { return this.keymap[action].some(c => this.keys.has(c)); }
   setCalibration(cal) { this.calibration = sanitizeCalibration(cal); return this.calibration; }
   attach(el) {
     if (this._attached || typeof window === 'undefined') return;
     this._attached = true;
     const target = el || window;
     target.addEventListener('keydown', (e) => {
-      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+      // Prevent page scroll/zoom for anything mapped to a driving action.
+      if (KEYMAP_ACTIONS.some(a => this.keymap[a.id].includes(e.code))) e.preventDefault();
       this.keys.add(e.code);
-      if (e.code === 'Space') this.handbrake = true;
+      if (this.keymap.handbrake.includes(e.code)) this.handbrake = true;
     });
     target.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
-      if (e.code === 'Space') this.handbrake = false;
+      if (this.keymap.handbrake.includes(e.code)) this.handbrake = false;
     });
     window.addEventListener('blur', () => { this.keys.clear(); this.handbrake = false; });
   }
@@ -85,7 +159,7 @@ export class InputState {
     this.shiftDownPressed = dn && !this._lastShiftDown;
     this._lastShiftUp = up; this._lastShiftDown = dn;
     if (pad.buttons[0] && pad.buttons[0].pressed) this.handbrake = true;
-    else if (!this.keys.has('Space')) this.handbrake = false;
+    else if (!this._actionHeld('handbrake')) this.handbrake = false;
     return pad;
   }
   // Rumble adapter (feedback != torque FFB). Safe no-op where unsupported.
@@ -101,21 +175,19 @@ export class InputState {
   snapshot() {
     const k = this.keys;
     const cal = this.calibration || DEFAULT_CALIBRATION;
-    const throttle = Math.max(
-      (k.has('KeyW') || k.has('ArrowUp')) ? 1 : 0,
+    const throttle = Math.max(this._actionHeld('throttle') ? 1 : 0,
       calibratePedal(this.padThrottle, cal), this.touch.throttle);
-    const brake = Math.max(
-      (k.has('KeyS') || k.has('ArrowDown')) ? 1 : 0,
+    const brake = Math.max(this._actionHeld('brake') ? 1 : 0,
       calibratePedal(this.padBrake, cal), this.touch.brake);
     let steer = 0;
-    if (k.has('KeyA') || k.has('ArrowLeft')) steer -= 1;
-    if (k.has('KeyD') || k.has('ArrowRight')) steer += 1;
+    if (this._actionHeld('steerLeft')) steer -= 1;
+    if (this._actionHeld('steerRight')) steer += 1;
     if (steer === 0) {
       const padSteer = calibrateSteer(this.padSteer, cal);
       steer = padSteer !== 0 ? padSteer : this.touch.steer;
     }
     // Keyboard shift edges tracked in consumeShift()
-    return { throttle, brake, steer, handbrake: this.handbrake || k.has('Space'),
+    return { throttle, brake, steer, handbrake: this.handbrake || this._actionHeld('handbrake'),
       shiftUp: this.shiftUpPressed || this._keyShiftUpEdge, shiftDown: this.shiftDownPressed || this._keyShiftDownEdge,
       reverse: k.has('KeyR') };
   }

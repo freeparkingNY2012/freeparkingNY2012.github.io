@@ -3,7 +3,7 @@ import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkO
 import { VEHICLES, getVehicle } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
 import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
-import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
+import { InputState, bindTouchButtons, sanitizeCalibration, KEYMAP_ACTIONS, sanitizeKeymap, rebindPrimary, keyLabel } from './input.js';
 import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
@@ -22,7 +22,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // ---------- settings ----------
 let settings = loadSave();
 const save = () => persistSave(settings);
-const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration);
+const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration); input.setKeymap(settings.keymap);
 bindTouchButtons(document, input);
 const audio = new GameAudio();
 
@@ -947,6 +947,63 @@ function setHudPreset(name, announce = true) {
 document.querySelectorAll('#presetBar button').forEach((b) => {
   b.addEventListener('click', () => setHudPreset(b.dataset.hudpreset));
 });
+// Primary key rebinding (task 7.3.1 / key remapping v1): rows built from DOM,
+// capture mode intercepts the next keydown while rebinding (Esc cancels).
+let rebindingAction = null;
+function keyLabelList(codes) { return (codes || []).map(keyLabel).join(' / '); }
+function renderKeymap() {
+  const host = $('keymapRows');
+  if (!host) return;
+  host.textContent = '';
+  const map = sanitizeKeymap(settings.keymap);
+  for (const { id, label } of KEYMAP_ACTIONS) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const name = document.createElement('span');
+    name.className = 'mono';
+    name.style.cssText = 'font-size:13px;min-width:110px';
+    name.textContent = label;
+    const keys = document.createElement('span');
+    keys.className = 'mono';
+    keys.style.cssText = 'font-size:13px;color:var(--dim);min-width:120px';
+    keys.textContent = keyLabelList(map[id]);
+    const btn = document.createElement('button');
+    btn.className = 'btn small';
+    btn.textContent = rebindingAction === id ? 'Press a key…' : 'Rebind';
+    btn.dataset.action = id;
+    row.append(name, keys, btn);
+    host.appendChild(row);
+  }
+}
+$('keymapRows')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  rebindingAction = rebindingAction === btn.dataset.action ? null : btn.dataset.action;
+  renderKeymap();
+  if (rebindingAction) toast('Rebind: press a key for ' + (KEYMAP_ACTIONS.find(a => a.id === rebindingAction)?.label || rebindingAction) + ' (Esc cancels)');
+});
+$('btn-keymap-reset')?.addEventListener('click', () => {
+  settings.keymap = sanitizeKeymap(null);
+  input.setKeymap(settings.keymap);
+  rebindingAction = null;
+  save(); renderKeymap();
+  toast('Key bindings reset to defaults.');
+});
+addEventListener('keydown', (e) => {
+  if (!rebindingAction) return;
+  e.preventDefault(); e.stopPropagation();
+  const action = rebindingAction;
+  if (e.code !== 'Escape') {
+    settings.keymap = rebindPrimary(action, e.code, settings.keymap);
+    input.setKeymap(settings.keymap);
+    save();
+    toast(`${KEYMAP_ACTIONS.find(a => a.id === action)?.label || action} → ${keyLabel(e.code)}`);
+  } else {
+    toast('Rebind cancelled.');
+  }
+  rebindingAction = null;
+  renderKeymap();
+}, true); // capture phase, so the driving handler never sees it
 function syncSettingsUI() {
   $('set-seed').value = settings.seed;
   $('set-profile').value = settings.simProfile;
@@ -967,6 +1024,7 @@ function syncSettingsUI() {
   $('mainMeta').textContent += ` · renderer: WebGL · dpr ${Math.min(devicePixelRatio || 1, 2)}`;
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
   renderBenchmarkProfiles();
+  renderKeymap();
 }
 
 // Saved benchmark profiles (task 8.3.2.1): list + Apply/Delete. Built with
