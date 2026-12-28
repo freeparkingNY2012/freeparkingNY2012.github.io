@@ -670,3 +670,50 @@ test('tyre wear accumulates under abuse faster than gentle cruising', async () =
   stepVehicle(legacy, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
   assert.ok(Number.isFinite(legacy.tyreTemp) && Number.isFinite(legacy.coolantTemp));
 });
+
+// ---------- thermal visuals: brake glow + tyre deform (task 3.2.2.2) ----------
+test('brakeGlowIntensity: cold discs dark, hot braking discs bright', async () => {
+  const { brakeGlowIntensity } = await import('../src/thermalVisuals.js');
+  assert.equal(brakeGlowIntensity(0.2, true, 20), 0);
+  assert.equal(brakeGlowIntensity(0.5, true, 20), 0);
+  const hot = brakeGlowIntensity(0.95, true, 20);
+  assert.ok(hot > 0.9, `hot braking glow ${hot}`);
+  assert.ok(brakeGlowIntensity(0.95, false, 20) < hot, 'rolling hot slightly dimmer than braking');
+  assert.ok(brakeGlowIntensity(0.95, false, 0) < brakeGlowIntensity(0.95, false, 20), 'stationary dims further');
+  assert.ok(brakeGlowIntensity(0.7, true, 10) > 0 && brakeGlowIntensity(0.7, true, 10) < hot, 'mid-heat partial glow');
+  assert.equal(brakeGlowIntensity(NaN, false, NaN), 0); // garbage-safe
+});
+test('glowColorRGB: black -> dull red -> orange ramp, bounded', async () => {
+  const { glowColorRGB } = await import('../src/thermalVisuals.js');
+  assert.deepEqual(glowColorRGB(0), [0, 0, 0]);
+  const mid = glowColorRGB(0.5);
+  assert.ok(Math.abs(mid[0] - 0.45) < 1e-9 && mid[1] < 0.1 && mid[2] === 0);
+  const top = glowColorRGB(1);
+  assert.ok(Math.abs(top[0] - 1) < 1e-9 && top[1] > 0.3 && top[2] === 0);
+  for (const v of [-1, 0.3, 1, 5]) for (const c of glowColorRGB(v)) assert.ok(c >= 0 && c <= 1);
+});
+test('tyreDeform: rest near unit, hard compression squashes and bulges (bounded)', async () => {
+  const { tyreDeform } = await import('../src/thermalVisuals.js');
+  const rest = tyreDeform(0.07);
+  assert.ok(rest.scaleY < 1 && rest.scaleY > 0.95, `rest scaleY ${rest.scaleY}`);
+  assert.ok(rest.scaleXZ > 1);
+  const hard = tyreDeform(0.24);
+  assert.ok(hard.scaleY < rest.scaleY, 'more travel = more squash');
+  assert.ok(hard.scaleXZ > rest.scaleXZ, 'more travel = more bulge');
+  assert.ok(tyreDeform(9).scaleY >= 0.88, 'squash bounded');
+  assert.deepEqual(tyreDeform(undefined), tyreDeform(0.07)); // garbage-safe default
+});
+test('thermalVisualState bundles glow + per-wheel deform from a physics state', async () => {
+  const { thermalVisualState } = await import('../src/thermalVisuals.js');
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120 * 3; i++) stepVehicle(s, spec, { throttle: 1, brake: 1, handbrake: true }, 1 / 120, SURFACES.asphalt, {});
+  const tv = thermalVisualState(s);
+  assert.equal(tv.deform.length, 4);
+  assert.ok(tv.deform.every(d => d.scaleY >= 0.88 && d.scaleY <= 1));
+  assert.ok(tv.glowRGB.every(c => c >= 0 && c <= 1));
+  // legacy/traffic-like state without thermal/travel fields is safe
+  const bare = thermalVisualState({ speed: 3 });
+  assert.equal(bare.glow, 0);
+  assert.equal(bare.deform.length, 4);
+});

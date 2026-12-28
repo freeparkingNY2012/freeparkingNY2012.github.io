@@ -200,3 +200,16 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 84/84 (window/derate curves, heat-up,
   cruise settle, idle cool-down, standstill heat-soak, wear
   abuse-vs-gentle), build + standalone gate pass.
+
+## v0.2.4 — Brake glow + tyre deformation visuals (task 3.2.2.2)
+- Pure mappings in `src/thermalVisuals.js` (unit-tested): brake glow
+  intensity/colour ramp from brakeTemp + braking/speed activity;
+  tyre squash/bulge scales from suspension travel.
+- Renderer: player/police cars gain brake discs with one shared
+  emissive material per car (single update/frame); wheel steer groups
+  scale by per-wheel deform. Traffic cars unchanged (no discs, unit
+  scales) — negligible cost by construction.
+- Honest scope: glow/deform are visual mappings of the same proxy
+  thermal state (no new physics); real-browser look check still owed
+  under #1. Dirt/damage layering (3.2.2.3) remains.
+- Verification: `npm test` 88/88, build + standalone gate pass.

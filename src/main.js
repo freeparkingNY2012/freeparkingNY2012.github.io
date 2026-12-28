@@ -9,8 +9,9 @@ import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoa
 import { instrumentState } from './instruments.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
+import { thermalVisualState } from './thermalVisuals.js';
 
-const BUILD = '0.2.3';
+const BUILD = '0.2.4';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -638,7 +639,18 @@ function buildCarMesh(spec, opts = {}) {
       tyre.rotation.z = Math.PI / 2; tyre.castShadow = true;
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius * 0.55, spec.wheelRadius * 0.55, 0.26, 10), MAT.hub);
       hub.rotation.z = Math.PI / 2;
-      spin.add(tyre, hub); steerG.add(spin); g.add(steerG);
+      spin.add(tyre, hub);
+      // Brake discs (task 3.2.2.2): player/police only, one shared
+      // material per car so glow costs a single emissive update.
+      if (opts.player || opts.police) {
+        if (!g.userData.discMat) {
+          g.userData.discMat = new THREE.MeshStandardMaterial({ color: 0x666666, metalness: 0.65, roughness: 0.45, emissive: 0x000000, emissiveIntensity: 1 });
+        }
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius * 0.62, spec.wheelRadius * 0.62, 0.05, 14), g.userData.discMat);
+        disc.rotation.z = Math.PI / 2;
+        spin.add(disc);
+      }
+      steerG.add(spin); g.add(steerG);
       wheels.push({ steerG, spin, front });
     }
   }
@@ -673,6 +685,24 @@ function syncCarMesh(mesh, spec, state, steerVis) {
     if (w.front) w.steerG.rotation.y = (steerVis || 0) * 0.5;
     if (hasSusp) w.steerG.position.y = spec.wheelRadius + ((state.suspTravel[wi] ?? 0.07) - 0.07) * 0.7;
   });
+  // Thermal visuals (task 3.2.2.2): brake-disc glow + tyre deformation
+  // from physics state. Player/police meshes only (discs exist there);
+  // traffic meshes have no discMat and states without travel keep
+  // unit scales, so this is a no-op for them.
+  if (mesh.userData.discMat || hasSusp) {
+    const tv = thermalVisualState(state, Math.abs(state.speed || 0));
+    if (mesh.userData.discMat) {
+      const [r, gch, b] = tv.glowRGB;
+      mesh.userData.discMat.emissive.setRGB(r, gch, b);
+      mesh.userData.discMat.emissiveIntensity = tv.glow * 2.4;
+    }
+    if (hasSusp) {
+      (mesh.userData.wheels || []).forEach((w, wi) => {
+        const d = tv.deform[wi] || { scaleY: 1, scaleXZ: 1 };
+        w.steerG.scale.set(d.scaleXZ, d.scaleY, 1);
+      });
+    }
+  }
 }
 
 // ---------- player ----------

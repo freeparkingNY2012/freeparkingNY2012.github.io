@@ -43,7 +43,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | VEH-004 | Functional lights | Implemented | emissive + spot headlight → 3.2.1.2 | night pass owed |
 | VEH-005 | Animated mech./suspension visuals | Implemented (lean proxy) | syncCarMesh → 3.2.1.3 | visual pass owed |
 | VEH-006 | Wheel rotation/steer | Implemented | wheel groups → 3.2.1.4 | visual pass owed |
-| VEH-007 | Brake-disc glow/tyre deformation | Deferred | — → 3.2.2.2 | limitation; brake *fade* simulated (PHY-009) |
+| VEH-007 | Brake-disc glow/tyre deformation | Implemented | brake discs emissive from brakeGlowIntensity + tyreDeform scales → 3.2.2.2 (v0.2.4) | mapping tests ✓; browser visual pass owed (#1) |
 | VEH-008 | Paint finishes/reflections | Implemented (standard material metalness) | paint mat → 3.2.1.5 | visual pass owed |
 | VEH-009 | Dirt/scratches/damage visuals | Deferred | — → 3.2.2.3 | limitation |
 
