@@ -9,7 +9,7 @@
   browser/device acceptance remains owed.
 - **#43 / 10.1.1.3:** smoothed camera audio implemented; manual listening,
   click/pop, and console-error acceptance remains owed.
-- Latest verified code checkpoint: `bb04385`; `npm run verify` passed 70/70 plus
+- Latest verified code checkpoint: `fa27a2f`; `npm run verify` passed 70/70 plus
   build, standalone gate, and artifact match.
 
 ## Coordinated task — do not duplicate PR #341
