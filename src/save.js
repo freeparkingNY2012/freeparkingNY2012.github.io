@@ -1,5 +1,6 @@
 // Versioned browser persistence (SPEC §13). Pure helpers + localStorage adapter.
 import { sanitizeCalibration, DEFAULT_CALIBRATION } from './input.js';
+import { sanitizeHudConfig } from './hudPresets.js';
 export const SAVE_KEY = 'drive-america-save';
 export const SAVE_VERSION = 2;
 
@@ -21,6 +22,8 @@ export const DEFAULT_SETTINGS = {
   showPerf: false,
   trafficDensity: 0.6,
   minimap: true,
+  // HUD preset + per-widget overrides (task 7.1.1.1): see src/hudPresets.js.
+  hud: { preset: 'casual', widgets: null },
   // Lifetime progress (task 8.2.2.1): distanceMi accumulates banked session
   // distance; topSpeedMph is the all-time max; drives counts drive entries.
   progress: { distanceMi: 0, topSpeedMph: 0, drives: 0 },
@@ -68,6 +71,7 @@ export function migrateSave(raw) {
   out.trafficDensity = Math.max(0, Math.min(1, Number(out.trafficDensity) ?? 0.6));
   out.progress = sanitizeProgress(raw.progress);
   out.inputCalibration = sanitizeCalibration(raw.inputCalibration);
+  out.hud = sanitizeHudConfig(raw.hud);
   return out;
 }
 

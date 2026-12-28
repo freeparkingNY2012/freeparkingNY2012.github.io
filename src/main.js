@@ -7,8 +7,9 @@ import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
 import { GameAudio } from './audio.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 import { instrumentState } from './instruments.js';
+import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 
-const BUILD = '0.1.8';
+const BUILD = '0.1.9';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -836,6 +837,38 @@ function applyQuality(q) {
 
 // ---------- UI wiring ----------
 function fmtClock(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; }
+// ---------- HUD presets (task 7.1.1.1, issue #261) ----------
+let hudWidgets = resolveHudWidgets(null);
+function applyHud() {
+  hudWidgets = resolveHudWidgets(settings.hud);
+  const w = hudWidgets;
+  const set = (id, on) => { const el = $(id); if (el) el.style.display = on ? '' : 'none'; };
+  set('speedo', w.speedo);
+  set('minimapWrap', w.minimap);
+  set('hudTop', w.topInfo);
+  set('helpbar', w.helpbar);
+  set('racePanel', w.race);
+  set('debugPanel', w.debug);
+  set('perf', w.perf && settings.showPerf);
+  document.querySelectorAll('#presetBar button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.hudpreset === (settings.hud?.preset || 'casual'));
+  });
+  syncHudUI();
+}
+function syncHudUI() {
+  const sel = $('set-hudpreset'); if (sel) sel.value = settings.hud?.preset || 'casual';
+  const w = resolveHudWidgets(settings.hud);
+  document.querySelectorAll('.hud-widget').forEach((cb) => { cb.checked = !!w[cb.dataset.widget]; });
+}
+function setHudPreset(name, announce = true) {
+  settings.hud = hudWithPreset(settings.hud, name);
+  if (settings.hud.preset === 'performance' || settings.hud.preset === 'debugging') settings.showPerf = true;
+  applyHud(); save();
+  if (announce) toast('HUD preset: ' + (HUD_PRESETS[settings.hud.preset]?.label || settings.hud.preset));
+}
+document.querySelectorAll('#presetBar button').forEach((b) => {
+  b.addEventListener('click', () => setHudPreset(b.dataset.hudpreset));
+});
 function syncSettingsUI() {
   $('set-seed').value = settings.seed;
   $('set-profile').value = settings.simProfile;
@@ -892,6 +925,14 @@ for (const id of ['set-seed','set-profile','set-abs','set-tcs','set-manual','set
     if (settings.quality !== qBefore && settings.quality !== 'auto') applyQuality(settings.quality);
   });
 }
+$('set-hudpreset')?.addEventListener('change', (e) => { setHudPreset(e.target.value, false); });
+document.querySelectorAll('.hud-widget').forEach((cb) => {
+  cb.addEventListener('change', () => {
+    settings.hud = hudWithWidgetToggle(settings.hud, cb.dataset.widget, cb.checked);
+    if (cb.dataset.widget === 'perf') settings.showPerf = cb.checked || settings.showPerf;
+    applyHud(); save();
+  });
+});
 document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => {
   readSettingsUI(); syncSettingsUI();
   if (mode === 'settings-paused' || mode === 'garage-paused') { mode = 'paused'; show('scr-pause'); hudVisibleFix(); }
@@ -1105,11 +1146,29 @@ function updateHUD(dt) {
   $('hudAssists').textContent = parts.join(' ') || 'no assists';
   $('hudCtrl').textContent = lastPad ? 'PAD' : ('ontouchstart' in window ? 'TOUCH' : 'KB');
   $('hudPolice').style.display = policeActive && policeMesh.visible ? '' : 'none';
-  if (settings.showPerf) {
+  if (hudWidgets.race) {
+    const topTxt = settings.units === 'mph' ? speedMph(player.topSpeedSeen).toFixed(0) + ' mph' : speedKmh(player.topSpeedSeen).toFixed(0) + ' km/h';
+    $('racePanel').textContent =
+      `TELEMETRY\nSESSION ${(player.distance * 0.000621371).toFixed(2)} mi · TOP ${topTxt}\n` +
+      `BRAKE ${Math.round((player.brakeTemp || 0) * 100)}% · SLIP ${(player.slip || 0).toFixed(2)}\n` +
+      `LOAD F ${Math.round((player.axleLoadF || 0.5) * 100)}% R ${Math.round((player.axleLoadR || 0.5) * 100)}%\n` +
+      `STEER ${(player.steering || 0).toFixed(2)} · YAW ${(player.yawRate || 0).toFixed(2)} rad/s`;
+  }
+  if (hudWidgets.debug) {
+    const activeTraffic = traffic.filter(t => t.active).length;
+    $('debugPanel').textContent =
+      `DEBUG\nPOS ${player.x.toFixed(0)}, ${player.z.toFixed(0)} · HDG ${(player.heading * 57.2958).toFixed(0)}°\n` +
+      `${player.speed.toFixed(1)} m/s · ${Math.round(player.rpm)} rpm · gear ${gearLabel}\n` +
+      `SEED ${settings.seed} · CHUNK ${Math.floor(player.x / CHUNK_SIZE)},${Math.floor(player.z / CHUNK_SIZE)} · ${districtAt(player.x, player.z, settings.seed)}\n` +
+      `RENDER ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles || 0).toLocaleString()} tris\n` +
+      `AI traffic ${activeTraffic} · police ${policeMesh.visible ? 'active' : 'idle'}\n` +
+      `SURFACE ${surf.label} · preset ${settings.hud?.preset || 'casual'}`;
+  }
+  if (hudWidgets.perf && settings.showPerf) {
     const p = $('perf'); p.style.display = 'block';
     p.textContent = `${fps.toFixed(0)} FPS · ${frameMs.toFixed(1)} ms · ${renderer.info.render.calls} calls · ${renderer.info.render.triangles.toLocaleString()} tris · ${appliedQuality}${settings.quality === 'auto' ? ' (auto)' : ''}`;
   } else $('perf').style.display = 'none';
-  if (settings.minimap !== false) drawMinimap();
+  if (hudWidgets.minimap) drawMinimap();
 }
 
 // ---------- main loop ----------
@@ -1297,7 +1356,7 @@ async function boot() {
   traffic.forEach(t => respawnTraffic(t, player.x, player.z, true));
   log('Ready. Procedural world live — highways, city, desert & forest streaming around you.');
   $('btn-enter').disabled = false;
-  syncSettingsUI(); renderGarage();
+  syncSettingsUI(); renderGarage(); applyHud();
   setMode('boot'); show('scr-boot');
   window.__driveAmerica = { version: BUILD, settings, player, THREE, renderer, scene };
 }

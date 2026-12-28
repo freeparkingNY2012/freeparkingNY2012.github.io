@@ -127,3 +127,18 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Honest limit: one coherent shell scaled per vehicle (not bespoke
   manufacturer interiors); in-browser visual check still owed under #1.
 - Verification (sandbox): `npm test` 66/66, build + standalone gate pass.
+
+## v0.1.9 — Six configurable HUD presets (task 7.1.1.1, issue #261)
+- SPEC §9 presets implemented as widget sets: Driving (minimal),
+  Casual, Light Racing, Competitive Racing, Performance Monitoring,
+  Debugging. Switch via HUD preset bar, Settings, or keys 1-6.
+- Presets are starting configurations, not permanent modes: per-widget
+  overrides (speedo/minimap/top-info/help/race/debug/perf) persist in
+  the save (`settings.hud`) and win over preset defaults; choosing a
+  preset resets overrides to its defaults.
+- Race telemetry panel (session distance/top, brake %, slip, axle
+  loads, steer/yaw) and Debug panel (position/heading, physics state,
+  seed/chunk, render calls/tris, AI counts) fed by live state.
+- Pure resolution/sanitization in `src/hudPresets.js`, unit-tested
+  (incl. hostile '__proto__' preset sanitization). Verification:
+  `npm test` 69/69, build + standalone gate pass; visual pass owed (#1).

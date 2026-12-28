@@ -10,9 +10,8 @@
   renderer consumes it; chase/hood framing unchanged otherwise.
 - **Validation:** `npm test && npm run build && npm run check`.
 
-## 7.1.1.1 — UI presets fully realized (issue #261, critical, unclaimed)
-- Six configurable HUD presets (Driving/Casual/Light Racing/Competitive
-  Racing/Performance Monitoring/Debugging) per SPEC §9. Claim via #261.
+## Done since this file was written
+- 3.2.2.1 cockpit (#9) v0.1.8 · 7.1.1.1 HUD presets (#261) v0.1.9.
 
 ### Blocked-on-browser queue (do not fake; run when a real browser exists)
 #1 9.1.1.1 smoke → #2 chunk crossing → #14 feature sweep → #3 police loop →

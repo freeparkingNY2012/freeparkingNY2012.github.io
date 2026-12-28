@@ -3,7 +3,7 @@
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm test` ✅ **59/59 pass** combined suites: 28 shipped-line core tests
+- `npm test` ✅ **69/69 pass** combined suites: shipped-line core tests (incl. instruments + HUD presets)
   (determinism, physics, load transfer, saves/progress, and traffic routing:
   adjacent-node shortest paths, right-hand lane offsets, sampled on-road
   routes, seeded goals, multi-turn follower completion, signal phases +
@@ -13,10 +13,10 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.1.8 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.1.9 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
-surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **driver cockpit with live instruments (hood camera, v0.1.8), **graph-routed traffic with district density gating and signal stop/go
+surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), **graph-routed traffic with district density gating and signal stop/go
 behaviour in urban districts **with synced visual signal heads**,
 police pursuit/bust,
 day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,

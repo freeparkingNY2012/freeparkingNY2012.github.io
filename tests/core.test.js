@@ -430,3 +430,45 @@ test('instruments: instrumentState composes a real snapshot', () => {
   const instM = instrumentState({ ...st, gear: -1 }, spec, { manualShift: true });
   assert.equal(instM.gear, 'R');
 });
+
+// ---------- HUD presets (task 7.1.1.1, issue #261) ----------
+test('hud presets: six SPEC presets with expected widget defaults', async () => {
+  const { HUD_PRESETS, HUD_PRESET_ORDER, resolveHudWidgets } = await import('../src/hudPresets.js');
+  assert.deepEqual(HUD_PRESET_ORDER, ['driving', 'casual', 'racing', 'competitive', 'performance', 'debugging']);
+  for (const name of HUD_PRESET_ORDER) assert.ok(HUD_PRESETS[name].widgets.speedo, name);
+  assert.equal(HUD_PRESETS.driving.widgets.minimap, false);
+  assert.equal(HUD_PRESETS.casual.widgets.helpbar, true);
+  assert.equal(HUD_PRESETS.racing.widgets.race, true);
+  assert.equal(HUD_PRESETS.competitive.widgets.race, true);
+  assert.equal(HUD_PRESETS.performance.widgets.perf, true);
+  assert.equal(HUD_PRESETS.debugging.widgets.debug, true);
+  assert.equal(HUD_PRESETS.debugging.widgets.perf, true);
+  const defWidgets = resolveHudWidgets(null);
+  assert.equal(defWidgets.minimap, true); // casual default
+});
+test('hud presets: per-widget overrides win; switching preset resets them', async () => {
+  const { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, sanitizeHudConfig } = await import('../src/hudPresets.js');
+  let hud = hudWithWidgetToggle({ preset: 'casual', widgets: null }, 'minimap', false);
+  assert.equal(resolveHudWidgets(hud).minimap, false);
+  assert.equal(resolveHudWidgets(hud).race, false); // untouched widgets keep preset defaults
+  hud = hudWithPreset(hud, 'racing');
+  assert.equal(hud.widgets, null);
+  assert.equal(resolveHudWidgets(hud).minimap, true);
+  assert.equal(resolveHudWidgets(hud).race, true);
+  // unknown preset/widget values are sanitized away, never trusted
+  const s = sanitizeHudConfig({ preset: 'nope', widgets: { minimap: 'yes', bogus: true } });
+  assert.equal(s.preset, 'casual');
+  assert.equal(s.widgets, null);
+  const s2 = sanitizeHudConfig({ preset: 'driving', widgets: { bogus: true, race: true } });
+  assert.deepEqual(s2.widgets, { race: true });
+  assert.equal(hudWithWidgetToggle(s2, 'bogus', true).widgets.bogus, undefined);
+});
+test('hud presets: save migration carries a valid hud config and defaults bad ones', () => {
+  const good = migrateSave({ hud: { preset: 'debugging', widgets: { minimap: true } } });
+  assert.equal(good.hud.preset, 'debugging');
+  assert.equal(good.hud.widgets.minimap, true);
+  const bad = migrateSave({ hud: { preset: '__proto__', widgets: 'x' } });
+  assert.equal(bad.hud.preset, 'casual');
+  const absent = migrateSave({});
+  assert.equal(absent.hud.preset, 'casual');
+});
