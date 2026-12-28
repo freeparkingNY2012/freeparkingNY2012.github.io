@@ -1,5 +1,59 @@
 # Drive America — Release Notes
 
+
+## v0.2.11-rc.1 — PRE-RELEASE: consolidated public build of the v0.1.3→v0.2.10 line
+
+First published artifact since v0.1.3. This pre-release consolidates every
+verified increment merged to `main` (PRs #159–#342), ships as the standalone
+non-WASM `drive-america.html`, and exists precisely because in-browser
+verification has never been performed in CI/sandbox — treat as provisional
+until the Phase-9 browser queue passes (#1, #2, #14, #3, #5, #6, #7, #4).
+
+**What's inside (since v0.1.3), by area:**
+- World/roads: interchange ramps at-grade (#11, WRL-003); lane changes /
+  overtake manoeuvre v1 (v0.2.10, 6.1.2.2.3); distinct elevation regimes per
+  road type (#69); traffic signals with lamp heads (v0.1.5–v0.1.6); graph-routed
+  traffic; chunk streaming (3x3, shared surface/height samplers); tree/night
+  building visual fixes; soak test + verify gate (PRs #159/#338).
+- Dynamics: suspension travel/damping v1 + tyre load-sensitivity grip (#10,
+  v0.2.1–v0.2.2); tyre temperature/wear + engine cooling proxies (v0.2.3);
+  slope gravity on grades, PHY-RDS (#103); per-corner load transfer, wheelLoads
+  fl/fr/rl/rr (#102); impact damage + derates (v0.2.8, 4.10.2.1); physics
+  tests incl. fixed-step chunking soak.
+- Vehicles: cockpit (hood-camera dash, live needles via mapCockpitInstruments,
+  wheel tracking input, warning lamps, driver-eye camera) v0.1.8; parking/HUD
+  presets — six SPEC §9 presets + per-widget toggles (#261, v0.1.9); brake
+  glow + tyre deformation visuals (v0.2.4); dirt layering (v0.2.6).
+- Roster/provenance: 'supercar-rwd' is the 2020 Corvette Stingray (C8) with
+  factory figures + cited sources (#38); aero/gearing/brakes remain labelled
+  estimates (confidence 0.9); ADR-005 discipline unchanged.
+- Audio: interior/exterior acoustic switch (7.4.2.1 v0.2.5; earlier branch
+  variant retired); procedural WebAudio throughout.
+- Ops: 6 HUD presets · saved benchmark profiles (v0.2.7) · reset-save/196;
+  input calibration v0.1.7 · lifetime progress persistence.
+- Research/docs: WebGPU capability probe + ADR-009 (#25; probe run owed in a
+  real browser); WebHID torque FFB research — no-go, ADR-008 stands (#45);
+  ADR-001..009; traceability VEH-010/PHY-008b/PHY-014/AUD-003 rows updated.
+
+**Known limitations / owed verification (nothing fabricated):**
+- No browser/GPU in the build environment — ALL in-browser passes are owed
+  (#1, #2, #14, #3, #5, #6, #7, #4; WebGPU probe run). Rendering paths,
+  audio mix, hood-camera view and HUD are implemented but not human-verified.
+- Per-wheel loads are computed but NOT yet fed into the tire grip limit
+  (axle-level grip remains by design).
+- Grade sampling is heading-only (no cross-slope); police/NPCs remain flat-plane.
+- Interchange ramps are at-grade v1 (no bridges/tunnels — 2.2.2.2 open).
+- Pages deployment is configured (root index.html) but NOT verified in-browser.
+
+**Test evidence (Node, this tag):** `npm test` — 113/113 · `npm run build` —
+OK (~836 KiB single file) · `npm run check` — standalone gate OK (no WASM, no
+external refs) · `npm run verify` — PASSED (committed artifact matches build).
+
+**Branch reconciliation:** this line carries v0.1.4–v0.2.10 work (two parallel
+session lines merged via PRs #159/#336/#338/#339/#341/#342). Parallel-session
+duplicates were reconciled in v0.2.9; this pre-release exists to publish the
+merged state.
+
 ## v0.1.8 — Cockpit interior + visual fixes (task 3.2.2.1, Issue #9)
 - Cockpit in hood camera: dash, twin gauge faces with live needles, steering
   wheel with spokes that turns with steering, redline/brake warning lamps,
@@ -368,11 +422,11 @@ browser/device pass still owed. See CURRENT_STATE.md.
   rumble only, as before.
 - Verification: `npm test` 113/113, build + standalone + verify pass.
 
-## v0.2.15 — Garage collection tracking (task 8.2.2.1 remainder, ADR-009)
+## v0.2.15 — Garage collection tracking (task 8.2.2.1 remainder, ADR-010)
 - `progress.vehiclesDriven` persisted in the save (sanitized id
   list, deduped, capped): entering drive mode records the current
   vehicle; the garage shows a "★ In your collection" badge.
-- ADR-009 records the design decision: collection is informational
+- ADR-010 records the design decision: collection is informational
   only. SPEC defines no unlock rules, so no vehicle is locked —
   inventing gating would fabricate game rules.
 - Pure helpers (tested): sanitizeProgress field, progressWithVehicle
@@ -463,3 +517,26 @@ browser/device pass still owed. See CURRENT_STATE.md.
   road-grade model (2.2.2.2 bridges/tunnels). No new code leaves
   are invented to look busy; next progress needs browser evidence.
 - Verification: `npm test` 127/127, build + standalone + verify pass.
+
+## v0.2.23 — Merge main PRs #342/#343 into the v0.2.11–v0.2.22 line
+- Folds parallel-agent mainline work into this branch (mechanically
+  clean except docs/vehicles/main BUILD): per-corner load transfer
+  (#102, wheelLoads exposed; tyre model still axle-level — honest
+  caveat in traceability), slope gravity on grades (#103, env.grade
+  fed from terrain in main.js), distinct elevation regimes per road
+  type (#69), dev-only WebGPU capability probe + ADR-009 (#25,
+  probe/webgpu.html, WebGL2 stays baseline), WebHID FFB research
+  no-go (#45), and the v0.2.11-rc.1 pre-release consolidation (#343).
+- Vehicle catalogue is now 6 entries: the 5 archetypes (incl. the
+  Mid-Engine Supercar archetype, retained) + Chevrolet Corvette
+  Stingray (2020 C8) as a manufacturer-sourced entry `corvette-c8`
+  (conf 0.9, cited https sources, dataTier 'sourced'; distinct id —
+  main's branch had reused `supercar-rwd`). Provenance validator's
+  brand-token ban now scopes to archetypes only (a sourced entry
+  names the real vehicle by design); catalogue/provenance tests
+  updated to the 5+1 composition. My garage-collection ADR renumbered
+  ADR-009 → ADR-010 (main's WebGPU ADR-009 landed first).
+- Version: package.json/BUILD 0.2.23 (supersedes 0.2.22 and main's
+  0.2.11-rc.1 for this combined line).
+- Verification: `npm test` 141/141, build + standalone + verify pass.
+  Browser/device evidence still owed (#1/#4/#8) — unchanged.

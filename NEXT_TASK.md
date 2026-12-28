@@ -19,7 +19,8 @@
 - **GitHub housekeeping owed:** follow-up PR for v0.2.11+ still needs
   creating when anti-spam lifts (branch pushed; PR creation refused
   repeatedly 2026-12-28 — spaced single mutations only). Issue
-  closes #9/#261/#11 likewise.
+  closes #9/#261/#11 likewise. v0.2.23 folds main PRs #342/#343
+  (their v0.2.11-rc.1 consolidation) into this branch's v0.2.22 line.
 
 ## Done since this file was written
 - 3.2.2.1 cockpit (#9) v0.1.8 (main PR #339; this branch's duplicate
@@ -35,11 +36,37 @@
   spaced, once each. NOTE: main's proposed 4.2.2.1-remainder leaf is
   already superseded by this branch's v0.2.1/v0.2.2 implementation.
 
+### Merged via main PR #342/#343 (folded into this line at v0.2.23); browser pass still owed
+- 4.2.6.2 Slope gravity on grades [PHY-RDS] (#103): stepVehicle env.grade
+  (clamped ±0.35, NaN-safe); m·g·grade slope force; brake/handbrake hold at
+  standstill; climbs shift static axle load rearward; player feeds
+  heading-referenced terrain grade. tests/grade.test.js.
+- 4.2.6.1 Per-corner load transfer (#102): state.wheelLoads{fl,fr,rl,rr}
+  (sum 1, renormalized); grip stays axle-level by design. tests/wheelLoads.test.js.
+- 7.1.2.1 One manufacturer-sourced vehicle (#38): supercar-rwd → 2020
+  Corvette Stingray (C8), factory figures with cited sources in vehicles.js
+  (MotorTrend/C&D/R&T); aero/gearing/brakes remain labelled estimates;
+  confidence 0.9.
+- 3.2.3.2 Distinct elevation regimes per road type (#69): interstates use
+  long-wavelength 0.75x amplitude (roadCenterElevation, scale 0.0045);
+  grid roads keep base terrain.
+- 1.2.1.3 WebGPU capability probe (#25): probe/webgpu.html dev-only;
+  ADR-009 committed (WebGL2 stays baseline; no runtime numbers claimed).
+- 12.1.1.1 WebHID torque FFB research (#45): no-go, documented in
+  RESEARCH_WEBHID_FFB.md; ADR-008 stands.
+- 7.4.2.1 / #43: interior/exterior acoustic switch — SUPERSEDED on this
+  branch by main's v0.2.5 (interiorForCamera/audioMix pure helpers,
+  tested). This branch's earlier cabin-filter variant was removed in the
+  v0.2.x reconciliation.
+
 ### Blocked-on-browser queue (do not fake; run when a real browser exists)
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after 10.1.1.2
-#12 post-processing probe · #25 WebGPU probe · #45 WebHID FFB research ·
-#38 manufacturer-spec validation · key remapping/per-device profiles
-(7.3 backlog) · bridges/tunnels rules (2.2.2.2).
+### Older "ready leaves" — now done (merged v0.2.23)
+#12 post-processing probe (v0.2.17) · #25 WebGPU probe + #45 WebHID research
++ #38 C8 sourced vehicle + #69 elevation regimes + #102 per-corner loads +
+#103 slope gravity (main PRs #342/#343, folded in v0.2.23) · key remapping
+(v0.2.11) + per-device profiles (v0.2.16) (7.3) · reflections v0.2.18 ·
+budgets v0.2.19 · volumetrics eval v0.2.21 · §18 ledger v0.2.22.
+Still blocked: bridges/tunnels rules (2.2.2.2 — no road-grade model).

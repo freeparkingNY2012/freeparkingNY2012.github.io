@@ -31,6 +31,27 @@ export const VEHICLES = [
     drivetrain: 'RWD', engineSoundBase: 80,
   },
   {
+    // Manufacturer-sourced (task 7.1.2.1, #38; folded in from main PR #342).
+    // Headline figures verified against cited sources below; gearing/aero/
+    // brakes remain gameplay estimates (labelled in note).
+    id: 'corvette-c8', name: 'Chevrolet Corvette Stingray (2020 C8)', category: 'American supercar',
+    confidence: 0.9, dataTier: 'sourced',
+    sourceUrl: 'https://www.motortrend.com/news/2020-chevrolet-corvette-c8-specs-horsepower-dimensions-torque',
+    note: 'Factory headline specs (mass, power, torque, redline, weight split, dims, wheelbase) sourced; aero/gearing/brakes not verified against factory data.',
+    mass: 1527, weightFront: 0.394, powerKw: 369, torqueNm: 637, redlineRpm: 6600, idleRpm: 950,
+    gears: [3.4, 2.4, 1.8, 1.35, 1.05, 0.82, 0.65], finalDrive: 3.2, wheelRadius: 0.346,
+    brakeForce: 11500, grip: 1.12, dragCd: 0.33, frontalArea: 2.0,
+    length: 4.63, width: 1.93, height: 1.23, color: 0xf2a007, accent: 0x141414,
+    drivetrain: 'RWD', engineSoundBase: 80,
+    wheelbase: 2.72,
+    sources: [
+      'https://www.motortrend.com/news/2020-chevrolet-corvette-c8-specs-horsepower-dimensions-torque',
+      'https://www.caranddriver.com/reviews/a29462701/2020-chevy-corvette-by-the-numbers/',
+      'https://www.roadandtrack.com/new-cars/future-cars/a28437032/c8-mid-engine-corvette-stingray-2020-photos-specs/',
+    ],
+    verifiedFields: ['mass(dry 1,527 kg / 3,366 lb)', 'weightFront=0.394 (60.6% rear, MotorTrend)', 'powerKw=369 (495 hp @6450)', 'torqueNm=637 (470 lb-ft @5150)', 'redlineRpm=6600 (R&T rev limiter)', 'length=4.63 m width=1.93 m height=1.23 m (182.3/76.1/48.6 in)', 'wheelbase=2.72 m (107.2 in)', 'drivetrain=RWD, DCT 8-speed'],
+  },
+  {
     id: 'hot-hatch', name: 'Sport Compact Hatchback (FWD)', category: 'Japanese / EU sport compact',
     confidence: 0.35, dataTier: 'archetype', note: 'Stylised archetype — not verified factory data.',
     mass: 1390, weightFront: 0.60, powerKw: 235, torqueNm: 400, redlineRpm: 7000, idleRpm: 800,
@@ -86,9 +107,11 @@ export function validateVehicleProvenance(v) {
   }
   if (typeof v.name !== 'string' || !v.name.trim()) errors.push('name is required');
   if (typeof v.category !== 'string' || !v.category.trim()) errors.push('category is required');
-  const tokens = `${v.name || ''} ${v.id || ''}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-  const brand = tokens.find(tok => BRAND_TOKENS.has(tok));
-  if (brand) errors.push(`name/id contains real-brand token "${brand}" (archetypes must stay generic)`);
+  if (tier === 'archetype') {
+    const tokens = `${v.name || ''} ${v.id || ''}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    const brand = tokens.find(tok => BRAND_TOKENS.has(tok));
+    if (brand) errors.push(`name/id contains real-brand token "${brand}" (archetypes must stay generic)`);
+  }
   return { ok: errors.length === 0, errors };
 }
 

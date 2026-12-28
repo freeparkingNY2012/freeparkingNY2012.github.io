@@ -26,6 +26,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-002 | Road hierarchy/connected network | Implemented | 180 m grid + 720 m interstate → 2.2.1.1 | connectivity by construction; minimap |
 | WRL-003 | Interchanges/bridges/tunnels | Prototyped | interchanges.js ramps → 2.2.3.1 | arc/distance tests ✓; at-grade v1, bridges deferred |
 | WRL-004 | Terrain/elevation/grade | Implemented | value-noise + road flattening → 2.1.2.1 | tests (origin flat) ✓ |
+| WRL-004b | Elevation regimes per road class | Implemented | highways: scale 0.0045 x amplitude 0.75; grid roads: base 0.012 → 3.2.3.2 (#69) | build ✓; browser ride pass owed #1 |
 | WRL-005 | City/town/district variation | Implemented | districtAt rings → 2.3.1.1 | tests ✓; visual pass owed |
 | WRL-006 | Roadside objects/vegetation placement | Implemented | instanced per chunk → 2.4.x | visual pass owed |
 | WRL-007 | Procedural markings/signs | Implemented (markings; signs=poles/lamps) | road canvas tex → 2.2.1.2 | visual pass owed |
@@ -37,7 +38,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-013 | Traffic spawning/despawn/LOD | Implemented (radius recycle + district density gate) | respawnTraffic + districtTrafficWeightAt → 6.1.1.2/6.1.2.1 | weights test ✓; manual density pass owed |
 
 ## Vehicles & presentation (SPEC §4)
-| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js (5 archetypes, conf 0.35) → 3.1.1.1; dataTier + validateVehicleProvenance → 3.1.2.1 (v0.2.12) | provenance validator tests ✓; no verified tier by design |
+| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js (6 entries: 5 archetypes conf 0.35 + corvette-c8 manufacturer-sourced conf 0.9 w/ cited sources) → 3.1.1.1 / 7.1.2.1 (#38, main PR #342); dataTier + validateVehicleProvenance (brand-ban archetypes only) → 3.1.2.1 (v0.2.12, merged v0.2.23) | provenance validator + catalogue tests ✓; no verified tier by design; garage shows tier label per entry |
 | VEH-002 | Exterior models | Implemented | buildCarMesh → 3.2.1.1 | visual pass owed |
 | VEH-003 | Interior/cockpit/dashboard | Implemented | mapCockpitInstruments (src/cockpit.js, PR #336) + buildCockpit/syncCockpit in src/main.js → 3.2.2.1 (#9, v0.1.8) | cockpit mapping tests ✓; manual hood-cam observation owed #1; duplicate instruments.js implementation removed in v0.2.9 reconciliation |
 | VEH-004 | Functional lights | Implemented | emissive + spot headlight → 3.2.1.2 | night pass owed |
@@ -56,11 +57,14 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | PHY-006 | Gearbox/drivetrain (auto/manual/reverse) | Implemented | → 4.6.1.1 | shift test ✓ |
 | PHY-007 | Braking + ABS | Implemented | ABS cap → 4.7.1.1 | stop test ✓ |
 | PHY-008 | Aerodynamics + rolling resistance | Implemented | dragCd/frontalArea → 4.8.1.1 | 60 s bounded test ✓ |
-| PHY-009 | Brake fade/thermal proxy | Implemented (proxy) | brakeTemp fade + tyreTemp/wear + coolant derate → 4.9.2.1 (v0.2.3) | thermal tests ✓; proxy model, not FEA |
+| PHY-008b | Slope/grade physics (road grade force + axle shift on climbs) | Implemented | m·g·grade force in stepVehicle (env.grade), gradeLoad shifts axleLoadF uphill → 4.2.6.2 (#103) | tests/grade.test.js ✓ |
+| PHY-014 | Per-corner (per-wheel) load transfer | Implemented (computed + exposed) | wheelLoads fl/fr/rl/rr from axle split + lateral transfer; renormalized to sum 1 → 4.2.6.1 (#102) | tests/wheelLoads.test.js ✓; limitation: grip still axle-level, loads not yet fed to tire model |
+| PHY-009 | Brake fade/thermal proxy | Implemented | brakeTemp fade + tyreTemp/wear + coolant derate → 4.9.2.1 (v0.2.3) | thermal tests ✓; proxy model, not FEA |
 | PHY-010 | Road surfaces affect dynamics | Implemented | SURFACES → 4.4.1.2 | wet test ✓ |
 | PHY-011 | Collision response | Implemented (circle colliders) | main loop → 4.10.1.1 | manual pass owed |
 | PHY-012 | Damage/failures/reliability | Implemented in part (impact damage + failures v1) | src/damage.js → 4.10.2.1 (v0.2.8); overheat stall + over-rev engine damage → 4.10.2.2 (v0.2.13) | damage/failure tests ✓; gearbox/diff/steering component failures deferred (documented) |
 | PHY-013 | Fixed-substep stability | Implemented | 120 Hz tests, 4×/frame runtime → 4.11.1.1 | tests ✓ |
+| VEH-010 | Vehicle spec provenance (track manufacturer/model/source/confidence) | Partial | 1 of 6 roster entries manufacturer-sourced (Corvette C8, 2020); rest archetypes | sources in vehicles.js |
 
 ## Rendering (SPEC §5) — catalog preserved in SPEC.md; per-technique:
 | VIS-001 | PBR-style standard materials + procedural canvas maps | Implemented | MeshStandardMaterial+canvasTex → 5.2.1.1 | visual pass owed |
@@ -93,9 +97,9 @@ UX-002 Six UI presets ✓ src/hudPresets.js → 7.1.1.1 (visual pass owed) ·
 UX-003 Minimap ✓ · PERF-001 target-FPS + real benchmark ✓ 8.3.1.1 + saved profiles ✓ 8.3.2.1 (v0.2.7) + streaming budgets starting points ✓ 10.1.1.2 (v0.2.19, tests ✓; calibrate in-browser #8) ·
 PERF-002 manual overrides + tier independence ✓ · PERF-003 perf overlay measured ✓ ·
 AUD-001 engine by RPM/load ✓ 7.4.1.1 · AUD-002 tyre/wind/rain/collision ✓ ·
-AUD-003 spatial/interior-exterior — Implemented 7.4.2.1 (v0.2.5, audioMix tests ✓) ·
+AUD-003 spatial/interior-exterior — Implemented 7.4.2.1 (v0.2.5, audioMix tests ✓); this branch's variant retired in reconciliation ·
 SAV-001 versioned settings/vehicle/seed/profiles ✓ 8.2.1.1 (migration tested ✓) ·
-SAV-002 progress/garage-state — Implemented (lifetime distance/top-speed/drives banked, Issue #16; garage collection badge via progress.vehiclesDriven → 8.2.2.1 v0.2.15, ADR-009: no locks invented, SPEC defines no unlock rules).
+SAV-002 progress/garage-state — Implemented (lifetime distance/top-speed/drives banked, Issue #16; garage collection badge via progress.vehiclesDriven → 8.2.2.1 v0.2.15, ADR-010: no locks invented, SPEC defines no unlock rules).
 
 ## Testing requirements (SPEC §16) status: see TEST_PLAN.md.
 Determinism ✓ · connectivity-by-construction ✓ · physics invariants ✓ ·

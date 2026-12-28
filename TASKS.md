@@ -102,7 +102,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 8.1 Flow — 8.1.1.1 ✅ boot/menu/garage/settings/how/pause/HUD [UX-001];
   8.1.1.2 ✅ minimap [UX-003]; 8.1.2.1 ✅ six UI presets as mixable widgets (v0.1.9, #261) [UX-002]
 - 8.2 Saves — 8.2.1.1 ✅ versioned settings/seed/vehicle migration [SAV-001] (tests);
-  8.2.2.1 ✅ lifetime progress + garage collection tracking, no locks (ADR-009) (v0.2.15, tested) [SAV-002]
+  8.2.2.1 ✅ lifetime progress + garage collection tracking, no locks (ADR-010) (v0.2.15, tested) [SAV-002]
 - 8.3 Performance — 8.3.1.1 ✅ tiers + measured auto + target FPS [PERF-001/002];
   8.3.1.2 ✅ perf overlay (FPS/ms/calls/tris) [PERF-003];
   8.3.2.1 ✅ saved benchmark profiles (v0.2.7, tested)
@@ -122,6 +122,17 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 ## 10 Advanced technique research (SPEC §§5/7 catalog)
 - 10.1.1.1 ✅ Per-technique ledger benefit → compat → prototype → measure → decide (§18) — TECHNIQUE_EVALUATIONS.md (v0.2.22); measures pending in-browser #1/#4/#8
 - 10.1.1.2 ✅ Texture/geometry streaming budgets vs tier, debug BUDGET line (v0.2.19, tested; numbers are starting points to calibrate in-browser #8) [OPT-007]
+
+## In-flight on branch arena/f03ee632 (pending merge + browser pass)
+- 4.2.6.2 Slope gravity on grades [PHY-RDS] issue #103 (tests/grade.test.js) — grade flows via env.grade (main's env pattern adopted)
+- 4.2.6.1 Per-corner load transfer [PHY] issue #102 (tests/wheelLoads.test.js) — grip stays axle-level
+- 7.1.2.1 Manufacturer-source validation (2020 C8) [VEH-010] issue #38 — confidence 0.9, rest estimates
+- 3.2.3.2 Distinct elevation regimes per road type [WRL] issue #69
+- 1.2.1.3 WebGPU capability probe [VIS/OPT] issue #25 (probe/webgpu.html; ADR-009)
+- 12.1.1.1 WebHID torque FFB research [INP] issue #45 — no-go, documented
+- 7.4.2.1 / #43 interior audio — superseded by main v0.2.5; this branch's variant retired
+- 1.2.1.4 Three.js inline-bundle — closed on GitHub (ADR-002/003) · 3.6.1.1 chunk seam — closed (shipped 2.5.1.1)
+- 6.1.2.2 Signals — stop-on-red/proceed-on-green shipped; lane changes v1 merged (v0.2.10); priority right-of-way not found; issue stays open
 
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):

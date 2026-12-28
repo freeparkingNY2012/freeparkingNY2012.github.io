@@ -1,9 +1,25 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Branch note 2: v0.2.x reconciliation (this branch, arena/f03ee632)
+Reconciled to main post-merge of PR #341 (v0.1.8..v0.2.10): main's env-object
+stepVehicle signature + suspension travel/tyre-load-sensitivity kept; this
+branch's grade moved to env.grade; interior/exterior audio retired in favour
+of main's 7.4.2.1 v0.2.5; per-corner loads kept non-conflicting. See PR #342.
+
+## Branch note: reconciliation to main v0.1.8 (this branch, arena/f03ee632)
+This branch was bootstrapped from base 5a19739 as a parallel rebuild, then
+reconciled to main (merge 6702e29). An independent cockpit implementation
+built here for 3.2.2.1 was superseded by main's shipped v0.1.8 cockpit
+(PR #339, commit 88fdf57) and retired from the tree (commits remain in
+branch history); the tree now carries main's implementation, docs and tests
+unchanged. Earlier duplicate issues #302–#334 were closed as superseded by
+the canonical issue tree; duplicate parallel-session PR #341 remains open
+(flagged to the user — left untouched).
+
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm test` ✅ **127/127 pass** combined suites: shipped-line core tests (incl. HUD presets, interchange ramps, thermal, damage) + canonical cockpit helper tests (src/cockpit.js, PR #336) + fixed-step chunking soak (PR #338). NOTE v0.2.9 reconciliation: this branch's duplicate cockpit implementation (src/instruments.js) was dropped in favour of main's merged cockpit (PR #339); see RELEASE_NOTES.
+- `npm test` ✅ **141/141 pass** combined suites: shipped-line core tests (incl. HUD presets, interchange ramps, thermal, damage) + canonical cockpit helper tests (src/cockpit.js, PR #336) + fixed-step chunking soak (PR #338). NOTE v0.2.9 reconciliation: this branch's duplicate cockpit implementation (src/instruments.js) was dropped in favour of main's merged cockpit (PR #339); see RELEASE_NOTES.
   (determinism, physics, load transfer, saves/progress, and traffic routing:
   adjacent-node shortest paths, right-hand lane offsets, sampled on-road
   routes, seeded goals, multi-turn follower completion, signal phases +
@@ -13,7 +29,7 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.22 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.23 (this branch v0.2.11–v0.2.22 + main PR #342/#343 folded in)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), graph-routed traffic with district density gating and signal stop/go

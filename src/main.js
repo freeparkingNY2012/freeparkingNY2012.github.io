@@ -18,7 +18,7 @@ import { skyGradientStops, sunGlow } from './skyEnv.js';
 import { evaluateBudgets } from './streamBudgets.js';
 import { evaluateShafts } from './volumetricProbe.js';
 
-const BUILD = '0.2.22';
+const BUILD = '0.2.23';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -207,6 +207,14 @@ GEO.trunk.translate(0, 1.1, 0);
 GEO.foliage.translate(0, 4.0, 0);
 
 // ---------- terrain / roads ----------
+// Elevation regimes per road class (task 3.2.3.2, #69): interstates follow a
+// long-wavelength, gentler profile (scale 0.0045, amplitude x0.75); ordinary
+// grid roads follow the rolling base terrain (scale 0.012). Pure function of
+// (line, coordinate, seed) so renderer and physics agree.
+function roadCenterElevation(a, line, seed) {
+  if (isHighwayLine(line)) return terrainHeight(a, line, seed, 0.0045) * 0.75;
+  return terrainHeight(a, line, seed, 0.012);
+}
 function groundHeight(x, z) {
   const base = terrainHeight(x, z, settings.seed);
   // Flatten toward nearest grid-road centreline height.
@@ -216,7 +224,7 @@ function groundHeight(x, z) {
   const dLine = Math.min(dx, dz);
   if (dLine < 16) {
     const onX = dz < dx; // closer to a horizontal road (varies with z)
-    const rh = onX ? terrainHeight(x, rz, settings.seed) : terrainHeight(rx, z, settings.seed);
+    const rh = onX ? roadCenterElevation(x, rz, settings.seed) : roadCenterElevation(z, rx, settings.seed);
     const t = clamp(dLine / 16, 0, 1);
     return lerp(rh, base, t * t);
   }
@@ -941,7 +949,7 @@ function toast(msg, ms = 4200) {
 }
 function setMode(m) {
   mode = m; show(m === 'driving' ? null : 'scr-' + m);
-  // Garage collection (ADR-009): entering drive mode records the vehicle.
+  // Garage collection (ADR-010): entering drive mode records the vehicle.
   if (m === 'driving') {
     const before = (settings.progress?.vehiclesDriven || []).length;
     settings.progress = progressWithVehicle(settings.progress, settings.vehicleId);
@@ -1551,7 +1559,10 @@ function animate() {
     // stability assist: damp yawRate influence by trimming steering at speed
     const sub = 4;
     for (let i = 0; i < sub; i++) {
-      stepVehicle(player, playerSpec, inp, rawDt / sub, surf, assists, { ground: wheelGround, damage: playerDamage });
+      // PHY-RDS: grade of the road under the car along its heading
+      const gr = (groundHeight(player.x + Math.sin(player.heading) * 2.5, player.z + Math.cos(player.heading) * 2.5)
+                - groundHeight(player.x - Math.sin(player.heading) * 2.5, player.z - Math.cos(player.heading) * 2.5)) / 5;
+      stepVehicle(player, playerSpec, inp, rawDt / sub, surf, assists, { ground: wheelGround, damage: playerDamage, grade: gr });
       if (prof.stability && settings.assists) { /* modelled via steer smoothing in physics */ }
     }
     // Collisions (buildings/trees)

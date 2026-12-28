@@ -39,6 +39,7 @@ export function createVehicleState(spec) {
     suspPitch: 0, suspRoll: 0,           // derived body angles (rad) for renderer
     distance: 0,
     topSpeedSeen: 0,
+    wheelLoads: { fl: 0.25, fr: 0.25, rl: 0.25, rr: 0.25 }, // per-corner shares (sum 1)
   };
 }
 
@@ -138,6 +139,9 @@ export function overheatStallFactor(state) {
 
 export function stepVehicle(state, spec, input, dt, surface, assists = {}, env = null) {
   const abs = assists.abs !== false, tcs = assists.tcs !== false, auto = assists.autoShift !== false;
+  // PHY-RDS: road grade (rise/run along travel, + = uphill), clamped sane.
+  const gradeArg = env && env.grade;
+  const gradeC = Number.isFinite(gradeArg) ? Math.max(-0.35, Math.min(0.35, gradeArg)) : 0;
   state.throttle = input.throttle || 0;
   state.brake = input.brake || 0;
 
@@ -175,8 +179,27 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
   const cgHeight = 0.42 + spec.height * 0.25;
   const staticF = spec.weightFront ?? (spec.drivetrain === 'FWD' ? 0.58 : spec.drivetrain === 'RWD' ? 0.50 : 0.54);
   const lonTransfer = Math.max(-0.28, Math.min(0.28, (state.prevAccel * cgHeight) / (9.81 * wheelbasePre)));
-  state.axleLoadF = Math.max(0.2, Math.min(0.8, staticF - lonTransfer));
+  const gradeLoad = (cgHeight * gradeC) / wheelbasePre; // climbing shifts load rearward
+  state.axleLoadF = Math.max(0.2, Math.min(0.8, staticF - lonTransfer - gradeLoad));
   state.axleLoadR = 1 - state.axleLoadF;
+  // Per-corner loads (task 4.2.6.1, #102): axle load ± lateral transfer.
+  // Lateral transfer per axle = axleLoad × (a_lat·h / (track·g)), sign sets the
+  // loaded side. Track estimated from body width (no per-model track data).
+  {
+    const track = Math.max(1.2, spec.width * 0.83);
+    const latA = state.yawRate * state.speed;
+    const latShift = Math.max(-0.6, Math.min(0.6, (latA * cgHeight) / (track * 9.81)));
+    const clampLoad = (w) => Math.max(0.02, Math.min(0.49, w));
+    const sF = state.axleLoadF / 2, sR = state.axleLoadR / 2;
+    const tF = state.axleLoadF * latShift, tR = state.axleLoadR * latShift;
+    const rawL = {
+      fl: clampLoad(sF - tF), fr: clampLoad(sF + tF),
+      rl: clampLoad(sR - tR), rr: clampLoad(sR + tR),
+    };
+    // Renormalize so the four corners always sum to total weight (clamping breaks it).
+    const sumL = rawL.fl + rawL.fr + rawL.rl + rawL.rr;
+    state.wheelLoads = { fl: rawL.fl / sumL, fr: rawL.fr / sumL, rl: rawL.rl / sumL, rr: rawL.rr / sumL };
+  }
   // Tyre load sensitivity: overloaded axle's mu falls (see helper), so
   // the driven axle keeps only part of its load-transfer grip gain.
   const sensF = tyreLoadSensitivity(state.axleLoadF / Math.max(0.05, staticF));
@@ -216,6 +239,7 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
     state.suspRoll = Math.atan2(leftAvg - rightAvg, Math.max(1.2, spec.width * 0.8));
   }
 
+
   // Drivetrain force
   let driveForce = 0;
   const gearIdx = state.gear >= 1 ? state.gear - 1 : 0;
@@ -250,19 +274,23 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
   if (input.handbrake) brakeForce += spec.brakeForce * 0.55;
   if (abs) brakeForce = Math.min(brakeForce, surface.mu * spec.grip * tyreGF * dmgF.grip * spec.mass * 9.81 * 0.95 * weightedSens);
 
-  // Resistances: aero drag + rolling + grade ignored (flat follow terrain in renderer).
+  // Resistances: aero drag + rolling + slope (PHY-RDS: m·g·grade along travel).
   const v = state.speed;
   const aero = 0.5 * 1.225 * spec.dragCd * spec.frontalArea * v * Math.abs(v);
   const rolling = surface.rolling * spec.mass * 9.81 * Math.sign(v || 1) * (v !== 0 ? 1 : 0);
-  let net = driveForce - aero - rolling;
+  let net = driveForce - aero - rolling - spec.mass * 9.81 * gradeC;
   // Brake opposes motion (or prevents reverse creep when in D).
   if (v > 0.05) net -= brakeForce;
   else if (v < -0.05) net += brakeForce;
-  else if (state.throttle < 0.05) net = 0;
+  else if (state.throttle < 0.05) {
+    // Standstill: brakes/handbrake hold on a grade; otherwise creep downhill.
+    const holding = input.handbrake || (state.brake > 0.25);
+    if (holding || Math.abs(gradeC) < 5e-4) net = 0;
+  }
 
   state.prevAccel = net / spec.mass;
   state.speed += (net / spec.mass) * dt;
-  if (Math.abs(state.speed) < 0.06 && state.throttle < 0.05 && state.gear !== -1) state.speed = 0;
+  if (Math.abs(state.speed) < 0.06 && state.throttle < 0.05 && state.gear !== -1 && Math.abs(gradeC) < 5e-4) state.speed = 0;
   if (state.speed > 0 && state.gear === -1 && state.brake < 0.05 && state.throttle < 0.05) state.speed = Math.max(0, state.speed - 4 * dt);
 
   // Bicycle yaw: yawRate from road-wheel angle & wheelbase.

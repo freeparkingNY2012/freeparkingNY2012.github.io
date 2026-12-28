@@ -259,14 +259,19 @@ test('input calibration: snapshot applies pad calibration, keyboard stays exact'
   assert.deepEqual(migrateSave({ version: 2, inputCalibration: { steerDeadzone: 5 } }).inputCalibration.steerDeadzone, 0.4);
   assert.deepEqual(migrateSave(null).inputCalibration, DEFAULT_CALIBRATION);
 });
-test('vehicle catalogue: 5 archetypes, all labelled unverified, sane', () => {
-  assert.equal(VEHICLES.length, 5);
+test('vehicle catalogue: 5 archetypes + 1 sourced, all labelled honestly, sane', () => {
+  assert.equal(VEHICLES.length, 6);
+  const sourced = VEHICLES.filter(v => v.dataTier === 'sourced');
+  assert.equal(sourced.length, 1, 'exactly one sourced entry (Corvette C8, #38)');
+  assert.equal(sourced[0].id, 'corvette-c8');
+  assert.match(sourced[0].sourceUrl, /^https:\/\//);
+  assert.ok(Array.isArray(sourced[0].sources) && sourced[0].sources.length >= 1);
   for (const v of VEHICLES) {
     assert.ok(v.confidence < 1, v.id);
     assert.ok(v.mass > 900 && v.mass < 3000);
     assert.ok(v.gears.length >= 4);
     assert.ok(v.length > 4 && v.length < 5.6);
-    assert.match(v.note, /not verified/i);
+    if (v.dataTier === 'archetype') assert.match(v.note, /not verified/i);
   }
   assert.equal(getVehicle('nope'), VEHICLES[0]);
 });
@@ -1060,17 +1065,20 @@ test('keymap survives save migration round-trip', async () => {
 });
 
 // ---------- vehicle provenance discipline (task 3.1.2.1) ----------
-test('provenance: shipped catalogue passes validation, all archetype tier', async () => {
+test('provenance: shipped catalogue passes validation (5 archetype + 1 sourced)', async () => {
   const { VEHICLES, validateVehicleProvenance, DATA_TIERS } = await import('../src/vehicles.js');
   assert.deepEqual(DATA_TIERS, ['archetype', 'estimated', 'sourced']);
   assert.ok(!DATA_TIERS.includes('verified'), 'there must be no verified tier');
+  const tiers = {};
   for (const v of VEHICLES) {
     const r = validateVehicleProvenance(v);
     assert.deepEqual(r.errors, [], `${v.id} should validate clean: ${r.errors.join('; ')}`);
     assert.equal(r.ok, true);
-    assert.equal(v.dataTier, 'archetype');
-    assert.ok(v.confidence <= 0.5);
+    tiers[v.dataTier] = (tiers[v.dataTier] || 0) + 1;
+    if (v.dataTier === 'archetype') assert.ok(v.confidence <= 0.5, `${v.id} archetype conf cap`);
+    if (v.dataTier === 'sourced') assert.match(v.sourceUrl, /^https:\/\//, `${v.id} sourced needs https`);
   }
+  assert.deepEqual(tiers, { archetype: 5, sourced: 1 });
 });
 test('provenance: violations are rejected with specific errors', async () => {
   const { validateVehicleProvenance } = await import('../src/vehicles.js');
@@ -1274,7 +1282,7 @@ test('pollGamepad: wheel-like pad feeds snapshot; standard pad path unchanged', 
   }
 });
 
-// ---------- garage collection tracking (task 8.2.2.1 remainder, ADR-009) ----------
+// ---------- garage collection tracking (task 8.2.2.1 remainder, ADR-010) ----------
 test('collection: sanitizeProgress filters/dedupes/caps vehiclesDriven', async () => {
   const { sanitizeProgress } = await import('../src/save.js');
   assert.deepEqual(sanitizeProgress(null).vehiclesDriven, []);
