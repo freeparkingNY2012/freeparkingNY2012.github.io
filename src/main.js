@@ -9,7 +9,7 @@ import { GameAudio } from './audio.js';
 import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } from './perf.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.15';
+const BUILD = '0.1.16';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;

@@ -304,3 +304,29 @@ export function trafficDensityWeight(district) {
 export function districtTrafficWeightAt(x, z, seed) {
   return trafficDensityWeight(districtAt(x, z, seed));
 }
+
+// ---------- lane changes (task 6.1.2.2 remainder, WRL-011) ----------
+// Pure helpers for multi-lane overtaking / return-to-lane decisions.
+// laneIndex 0 = inner/right cruising lane, 1 = outer/left passing lane.
+export const LANE_CHANGE_OFFSET_M = 3.2;
+export const LANE_CHANGE_MIN_SPEED = 4.0; // m/s
+export const LANE_CHANGE_GAP_M = 14.0;    // clear gap required in target lane
+
+export function shouldChangeLane({ currentLane = 0, speed = 0, aheadBlocked = false, targetLaneClear = true, nearIntersection = false } = {}) {
+  if (nearIntersection || speed < LANE_CHANGE_MIN_SPEED || !targetLaneClear) {
+    return currentLane;
+  }
+  if (currentLane === 0 && aheadBlocked) return 1;
+  if (currentLane === 1 && !aheadBlocked) return 0;
+  return currentLane;
+}
+
+export function stepLaneOffset(currentOffset, targetLane, dt, rate = 1.8) {
+  const cur = Number.isFinite(currentOffset) ? currentOffset : 0;
+  const target = targetLane === 1 ? LANE_CHANGE_OFFSET_M : 0;
+  const stepDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.25) : 0;
+  const maxStep = Math.max(0.1, rate) * stepDt;
+  const delta = target - cur;
+  if (Math.abs(delta) <= maxStep) return target;
+  return cur + Math.sign(delta) * maxStep;
+}

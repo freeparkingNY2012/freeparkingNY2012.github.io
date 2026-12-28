@@ -111,6 +111,17 @@ export function profileAssists(profile) {
 // One-click settings presets (task 8.1.2.1, UX-001/UX-002): coherent bundles
 // of existing shipped settings only. Unknown preset ids return a sanitised copy.
 export const SETTING_PRESETS = {
+  arcade: {
+    label: 'Arcade',
+    simProfile: 'arcade',
+    assists: { abs: true, tcs: true, stability: true },
+    manualShift: false,
+    quality: 'auto',
+    targetFps: 60,
+    trafficDensity: 0.45,
+    weather: 'clear',
+    timeOfDay: 11.0,
+  },
   cruise: {
     label: 'Cruise',
     simProfile: 'assisted',
@@ -132,6 +143,17 @@ export const SETTING_PRESETS = {
     trafficDensity: 0.75,
     weather: 'clear',
     timeOfDay: 14.0,
+  },
+  hardcore: {
+    label: 'Hardcore',
+    simProfile: 'hardcore',
+    assists: { abs: false, tcs: false, stability: false },
+    manualShift: true,
+    quality: 'high',
+    targetFps: 60,
+    trafficDensity: 0.85,
+    weather: 'clear',
+    timeOfDay: 16.5,
   },
   lowspec: {
     label: 'Low-spec',
