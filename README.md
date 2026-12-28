@@ -23,6 +23,7 @@ npm install
 npm test          # pure-core unit tests (physics, determinism, saves)
 npm run build     # -> index.html + dist/drive-america.html (single file)
 npm run check     # standalone gate: no WASM / no external refs
+npm run verify    # tests + build + standalone + stale/artifact-match gate
 npm run dev       # build + serve on 0.0.0.0:8080
 ```
 Docs: SPEC.md (requirements) · MASTER_PROMPT.md · AGENT_PROTOCOL.md ·

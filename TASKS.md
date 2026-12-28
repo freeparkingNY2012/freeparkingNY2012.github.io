@@ -49,7 +49,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 3.2.1.3 ✅ Lean/pitch suspension-visual proxy [VEH-005]
   - 3.2.1.4 ✅ Steer/spin wheels [VEH-006]
   - 3.2.1.5 ✅ Paint material per vehicle [VEH-008]
-  - 3.2.2.1 ⬜ Interior/cockpit/dashboard [VEH-003]
+  - 3.2.2.1 ⬜ Interior/cockpit/dashboard [VEH-003] — next after #47 (Issue #9)
   - 3.2.2.2 ⬜ Brake glow + tyre deformation visuals [VEH-007]
   - 3.2.2.3 ⬜ Dirt/damage surface layering [VEH-009]
 
@@ -130,5 +130,5 @@ WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 �
 hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
-interior audio switch #43 · WebHID FFB research #45 · verify script #47.
+interior audio switch #43 · WebHID FFB research #45 · verify script #47 ✅ local gate implemented.
 Chunk streaming (their #29) is already implemented on this line — superseded.

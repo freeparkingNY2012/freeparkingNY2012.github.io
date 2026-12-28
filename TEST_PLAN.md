@@ -1,7 +1,12 @@
 # Drive America — Test Plan
 
-## Automated (Node, runs anywhere) — `npm test`, `npm run build`, `npm run check`
-13 unit tests in `tests/core.test.js` cover the pure core:
+## Automated (Node, runs anywhere) — `npm test`, `npm run build`, `npm run check`, `npm run verify`
+
+`npm run verify` runs the complete local gate: unit tests, a fresh build, the
+standalone check, before/after artifact comparison, and the committed-artifact
+`git diff` check. A stale artifact fails loudly; the verifier restores its own
+generated changes on failure without overwriting concurrent edits.
+The combined Node suite covers the pure core and shipped-line integration tests:
 - Determinism: `mulberry32` repeatability/seed divergence; `terrainHeight`,
   `districtAt`, chunk tiling (`ROAD_SPACING*2 = CHUNK_SIZE`, negative coords).
 - Physics invariants: launch acceleration, auto-shift, braking to standstill
@@ -38,5 +43,5 @@ with a browser must run and record honestly (never fabricate results):
 Measured (FPS, benchmark) vs simulated (physics) vs estimated (none claimed)
 vs externally verified (none claimed for vehicle data) — labelled as such.
 
-Suite note (v0.1.3): `npm test` also runs `tests/*.test.mjs` (parallel-branch
-pure core: RNG/world/physics/save/vehicle suites, 31 tests).
+Suite note: `npm test` also runs `tests/*.test.mjs` (retained pure-core RNG,
+world, physics, save, vehicle, and fixed-step validation suites).

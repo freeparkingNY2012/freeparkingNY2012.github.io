@@ -3,6 +3,8 @@
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~809 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
+- `npm run verify` ✅ tests + build + standalone + stale/artifact-match gate;
+  an intentional stale-artifact probe failed loudly and restored the originals.
 - `npm test` ✅ **57/57 pass** combined suites: 25 shipped-line core tests
   (determinism, physics, load transfer, saves/progress, and traffic routing:
   adjacent-node shortest paths, right-hand lane offsets, sampled on-road
@@ -61,5 +63,6 @@ gameplay archetypes, not verified factory data.
 - The alternate pre-reconciliation draft is preserved locally in Git stash
   `alternate-foundation-before-v0.1.3-reconcile`; it is not part of the shipped artifact.
 - Duplicate issues from that alternate backlog were closed with reconciliation comments.
-  The other contributor's #13 and #35 claims remain untouched. #47 is the next
-  independent ready task in this session.
+  The other contributor's #13 and #35 claims remain untouched. #47 verification
+  tooling is implemented and locally validated; #9 is the next independent
+  ready feature after this commit. Browser/device validation remains owed.

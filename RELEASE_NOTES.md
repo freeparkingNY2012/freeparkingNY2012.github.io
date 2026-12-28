@@ -4,6 +4,10 @@
 - **2.3.1.2 / Issue #28:** added a scripted fixed-step soak test covering several
   render-frame chunk patterns. Final `x/z/u/v/heading` match within `1e-9`; the
   merged combined `npm test` is 57/57. No physics model change was required.
+- **11.1.1.2 / Issue #47:** added `npm run verify`, which runs the unit suite,
+  fresh build, standalone gate, stale-artifact comparison, and committed-artifact
+  match check. A deliberate stale-artifact probe failed as required; the normal
+  verification command passed 57/57 plus build/check.
 
 ## v0.1.6 — Visual traffic-signal heads (task 6.1.2.2.3, Issue #35)
 - Pure placement/lamp helpers in `src/traffic.js` (`signalHeadPlacements`,
