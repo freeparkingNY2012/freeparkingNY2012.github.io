@@ -3,13 +3,13 @@ import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkO
 import { VEHICLES, getVehicle } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph, applyImpactDamage, conditionSummary } from './physics.js';
 import { generateCloudPlacements, cloudCoverageForWeather, cloudWorldPosition, CLOUD_WIND } from './clouds.js';
-import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
+import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress, SETTING_PRESETS, applyPreset } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeyBindings, REMAPPABLE_KEY_CODES, KEY_BINDING_ACTIONS, DEFAULT_KEY_BINDINGS } from './input.js';
 import { GameAudio } from './audio.js';
 import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } from './perf.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 
-const BUILD = '0.1.12';
+const BUILD = '0.1.13';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -939,6 +939,14 @@ $('btn-reset-save').addEventListener('click', () => {
   input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile); input.setKeyBindings(settings.keyBindings);
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
 });
+document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('click', () => {
+  const id = btn.getAttribute('data-preset');
+  const preset = SETTING_PRESETS[id];
+  if (!preset) return;
+  settings = applyPreset(settings, id);
+  if (settings.quality !== 'auto') applyQuality(settings.quality);
+  syncSettingsUI(); save(); toast(`Preset applied: ${preset.label}.`);
+}));
 $('btn-resume').addEventListener('click', () => setMode('driving'));
 $('btn-pause-settings').addEventListener('click', () => { pausedFrom = 'paused'; syncSettingsUI(); setMode('settings-paused'); show('scr-settings'); });
 $('btn-pause-garage').addEventListener('click', () => { renderGarage(); show('scr-garage'); mode = 'garage-paused'; });

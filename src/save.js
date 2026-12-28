@@ -105,3 +105,64 @@ export function profileAssists(profile) {
     case 'assisted': default: return { abs: true, tcs: true, stability: true, autoShift: true, steerAssist: 0.35 };
   }
 }
+
+// One-click settings presets (task 8.1.2.1, UX-001/UX-002): coherent bundles
+// of existing shipped settings only. Unknown preset ids return a sanitised copy.
+export const SETTING_PRESETS = {
+  cruise: {
+    label: 'Cruise',
+    simProfile: 'assisted',
+    assists: { abs: true, tcs: true, stability: true },
+    manualShift: false,
+    quality: 'auto',
+    targetFps: 60,
+    trafficDensity: 0.6,
+    weather: 'clear',
+    timeOfDay: 10.5,
+  },
+  simulation: {
+    label: 'Simulation',
+    simProfile: 'simulation',
+    assists: { abs: true, tcs: false, stability: false },
+    manualShift: true,
+    quality: 'high',
+    targetFps: 60,
+    trafficDensity: 0.75,
+    weather: 'clear',
+    timeOfDay: 14.0,
+  },
+  lowspec: {
+    label: 'Low-spec',
+    simProfile: 'assisted',
+    assists: { abs: true, tcs: true, stability: true },
+    manualShift: false,
+    quality: 'low',
+    targetFps: 30,
+    trafficDensity: 0.25,
+    weather: 'clear',
+    timeOfDay: 12.0,
+  },
+  storm: {
+    label: 'Storm drive',
+    simProfile: 'assisted',
+    assists: { abs: true, tcs: true, stability: true },
+    manualShift: false,
+    quality: 'medium',
+    targetFps: 60,
+    trafficDensity: 0.5,
+    weather: 'storm',
+    timeOfDay: 19.5,
+  },
+};
+
+export function applyPreset(settings, presetId) {
+  const base = migrateSave(settings);
+  const preset = presetId && typeof presetId === 'string' ? SETTING_PRESETS[presetId] : null;
+  if (!preset) return base;
+  const { label: _label, ...fields } = preset;
+  return migrateSave({
+    ...base,
+    ...fields,
+    assists: { ...base.assists, ...(fields.assists || {}) },
+  });
+}
