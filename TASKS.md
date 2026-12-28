@@ -84,7 +84,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 6.1 Traffic — 6.1.1.1 ✅ graph lane following (src/traffic.js) [WRL-010];
   6.1.1.2 ✅ spawn/recycle by radius + district density gate [WRL-013];
   6.1.2.1 ✅ grid-graph route planning + lane waypoints + follower (Issue #33, tested) [WRL-011];
-  6.1.2.2 ⬜ signals/right-of-way/lane changes [WRL-011]
+  6.1.2.2 🔄 signals/right-of-way/lane changes [WRL-011] — 6.1.2.2.1 ✅ pure signal phase + 6.1.2.2.2 ✅ follower stop-on-red (v0.1.5, tested); 6.1.2.2.3 ⬜ visual signal heads; lane changes ⬜
 - 6.2 Police — 6.2.1.1 ✅ speeding detection [WRL-012];
   6.2.1.2 ✅ pursuit steering + light bar [WRL-012];
   6.2.1.3 ✅ bust when stopped by patrol; R restart [WRL-012]

@@ -1,5 +1,18 @@
 # Drive America — Release Notes
 
+## v0.1.5 — Traffic signal behaviour (tasks 6.1.2.2.1 + 6.1.2.2.2, Issue #35)
+- Pure deterministic signal phases (`signalStateAt`/`signalInfoAt` in
+  `src/traffic.js`): 28 s fixed-time cycle (NS green/amber, all-red, EW
+  green/amber, all-red) with per-intersection seeded offsets.
+- `upcomingSignal` finds the next intersection/stop line ahead of an agent;
+  `advanceRouteFollower` now brakes to the stop line on red/amber (amber
+  committed only if fast+close) and proceeds on green, recording
+  `signalState/Node/Distance` on the agent. Enabled in city/suburban/
+  smalltown districts via the simulation clock in `src/main.js`.
+- Visual signal heads are the next leaf (6.1.2.2.3) — behaviour is real,
+  heads are not yet drawn. Verified: combined `npm test` 54/54, build +
+  standalone gate pass.
+
 ## v0.1.4 — Graph-routed traffic (task 6.1.2.1, Issue #33)
 - Replaced random-turn lane following with deterministic grid-graph routing:
   seeded district-crossing goals, Manhattan node paths, right-hand lane

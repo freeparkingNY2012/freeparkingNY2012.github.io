@@ -7,7 +7,7 @@ import { InputState, bindTouchButtons } from './input.js';
 import { GameAudio } from './audio.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower } from './traffic.js';
 
-const BUILD = '0.1.4';
+const BUILD = '0.1.5';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -553,7 +553,9 @@ function stepTraffic(t, dt, px, pz) {
   // Slow for a player vehicle immediately nearby; full collision response is
   // handled in the main loop. Route following itself lives in traffic.js.
   const obstacleSlow = Math.hypot(player.x - t.x, player.z - t.z) < 16;
-  if (advanceRouteFollower(t, dt, { obstacleSlow }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
+  const signalDistrict = districtAt(t.x, t.z, settings.seed);
+  const signalsEnabled = signalDistrict === 'city' || signalDistrict === 'suburban' || signalDistrict === 'smalltown';
+  if (advanceRouteFollower(t, dt, { obstacleSlow, signalsEnabled, signalSeed: settings.seed, signalTimeSec: simTimeSec }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
 
   t.wheelSpin += (t.speed / t.spec.wheelRadius) * dt;
   const st = { x: t.x, z: t.z, heading: t.heading, wheelSpin: t.wheelSpin, speed: t.speed, throttle: 0.3, brake: 0, yawRate: 0 };
@@ -919,7 +921,7 @@ function updateHUD(dt) {
 // ---------- main loop ----------
 let lastPad = null;
 let fps = 60, frameMs = 16;
-let autoTimer = 0, autoWindow = 0, autoFrames = 0, bankTimer = 0;
+let autoTimer = 0, autoWindow = 0, autoFrames = 0, bankTimer = 0, simTimeSec = 0;
 const clock = new THREE.Clock();
 let menuOrbit = 0;
 const camPos = new THREE.Vector3(30, 16, 40);
@@ -927,6 +929,7 @@ const camPos = new THREE.Vector3(30, 16, 40);
 function animate() {
   requestAnimationFrame(animate);
   const rawDt = Math.min(0.1, clock.getDelta());
+  simTimeSec += rawDt; // world clock for signal phases (also runs in menus)
   const t0 = performance.now();
   const driving = mode === 'driving';
   lastPad = input.pollGamepad();
