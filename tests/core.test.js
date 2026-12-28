@@ -327,14 +327,14 @@ test('keymap: save migration defaults, preserves, and sanitizes bindings', () =>
   assert.deepEqual(hostile.keymap.brake, ['ArrowDown']); // conflict resolved in migration too
   assert.deepEqual(DEFAULT_SETTINGS.keymap, DEFAULT_KEYMAP);
 });
-test('vehicle catalogue: original 5 archetypes remain labelled unverified and sane', () => {
-  const original = VEHICLES.slice(0, 5); // expansion entries are appended below
-  assert.equal(original.length, 5);
+test('vehicle catalogue: estimated archetypes remain labelled unverified and sane', () => {
+  const original = VEHICLES.filter(v => v.id !== 'muscle-rwd');
+  assert.equal(original.length, 7);
   for (const v of original) {
     assert.ok(v.confidence < 1, v.id);
     assert.ok(v.mass > 900 && v.mass < 3000);
     assert.ok(v.gears.length >= 4);
-    assert.ok(v.length > 4 && v.length < 5.6);
+    assert.ok(v.length > 3.8 && v.length < 6.2);
     assert.match(v.note, /not verified/i);
   }
   assert.equal(getVehicle('nope'), VEHICLES[0]);
@@ -1350,8 +1350,13 @@ test('shipped roster: expanded archetypes have unique ids, sane data, and honest
   assert.equal(ids.size, VEHICLES.length, 'roster ids are unique');
   for (const v of VEHICLES) {
     assert.ok(v.id && v.name && v.category, `${v.id} has identity fields`);
-    assert.equal(v.confidence, 0.35, `${v.id} remains explicitly estimated`);
-    assert.match(v.note, /not verified factory data/, `${v.id} provenance label`);
+    if (v.id === 'muscle-rwd') {
+      assert.equal(v.confidence, 0.9, 'the single sourced entry has entry-level confidence');
+      assert.ok(v.specSource.startsWith('https://media.ford.com/'), `${v.id} has a primary source`);
+    } else {
+      assert.equal(v.confidence, 0.35, `${v.id} remains explicitly estimated`);
+      assert.match(v.note, /not verified factory data/, `${v.id} provenance label`);
+    }
     for (const key of ['mass', 'powerKw', 'torqueNm', 'redlineRpm', 'idleRpm', 'finalDrive', 'wheelRadius', 'brakeForce', 'grip', 'dragCd', 'frontalArea', 'length', 'width', 'height']) {
       assert.ok(Number.isFinite(v[key]) && v[key] > 0, `${v.id}.${key} is finite and positive`);
     }

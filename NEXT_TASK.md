@@ -1,43 +1,54 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 7.1.2.1 — Manufacturer-source validation for one vehicle (Issue #38)
-- **Requirements:** VEH · **GitHub:** #38 · **Phase:** 7 vehicles
-- **Objective:** Raise one roster entry from estimated gameplay data to
-  manufacturer-sourced data only where a primary source supports it, with
-  cited provenance and an honest confidence/provenance model.
+## 6.3.1.2 — Police interaction outcomes (Issue #36)
+- **Requirements:** WRL, UX · **GitHub:** #36 · **Phase:** 6 police
+- **Objective:** Complete the stop interaction with warning/ticket states,
+  cooldowns, and HUD messaging when pulled over.
 - **Exact scope:**
-  1. Reconcile the request with ADR-005 and the current eight stylised
-     archetypes. Do not silently rename an archetype or present invented
-     figures as factory data. Choose one real-world counterpart and document
-     the trim/year and source before changing any record.
-  2. Add source URL, access date, manufacturer/model/trim, and per-field
-     provenance for mass, dimensions, power/torque, and gearing where the
-     source actually supports them. Leave unsupported fields estimated and
-     say so; do not invent missing values.
-  3. Update the vehicle record, `ASSET_MANIFEST.md`, and garage provenance
-     display. Preserve the existing schema tests and add tests proving the
-     sourced fields/confidence are not applied to unsupported fields or
-     other vehicles.
-  4. If the source cannot support a safe conversion, record a no-change
-     research result instead of forcing a confidence upgrade.
-- **Non-goals:** converting the whole roster, copying manufacturer
-  media/badges, changing handling without a measured reason, or claiming
-  manufacturer validation from a third-party summary alone.
-- **Expected files:** `src/vehicles.js`, `src/main.js` (garage provenance),
-  `ASSET_MANIFEST.md`, `DECISIONS.md` if ADR-005 needs an explicit exception,
-  tests, and release/traceability docs.
-- **Acceptance:** cited source + supported fields only + tests green; any
-  confidence change is explicitly scoped. Browser garage verification remains
-  owed #1.
-- **Validation:** `npm test && npm run build && npm run check && npm run verify`.
-- **Risk & rollback:** provenance/schema mistakes could mislead players;
-  keep the change to one entry and revert if source support is incomplete.
-- **Claim:** comment on #38 with this session branch before starting.
+  1. Inspect the existing `src/main.js` police pursuit/bust flow and the
+     versioned save schema first. Reuse the current speeding detection and
+     patrol behavior; do not replace them with a parallel police system.
+  2. Add a small, pure, tested state machine for `pursue → stopped → outcome
+     → cooldown`, including warning/ticket outcome selection, a cooldown, and
+     one-shot completion. Keep it deterministic and independent of rendering.
+  3. Persist only the necessary outcome/cooldown/progress fields with save
+     migration and garbage-safe sanitization. Do not change SAVE_VERSION
+     casually; if a schema change is required, test v1/v2 migration explicitly.
+  4. Wire the state machine to the existing HUD and police update loop:
+     speeding triggers pursuit; stopping completes an outcome once; driving
+     off re-arms the interaction after the cooldown. No on-foot interaction
+     or vehicle seizure.
+  5. Add unit tests for one-shot outcomes, cooldown/re-trigger behavior,
+     malformed save data, and HUD messaging. Run the full suite and a manual
+     browser scenario when a browser is available; never claim the manual
+     scenario from Node tests.
+- **Non-goals:** on-foot police, vehicle seizure, new patrol vehicles, or a
+  broad rewriting of traffic/police routing.
+- **Expected files:** a pure police-outcome module, `src/main.js`, `src/save.js`
+  only if persistence requires it, focused tests, and task/release/traceability
+  documentation.
+- **Acceptance:** deterministic transition tests pass; speeding/stopping and
+  driving-off behavior are implemented without duplicate outcomes; save data
+  remains safe; manual scenario remains explicitly owed until observed.
+- **Validation:** `npm test && npm run build && npm run check`; after commit,
+  `npm run verify`.
+- **Risk & rollback:** incorrect state transitions could cause repeated busts
+  or lost progress; keep the state machine small and revert if migration or
+  interaction behavior is not proven.
+- **Claim:** comment on #36 with this session branch before starting.
+
+### Completed since the previous next-task note
+#38 manufacturer-source validation is implemented in v0.2.23 as one
+field-scoped Ford Mustang GT record (ADR-012); the other seven entries remain
+estimated. #45 WebHID research is a no-go for shipped torque FFB, with only a
+read-only development probe; rumble remains rumble.
 
 ### Browser/device evidence still owed
 #25 WebGPU probe · #1–#7 and #14 browser/device passes · #45 hardware evidence
 for any future torque-FFB prototype (the shipped decision remains no-go).
 
-### Other ready leaves after manufacturer validation
-Merging the two physics models (own leaf, high risk) · tunnels only with a
-ridge-crossing design · texture/geometry streaming-budget evaluation.
+### Other ready leaves
+Interchange-grade connectors #32 (connectors must remain drivable and the graph
+connected) · texture/geometry streaming-budget evaluation · tunnels only with
+a ridge-crossing design. Do not start a leaf by presenting its prototype as a
+finished browser-validated feature.

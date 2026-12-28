@@ -1,21 +1,21 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- `npm test` ✅ **129/129 pass** across shipped-line core tests and the
+- `npm test` ✅ **132/132 pass** across shipped-line core tests and the
   retained pure-core suites (determinism, physics, saves/progress, traffic,
   cockpit helpers, and fixed-step soak coverage).
-- `npm run build` ✅ (~866 KiB single file; no WASM or external runtime refs)
+- `npm run build` ✅ (~867 KiB single file; no WASM or external runtime refs)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm run measure:bundle -- --json` ✅ HTML **886,734 bytes** (gzip
-  **236,808**), inline JS **868,835 bytes** (gzip **231,338**); `index.html`
-  matches `dist/drive-america.html` (ADR-010).
+- `npm run measure:bundle -- --json` ✅ HTML **888,220 bytes** (gzip
+  **237,571**), inline JS **870,321 bytes** (gzip **232,102**); `index.html`
+  matches `dist/drive-america.html` (ADR-010 measurement method).
 - GitHub Pages API reported `status: built` for main `/` before this merge
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.22 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.23 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
-7 district types), 8 driveable archetype vehicles, pure-model physics with
+7 district types), 8 driveable entries (7 estimated archetypes + one field-scoped Ford Mustang GT record, #38), pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, including
 pickup, classic-muscle, and wagon body variants (v0.2.18, estimated), **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), **graph-routed traffic with district density gating and signal stop/go
 behaviour in urban districts **with synced visual signal heads**,
@@ -43,13 +43,17 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 - WebHID torque FFB is a sourced no-go for the shipped game (#45); the
   read-only probe and ADR-011 are included, but hardware evidence is pending.
   Standard Gamepad vibration remains rumble only.
+- Manufacturer provenance #38 is shipped only for the documented Mustang GT
+  fields (ADR-012); unsupported handling fields and the other seven entries
+  remain explicitly estimated. Garage browser verification is still owed.
 
 ## Known limitations
 WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·
 turning conflicts use a dominant-axis priority approximation · the post
 chain is an opt-in prototype (vignette/grain/FXAA), not bloom/SMAA/TAA;
-real-browser visual/FPS validation remains owed (#1/#6) · vehicle figures
-are labelled gameplay archetypes, not verified factory data.
+real-browser visual/FPS validation remains owed (#1/#6) · seven vehicle
+entries are labelled gameplay archetypes; the Mustang record is sourced only
+for its documented fields, with adaptations and estimates explicitly labelled.
 
 ## Branch / repo coordination
 - Main merged PR #66 (parallel bootstrap reconciliation, v0.1.3) at

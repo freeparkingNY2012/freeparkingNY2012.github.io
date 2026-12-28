@@ -1,15 +1,32 @@
-// Vehicle catalogue.
-// IMPORTANT (SPEC §4.1): entries are *archetypes inspired by* real vehicle
-// categories. Figures are gameplay parameters, NOT verified manufacturer
-// specifications, and are labelled as such in-game. confidence < 1 always.
+// Vehicle catalogue (shipped schema; see ADR-005 and ADR-012).
+// Unless a record explicitly lists sourceFields, it is a stylised archetype:
+// figures are gameplay parameters, NOT verified manufacturer specifications.
+// The source-backed entry keeps its stable id for existing saves. Its numeric
+// confidence is entry-level only; sourceFields and estimatedFields are the
+// authoritative per-field provenance labels.
 export const VEHICLES = [
   {
-    id: 'muscle-rwd', name: 'Heritage Muscle Coupe (RWD)', category: 'American muscle',
-    confidence: 0.35, note: 'Stylised archetype — not verified factory data.',
-    mass: 1570, weightFront: 0.52, powerKw: 330, torqueNm: 570, redlineRpm: 6800, idleRpm: 750,
-    gears: [3.1, 2.1, 1.55, 1.15, 0.9, 0.72], finalDrive: 3.55, wheelRadius: 0.34,
+    id: 'muscle-rwd', name: 'Ford Mustang GT Fastback (2024)', category: 'American muscle',
+    confidence: 0.9, confidenceLabel: 'manufacturer for sourceFields only',
+    note: 'Manufacturer reference with game adaptations; unlisted gameplay fields are not verified factory data.',
+    specSource: 'https://media.ford.com/content/dam/fordmedia/Europe/en/2024/01/NewMustang/2024_Ford_Mustang_technical_specification_EU.pdf',
+    sourceAccessed: '2026-12-28',
+    sourceVariant: 'Ford Mustang GT fastback, 6-speed manual, European specification; 3.55 final-drive option',
+    sourceFields: {
+      mass: '1808 kg: Ford estimated fastback-manual kerbweight (75 kg driver, full fluids, 90% fuel); used as the game mass approximation',
+      powerKw: '328 kW (446 PS) at 7250 rpm; rounded kW equivalent used by the game',
+      torqueNm: '540 Nm at 5100 rpm',
+      gears: '3.237, 2.104, 1.422, 1.000, 0.814, 0.622 — Ford six-speed manual ratios',
+      finalDrive: '3.55:1 — selected from the published GT options',
+      length: '4810 mm', width: '1916 mm excluding mirrors', wheelbase: '2719 mm',
+      height: '1394–1414 mm fastback range; game uses the 1394 mm lower bound as a visual-envelope choice',
+      drivetrain: 'front-engine, rear-wheel drive',
+    },
+    estimatedFields: ['weightFront', 'redlineRpm', 'idleRpm', 'wheelRadius', 'brakeForce', 'grip', 'dragCd', 'frontalArea', 'engineSoundBase'],
+    mass: 1808, weightFront: 0.52, powerKw: 328, torqueNm: 540, redlineRpm: 7500, idleRpm: 750,
+    gears: [3.237, 2.104, 1.422, 1.0, 0.814, 0.622], finalDrive: 3.55, wheelRadius: 0.34, wheelbase: 2.719,
     brakeForce: 9800, grip: 1.02, dragCd: 0.38, frontalArea: 2.2,
-    length: 4.8, width: 1.92, height: 1.32, color: 0xb3202a, accent: 0x111111,
+    length: 4.81, width: 1.916, height: 1.394, color: 0xb3202a, accent: 0x111111,
     drivetrain: 'RWD', engineSoundBase: 55,
   },
   {
@@ -77,3 +94,12 @@ export const VEHICLES = [
   },
 ];
 export function getVehicle(id) { return VEHICLES.find(v => v.id === id) || VEHICLES[0]; }
+
+// Human-readable, inert provenance text for the garage. The URL is deliberately
+// text rather than a link: the shipped game must not load external resources.
+export function vehicleProvenanceText(v) {
+  if (!v.specSource) return `${v.note} Confidence ${v.confidence}.`;
+  const sourced = Object.keys(v.sourceFields || {}).join(', ');
+  const estimated = (v.estimatedFields || []).join(', ');
+  return `${v.note} Confidence ${v.confidence} (${v.confidenceLabel || 'entry-level'}). Source: ${v.specSource} (accessed ${v.sourceAccessed}). Sourced fields: ${sourced}. Estimated gameplay fields: ${estimated}.`;
+}

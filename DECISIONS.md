@@ -105,6 +105,31 @@
   metadata/report IDs. It does not request a device, open one, or send an
   output/feature report. The game bundle is unchanged.
 
+## ADR-012 — Field-scoped manufacturer provenance (Issue #38)
+- **Primary source (accessed 2026-12-28):** Ford, *2024 Ford Mustang
+  technical specification EU*:
+  https://media.ford.com/content/dam/fordmedia/Europe/en/2024/01/NewMustang/2024_Ford_Mustang_technical_specification_EU.pdf
+- **Scoped entry:** only `muscle-rwd`, now explicitly the 2024 Mustang GT
+  fastback manual with the published 3.55 final-drive option. Its id is
+  retained so existing saves and unlock rules remain stable. The other seven
+  entries remain estimated archetypes; no other vehicle is converted.
+- **Source-backed gameplay values:** 1808 kg Ford estimated fastback-manual
+  kerbweight (including the published driver/fuel assumptions), 328 kW
+  (446 PS, rounded), 540 Nm, six manual ratios 3.237/2.104/1.422/1.000/0.814/
+  0.622, 3.55 final drive, 4810 mm length, 1916 mm width without mirrors,
+  2719 mm wheelbase, RWD. Ford publishes a 1394–1414 mm fastback height
+  range; the game uses the 1394 mm lower bound as a visual-envelope choice.
+- **Not claimed as factory data:** weight distribution, redline, idle, wheel
+  radius, brake force, grip, drag area, frontal area, and engine sound base
+  remain estimated. The kerbweight is used as a game-mass approximation, not
+  represented as a dry or weighed vehicle mass.
+- **Confidence:** `muscle-rwd` has entry-level confidence 0.9 with
+  `confidenceLabel: manufacturer for sourceFields only`; this is not a claim
+  that every field is manufacturer-verified. `sourceFields` and
+  `estimatedFields` are the authoritative per-field labels. The garage shows
+  the source URL and access date as inert text, not a runtime link. No
+  manufacturer media or badge assets are copied.
+
 ## Parallel-branch reconciliation (v0.1.3)
 Two sessions built from `5a19739` concurrently. Decision: ship the
 chunk-streamed three.js line already on `main` (v0.1.2) as the game; keep the

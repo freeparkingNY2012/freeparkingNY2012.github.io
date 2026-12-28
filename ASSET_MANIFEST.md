@@ -10,7 +10,8 @@ Policy (SPEC §15): public assets must be cleared for redistribution.
 | Road/ground/sand/building/house textures | Procedural canvas (`src/main.js`) | Original code, this repo | Public | Generated per-load, deterministic speckle via seeded helpers where world-facing |
 | Terrain heightfield, districts | Procedural (`src/rng.js`) | Original code | Public | Seeded; seed in save |
 | Vehicle meshes, traffic, police | Procedural boxes/cylinders (`src/main.js`) | Original code | Public | Archetypes only — no manufacturer models/badges (ADR-005); pickup bed, classic-muscle, and wagon variants are procedural (v0.2.18) |
-| Vehicle data table | Gameplay parameters (`src/vehicles.js`) | Original, labelled unverified | Public | Eight estimated archetypes; `confidence: 0.35`; UI states figures are not factory data; no manufacturer-source upgrade claimed |
+| Vehicle data table | Gameplay parameters (`src/vehicles.js`) | Original, labelled unverified except the cited Ford fields | Public | Seven estimated archetypes plus the field-scoped 2024 Mustang GT Fastback entry (#38, ADR-012); source URL and access date are shown in the garage; no manufacturer media copied |
+| Ford specification facts (textual data only) | Ford 2024 Mustang technical specification EU, accessed 2026-12-28 | Manufacturer facts cited; no media or badge assets redistributed | Public | Source: https://media.ford.com/content/dam/fordmedia/Europe/en/2024/01/NewMustang/2024_Ford_Mustang_technical_specification_EU.pdf |
 | Audio (engine/tyre/rain/thud) | Procedural WebAudio (`src/audio.js`) | Original code | Public | No samples |
 | Fonts/icons | System font stack + unicode glyphs | OS/browser fonts | — | No webfont downloads |
 | Box geometry shared | `THREE.BoxGeometry` unit box scaled | three.js MIT | Public | Instancing keeps memory low |

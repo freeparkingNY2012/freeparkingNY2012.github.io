@@ -22,7 +22,9 @@ with a browser must run and record honestly (never fabricate results):
 2. Boot→Enter→Free Drive; drive 2 min (WASD), confirm no console errors.
 3. Cross ≥4 chunk boundaries in each district ring; confirm streaming, no
    missing ground, no non-finite positions in HUD/minimap.
-4. Garage swap vehicle; settings seed change (world rebuilds); weather rain
+4. Garage swap vehicle; confirm the Mustang source URL/access date and
+   sourced-vs-estimated labels are visible; settings seed change (world
+   rebuilds); weather rain
    (grip visibly lower, rain points), fog, night headlights.
 5. Speed in city >2 s ⇒ police appears; stop ⇒ busted; R restarts.
 6. Gamepad if available (steer/gas/brake/shift/rumble); touch device/emulator

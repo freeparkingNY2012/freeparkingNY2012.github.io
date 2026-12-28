@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkOrigin, hash2 } from './rng.js';
-import { VEHICLES, getVehicle } from './vehicles.js';
+import { VEHICLES, getVehicle, vehicleProvenanceText } from './vehicles.js';
 import { isVehicleUnlocked, unlockStatus, unlockLabel, firstUnlockedVehicleId } from './unlocks.js';
 import { sanitizeProfiles, profileById, activeProfile, upsertProfile, setActiveProfile, removeProfile, MAX_INPUT_PROFILES } from './inputProfiles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
@@ -23,7 +23,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 
-const BUILD = '0.2.22';
+const BUILD = '0.2.23';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -1413,7 +1413,7 @@ function renderGarage() {
     const hex = '#' + v.color.toString(16).padStart(6, '0');
     div.innerHTML = `<h3><span class="swatch" style="background:${hex}"></span>${v.name}</h3>
       <p>${v.category} · ${v.drivetrain} · ${v.mass} kg · ~${v.powerKw} kW (gameplay) · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
-      <p>${v.note} Confidence ${v.confidence}.</p>`;
+      <p>${vehicleProvenanceText(v)}</p>`;
     if (!vst.unlocked) {
       const lockP = document.createElement('p');
       lockP.className = 'unlock-line';

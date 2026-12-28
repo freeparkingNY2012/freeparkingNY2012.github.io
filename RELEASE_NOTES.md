@@ -293,6 +293,21 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.23 — Field-scoped manufacturer vehicle provenance (7.1.2.1, Issue #38)
+- Converted only the stable `muscle-rwd` entry to the cited 2024 Ford Mustang
+  GT Fastback manual record. Ford’s EU technical specification (accessed
+  2026-12-28) supplies the documented mass, power/torque, manual gearing,
+  final-drive option, dimensions, wheelbase, and RWD layout (ADR-012).
+- Added per-field `sourceFields`/`estimatedFields`, source URL/access date,
+  trim and adaptation notes, and garage provenance text. The entry-level
+  confidence is explicitly scoped to sourced fields; the other seven vehicles
+  remain estimated and no manufacturer media/badge assets are copied.
+- Added provenance tests plus a sourced-Mustang physics smoke test. Suite
+  **132/132**; build and standalone gate pass. Measured output: HTML **888,220
+  bytes** (gzip **237,571**), inline JS **870,321 bytes** (gzip **232,102**).
+  Real-browser garage verification remains owed; unsupported handling values
+  are not claimed as factory data.
+
 ## v0.2.22 — WebHID torque-FFB research + read-only probe (12.1.1.1, Issue #45)
 - Added primary-source research in ADR-011 (WHATWG WebHID, Chrome developer
   documentation, MDN, and W3C Gamepad; accessed 2026-12-28). Decision:
