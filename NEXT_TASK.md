@@ -102,8 +102,10 @@ IDs against this file and GitHub labels before claiming.
   and pure connector `7567957` commits are on this branch; no force-push was
   used. The WebHID research documents are a docs-only follow-up. The latest
   gate passes **119/119** tests, build, standalone gate, and artifact match.
-- No open PR for this branch was present when checked. Earlier creation
-  attempts received GitHub's temporary secondary content-creation rate limit.
-  Check `gh pr list --head` before any new attempt to avoid a duplicate.
+- No open PR for this branch was present when checked. A PR-creation attempt
+  after `8d162ab` failed with `GraphQL: was submitted too quickly
+  (createPullRequest)`; no new PR was created. Earlier attempts also received
+  GitHub's temporary secondary content-creation rate limit. Do not blindly
+  retry; check `gh pr list --head` before any later attempt to avoid a duplicate.
 - Do not interpret the passing Node gate as browser, audible, visual, device,
   rendered-FPS, or torque-FFB validation.

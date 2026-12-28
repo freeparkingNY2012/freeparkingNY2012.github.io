@@ -78,6 +78,11 @@ no universal WebHID torque-FFB adapter is shipped; exact-device research and
 hardware evidence remain required (ADR-010).
 
 ## Branch / repo coordination
+- Latest pushed commits: `7567957` (pure #32 connectors) and `8d162ab`
+  (#45 WebHID research). A PR-creation attempt after `8d162ab` was rejected by
+  GitHub with `GraphQL: was submitted too quickly (createPullRequest)`; no new
+  PR was created. Retry only after the temporary limit clears and check for an
+  existing PR first.
 - Main merged PR #66 (parallel bootstrap reconciliation, v0.1.3) at
   `60db74a` while this routing increment was in flight; this branch merges
   that reconciliation and ships routing as v0.1.4. Work branch:
