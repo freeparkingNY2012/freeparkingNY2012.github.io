@@ -1657,11 +1657,11 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | PERF-0003 | Run representative scenes. | Implemented | 7.1.2.1 | unit test tests/unit/perf/benchmark.test.js (15); full suite 751/751 | Benchmark scenes (menu, worldDrive, heavyScene) with real clock-measured frame times, nearest-rank percentiles, warmup exclusion, frame-count caps, sync and async runners |  |
 | PERF-0004 | Measure actual frame-time behavior. | Implemented | 7.1.2.1 | unit test tests/unit/perf/benchmark.test.js (15); full suite 751/751 | Benchmark scenes (menu, worldDrive, heavyScene) with real clock-measured frame times, nearest-rank percentiles, warmup exclusion, frame-count caps, sync and async runners |  |
 | PERF-0005 | Test relevant quality settings. | Implemented | 7.1.1.1 | unit test tests/unit/perf/detect.test.js (12); full suite 736/736 | Capability detection over renderer probe and device hints: browser/engine parsing, device classification, capability flags with extension passthrough, candidate quality tiers with viability/recommendation; never throws |  |
-| PERF-0006 | Identify measurable bottlenecks. | Proposed | — | — | — |
-| PERF-0007 | Recommend a suitable configuration. | Proposed | — | — | — |
-| PERF-0008 | Allow manual overrides. | Proposed | — | — | — |
-| PERF-0009 | Save and restore profiles. | Proposed | — | — | — |
-| PERF-0010 | Avoid claiming impossible performance targets. | Proposed | — | — | — |
+| PERF-0006 | Identify measurable bottlenecks. | Implemented | 7.1.3.1 | unit test tests/unit/perf/recommend.test.js (20); full suite 771/771 | Recommendation from measured p95 against tier frame-time targets with an honesty gate (no measurement -> no tier), profile persist/restore, manual overrides taking precedence |  |
+| PERF-0007 | Recommend a suitable configuration. | Implemented | 7.1.3.1 | unit test tests/unit/perf/recommend.test.js (20); full suite 771/771 | Recommendation from measured p95 against tier frame-time targets with an honesty gate (no measurement -> no tier), profile persist/restore, manual overrides taking precedence |  |
+| PERF-0008 | Allow manual overrides. | Implemented | 7.1.3.1 | unit test tests/unit/perf/recommend.test.js (20); full suite 771/771 | Recommendation from measured p95 against tier frame-time targets with an honesty gate (no measurement -> no tier), profile persist/restore, manual overrides taking precedence |  |
+| PERF-0009 | Save and restore profiles. | Implemented | 7.1.3.1 | unit test tests/unit/perf/recommend.test.js (20); full suite 771/771 | Recommendation from measured p95 against tier frame-time targets with an honesty gate (no measurement -> no tier), profile persist/restore, manual overrides taking precedence |  |
+| PERF-0010 | Avoid claiming impossible performance targets. | Implemented | 7.1.3.1 | unit test tests/unit/perf/recommend.test.js (20); full suite 771/771 | Recommendation from measured p95 against tier frame-time targets with an honesty gate (no measurement -> no tier), profile persist/restore, manual overrides taking precedence |  |
 | PERF-0011 | Avoid fabricated benchmark results. | Proposed | — | — | — |
 | PERF-0012 | Resolution and render scale. | Proposed | — | — | — |
 | PERF-0013 | Shadow distance and resolution. | Proposed | — | — | — |
