@@ -1,78 +1,30 @@
-# DRIVE AMERICA
+# Drive America
 
-A realistic, procedurally generated American open-world driving simulator that runs as
-**one self-contained HTML file** — no backend, no downloads, no WebAssembly, no network.
-Play in the browser: **https://freeparkingNY2012.github.io** (repo-root `index.html`),
-or download `dist/drive-america.html` from the latest GitHub Release and open it anywhere.
-
-> Status: v0.1.0 first playable increment. The full specification (1,669 tracked
-> requirements) is preserved in `SPEC.md`; progress is honest — see `CURRENT_STATE.md`,
-> `RELEASE_NOTES.md`, and `TASKS.md` for what exists today and what is still planned.
+A realistic procedural American open-world driving simulator in **one
+self-contained HTML file** — no WASM, no downloads, no network. Open
+`index.html` in any WebGL2 browser (or visit the GitHub Pages site).
 
 ## Play
+- **W/A/S/D** or arrows drive · **Space** handbrake · **C** camera ·
+  **E/Q** shift (manual) · **R** reverse/restart · **Esc** pause · **M** mute
+- Gamepad: stick steer, RT/LT pedals, bumpers shift (rumble only, not FFB) ·
+  Touch pedals appear on mobile.
+- Speed in town and a police patrol will come after you.
 
-- Boot → **Drive** → pick a car in the Garage → choose world seed / time / weather → **Start Driving**.
-- Defaults: `W` accelerate · `S` brake/reverse · `A`/`D` steer · `Space` handbrake ·
-  `E`/`Q` shift (Hardcore manual) · `C` camera · `L` lights · `Esc` pause ·
-  `1–6` HUD presets (Driving/Casual/Light Racing/Competitive/Performance/Debugging).
-- Gamepads and touch controls work where the browser supports them. Remapping, dead zones,
-  and sensitivity are in **Settings → Input**. Gamepad vibration is rumble only — true torque
-  force feedback is not available through standard browser gamepad APIs (tracked research).
-- **Performance Setup** runs a real measured benchmark (frame times) and recommends a quality preset.
-
-## World & simulation (v0.1.0)
-
-- Seeded procedural 2.6 km world: highway ring, arterial grid, small-town streets, rural curves,
-  terrain, instanced trees/buildings/lights/barriers/signs. Same seed ⇒ same world.
-- Fixed-timestep (120 Hz) vehicle physics: mass/load transfer, engine/gearbox, combined-slip
-  tires, suspension loads, aero, ABS/TC/ESC, tire/brake thermal state. Sim profiles:
-  Arcade / Assisted / Simulation / Hardcore over one coherent model.
-- Traffic on route loops + a police unit that pursues speeding and pulls you over.
-- 6-car garage roster. **All specifications are labeled “estimated”** pending manufacturer
-  source validation — nothing invented is presented as verified.
+## What's inside
+Seeded infinite world (interstates, city, suburbs, desert, forest,
+mountains), surface-aware driving physics, traffic, day/night + weather,
+5-car garage, procedural audio/textures — everything generated at runtime.
+Vehicle figures are labelled stylised archetypes, not verified factory data.
 
 ## Develop
-
-Requires Node.js (build-time only; the shipped file has zero dependencies).
-
 ```bash
-npm install     # esbuild (dev only, never shipped)
-npm test        # node --test: RNG, world connectivity/determinism, physics, save migration, vehicles
-npm run build   # bundle src/ -> dist/drive-america.html + index.html (single inline file)
-npm run check   # standalone gate: no external refs, no WASM, no network calls
+npm install
+npm test          # pure-core unit tests (physics, determinism, saves)
+npm run build     # -> index.html + dist/drive-america.html (single file)
+npm run check     # standalone gate: no WASM / no external refs
+npm run dev       # build + serve on 0.0.0.0:8080
 ```
-
-Source: `src/js/` ES modules (`rng`, `math3d`, `vehicles`, `world`, `physics`, `traffic`,
-`save` are pure/Node-testable; `renderer`, `input`, `audio`, `ui`, `main` are browser-only),
-`src/template.html` + `src/css/styles.css`, build/verify in `tools/`, tests in `tests/`,
-CI in `.github/workflows/ci.yml` (tests + build + standalone + artifact-match on every push/PR).
-
-## Project documents
-
-| Doc | Purpose |
-|---|---|
-| `SPEC.md` | Authoritative requirements (1,669 items) |
-| `REQUIREMENT_TRACEABILITY.md` | Every requirement → status/task/test (generated) |
-| `MASTER_PROMPT.md` / `AGENT_PROTOCOL.md` | Operating rules for human + AI contributors |
-| `ARCHITECTURE.md` · `DECISIONS.md` · `ROADMAP.md` | System design, ADRs, phases |
-| `TASKS.md` · `TASK_TEMPLATE.md` | Hierarchical atomic backlog (4+ level IDs) |
-| `COMPATIBILITY_MATRIX.md` · `ASSET_MANIFEST.md` | Capability honesty + asset provenance (all assets procedural) |
-| `TEST_PLAN.md` · `QUALITY_GATES.md` · `RELEASE_NOTES.md` | Validation, gates, release history |
-| `CURRENT_STATE.md` · `NEXT_TASK.md` | Verified state + exact next work |
-
-GitHub Issues are the live task-claim records; branch/PR/release history preserves the work.
-
-## License
-
-Project code is released under the MIT License (see below). All in-game content is
-procedurally generated by this code at runtime — no third-party assets are shipped.
-Vehicle names are factual references only; no manufacturer logos/trademarks are used.
-
-MIT License — Copyright (c) 2026 Drive America contributors. Permission is hereby granted,
-free of charge, to any person obtaining a copy of this software and associated documentation
-files (the "Software"), to deal in the Software without restriction, including without
-limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
-sell copies of the Software, and to permit persons to whom the Software is furnished to do
-so, subject to the following conditions: The above copyright notice and this permission
-notice shall be included in all copies or substantial portions of the Software.
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+Docs: SPEC.md (requirements) · MASTER_PROMPT.md · AGENT_PROTOCOL.md ·
+ARCHITECTURE.md · TASKS.md / NEXT_TASK.md · REQUIREMENT_TRACEABILITY.md · REQUIREMENT_TRACEABILITY_FULL.md (complete generated inventory) ·
+TEST_PLAN.md · QUALITY_GATES.md · ASSET_MANIFEST.md.

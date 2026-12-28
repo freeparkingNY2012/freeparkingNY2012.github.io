@@ -1,70 +1,46 @@
-# DRIVE AMERICA — ROADMAP
+# Drive America — Roadmap (no time estimates, per MASTER_PROMPT §6)
 
-Ordered phases and dependencies. No dates, durations, or time estimates anywhere (MASTER §6).
-Task detail lives in `TASKS.md`; requirement detail in `SPEC.md` / `REQUIREMENT_TRACEABILITY.md`.
+Phases are dependency-ordered; leaf tasks live in TASKS.md (≥4-level IDs).
 
-## Phase 1 — Bootstrap & technology evaluation
-Repo/GitHub state reconciled; requirement IDs assigned (1,669); traceability, architecture,
-decisions, compatibility, asset, test-plan, and quality-gate documents created; Godot evaluated
-and disqualified for browser runtime (ADR-001); WebGL2 custom renderer chosen (ADR-002).
-**Exit evidence:** docs committed, labels + first Issues created, ADR-001/002 recorded.
+## Phase 1 — Bootstrap & toolchain (done v0.1.0)
+Docs set, requirement IDs, task tree, GitHub issues, esbuild single-file build,
+standalone gate, Node test harness. (Tasks 1.x)
 
-## Phase 2 — Core foundation
-Seeded RNG/noise, math, fixed-timestep loop, versioned persistence, input abstraction
-(keyboard/gamepad/touch + honest rumble), procedural audio, esbuild single-file packaging,
-standalone checker, CI.
-**Depends on:** Phase 1. **Exit evidence:** `npm test` green; built artifact passes standalone check.
+## Phase 2 — Deterministic world core (done v0.1.0, hardening next)
+Seeded RNG/noise, districts, grid+interstate roads, terrain-following strips,
+chunk streaming, instanced scenery, colliders. Next: bridges/tunnels,
+interchanges, richer signs. (2.x)
 
-## Phase 3 — Procedural world
-Seeded terrain heightfield; road graph (highway ring + interchanges simplified, arterial grid,
-town grid, rural curves) with connectivity validation; road ribbons + intersection discs;
-surface lookup shared by physics/render/traffic; instanced props (vegetation, buildings,
-lights, signs, barriers); then chunk streaming (3.6.x) behind the same sampler API.
-**Depends on:** Phase 2. **Exit evidence:** determinism + connectivity + surface-consistency tests.
+## Phase 3 — Vehicle catalogue & presentation (v0.1.0 base)
+5 archetypes + procedural meshes (wheels steer/spin, lights, paint, police
+livery). Next: interiors/cockpit, dirt/damage, brake glow, more categories
+with sourced data discipline. (3.x)
 
-## Phase 4 — Vehicle simulation
-Mass/chassis loads, steering (Ackermann), engine/gearbox/drivetrain, Pacejka-inspired tires
-(combined slip, load/temperature/wear), suspension loads, aero, assists per sim-depth profile,
-damage/failure state variables, telemetry hooks. Validation scenarios in `tests/physics.test.mjs`.
-**Depends on:** Phase 2 (world surface API in Phase 3 for integration tests).
+## Phase 4 — Dynamics core (v0.1.0 base)
+Pure physics model done; next: suspension travel model, tyre temperature/
+wear, drivetrain losses, damage/failures, thermal systems. (4.x)
 
-## Phase 5 — Rendering
-WebGL2: terrain/road materials, sky/sun/fog/time-of-day, instanced props, vehicle meshes with
-lights, single-cascade shadows, rain, headlight spotlights, tonemapping, cameras, adaptive
-resolution. Advanced SPEC §5 techniques enter only as measured, benchmarked increments.
-**Depends on:** Phase 3 world data.
+## Phase 5 — Rendering & environment (v0.1.0 base)
+Day/night, weather, rain, fog, headlights, ACES, shadows, MSAA.
+Next: evaluate post chain (SMAA/bloom options), reflections, volumetrics —
+each via prototype+measurement per SPEC §18, never by nameplate. (5.x)
 
-## Phase 6 — Traffic & police
-Route-loop traffic v1 (done in first playable increment) → full graph routing, intersection
-right-of-way, traffic lights, merging/yielding; police spawn/pursuit/interaction polish.
-**Depends on:** Phases 3–4.
+## Phase 6 — Traffic & police AI (v0.1.0 base)
+Grid lane following + pursuit. Next: routing on road graph, intersections/
+lights, lane changes, merge/yield, density by district. (6.x)
 
-## Phase 7 — Vehicle content
-Data schema with provenance (done v0.1.0, all `estimated`); expand roster; validate specs against
-manufacturer sources to raise confidence; per-vehicle aero/body variants; damage visuals.
-**Depends on:** Phase 4 parameters, Phase 5 presentation.
+## Phase 7 — Inputs & audio (v0.1.0 base)
+Keyboard/gamepad/touch, procedural audio. Next: remapping UI, calibration/
+dead-zones UI, wheel/pedal adapters where browser APIs permit. (7.x)
 
-## Phase 8 — Game experience (UX)
-Boot/menu/garage/world-entry/HUD presets/pause/settings/save-resume polish; input configuration
-UI (remapping, calibration); touch layout refinements. (First playable version in v0.1.0.)
-**Depends on:** Phases 2–5.
+## Phase 8 — UX, saves, performance systems (v0.1.0 base)
+Menus/HUD/presets-lite, versioned save, tiers/auto/benchmark.
+Next: full UI presets (Driving…Debugging), profiles export, deeper telemetry. (8.x)
 
-## Phase 9 — Performance system
-Capability detection, measured benchmark + recommendation (v0.1.0), quality presets, adaptive
-quality from measured bottlenecks, regression budgets in CI.
-**Depends on:** Phase 5.
+## Phase 9 — Validation & release hardening
+Real-browser/device manual pass, perf regression checks, Pages verification.
+Gate: QUALITY_GATES.md. (9.x)
 
-## Phase 10 — Audio completion
-Engine/load/wind/tire/suspension/collision/weather/traffic layers, interior/exterior mixing,
-spatialization where supported. (Procedural core in v0.1.0.)
-**Depends on:** Phase 2 audio core.
-
-## Phase 11 — Release engineering
-Standalone/WASM/external-dependency gates in CI, GitHub Pages verification, tagged releases
-with the standalone HTML artifact and honest limitations. (v0.1.0 cut at first playable increment.)
-**Depends on:** all phases, continuously.
-
-## Dependency spine (critical path)
-1 → 2 → 3 → 5 → 8(first playable) → 4(integration) → 6 → 7 → 9 → 10, with 11 gating every release.
-Research tracks (WebGPU probe 1.2.1.3, WebHID FFB 13.x research in TASKS, baked-lighting study)
-run in parallel and feed decisions; they never block the spine.
+## Phase 10 — Advanced catalogues (research-track)
+SPEC §5/§7 technique inventories: prototype-and-measure each candidate
+(renderer compatibility first), record implement/defer/reject per §18.

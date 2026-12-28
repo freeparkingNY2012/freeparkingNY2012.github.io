@@ -1,45 +1,67 @@
-# DRIVE AMERICA — RELEASE NOTES
+# Drive America — Release Notes
 
-Versioning: `vMAJOR.MINOR.PATCH` tags. Every release: summary · task IDs · test evidence ·
-known limitations · standalone artifact. No dates-as-schedules; release history only.
+## v0.1.2 — Longitudinal load transfer (task 4.2.2.1, Issue #10)
+- Dynamic axle loads from previous-substep acceleration (per-vehicle
+  weightFront in catalogue): launch squats onto the rear axle, braking dives
+  forward. Driven-axle load modulates grip limit (RWD gains bite, FWD loses
+  it) and body pitch uses the loads. Unit-tested; 15/15 pass.
 
-## v0.1.0 — First playable procedural-world increment
+## v0.1.1 — Hotfix + lifetime progress (task 8.2.2.1, Issue #16)
+- Fixed: v0.1.0 `startDrive` referenced `settings.progress` before the save
+  schema defined it (Drive button would throw for fresh saves). Caught by
+  post-merge audit of a parallel-edit race that also dropped the chunk-seam
+  road de-duplication, finer ground mesh (seg 20→36) and traffic heading
+  easing — all restored and verified by grep + gates.
+- Added: lifetime progress persistence (distance/top-speed/drives banked
+  every 5 s, on pause, vehicle swap, tab hide/unload; shown on main menu,
+  pause screen and HUD odometer). Unit-tested (`bankProgress`).
+- Verified: `npm test` 14/14, build + standalone gate pass.
 
-**Summary.** Bootstrap completed and first dependency-ready stack implemented end-to-end:
-documentation set + 1,669 requirement IDs + hierarchical backlog; deterministic seeded world
-(terrain, highway ring, arterial/town grids, rural roads) with validated graph connectivity;
-fixed-step vehicle physics (mass/loads, engine/gearbox, Pacejka-inspired tires with combined
-slip, suspension loads, aero, ABS/TC/ESC assists, thermal/wear state); custom WebGL2 renderer
-(instanced props, shadows, sky/sun/fog/time-of-day, rain/wetness, headlight spotlights);
-traffic on route loops + police pursuit; 6-vehicle garage roster (all specs `estimated`);
-full game flow (boot → menu → garage → world setup → drive → pause → settings);
-6 HUD presets; keyboard/gamepad/touch input with remapping (rumble labeled honestly, no
-torque-FFB claim); procedural WebAudio; versioned localStorage saves; measured benchmark +
-quality presets + Church adaptive resolution; single-file build + standalone checker + CI.
+## v0.1.0 — First playable procedural drive (single HTML)
+Status: built + unit-tested + standalone-gated. Real-browser manual pass owed
+(see TEST_PLAN.md); do not treat as fully validated.
 
-**Task IDs:** Phase 1 (1.1.x, 1.2.1.1–1.2.1.2), Phase 2 (2.1.x–2.7.x), Phase 3 v1 (3.1.x–3.5.x),
-Phase 4 v1 (4.1.x–4.8.x), Phase 5 v1 (5.1.x–5.10.x), Phase 6 v1 (6.1.x partial, 6.3.x basic),
-Phase 7 v1 (7.1.x schema, 7.2.x initial roster), Phase 8 v1 (8.1.x–8.3.x), Phase 9 v1
-(9.1.x–9.4.x), Phase 11 (11.1.x–11.3.x). Detail in TASKS.md.
+### Added
+- Single self-contained HTML deliverable (three.js inlined, **no WASM**, no
+  network, no external assets) — works from GitHub Pages or `file://`.
+- Deterministic procedural infinite world: seeded terrain, road grid with
+  wider interstate lines, district rings (city/suburban/smalltown/rural/
+  desert/forest/mountain), chunk streaming (3×3), procedural canvas textures
+  (asphalt+markings, grass, sand, buildings, houses).
+- Driveable car with pure-model physics: torque curve, auto/manual gearbox +
+  reverse, ABS brakes w/ heat fade, aero+rolling drag, bicycle steering,
+  surface grip (asphalt/wet/gravel/grass/sand), wheelspin + TCS, sim-depth
+  profiles (arcade/assisted/simulation/hardcore).
+- 5 vehicle archetypes in a garage (labelled stylised, not verified specs),
+  lane-following traffic, speeding police pursuit with bust/restart.
+- Day/night cycle, weather (clear/rain/fog/storm) with wet roads + rain
+  particles, headlights/lamps at night, chase/hood/cinematic cameras.
+- Full game flow: boot → main menu → garage/settings/how-to → driving HUD
+  (speed/gear/RPM/minimap/odometer) → pause. Keyboard + gamepad (rumble) +
+  touch controls. Procedural WebAudio engine/tyre/rain/collision sounds.
+- Settings + versioned localStorage save (seed, vehicle, quality, assists,
+  weather/time, units, audio, traffic). Quality tiers + measured-FPS auto
+  mode + real-render benchmark + perf overlay.
+- Bootstrap docs per MASTER_PROMPT §4, hierarchical task tree (TASKS.md),
+  requirement traceability, ADRs (incl. Godot rejected: WASM-only export).
 
-**Test evidence (recorded at release):**
-- `npm test` — **31/31 pass** (RNG/world/physics/save/vehicle suites, see TEST_PLAN.md).
-- `npm run build` — builds `dist/drive-america.html` + `index.html` (127 KiB single file);
-  `node tools/check-standalone.mjs` — **PASS** (no external refs/WASM/network calls).
-- Live preview served from the built `index.html` and fetched over HTTP for the release.
-- Honest gap: the release sandbox has no GPU browser, so WebGL2 runtime/visual verification
-  in a real browser is pending first human run — `COMPATIBILITY_MATRIX.md` lists every
-  browser as expected-but-untested until a recorded run exists. Physics/world/save behavior
-  is covered by the Node suites above; shader compilation will surface immediately on any
-  unsupported path via the boot screen's error reporting.
+### Verification
+- `npm test`: 13/13 pass. `npm run build` + `npm run check`: pass (~800 KiB).
+- One real bug caught by tests pre-release: wheelspin didn't cost acceleration
+  without TCS — fixed in physics model, test kept.
 
-**Known limitations (honest, tracked in TASKS.md):**
-- Finite 2.6 km world generated whole at load; chunk streaming not yet implemented (3.6.x).
-- Traffic follows route loops; full graph routing/intersections right-of-way pending (6.1.x+).
-- Bicycle-model physics; simplified thermal/wear; no multi-body chassis flex.
-- No true torque force feedback (standard Gamepad API limitation; rumble only).
-- No baked GI/lightmaps, single shadow cascade, no HDR pipeline, no TAA/FSR (render scale only).
-- Vehicle specs are estimates pending manufacturer-source validation (confidence labels shown).
-- WebGPU not yet implemented; WebGL2 is the baseline renderer.
+### Known limitations
+WebGL2 required; no vehicle interiors; traffic is grid-lane following (no
+traffic lights/routing); no post-processing beyond tone mapping; manual
+browser/device pass still owed. See CURRENT_STATE.md.
 
-**Artifact:** `dist/drive-america.html` (identical to repo-root `index.html` served by GitHub Pages).
+## v0.1.3 — Parallel-branch reconciliation (PR #66)
+Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
+based on `5a19739`) into the v0.1.2 line. Shipped game unchanged
+(chunk-streamed three.js build). Added: complete generated requirement
+inventory `REQUIREMENT_TRACEABILITY_FULL.md` (1,669 rows,
+`tools/gen_traceability.py`), tested pure core `src/js/` + suites
+(`tests/*.test.mjs`; combined `npm test` runs both suites), CI workflow,
+and merged bootstrap decisions. The duplicate custom-WebGL2 shell from the
+parallel branch was removed in favour of the shipped renderer.
+Verification: combined `npm test`, `npm run build`, `npm run check` (see PR #66).

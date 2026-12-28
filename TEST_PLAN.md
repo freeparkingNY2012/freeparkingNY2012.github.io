@@ -1,41 +1,42 @@
-# DRIVE AMERICA — TEST PLAN
+# Drive America — Test Plan
 
-Strategy maps to SPEC §16 and MASTER §18. Honest rule: a test that does not exist is listed
-as planned work, never implied green.
+## Automated (Node, runs anywhere) — `npm test`, `npm run build`, `npm run check`
+13 unit tests in `tests/core.test.js` cover the pure core:
+- Determinism: `mulberry32` repeatability/seed divergence; `terrainHeight`,
+  `districtAt`, chunk tiling (`ROAD_SPACING*2 = CHUNK_SIZE`, negative coords).
+- Physics invariants: launch acceleration, auto-shift, braking to standstill
+  (no creep), 60 s full-throttle bounded top speed (finite, drag-limited),
+  steering yaw integration, wet-vs-dry grip difference, torque/rpm sanity.
+- Save: v1→v2 migration, garbage clamping; sim-profile assist tables.
+- Vehicles: catalogue sanity + "unverified" labelling present.
 
-## Automated (Node, `npm test` = `node --test tests/`)
+Gates (`tools/check-standalone.mjs`): single file exists; no `.wasm`; no
+external `<script src>`/stylesheet/`src|href` URLs; sane size; game marker.
 
-| Suite | File | Covers | Exists v0.1.0 |
-|---|---|---|---|
-| RNG determinism | `tests/rng.test.mjs` | Same seed ⇒ same stream; different seeds diverge; hash stability; noise range/determinism | Yes |
-| World generation | `tests/world.test.mjs` | Graph connectivity (BFS over all nodes), deterministic regeneration from seed, `surfaceAt` road consistency, height sampler finiteness | Yes |
-| Vehicle physics | `tests/physics.test.mjs` | Mass/axle-load initialization, stationary invariance, throttle acceleration, braking deceleration, steering yaw, double-run determinism | Yes |
-| Save/migration | `tests/save.test.mjs` | Defaults merge, version migration, corrupt-save fallback | Yes |
-| Vehicle data | `tests/vehicles.test.mjs` | Roster schema validity, confidence labels present (`estimated`), sane physical ranges | Yes |
+## Manual browser pass (owed — track in TASKS phase 9)
+Sandbox has no browser; the following are real-browser checks a human/agent
+with a browser must run and record honestly (never fabricate results):
+1. Load `index.html` from `file://` and from GitHub Pages preview.
+2. Boot→Enter→Free Drive; drive 2 min (WASD), confirm no console errors.
+3. Cross ≥4 chunk boundaries in each district ring; confirm streaming, no
+   missing ground, no non-finite positions in HUD/minimap.
+4. Garage swap vehicle; settings seed change (world rebuilds); weather rain
+   (grip visibly lower, rain points), fog, night headlights.
+5. Speed in city >2 s ⇒ police appears; stop ⇒ busted; R restarts.
+6. Gamepad if available (steer/gas/brake/shift/rumble); touch device/emulator
+   (buttons drive the car). Cameras C: chase/hood/cinematic.
+7. Pause/resume; mute M; reload ⇒ save restored; Reset save ⇒ defaults.
+8. Perf overlay on: numbers correlate with Settings→Run benchmark output.
+9. Low-end sanity: quality Low still drives; Auto steps down under load.
 
-## Build & packaging gates (CI, `.github/workflows/ci.yml`)
+## Performance validation
+- In-game benchmark = real timed renders of live scene (no synthetic claims).
+- Perf overlay FPS/ms/calls/tris come from `renderer.info` + clock (measured).
+- Regression watch: build size, chunk build hitches, auto-tier oscillation.
 
-| Check | Command | Covers |
-|---|---|---|
-| Standalone artifact | `node tools/check-standalone.mjs dist/drive-america.html` | No external `http(s)` runtime refs, no `<script src>`, no WASM, no module imports in shipped file |
-| Build reproducibility | `node tools/build.mjs` then git-diff the committed `index.html` | Committed artifact matches source build |
-| Syntax/static | esbuild bundle (fails on syntax errors) | JS parses and bundles |
+## Distinguish value kinds (SPEC §16)
+Measured (FPS, benchmark) vs simulated (physics) vs estimated (none claimed)
+vs externally verified (none claimed for vehicle data) — labelled as such.
 
-## Manual / browser validation (record evidence in the releasing PR/Issue; never fabricate)
-
-- Boot → menu → garage → drive flow on a real browser; WebGL2 unsupported screen path.
-- HUD presets 1–6 visibility; pause/settings persistence across reload (localStorage).
-- Keyboard + gamepad + touch smoke tests; remapping capture; rumble labeling.
-- Benchmark run: numbers recorded in RELEASE_NOTES with browser/device context.
-- GitHub Pages: load the published URL, confirm single-file play with network disabled
-  (devtools "offline") after first load.
-- Visual regression: screenshots attached to PRs for rendering changes (no automated
-  pixel-diff harness in v0.x — tracked as planned work, Phase 11).
-
-## Planned (tracked in TASKS.md, not claimed done)
-
-- Input calibration automated checks (dead zone/curve math is unit-testable — add suite).
-- Renderer capability fallback tests (mock WebGL2 absence at boot).
-- Performance regression budgets (benchmark percentiles vs stored baseline).
-- Fixed-timestep framerate-independence soak test (same input script at different frame
-  chunking ⇒ same final state).
+Suite note (v0.1.3): `npm test` also runs `tests/*.test.mjs` (parallel-branch
+pure core: RNG/world/physics/save/vehicle suites, 31 tests).

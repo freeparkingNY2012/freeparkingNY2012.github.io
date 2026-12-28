@@ -1,38 +1,26 @@
-#!/usr/bin/env node
-// Bundle src/ into ONE self-contained HTML file (MASTER §3.1):
-//   dist/drive-america.html  (release artifact)
-//   index.html               (identical copy served by GitHub Pages from repo root)
+// Build the single-file deliverable: esbuild bundle (three inline) injected
+// into index.template.html -> dist/drive-america.html and ./index.html (Pages).
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const result = await build({
-  entryPoints: [join(root, 'src/js/main.js')],
-  bundle: true,
-  format: 'iife',
-  platform: 'browser',
-  target: ['es2020'],
-  minify: true,
-  legalComments: 'none',
-  write: false,
-  logLevel: 'warning',
+  entryPoints: [resolve(root, 'src/main.js')],
+  bundle: true, format: 'iife', platform: 'browser',
+  target: ['es2020'], minify: true, write: false,
+  define: { 'process.env.NODE_ENV': '"production"' },
 });
-const js = result.outputFiles[0].text;
-if (js.includes('</script')) {
-  throw new Error('Bundled JS contains a closing script tag sequence — refusing to emit broken HTML.');
-}
-
-const template = readFileSync(join(root, 'src/template.html'), 'utf8');
-const css = readFileSync(join(root, 'src/css/styles.css'), 'utf8');
-if (!template.includes('/*__CSS__*/') || !template.includes('/*__JS__*/')) {
-  throw new Error('src/template.html is missing the /*__CSS__*/ or /*__JS__*/ placeholder.');
-}
-const html = template.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => js);
-
-mkdirSync(join(root, 'dist'), { recursive: true });
-writeFileSync(join(root, 'dist/drive-america.html'), html);
-writeFileSync(join(root, 'index.html'), html);
-console.log(`Built dist/drive-america.html + index.html (${(html.length / 1024).toFixed(1)} KiB, JS ${(js.length / 1024).toFixed(1)} KiB)`);
+if (!result.outputFiles?.length) throw new Error('esbuild produced no output');
+let js = result.outputFiles[0].text;
+// Safety: a "</script>" sequence inside the bundle would break the inline tag.
+js = js.split('</script>').join('<\\/script>');
+const template = readFileSync(resolve(root, 'index.template.html'), 'utf8');
+if (!template.includes('/*__BUNDLE__*/')) throw new Error('template missing bundle placeholder');
+const html = template.replace('/*__BUNDLE__*/', () => js);
+mkdirSync(resolve(root, 'dist'), { recursive: true });
+writeFileSync(resolve(root, 'dist/drive-america.html'), html);
+writeFileSync(resolve(root, 'index.html'), html);
+console.log(`built dist/drive-america.html + index.html (${(html.length / 1024).toFixed(0)} KiB, gzip-uncompressed; no WASM, no external refs)`);
+console.log('bundle js bytes:', result.outputFiles[0].text.length);
