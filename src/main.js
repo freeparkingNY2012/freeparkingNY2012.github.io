@@ -454,6 +454,7 @@ function buildCarMesh(spec, opts = {}) {
   const accent = new THREE.MeshStandardMaterial({ color: opts.police ? 0x1b3a6b : spec.accent, roughness: 0.5, metalness: 0.3 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x141c24, roughness: 0.12, metalness: 0.7 });
   const L = spec.length, W = spec.width;
+  const bodyStyle = spec.bodyStyle || (spec.id === 'patrol-suv' ? 'suv' : 'coupe');
   const bodyH = spec.height * 0.52;
   const body = new THREE.Mesh(GEO.box, paint);
   body.scale.set(W, bodyH, L); body.position.y = 0.32 + bodyH / 2;
@@ -463,11 +464,12 @@ function buildCarMesh(spec, opts = {}) {
   nose.scale.set(W * 0.92, bodyH * 0.62, L * 0.2); nose.position.set(0, 0.32 + bodyH * 0.55, L * 0.48);
   nose.castShadow = true; g.add(nose);
   const cab = new THREE.Mesh(GEO.box, glass);
-  cab.scale.set(W * 0.86, spec.height * 0.42, L * (opts.police ? 0.44 : 0.4));
-  cab.position.set(0, 0.32 + bodyH + spec.height * 0.2, -L * 0.03);
+  const cabLength = bodyStyle === 'wagon' ? 0.54 : bodyStyle === 'pickup' ? 0.32 : opts.police ? 0.44 : 0.4;
+  cab.scale.set(W * 0.86, spec.height * 0.42, L * cabLength);
+  cab.position.set(0, 0.32 + bodyH + spec.height * 0.2, bodyStyle === 'pickup' ? -L * 0.12 : -L * 0.03);
   cab.castShadow = true; g.add(cab);
   const roof = new THREE.Mesh(GEO.box, accent);
-  roof.scale.set(W * 0.8, 0.07, L * 0.36); roof.position.set(0, cab.position.y + spec.height * 0.22, cab.position.z);
+  roof.scale.set(W * 0.8, 0.07, L * cabLength * 0.9); roof.position.set(0, cab.position.y + spec.height * 0.22, cab.position.z);
   g.add(roof);
   if (opts.police) {
     const stripe = new THREE.Mesh(GEO.box, accent); stripe.scale.set(W + 0.02, 0.22, L * 0.96); stripe.position.y = 0.62; g.add(stripe);
@@ -482,6 +484,12 @@ function buildCarMesh(spec, opts = {}) {
   // Exterior trim/details (cheap boxes, shared materials per car)
   const trim = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.6, metalness: 0.3 });
   const addBox = (mat, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(GEO.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  if (bodyStyle === 'pickup') {
+    // Open-bed cue: floor, side walls, and tailgate around the shorter cab.
+    addBox(paint, W * 0.9, 0.1, L * 0.42, 0, 0.32 + bodyH * 0.55, -L * 0.28);
+    for (const sx of [-1, 1]) addBox(paint, 0.1, 0.34, L * 0.42, sx * W * 0.45, 0.32 + bodyH * 0.78, -L * 0.28);
+    addBox(paint, W * 0.9, 0.34, 0.1, 0, 0.32 + bodyH * 0.78, -L * 0.49);
+  }
   addBox(trim, W * 0.98, 0.22, 0.18, 0, 0.42, L * 0.52);            // front bumper
   addBox(trim, W * 0.98, 0.22, 0.18, 0, 0.42, -L * 0.52);           // rear bumper
   addBox(trim, W * 0.55, 0.16, 0.05, 0, 0.32 + bodyH * 0.62, L * 0.585); // grille
@@ -493,8 +501,8 @@ function buildCarMesh(spec, opts = {}) {
     for (const sx of [-1, 1]) addBox(trim, 0.06, 0.24, 0.06, sx * W * 0.32, 0.32 + bodyH + 0.12, -L * 0.46);
     addBox(accent, W * 0.85, 0.05, 0.26, 0, 0.32 + bodyH + 0.28, -L * 0.47);
   }
-  if (spec.id === 'muscle-rwd' || spec.id === 'mustang-gt-2026') addBox(accent, W * 0.28, 0.09, L * 0.18, 0, 0.32 + bodyH + 0.04, L * 0.34); // hood scoop
-  if (spec.id === 'patrol-suv') for (const sx of [-1, 1]) addBox(trim, 0.06, 0.05, L * 0.3, sx * W * 0.3, cab.position.y + spec.height * 0.28, cab.position.z); // roof rails
+  if (bodyStyle === 'classic-muscle' || spec.id === 'muscle-rwd' || spec.id === 'mustang-gt-2026') addBox(accent, W * 0.28, 0.09, L * 0.18, 0, 0.32 + bodyH + 0.04, L * 0.34); // hood scoop
+  if (bodyStyle === 'wagon' || bodyStyle === 'suv') for (const sx of [-1, 1]) addBox(trim, 0.06, 0.05, L * 0.3, sx * W * 0.3, cab.position.y + spec.height * 0.28, cab.position.z); // roof rails
 
   // Lights
   const lampMat = new THREE.MeshStandardMaterial({ color: 0x444444, emissive: 0xffe9b0, emissiveIntensity: 0.4 });
@@ -944,11 +952,13 @@ function renderGarage() {
     div.className = 'vehicle' + (v.id === settings.vehicleId ? ' sel' : '');
     const hex = '#' + v.color.toString(16).padStart(6, '0');
     const sourced = isManufacturerSourced(v);
+    const massLabel = sourced ? `${v.mass} kg` : `~${v.mass} kg`;
+    const powerLabel = sourced ? `${v.powerKw} kW (sourced)` : `~${v.powerKw} kW (estimated)`;
     const provenance = sourced
-      ? `<p>Manufacturer-backed fields: ${v.sourceFields.join(', ')}. Other gameplay fields remain estimated.</p><p><a href="${v.sourceUrl}" target="_blank" rel="noopener noreferrer">Ford technical specifications</a></p>`
+      ? `<p>Manufacturer-backed fields: ${v.sourceFields.join(', ')}. Other gameplay fields remain estimated.</p><p><a href="${v.sourceUrl}" target="_blank" rel="noopener noreferrer">${v.manufacturer} technical specifications</a></p>`
       : `<p>Estimated gameplay archetype · confidence ${v.confidence}.</p>`;
     div.innerHTML = `<h3><span class="swatch" style="background:${hex}"></span>${v.name}</h3>
-      <p>${v.category} · ${v.drivetrain} · ${v.mass} kg · ${v.powerKw} kW (${sourced ? 'sourced fields' : 'gameplay'}) · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
+      <p>${v.category} · ${v.drivetrain} · ${massLabel} · ${powerLabel} · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
       <p>${v.note}</p>${provenance}`;
     div.addEventListener('click', () => { setVehicle(v.id); renderGarage(); syncSettingsUI(); });
     list.appendChild(div);

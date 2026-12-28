@@ -93,6 +93,33 @@ export const VEHICLES = [
     color: 0xc22430, accent: 0x111111,
     drivetrain: 'RWD', engineSoundBase: 55,
   },
+  {
+    id: 'full-size-pickup', name: 'Full-Size Pickup (AWD)', category: 'Truck / utility',
+    bodyStyle: 'pickup', confidence: 0.35, note: 'Stylised archetype — not verified factory data.',
+    mass: 2600, weightFront: 0.58, powerKw: 290, torqueNm: 640, redlineRpm: 6000, idleRpm: 650,
+    gears: [3.8, 2.2, 1.5, 1.1, 0.85, 0.7], finalDrive: 3.73, wheelRadius: 0.39,
+    brakeForce: 13500, grip: 0.96, dragCd: 0.43, frontalArea: 3.1,
+    length: 5.65, width: 2.05, height: 1.95, color: 0x38536b, accent: 0x171717,
+    drivetrain: 'AWD', engineSoundBase: 48,
+  },
+  {
+    id: 'classic-muscle', name: 'Classic Muscle Coupe (RWD)', category: 'Classic American muscle',
+    bodyStyle: 'classic-muscle', confidence: 0.35, note: 'Stylised archetype — not verified factory data.',
+    mass: 1650, weightFront: 0.55, powerKw: 300, torqueNm: 540, redlineRpm: 6200, idleRpm: 700,
+    gears: [3.0, 2.0, 1.4, 1.0, 0.8, 0.65], finalDrive: 3.55, wheelRadius: 0.33,
+    brakeForce: 9500, grip: 1.0, dragCd: 0.39, frontalArea: 2.25,
+    length: 4.9, width: 1.9, height: 1.35, color: 0x8b1e1e, accent: 0x111111,
+    drivetrain: 'RWD', engineSoundBase: 52,
+  },
+  {
+    id: 'family-wagon', name: 'Family Wagon (AWD)', category: 'Wagon / family',
+    bodyStyle: 'wagon', confidence: 0.35, note: 'Stylised archetype — not verified factory data.',
+    mass: 1750, weightFront: 0.58, powerKw: 180, torqueNm: 350, redlineRpm: 6000, idleRpm: 750,
+    gears: [3.5, 2.1, 1.5, 1.1, 0.85, 0.7], finalDrive: 3.4, wheelRadius: 0.33,
+    brakeForce: 10000, grip: 1.0, dragCd: 0.32, frontalArea: 2.35,
+    length: 4.85, width: 1.85, height: 1.5, color: 0x5b6f52, accent: 0x222222,
+    drivetrain: 'AWD', engineSoundBase: 45,
+  },
 ];
 export function getVehicle(id) { return VEHICLES.find(v => v.id === id) || VEHICLES[0]; }
 

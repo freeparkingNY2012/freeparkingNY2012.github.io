@@ -129,5 +129,5 @@ WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 �
 hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
-interior audio switch #43 🔄 camera mix implemented (manual listening owed) · WebHID FFB research #45 · verify script #47 ✅ local gate integrated.
+interior audio switch #43 🔄 camera mix implemented (manual listening owed) · roster expansion #40 🔄 estimated variants tested · WebHID FFB research #45 · verify script #47 ✅ local gate integrated.
 Chunk streaming (their #29) is already implemented on this line — superseded.

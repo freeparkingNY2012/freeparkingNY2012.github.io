@@ -36,8 +36,10 @@
   published technical specifications. Its `confidence: 1` is valid only with
   `sourceUrl`, `specSource`, `sourceFields`, and `confidenceByField`; unsourced
   handling/gameplay fields remain `0.35`. The garage displays the source and
-  distinguishes sourced fields from estimates. No manufacturer media or
-  trademarks are redistributed.
+  distinguishes sourced fields from estimates. Issue #40 adds pickup, classic
+  muscle, and wagon archetypes with the same estimated `0.35` labelling and
+  procedural body variants; it does not upgrade their provenance. No
+  manufacturer media or trademarks are redistributed.
 
 ## ADR-006 — localStorage v2 save with migration
 - Versioned schema, tested migration, garbage-safe clamping. No cookies/backend.

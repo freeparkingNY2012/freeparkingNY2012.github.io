@@ -13,8 +13,10 @@
   and per-field confidence; unsourced gameplay values remain estimated.
 - **4.2.6.2 / Issue #103:** added signed terrain-grade gravity to the shipped
   longitudinal model, including brake holding and coasting resistance tests.
-  The combined suite is **69/69**; manual listening, browser, and spatial-audio
-  acceptance remain open.
+- **7.2.1.2 / Issue #40:** added estimated full-size pickup, classic muscle,
+  and family wagon archetypes with procedural body variants and physics smoke
+  tests; their provenance remains unverified. The combined suite is **70/70**;
+  manual listening, browser, and spatial-audio acceptance remain open.
 
 ## v0.1.8 — Cockpit interior + visual fixes (task 3.2.2.1, Issue #9)
 - Cockpit in hood camera: dash, twin gauge faces with live needles, steering

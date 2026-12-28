@@ -1,28 +1,31 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- Baseline restored with `npm ci`; `npm run build` ✅ (~821 KiB single file)
+- Baseline restored with `npm ci`; `npm run build` ✅ (~822 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
 - `npm run verify` ✅ tests + build + standalone + stale/artifact-match gate
   (the deliberate stale-artifact probe also failed safely).
-- `npm test` ✅ **69/69 pass** combined suites: the v0.1.8 shipped-line and
+- `npm test` ✅ **70/70 pass** combined suites: the v0.1.8 shipped-line and
   cockpit tests, retained pure-core tests including the #28 frame-chunk soak,
   3 interchange prototype tests, 3 camera-acoustic tests, provenance tests,
-  and signed-grade dynamics tests.
+  signed-grade dynamics tests, and expanded-roster physics smoke tests.
 - Issue #38 is claimed: the roster includes one Ford-backed 2026 Mustang GT
   record with source URL and per-field confidence; the other five remain
   explicitly estimated archetypes.
 - Issue #43 is in review with manual audible/browser acceptance still owed.
-- Issue #103 is claimed: signed terrain grade now feeds the shipped
-  longitudinal physics model for player and police vehicles. Brake holding and
-  rolling behavior are tested; visual/device acceptance is not claimed.
+- Issue #103 is in review: signed terrain grade feeds the shipped longitudinal
+  physics model for player and police vehicles. Brake holding and rolling
+  behavior are tested; visual/device acceptance is not claimed.
+- Issue #40 is in review: three additional estimated body archetypes and their
+  procedural mesh variants are implemented; browser visual inspection remains
+  owed.
 - GitHub Pages API reported `status: built` for main `/` before this merge
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
 ## Shipped through v0.1.8 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
-7 district types), 5 estimated archetypes + 1 Ford-backed 2026 GT record, pure-model physics with
+7 district types), 8 estimated archetypes + 1 Ford-backed 2026 GT record, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **graph-
 routed traffic with district density gating and signal stop/go
 behaviour in urban districts **with synced visual signal heads**,

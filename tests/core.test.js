@@ -260,13 +260,13 @@ test('input calibration: snapshot applies pad calibration, keyboard stays exact'
   assert.deepEqual(migrateSave(null).inputCalibration, DEFAULT_CALIBRATION);
 });
 test('vehicle catalogue keeps estimated archetypes distinct from sourced fields', () => {
-  assert.equal(VEHICLES.length, 6);
+  assert.equal(VEHICLES.length, 9);
   const sourced = VEHICLES.filter(isManufacturerSourced);
   assert.equal(sourced.length, 1, 'exactly one manufacturer-backed roster entry');
   for (const v of VEHICLES) {
     assert.ok(v.mass > 900 && v.mass < 3000);
     assert.ok(v.gears.length >= 4);
-    assert.ok(v.length > 4 && v.length < 5.6);
+    assert.ok(v.length > 4 && v.length < 6.2);
     if (isManufacturerSourced(v)) {
       assert.equal(v.manufacturer, 'Ford');
       assert.equal(v.model, 'Mustang');
@@ -289,6 +289,21 @@ test('vehicle catalogue keeps estimated archetypes distinct from sourced fields'
   }
   assert.equal(getVehicle('nope'), VEHICLES[0]);
 });
+test('expanded roster keeps body variants estimated and drives each entry', () => {
+  for (const id of ['full-size-pickup', 'classic-muscle', 'family-wagon']) {
+    const spec = getVehicle(id);
+    assert.equal(spec.confidence, 0.35, id);
+    assert.match(spec.note, /not verified/i, id);
+    assert.ok(spec.bodyStyle, id);
+    const state = createVehicleState(spec);
+    for (let i = 0; i < 120 * 2; i += 1) {
+      stepVehicle(state, spec, { throttle: 1, brake: 0, steer: 0 }, 1 / 120, SURFACES.asphalt, {});
+    }
+    assert.ok(state.speed > 0, `${id} should accelerate`);
+    assert.ok(Number.isFinite(state.x) && Number.isFinite(state.z) && Number.isFinite(state.rpm), id);
+  }
+});
+
 test('manufacturer-backed ten-speed vehicle drives through the physics model', () => {
   const spec = getVehicle('mustang-gt-2026');
   const state = createVehicleState(spec);
