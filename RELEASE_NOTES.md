@@ -293,6 +293,19 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.25 — Distance/density traffic LOD (5.1.4.1, Issue #294)
+- Added DOM-free `src/trafficLod.js` with high/medium/low population caps,
+  near/far fidelity profiles, deterministic nearest-entity selection, and a
+  tested frame-time accumulator with capped catch-up.
+- Wired the shipped traffic loop to reduced distant update/transform cadence
+  and quality/density pool budgets. Geometry, materials, routing, and signals
+  are unchanged; inactive pool entries remain reusable (ADR-014).
+- Added policy, cadence, budget, selection, and shipped-wiring tests. Suite
+  **143/143**, build + standalone gate pass. Measured output: HTML **894,211
+  bytes** (gzip **239,597**), inline JS **876,237 bytes** (gzip **234,086**).
+  Browser pop-in/FPS validation remains owed. #32 is reconciled as a retained
+  parallel-world graph task; shipped #11 curved ramps are not duplicated.
+
 ## v0.2.24 — One-shot police outcomes and cooldown (6.3.1.2, Issue #36)
 - Added pure `src/policeOutcomes.js`: pursue → stopped → outcome → cooldown,
   with a 1.6 s close/slow stop, first-warning/later-ticket accounting, and an

@@ -17,6 +17,7 @@ import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.j
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
 import { createPoliceInteraction, startPolicePursuit, updatePoliceInteraction, policeOutcomeMessage, sanitizePoliceProgress, POLICE_PHASES } from './policeOutcomes.js';
+import { trafficLodAt, trafficLodStep, trafficPopulationBudget } from './trafficLod.js';
 import { VIGNETTE_SHADER, sanitizePostFx, postFxPasses } from './postfx.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -24,7 +25,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 
-const BUILD = '0.2.24';
+const BUILD = '0.2.25';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -919,8 +920,27 @@ function makeTrafficCar(i) {
     rng: mulberry32(999 + i * 77), spawnSerial: 0, cooldown: 0,
     route: [], routeNodes: [], waypointIndex: 0,
     active: false, heading: 0, wheelSpin: 0,
+    lodAccumulator: 0, lodDetail: 1, lodLevel: 'near', renderTick: 0,
   };
   traffic.push(t); return t;
+}
+function syncTrafficPopulation() {
+  const want = trafficPopulationBudget(appliedQuality, settings.trafficDensity);
+  while (traffic.length < want) makeTrafficCar(traffic.length);
+  // Keep the allocation as a reusable high-water pool, but never leave
+  // entries beyond the current budget active or visible.
+  for (let i = want; i < traffic.length; i++) {
+    traffic[i].active = false; traffic[i].mesh.visible = false;
+    traffic[i].lodAccumulator = 0;
+  }
+  return want;
+}
+function resetTrafficPool(initial) {
+  const want = syncTrafficPopulation();
+  traffic.forEach((t, i) => {
+    if (i >= want) { t.active = false; t.mesh.visible = false; return; }
+    if (!t.active) respawnTraffic(t, player.x, player.z, initial);
+  });
 }
 function seededTrafficRng(t) {
   t.spawnSerial++;
@@ -929,6 +949,7 @@ function seededTrafficRng(t) {
   return t.rng;
 }
 function respawnTraffic(t, px, pz, initial) {
+  t.lodAccumulator = 0; t.lodDetail = 1; t.lodLevel = 'near'; t.renderTick = 0;
   const rng = seededTrafficRng(t);
   let startNode;
   if (initial) {
@@ -963,7 +984,12 @@ function respawnTraffic(t, px, pz, initial) {
   t.active = true; t.mesh.visible = true;
   return true;
 }
-function stepTraffic(t, dt, px, pz) {
+function stepTraffic(t, dt, px, pz, quality = 'high') {
+  const budget = trafficPopulationBudget(quality, settings.trafficDensity);
+  if (t.id >= budget) {
+    t.active = false; t.mesh.visible = false; t.lodAccumulator = 0;
+    return;
+  }
   if (!t.active) {
     if (t.mesh.visible) t.mesh.visible = false;
     t.cooldown = Math.max(0, (t.cooldown || 0) - dt);
@@ -971,6 +997,14 @@ function stepTraffic(t, dt, px, pz) {
     return;
   }
   if (!t.route?.length || t.waypointIndex >= t.route.length) { respawnTraffic(t, px, pz, false); return; }
+
+  const distance = Math.hypot(t.x - px, t.z - pz);
+  const lod = trafficLodAt(distance, quality);
+  t.lodLevel = lod.level; t.lodDetail = lod.detail;
+  const step = trafficLodStep(t, distance, dt, quality);
+  t.lodAccumulator = step.accumulator;
+  if (!step.shouldUpdate) return;
+  dt = step.dt;
 
   // Slow for a player vehicle immediately nearby; full collision response is
   // handled in the main loop. Route following itself lives in traffic.js.
@@ -981,7 +1015,11 @@ function stepTraffic(t, dt, px, pz) {
 
   t.wheelSpin += (t.speed / t.spec.wheelRadius) * dt;
   const st = { x: t.x, z: t.z, heading: t.heading, wheelSpin: t.wheelSpin, speed: t.speed, throttle: 0.3, brake: 0, yawRate: 0 };
-  syncCarMesh(t.mesh, t.spec, st, 0);
+  // Detail scaling reduces transform synchronization as well as simulation
+  // cadence; geometry and materials are unchanged.
+  t.renderTick = (t.renderTick || 0) + 1;
+  const renderEvery = lod.detail < 0.5 ? Math.max(2, Math.round(1 / lod.detail)) : 1;
+  if (t.renderTick % renderEvery === 0) syncCarMesh(t.mesh, t.spec, st, 0);
   if (Math.hypot(t.x - px, t.z - pz) > 620) respawnTraffic(t, px, pz, false);
 }
 
@@ -1132,6 +1170,7 @@ function applyQuality(q) {
   }
   scene.fog.far = c.far * (settings.weather === 'fog' ? 0.38 : settings.weather === 'storm' ? 0.6 : 1);
   qualityFactor.veg = c.veg; qualityFactor.bld = c.bld;
+  syncTrafficPopulation();
   // Rebuild chunks at new density
   for (const k of [...chunks.keys()]) disposeChunk(k);
   ensureChunks(player.x, player.z);
@@ -1341,8 +1380,9 @@ function readSettingsUI() {
 }
 for (const id of ['set-seed','set-profile','set-abs','set-tcs','set-manual','set-units','set-camera','set-traffic','set-quality','set-targetfps','set-time','set-weather','set-showperf','set-mute','set-volume','set-postfx','set-cal-steer-dz','set-cal-steer-expo','set-cal-pedal-dz','set-cal-pedal-expo']) {
   $(id).addEventListener('input', () => {
-    const seedBefore = settings.seed, qBefore = settings.quality, densBefore = traffic.length;
+    const seedBefore = settings.seed, qBefore = settings.quality, densityBefore = settings.trafficDensity;
     readSettingsUI(); syncSettingsUI();
+    if (settings.trafficDensity !== densityBefore) syncTrafficPopulation();
     if (parseInt($('set-seed').value, 10) !== seedBefore) {
       for (const k of [...chunks.keys()]) disposeChunk(k);
       traffic.forEach(t => { t.active = false; t.mesh.visible = false; });
@@ -1376,9 +1416,7 @@ function startDrive() {
   if (settings.quality !== 'auto') applyQuality(settings.quality);
   else applyQuality(devicePixelRatio > 1.5 ? 'high' : 'medium');
   // Traffic pool sized by density
-  const want = Math.round(4 + settings.trafficDensity * 16);
-  while (traffic.length < want) makeTrafficCar(traffic.length);
-  traffic.forEach((t, i) => { if (i < want && !t.active) respawnTraffic(t, player.x, player.z, true); if (i >= want) { t.active = false; t.mesh.visible = false; } });
+  resetTrafficPool(true);
   setMode('driving');
   toast('Free drive — follow the road, watch your speed in town 🚔');
 }
@@ -1752,7 +1790,7 @@ function animate() {
     }
     syncCarMesh(playerMesh, playerSpec, player, inp.steer);
     // traffic + police
-    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
+    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z, appliedQuality);
     // speeding enforcement
     const district = districtAt(player.x, player.z, settings.seed);
     const limit = (district === 'city' || district === 'suburban' || district === 'smalltown') ? 13.5 : 29;
@@ -1768,7 +1806,7 @@ function animate() {
     ensureChunks(player.x, player.z);
   } else {
     // idle world life for menu background
-    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
+    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z, appliedQuality);
     syncCarMesh(playerMesh, playerSpec, player, 0);
     if (audio.engineGain && mode !== 'driving') audio.engineGain.gain.value = mode === 'paused' ? 0 : (audio.engineGain.gain.value || 0);
   }
@@ -1853,9 +1891,7 @@ async function boot() {
   applyQuality(settings.quality === 'auto' ? 'high' : settings.quality);
   ensureChunks(player.x, player.z);
   // Pre-spawn some ambient traffic for the menu backdrop
-  const want = Math.round(4 + settings.trafficDensity * 16);
-  while (traffic.length < want) makeTrafficCar(traffic.length);
-  traffic.forEach(t => respawnTraffic(t, player.x, player.z, true));
+  resetTrafficPool(true);
   log('Ready. Procedural world live — highways, city, desert & forest streaming around you.');
   $('btn-enter').disabled = false;
   syncSettingsUI(); renderGarage(); applyHud();

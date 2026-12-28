@@ -71,7 +71,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 4.11 Numerics — 4.11.1.1 ✅ 120 Hz substep tests [PHY-013]
 
 ## 5 Rendering & environment
-- 5.1 Renderer — 5.1.1.1 ✅ three WebGL2, ACES, MSAA [VIS-006]; 5.1.1.2 🔄 benchmark = live-render timing [SYS-007]
+- 5.1 Renderer — 5.1.1.1 ✅ three WebGL2, ACES, MSAA [VIS-006]; 5.1.1.2 🔄 benchmark = live-render timing [SYS-007]; 5.1.4.1 ✅ distance/density traffic LOD + tier budgets (v0.2.25, #294) [WRL-013]
 - 5.2 Materials/lighting — 5.2.1.1 ✅ standard materials + canvas maps [VIS-001];
   5.2.2.1 ✅ PCF soft shadows, tier-sized [VIS-002]
 - 5.3 Environment — 5.3.1.1 ✅ sun cycle/day-night [VIS-003];
@@ -104,7 +104,8 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 8.1 Flow — 8.1.1.1 ✅ boot/menu/garage/settings/how/pause/HUD [UX-001];
   8.1.1.2 ✅ minimap [UX-003]; 8.1.2.1 ✅ six UI presets as mixable widgets (v0.1.9, #261) [UX-002]
 - 8.2 Saves — 8.2.1.1 ✅ versioned settings/seed/vehicle migration [SAV-001] (tests);
-  8.2.2.1 ✅ lifetime distance/top-speed/drives persisted + banked (Issue #16) + garage collection unlocks gated on lifetime progress (v0.2.14, tested) [SAV-002]
+  8.2.2.1 ✅ lifetime distance/top-speed/drives persisted + banked (Issue #16) + garage collection unlocks gated on lifetime progress (v0.2.14, tested) [SAV-002];
+  8.2.3.1 ⬜ known-limitations registry (Issue #335)
 - 8.3 Performance — 8.3.1.1 ✅ tiers + measured auto + target FPS [PERF-001/002];
   8.3.1.2 ✅ perf overlay (FPS/ms/calls/tris) [PERF-003];
   8.3.2.1 ✅ saved benchmark profiles (v0.2.7, tested)
@@ -128,8 +129,8 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):
 WebGPU probe #25 🔄 (dev probe + ADR-009; browser evidence pending) · three.js-vs-custom revisit #27 🔄 (ADR-010 size measurement; custom baseline/load cost pending) · framerate soak test #28 ✅ integrated (fixed-step chunking soak in tests/physics.test.mjs) ·
-hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
+hamlet/interchange connectors #32 (reconciled: shipped #11 ramps exist; nearest-node graph belongs to retained unshipped world) · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 ✅ v0.2.24 · manufacturer-spec
 validation #38 ✅ field-scoped Ford entry v0.2.23 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
-interior acoustic transition #43 🔄 (pure smoothing shipped v0.2.19; manual listen owed) · WebHID FFB research #45 🔄 (ADR-011 + read-only probe v0.2.22; shipped torque FFB no-go, hardware evidence pending) · verify script #47.
+traffic LOD #294 ✅ v0.2.25 · interior acoustic transition #43 🔄 (pure smoothing shipped v0.2.19; manual listen owed) · WebHID FFB research #45 🔄 (ADR-011 + read-only probe v0.2.22; shipped torque FFB no-go, hardware evidence pending) · verify script #47.
 Chunk streaming (their #29) is already implemented on this line — superseded.

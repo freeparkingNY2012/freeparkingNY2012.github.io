@@ -1,19 +1,19 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in this Node sandbox (no browser available here)
-- `npm test` ✅ **138/138 pass** across shipped-line core tests and the
+- `npm test` ✅ **143/143 pass** across shipped-line core tests and the
   retained pure-core suites (determinism, physics, saves/progress, traffic,
   cockpit helpers, and fixed-step soak coverage).
-- `npm run build` ✅ (~871 KiB single file; no WASM or external runtime refs)
+- `npm run build` ✅ (~873 KiB single file; no WASM or external runtime refs)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm run measure:bundle -- --json` ✅ HTML **892,427 bytes** (gzip
-  **238,982**), inline JS **874,453 bytes** (gzip **233,475**); `index.html`
+- `npm run measure:bundle -- --json` ✅ HTML **894,211 bytes** (gzip
+  **239,597**), inline JS **876,237 bytes** (gzip **234,086**); `index.html`
   matches `dist/drive-america.html` (ADR-010 measurement method).
 - GitHub Pages API reported `status: built` for main `/` before this merge
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.24 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.2.25 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 8 driveable entries (7 estimated archetypes + one field-scoped Ford Mustang GT record, #38), pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, including
@@ -49,6 +49,9 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 - Police outcomes #36 are implemented with tested one-shot warning/ticket,
   cooldown/re-arm, HUD, and save-counter behavior (ADR-013). The manual
   speeding/stop/drive-off/R scenario remains owed.
+- Traffic LOD #294 is implemented with tested distance cadence, transform
+  detail scaling, and quality/density population budgets (ADR-014). Browser
+  pop-in and FPS validation remain owed.
 
 ## Known limitations
 WebGL2 required · cockpit is one coherent shell (not per-model interiors) ·

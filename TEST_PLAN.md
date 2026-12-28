@@ -34,11 +34,14 @@ with a browser must run and record honestly (never fabricate results):
 7. Pause/resume; mute M; reload ⇒ save restored; Reset save ⇒ defaults.
 8. Perf overlay on: numbers correlate with Settings→Run benchmark output.
 9. Low-end sanity: quality Low still drives; Auto steps down under load.
-10. Dev-only WebGPU probe: with the repo dev server running, open
+10. Traffic LOD: compare high/medium/low and density changes; confirm the
+   pool stays within its budget and distant updates are reduced without
+   unexpected geometry pop-in. Record actual browser FPS separately.
+11. Dev-only WebGPU probe: with the repo dev server running, open
    `/tools/webgpu-probe.html?run=1`; record adapter/limits/format/triangle
    or a clean unsupported/error result in ADR-009. This is not a game
    playability or renderer-migration validation.
-11. Dev-only WebHID research probe: open `/tools/webhid-probe.html?run=1`
+12. Dev-only WebHID research probe: open `/tools/webhid-probe.html?run=1`
    and record only already-granted device metadata or a clean unsupported/
    error result in ADR-011. Do not request devices or send torque/output
    reports; any future FFB test needs a separate hardware-safety plan.

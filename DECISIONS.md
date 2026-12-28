@@ -151,6 +151,27 @@
   bump is needed. HUD text exposes pursuit, pull-over, warning, and ticket
   states. Real-browser scenario validation remains owed.
 
+## ADR-014 — Traffic LOD is an update/population policy (Issue #294)
+- **Decision:** add DOM-free `src/trafficLod.js` and use it in the shipped
+  traffic loop. Geometry, materials, road routing, and signal rules are
+  unchanged. Near vehicles update at 60 Hz with full transform detail; distant
+  vehicles accumulate frame time and update at the tier's reduced rate, with
+  additional transform-sync throttling at low detail. Catch-up is capped at
+  0.2 s to avoid tab-resume jumps.
+- **Profiles:** high = 24 population cap / 140 m near / 560 m far / 15 Hz far;
+  medium = 16 / 110 m / 440 m / 10 Hz; low = 10 / 80 m / 320 m / 5 Hz. The
+  density-scaled budget is `round(cap * (0.25 + 0.75 * density))`, clamped to
+  at least one. `auto` uses the measured `appliedQuality` in the game; pure
+  callers default to medium.
+- **Pool behavior:** the existing mesh pool is a reusable high-water allocation;
+  entries beyond the current budget are inactive and hidden, and can be reused
+  when quality or density increases. The pure assignment helper selects nearest
+  active entities deterministically with id tie-breaking.
+- **Validation:** pure tests cover near/far fidelity, density/tier budgets,
+  deterministic selection, accumulator cadence, and shipped wiring. Real
+  browser frame-rate/pop-in validation remains owed; no performance improvement
+  is claimed from policy tests alone.
+
 ## Parallel-branch reconciliation (v0.1.3)
 Two sessions built from `5a19739` concurrently. Decision: ship the
 chunk-streamed three.js line already on `main` (v0.1.2) as the game; keep the
