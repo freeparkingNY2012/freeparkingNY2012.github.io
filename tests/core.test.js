@@ -4,7 +4,7 @@ import { mulberry32, hash2, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE,
 import { VEHICLES, getVehicle } from '../src/vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
-import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET } from '../src/traffic.js';
+import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
   const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
@@ -171,6 +171,48 @@ test('traffic signals: follower stops on red at the stop line, proceeds on green
   // Upcoming-signal helper agrees with the schedule at the start node approach.
   const up = upcomingSignal({ x: -3.1, z: 0 }, { x: -3.1, z: 180 }, seed, findTime('red'));
   assert.equal(up.state, 'red'); assert.equal(up.node.j, 1); assert.equal(up.approachAxis, 'z');
+});
+test('traffic signals: lamp mapping lights exactly one lamp per state', () => {
+  assert.deepEqual(signalLampStates('red'), { red: true, amber: false, green: false });
+  assert.deepEqual(signalLampStates('amber'), { red: false, amber: true, green: false });
+  assert.deepEqual(signalLampStates('green'), { red: false, amber: false, green: true });
+  // Across a full cycle both axes always show exactly one active lamp, and
+  // opposite axes are never simultaneously green (renderer uses this map).
+  for (let t = 0; t < SIGNAL_CYCLE_SEC; t += 0.37) {
+    const ns = signalLampStates(signalStateAt({ i: 2, j: -1 }, 'z', t, 42));
+    const ew = signalLampStates(signalStateAt({ i: 2, j: -1 }, 'x', t, 42));
+    assert.equal(Object.values(ns).filter(Boolean).length, 1);
+    assert.equal(Object.values(ew).filter(Boolean).length, 1);
+    assert.ok(!(ns.green && ew.green));
+  }
+});
+test('traffic signals: head placements face each approach from its far-right corner', () => {
+  const heads = signalHeadPlacements({ i: 0, j: 0 });
+  assert.equal(heads.length, 4);
+  const byKey = new Map(heads.map(h => [`${h.axis}:${h.dir}`, h]));
+  const o = SIGNAL_CORNER_OFFSET;
+  // +Z travel: head beyond intersection on right (-X), facing back (-Z).
+  assert.deepEqual([byKey.get('z:1').x, byKey.get('z:1').z, byKey.get('z:1').faceX, byKey.get('z:1').faceZ], [-o, o, 0, -1]);
+  // -Z travel: head at (+X, -Z) facing +Z.
+  assert.deepEqual([byKey.get('z:-1').x, byKey.get('z:-1').z, byKey.get('z:-1').faceX, byKey.get('z:-1').faceZ], [o, -o, 0, 1]);
+  // +X travel: head at (+X, +Z) facing -X.
+  assert.deepEqual([byKey.get('x:1').x, byKey.get('x:1').z, byKey.get('x:1').faceX, byKey.get('x:1').faceZ], [o, o, -1, 0]);
+  // -X travel: head at (-X, -Z) facing +X.
+  assert.deepEqual([byKey.get('x:-1').x, byKey.get('x:-1').z, byKey.get('x:-1').faceX, byKey.get('x:-1').faceZ], [-o, -o, 1, 0]);
+
+  const lamps = signalLampPlacements({ i: 1, j: 2 });
+  assert.equal(lamps.length, 12); // 4 heads x RGB
+  for (const color of ['red', 'amber', 'green']) {
+    assert.equal(lamps.filter(l => l.color === color).length, 4);
+    for (const l of lamps.filter(l => l.color === color)) assert.equal(l.height, SIGNAL_LAMP_HEIGHTS[color]);
+  }
+  // Lamps sit just proud of their head face and stay near the intersection.
+  for (const l of lamps) {
+    assert.ok(Math.abs(l.x - 180) <= o + 0.2 && Math.abs(l.z - 360) <= o + 0.2, `lamp near node: ${l.x},${l.z}`);
+    assert.ok(Math.hypot(l.faceX, l.faceZ) === 1);
+  }
+  // Deterministic: same node -> identical placements.
+  assert.deepEqual(signalLampPlacements({ i: 1, j: 2 }), lamps);
 });
 test('vehicle catalogue: 5 archetypes, all labelled unverified, sane', () => {
   assert.equal(VEHICLES.length, 5);

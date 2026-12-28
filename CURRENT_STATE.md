@@ -3,22 +3,23 @@
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm test` ✅ **54/54 pass** combined suites: 23 shipped-line core tests
+- `npm test` ✅ **56/56 pass** combined suites: 25 shipped-line core tests
   (determinism, physics, load transfer, saves/progress, and traffic routing:
   adjacent-node shortest paths, right-hand lane offsets, sampled on-road
   routes, seeded goals, multi-turn follower completion, signal phases +
-  stop-on-red/proceed-on-green) + 31 retained
+  stop-on-red/proceed-on-green, signal lamp mapping/placement) + 31 retained
   pure-core tests from `tests/*.test.mjs`.
 - GitHub Pages API reported `status: built` for main `/` before this merge
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.1.5 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.1.6 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **graph-
 routed traffic with district density gating and signal stop/go
-behaviour in urban districts**, police pursuit/bust,
+behaviour in urban districts **with synced visual signal heads**,
+police pursuit/bust,
 day-night + weather/rain/fog, 3 cameras, full menu/HUD/minimap flow,
 keyboard/gamepad(rumble)/touch input, procedural WebAudio, versioned
 localStorage save with lifetime progress, quality tiers + measured-FPS
@@ -35,8 +36,8 @@ three.js line in `src/*.js`; consolidating the two pure cores is future work.
 - In-browser boot/drive confirmation on the live Pages URL (#7 remainder).
 
 ## Known limitations
-WebGL2 required · no interiors · no *visual* traffic-light heads yet
-(6.1.2.2.3; phase+stop behaviour shipped) · lane changes not modelled ·
+WebGL2 required · no interiors · lane changes / full priority
+negotiation not modelled (signal compliance only) ·
 no post chain beyond ACES · suspension
 travel/damping model pending (#10 remainder) · vehicle figures are labelled
 gameplay archetypes, not verified factory data.
@@ -50,5 +51,6 @@ gameplay archetypes, not verified factory data.
 - Duplicate backlog issues #19–#95 from the parallel session must be
   reconciled against TASKS.md before claiming work from them (several map
   to the same leaves as #1–#16). Canonical: #1–#14 validation/features;
-  #16 closed by v0.1.1; #33 completed by v0.1.4; #35 behaviour by v0.1.5.
+  #16 closed by v0.1.1; #33 completed by v0.1.4; #35 signal leaves by
+  v0.1.5/v0.1.6 (lane changes/right-of-way remainder in 6.1.2.2 backlog).
   Next: NEXT_TASK.md.

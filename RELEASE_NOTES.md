@@ -1,5 +1,17 @@
 # Drive America — Release Notes
 
+## v0.1.6 — Visual traffic-signal heads (task 6.1.2.2.3, Issue #35)
+- Pure placement/lamp helpers in `src/traffic.js` (`signalHeadPlacements`,
+  `signalLampPlacements`, `signalLampStates`): far-right-corner heads facing
+  each approach, RGB lamps offset toward the driver.
+- `src/main.js` instances heads/poles/lamps in urban chunks (2x2 owned
+  intersections per chunk, disposed with chunks); lamp instance colours
+  refresh at 4 Hz from the same `signalStateAt` phases the follower obeys,
+  with bright/dim emissive-style colours (MeshBasicMaterial).
+- Verified: combined `npm test` 56/56 (lamp mapping incl. never-both-green,
+  placement facing/positions/determinism), build + standalone gate pass.
+  In-browser visual observation still owed under #1/#14 (no browser here).
+
 ## v0.1.5 — Traffic signal behaviour (tasks 6.1.2.2.1 + 6.1.2.2.2, Issue #35)
 - Pure deterministic signal phases (`signalStateAt`/`signalInfoAt` in
   `src/traffic.js`): 28 s fixed-time cycle (NS green/amber, all-red, EW
@@ -9,9 +21,8 @@
   committed only if fast+close) and proceeds on green, recording
   `signalState/Node/Distance` on the agent. Enabled in city/suburban/
   smalltown districts via the simulation clock in `src/main.js`.
-- Visual signal heads are the next leaf (6.1.2.2.3) — behaviour is real,
-  heads are not yet drawn. Verified: combined `npm test` 54/54, build +
-  standalone gate pass.
+- Visual signal heads follow in v0.1.6 (6.1.2.2.3). Verified at the time:
+  combined `npm test` 54/54, build + standalone gate pass.
 
 ## v0.1.4 — Graph-routed traffic (task 6.1.2.1, Issue #33)
 - Replaced random-turn lane following with deterministic grid-graph routing:
