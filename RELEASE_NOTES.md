@@ -293,6 +293,21 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Verification: `npm test` 94/94, build + standalone gate +
   `npm run verify` (incl. committed-artifact match) all PASS.
 
+## v0.2.19 — Smooth interior/exterior acoustic transitions (10.1.1.3, Issue #43)
+- Added pure `approachInterior` exponential smoothing in `src/audio.js`:
+  bounded, monotonic, frame-rate-independent, and safe for invalid/zero/negative
+  dt. `GameAudio` now keeps a smoothed interior factor and advances it using
+  the actual frame `dt` from `src/main.js`.
+- Existing hood/chase/cinematic mapping and `audioMix` ratios are unchanged;
+  engine filter, engine gain, wind, and rain still use WebAudio
+  `setTargetAtTime`. This is a transition implementation, not spatialization.
+- Added transition edge-case/frame-rate tests and a GameAudio state regression
+  check. Suite **121/121**; build + standalone gate pass. Bundle remains about
+  866 KiB (about 0.3 KiB larger than v0.2.18).
+- Manual listening for audible difference and absence of clicks/pops, plus
+  console checks, remain owed in a real browser under #1/#6; no audible
+  validation is claimed from Node.
+
 ## v0.2.18 — Roster expansion: pickup, classic muscle, wagon (7.2.1.2, Issue #40)
 - Added three shipped archetypes: `full-size-pickup`, `classic-muscle`, and
   `wagon-suv`. All eight entries remain `confidence: 0.35` and explicitly

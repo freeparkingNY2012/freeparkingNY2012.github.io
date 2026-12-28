@@ -799,11 +799,33 @@ test('audioMix: interior muffles filter/wind/rain, lifts engine; all bounded', a
   assert.ok(audioMix(0, 60, 0).windScale > audioMix(0, 0, 0).windScale);
   assert.ok(audioMix(0, 600, 0).windScale <= 1.1 * 1.0001);
 });
+test('approachInterior: camera transitions are bounded, monotonic, and frame-rate independent', async () => {
+  const { approachInterior } = await import('../src/audio.js');
+  assert.equal(approachInterior(0, 1, 0), 0, 'zero dt cannot jump');
+  assert.equal(approachInterior(0, 1, -1), 0, 'negative dt cannot jump');
+  assert.equal(approachInterior(0, 1, NaN), 0, 'invalid dt is safe');
+  assert.equal(approachInterior(0, 1, 1 / 60, -1), 0, 'invalid rate cannot jump');
+  const first = approachInterior(0, 1, 1 / 60);
+  const second = approachInterior(first, 1, 1 / 60);
+  assert.ok(first > 0 && first < 1 && second > first && second < 1, 'transition approaches without overshoot');
+  const oneSecond = approachInterior(0, 1, 1, 4);
+  let split = 0;
+  for (let i = 0; i < 60; i++) split = approachInterior(split, 1, 1 / 60, 4);
+  assert.ok(Math.abs(oneSecond - split) < 1e-9, 'same elapsed time gives the same mix');
+  assert.ok(approachInterior(0, 1, 10) > 0.999999, 'long transition reaches target');
+  assert.equal(approachInterior(1, 0, 10), 0, 'reverse transition reaches exterior');
+  assert.equal(approachInterior(NaN, 1, 1 / 60) > 0, true, 'invalid current falls back safely');
+  assert.equal(approachInterior(0, NaN, 1 / 60), 0, 'invalid target falls back safely');
+  assert.equal(approachInterior(2, 3, 1 / 60), 1, 'inputs are clamped to the unit interval');
+});
 test('GameAudio without a context is a safe no-op (headless/Node)', async () => {
   const { GameAudio } = await import('../src/audio.js');
   const a = new GameAudio();
-  a.update({ rpm: 3000, load: 0.8, speed: 25, interior: 1 }); // must not throw
+  a.update({ rpm: 3000, load: 0.8, speed: 25, interior: 1, dt: 1 / 60 }); // must not throw
+  const transitioned = a.interior;
+  assert.ok(transitioned > 0 && transitioned < 1, 'audio state smooths instead of hard-switching');
   a.update({ rpm: 3000, load: 0.8, speed: 25 });              // legacy shape (no interior)
+  assert.ok(a.interior < transitioned, 'legacy update safely approaches the default exterior target');
   a.thud(0.5);
   a.setMuted(true); a.setVolume(0.5);
   assert.equal(a.started, false);

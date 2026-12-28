@@ -10,6 +10,20 @@ export function interiorForCamera(mode) {
   if (mode === 'chase') return 0.15;
   return 0; // cinematic and anything unknown: fully exterior
 }
+// Frame-rate-independent, bounded approach used by camera transitions.
+// Exponential smoothing avoids overshoot and behaves the same whether a
+// frame is 1/60 s or one second (within floating-point precision).
+export function approachInterior(current, target, dt, rate = 4) {
+  const unit = (v, fallback = 0) => Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
+  const from = unit(current);
+  const to = unit(target);
+  const step = Number.isFinite(dt) ? Math.max(0, dt) : 0;
+  const r = Number.isFinite(rate) ? Math.max(0, rate) : 4;
+  if (step === 0 || r === 0 || from === to) return from;
+  const alpha = 1 - Math.exp(-r * step);
+  return from + (to - from) * alpha;
+}
+
 export function audioMix(interior, speedAbs, load) {
   const k = Math.max(0, Math.min(1, Number.isFinite(interior) ? interior : 0));
   const speed = Math.max(0, Math.abs(Number.isFinite(speedAbs) ? speedAbs : 0));
@@ -30,6 +44,7 @@ export class GameAudio {
     this.ctx = null; this.master = null; this.engineOsc = null; this.engineOsc2 = null;
     this.engineGain = null; this.noiseGain = null; this.rainGain = null;
     this.muted = false; this.volume = 0.7; this.started = false;
+    this.interior = 0; // smoothed camera-transition state, not a hard switch
   }
   start(volume = 0.7, muted = false) {
     this.volume = volume; this.muted = muted;
@@ -71,14 +86,15 @@ export class GameAudio {
   applyMute() { if (this.master) this.master.gain.value = this.muted ? 0 : this.volume * 0.5; }
   setMuted(m) { this.muted = m; this.applyMute(); }
   setVolume(v) { this.volume = v; this.applyMute(); }
-  update({ rpm, load, speed, baseHz = 55, offroad = 0, raining = false, interior = 0 }) {
+  update({ rpm, load, speed, baseHz = 55, offroad = 0, raining = false, interior = 0, dt = 1 / 60 }) {
+    this.interior = approachInterior(this.interior, interior, dt);
     if (!this.ctx || !this.started) return;
     const t = this.ctx.currentTime;
     const hz = Math.max(30, baseHz + (rpm / 60) * 1.6);
     this.engineOsc.frequency.setTargetAtTime(hz, t, 0.05);
     this.engineOsc2.frequency.setTargetAtTime(hz * 0.5 + 2, t, 0.05);
     // Interior/exterior mix (task 7.4.2.1): scales + engine lowpass.
-    const mix = audioMix(interior, Math.abs(speed), load);
+    const mix = audioMix(this.interior, Math.abs(speed), load);
     this.engineGain.gain.setTargetAtTime(Math.min(0.5, mix.engineBase * mix.engineGainScale), t, 0.08);
     if (this.engineFilter) this.engineFilter.frequency.setTargetAtTime(mix.filterHz, t, 0.12);
     const wind = Math.min(0.22, Math.abs(speed) * 0.0035 + offroad * 0.05) * mix.windScale;

@@ -93,7 +93,7 @@ UX-002 Six UI presets ✓ src/hudPresets.js → 7.1.1.1 (visual pass owed) ·
 UX-003 Minimap ✓ · PERF-001 target-FPS + real benchmark ✓ 8.3.1.1 + saved profiles ✓ 8.3.2.1 (v0.2.7) ·
 PERF-002 manual overrides + tier independence ✓ · PERF-003 perf overlay measured ✓ ·
 AUD-001 engine by RPM/load ✓ 7.4.1.1 · AUD-002 tyre/wind/rain/collision ✓ ·
-AUD-003 spatial/interior-exterior — Implemented 7.4.2.1 (v0.2.5, audioMix tests ✓) ·
+AUD-003 spatial/interior-exterior — Implemented 7.4.2.1 + #43 transition remainder (v0.2.5/v0.2.19; audioMix + approachInterior tests ✓; manual listening/no-click check owed #1/#6) ·
 SAV-001 versioned settings/vehicle/seed/profiles ✓ 8.2.1.1 (migration tested ✓) ·
 | SAV-002 | Lifetime progress + garage unlocks | Implemented | bankProgress/sanitizeProgress (src/save.js) → 8.2.2.1 (#16, v0.1.1); src/unlocks.js requirements + garage guards → 8.2.2.1 remainder (v0.2.14) | progress + unlock threshold/fraction/fallback tests ✓ |
 

@@ -96,7 +96,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   7.2.2.1 ⬜ wheel/pedal/shifter adapters where APIs allow [INP-004]
 - 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; key remapping ✅ primary bindings v1 (sanitizeKeymap/rebindPrimary/keyLabel + Settings rebind UI, v0.2.11, tested); per-device profiles ✅ named input profiles (calibration+keymap slots, legacy-seeded migration, Settings selector, v0.2.16, tested)
 - 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
-  7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 ✅ spatial/interior-exterior mix by camera (v0.2.5, tested) [AUD-003]
+  7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 🔄 spatial/interior-exterior mix + smoothed camera transitions (v0.2.5/v0.2.19, pure tests; manual listening owed) [AUD-003]
 
 ## 8 UX, saves, performance
 - 8.1 Flow — 8.1.1.1 ✅ boot/menu/garage/settings/how/pause/HUD [UX-001];
@@ -129,5 +129,5 @@ WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 �
 hamlet/interchange connectors #32 · graph routing #33 ✅ shipped v0.1.4 (= #8 here) ·
 intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
 validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
-interior audio switch #43 · WebHID FFB research #45 · verify script #47.
+interior acoustic transition #43 🔄 (pure smoothing shipped v0.2.19; manual listen owed) · WebHID FFB research #45 · verify script #47.
 Chunk streaming (their #29) is already implemented on this line — superseded.

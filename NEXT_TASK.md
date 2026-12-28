@@ -1,39 +1,45 @@
 # Drive America — Next Task (exact, claimable cold)
 
-## 10.1.1.3 — Interior/exterior acoustic transition (Issue #43)
-- **Requirements:** AUD · **GitHub:** #43 · **Phase:** 10 advanced technique
-- **Objective:** Smooth the engine/wind/rain mix between cockpit/hood and
-  chase cameras without clicks or pops; retain the existing camera mix.
+## 1.2.1.3 — WebGPU capability probe (go/no-go, Issue #25)
+- **Requirements:** VIS / OPT / SYS-0007 · **GitHub:** #25 · **Phase:** 1 platform
+- **Objective:** Detect WebGPU availability and adapter/device limits in a
+  real browser, render one triangle behind an explicit probe flag, and
+  record a measured go/no-go for a future renderer prototype.
 - **Exact scope:**
-  1. Add a pure bounded approach/interpolation helper in `src/audio.js`
-     for the interior factor. It must handle invalid/current/target values,
-     zero/negative dt, and never overshoot the target.
-  2. Keep a smoothed interior factor in `GameAudio`; advance it from the
-     actual frame dt passed by `src/main.js`, then feed the existing
-     `audioMix` and WebAudio `setTargetAtTime` parameters. Preserve the
-     pure `audioMix` API and the hood/chase/cinematic camera mapping.
-  3. Add tests for monotonic transitions, bounds, dt edge cases, and the
-     existing hood/chase mapping. Do not claim audible validation from
-     Node: manual listening and console checks remain owed #1/#6.
-- **Non-goals:** spatialization (#43's separate 10.1.1.4), new audio
-  assets, renderer changes, or changing the established mix ratios without
-  a measured reason.
-- **Expected files:** `src/audio.js`, `src/main.js`, `tests/core.test.js`,
-  `TASKS.md`, `REQUIREMENT_TRACEABILITY.md`, `RELEASE_NOTES.md`,
-  `CURRENT_STATE.md`, `NEXT_TASK.md`.
-- **Acceptance:** pure transition tests + build + standalone gate + verify
-  green; hood and chase produce distinct mix targets, with smooth bounded
-  transitions. Manual audible difference/no-click check is explicitly owed.
-- **Validation:** `npm test && npm run build && npm run check && npm run verify`.
-- **Risk & rollback:** an incorrect dt or state reset could cause a jump;
-  keep the helper pure and revert the audio/commit if transitions regress.
-- **Claim:** comment on #43 with this session branch before starting.
+  1. Add a small dev-only probe page/script (not pulled into the game's
+     shipped bundle): feature-detect `navigator.gpu`, request an adapter
+     and device, report adapter info and relevant limits, query the canvas
+     format, and cleanly report unsupported/errors. Render one triangle
+     only when the probe flag is explicitly enabled; WebGL2 remains the
+     game baseline.
+  2. Keep all probe resources and errors contained. No renderer migration,
+     no automatic WebGPU use in the game, and no claim of support from
+     detection alone.
+  3. Run the probe in a real browser/device when available and add an ADR
+     to `DECISIONS.md` with the actual browser/device context, adapter and
+     limits evidence, triangle result, and fallback decision. If no browser
+     is available in the sandbox, leave the ADR evidence explicitly pending
+     rather than inventing measurements.
+- **Non-goals:** WebGPU renderer migration, changing the game's default
+  renderer, performance claims without measurements, external runtime deps.
+- **Expected files:** `tools/webgpu-probe.html`, `tools/webgpu-probe.js`,
+  `DECISIONS.md`, `TASKS.md`, `REQUIREMENT_TRACEABILITY.md`,
+  `RELEASE_NOTES.md`, `CURRENT_STATE.md`, `NEXT_TASK.md`.
+- **Acceptance:** standalone game gate remains green; probe page reports
+  adapter/limits or clean unsupported status; ADR contains real evidence
+  and fallback statement. Browser evidence is owed #1/#7 if unavailable.
+- **Validation:** `npm test && npm run build && npm run check && npm run verify`;
+  probe validation is browser-specific and must be recorded honestly.
+- **Risk & rollback:** a probe must never weaken the single-file game or
+  its offline gate; keep it dev-only and revert the probe/ADR commit if
+  it affects the shipped artifact.
+- **Claim:** comment on #25 with this session branch before starting.
 
 ### Blocked-on-browser queue (do not fake; run when a real browser exists)
 #1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
 #6 low-tier → #7 Pages in-browser → #4 devices.
 
-### Other ready leaves after acoustic transition
-#25 WebGPU probe · #45 WebHID FFB research · #38 manufacturer-spec
-validation · merging the two physics models (own leaf, high risk) ·
-tunnels only with a ridge-crossing design.
+### Other ready leaves after WebGPU probe
+#45 WebHID FFB research · #38 manufacturer-spec validation · merging the
+two physics models (own leaf, high risk) · tunnels only with a
+ridge-crossing design.
