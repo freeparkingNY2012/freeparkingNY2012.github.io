@@ -47,9 +47,9 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | WRL-0007 | WRL | SPEC §3.1 Environment types | City streets. | Proposed | — | — |
 | WRL-0008 | WRL | SPEC §3.1 Environment types | Suburban streets. | Proposed | — | — |
 | WRL-0009 | WRL | SPEC §3.1 Environment types | Residential neighborhoods. | Proposed | — | — |
-| WRL-0010 | WRL | SPEC §3.1 Environment types | Small towns. | Proposed | — | — |
-| WRL-0011 | WRL | SPEC §3.1 Environment types | Commercial districts. | Proposed | — | — |
-| WRL-0012 | WRL | SPEC §3.1 Environment types | Industrial areas. | Proposed | — | — |
+| WRL-0010 | WRL | SPEC §3.1 Environment types | Small towns. | Implemented | #250 `src/world/districts.js` deterministic town zoning and building data | `tests/unit/world/districts.test.js` settlement/type and footprint tests ✓; no rendering |
+| WRL-0011 | WRL | SPEC §3.1 Environment types | Commercial districts. | Implemented | #250 commercial district profile and placement data | `tests/unit/world/districts.test.js` deterministic district/building tests ✓; no rendering |
+| WRL-0012 | WRL | SPEC §3.1 Environment types | Industrial areas. | Implemented | #250 industrial district profile and warehouse footprint data | `tests/unit/world/districts.test.js` deterministic district/building tests ✓; no rendering |
 | WRL-0013 | WRL | SPEC §3.1 Environment types | Forests. | Proposed | — | — |
 | WRL-0014 | WRL | SPEC §3.1 Environment types | Deserts. | Proposed | — | — |
 | WRL-0015 | WRL | SPEC §3.1 Environment types | Countryside. | Proposed | — | — |
@@ -63,10 +63,10 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | WRL-0023 | WRL | SPEC §3.2 Procedural generation | Terrain generation. | Proposed | — | — |
 | WRL-0024 | WRL | SPEC §3.2 Procedural generation | Elevation and grade generation. | Proposed | — | — |
 | WRL-0025 | WRL | SPEC §3.2 Procedural generation | Bridge and tunnel placement. | Implemented | #234 bridge/tunnel segments with sampled elevation and grade profiles in `src/world/interchanges.js` | finite elevation/grade, clearance, and invalid-input tests ✓; no rendering claim |
-| WRL-0026 | WRL | SPEC §3.2 Procedural generation | City and town layout generation. | Proposed | — | — |
+| WRL-0026 | WRL | SPEC §3.2 Procedural generation | City and town layout generation. | Implemented | #250 seeded district cells, settlement types, and per-district RNG streams | `tests/unit/world/districts.test.js` repeatability, context, density, and validation tests ✓ |
 | WRL-0027 | WRL | SPEC §3.2 Procedural generation | Roadside object placement. | Proposed | — | — |
 | WRL-0028 | WRL | SPEC §3.2 Procedural generation | Vegetation distribution. | Proposed | — | — |
-| WRL-0029 | WRL | SPEC §3.2 Procedural generation | Building and district variation. | Proposed | — | — |
+| WRL-0029 | WRL | SPEC §3.2 Procedural generation | Building and district variation. | Implemented | #250 city/town/suburban/rural/commercial/industrial building footprints and density controls | `tests/unit/world/districts.test.js` deterministic placement, road clearance, and malformed-input tests ✓; no rendering |
 | WRL-0030 | WRL | SPEC §3.2 Procedural generation | Procedural road markings and signs. | Proposed | — | — |
 | WRL-0031 | WRL | SPEC §3.2 Procedural generation | Surface and material variation. | Proposed | — | — |
 | WRL-0032 | WRL | SPEC §3.2 Procedural generation | Chunk generation and streaming. | Proposed | — | — |

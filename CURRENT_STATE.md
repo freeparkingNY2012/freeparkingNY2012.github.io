@@ -43,6 +43,12 @@
   the current complete suite is **144/144** tests. No telemetry UI is included.
 - Traffic recycling now uses the seeded RNG and zero-duration updates are a
   no-op; its three focused regression tests pass.
+- Issue #250 data-only district/building placement is implemented in
+  `src/world/districts.js`: deterministic settlement zoning, per-district RNG
+  streams, density controls, rotated footprints, and road-corridor exclusion.
+  Focused tests are **5/5**, including malformed geometry and blocked-road
+  regressions; the current complete suite is **149/149** tests. No building
+  rendering or browser validation is claimed.
 - Issue #45 WebHID research is documented in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`: conditional exact-device prototype only, with
   security, protocol, fail-to-zero, and hardware-evidence gates. No WebHID

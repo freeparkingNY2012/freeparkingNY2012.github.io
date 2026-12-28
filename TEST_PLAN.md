@@ -73,5 +73,7 @@ interchange tests validate deterministic topology and elevation/clearance data
 only; #244 tests validate byte-identical cache regeneration; #242 tests validate
 policy radius, release, and prefetch behavior. #290 integration tests exercise
 actual fixed-step physics, telemetry snapshots, invariants, deterministic
-replay, and known-bad regression detection. None is a rendered-structure,
-scene-management, browser, device, or driving validation.
+replay, and known-bad regression detection. #250 tests cover deterministic
+settlement zoning, density, footprint geometry, road exclusion, and malformed
+inputs. None is a rendered-structure, scene-management, browser, device, or
+driving validation.

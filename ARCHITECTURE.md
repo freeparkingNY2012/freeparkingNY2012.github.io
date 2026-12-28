@@ -19,6 +19,7 @@ zero runtime dependencies (enforced by `tools/check-standalone.mjs`).
 | `src/world/interchanges.js` | Deterministic data-only interchange templates, bridge/tunnel elevation profiles, and topology validation | seeded RNG; optional road-graph elevation input; no DOM/three |
 | `src/world/streaming.js` | DOM-free 2D radius loading, distant release, and directional predictive chunk policy | caller-provided pose and load/unload callbacks; no scene management |
 | `src/vehicle/telemetry.js` | DOM-free telemetry snapshots, physical invariant checks, stream validation, and fixed-step scenario recording | caller-provided vehicle state/step functions; no UI or rendering |
+| `src/world/districts.js` | Deterministic settlement zoning and building footprint/placement data | seeded per-district RNG; pure world/roadGraph/terrain inputs; no building rendering |
 
 PNG-free: every texture is a canvas texture generated at runtime
 (`src/main.js`): asphalt w/ markings, grass, sand, building windows, houses.

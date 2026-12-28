@@ -26,6 +26,11 @@
   failures are detected. Focused tests: **8/8**; current full suite: **144/144**.
 - **Traffic determinism:** replaced unseeded recycling offsets with the existing
   seeded RNG and made zero-duration updates a no-op; added 3 regression tests.
+- **2.4.3.1 / Issue #250 — Districts and building data:** added deterministic
+  settlement zoning and building footprint placement in `src/world/districts.js`
+  with per-district seed streams, density controls, terrain-context zoning, and
+  conservative road-corridor exclusion. Focused tests: **5/5**; current full
+  suite: **149/149**. This is placement data only, not building rendering.
 - **12.1.1.1 / Issue #45 — WebHID torque-FFB research:** recorded a conditional
   exact-device prototype path and safety/evidence gates in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`. Gamepad effects remain rumble, not torque FFB.

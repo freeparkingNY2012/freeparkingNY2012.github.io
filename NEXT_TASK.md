@@ -38,20 +38,25 @@
   known-bad regression detection; current full suite **144/144**. No UI.
 - **Traffic determinism:** seeded recycling and zero-timestep no-op are fixed;
   3 focused regression tests pass.
+- **#250 / 2.4.3.1:** deterministic district zoning and building footprint
+  placement are implemented in `src/world/districts.js`, with road-corridor
+  exclusion and density controls. Focused tests **5/5**, current full suite
+  **149/149**. This is data only; no building rendering is claimed.
 - **#45 WebHID research:** ADR-010 and `WEBHID_FFB_RESEARCH.md` record a
   conditional exact-device path and evidence requirements. Documentation only;
   no WebHID implementation, wheel compatibility, or hardware/browser test is
   claimed. Review pending.
 
-## Next engineering task — #250 buildings and district variation
+## Next engineering task — #248 roadside objects
 
-## 2.4.3.1 — Buildings and district variation (Issue #250)
-- **Requirements:** inspect the issue and existing world/render placement before
-  claiming; Issue #245 is separately marked `status:claimed` and is not this task.
-- **Objective:** implement the missing deterministic building/district data or
-  integration increment without duplicating the existing prop placement.
-- **Acceptance:** deterministic per-seed placement, district-aware variation,
-  road-aware exclusion, and focused pure-world validation where possible.
+## 2.4.2.1 — Roadside objects (Issue #248)
+- **Requirements:** inspect the issue and existing prop/world placement before
+  claiming; #250 is now implemented and #245 is separately claimed.
+- **Objective:** implement the missing deterministic roadside object data or
+  integration increment without duplicating existing signs, lamps, barriers,
+  trees, and buildings.
+- **Acceptance:** deterministic per-seed records, road-aware placement, and
+  focused pure-world validation where possible.
 - **Validation:** focused tests followed by `npm run verify`; do not claim a
   rendered or browser pass without a real browser inspection.
 
@@ -59,8 +64,9 @@
 - **#232 intersection generation:** GitHub labels the issue `status:done`.
   No local implementation or PR was found in this checkout; reconcile any
   upstream implementation before starting it again.
-- **#244 deterministic regeneration** and **#242 predictive streaming policy**:
-  implemented and tested as described above; do not recreate either helper.
+- **#244 deterministic regeneration**, **#242 predictive streaming policy**, and
+  **#250 district/building placement**: implemented and tested as described
+  above; do not recreate those helpers.
 
 ## Deferred coordinated implementation — #32 rendered integration
 
@@ -130,6 +136,8 @@ must be reconciled with the upstream ramps rather than duplicated.
   focused tests are complete; do not duplicate the policy layer.
 - **4.2.2.1 / Issue #290:** telemetry recording, invariants, and regression
   scenarios are complete; do not duplicate the module or tests.
+- **2.4.3.1 / Issue #250:** district/building placement data is complete; do not
+  duplicate the module or confuse it with rendering.
 - **6.1.2.2 / Issue #35:** traffic signal behavior and visual heads shipped.
 - **#38/#40/#103/#43:** provenance, estimated roster expansion, grade dynamics,
   and camera audio are implemented and in review as listed above.
@@ -148,7 +156,7 @@ IDs against this file and GitHub labels before claiming.
 - Ordinary upstream merge `0249ca0` (PR #341), keyboard remapping `478252e`,
   and pure connector `7567957` commits are on this branch; no force-push was
   used. The WebHID research documents are a docs-only follow-up. The latest
-  gate passes **144/144** tests, build, standalone gate, and artifact match.
+  gate passes **149/149** tests, build, standalone gate, and artifact match.
 - No open PR for this branch was present when checked. A PR-creation attempt
   after `8d162ab` failed with `GraphQL: was submitted too quickly
   (createPullRequest)`; no new PR was created. Earlier attempts also received
