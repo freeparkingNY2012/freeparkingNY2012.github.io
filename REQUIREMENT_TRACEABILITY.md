@@ -1629,7 +1629,7 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 
 | ID | Requirement | Status | Task | Validation | Notes |
 | --- | --- | --- | --- | --- | --- |
-| UX-0001 | Boot/loading. | Proposed | — | — | — |
+| UX-0001 | Boot/loading. | Implemented | 6.1.1.1 | unit test tests/unit/ui/boot.test.js (14); full suite 526/526 | Capability checks for WebGL2/canvas/rAF, asset-free loading with frame/delay controls, ready and unsupported screens with DOM-injected rendering |  |
 | UX-0002 | Main menu. | Proposed | — | — | — |
 | UX-0003 | Garage. | Proposed | — | — | — |
 | UX-0004 | Vehicle selection. | Proposed | — | — | — |
