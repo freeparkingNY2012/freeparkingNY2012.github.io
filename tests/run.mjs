@@ -11,6 +11,7 @@ let total = 0, passed = 0, failed = 0;
 const failures = [];
 
 for (const file of files) {
+  process.stdout.write('RUN ' + file + ' ... ');
   const mod = await import('./' + file);
   const tests = mod.tests || [];
   for (const [name, fn] of tests) {
@@ -23,6 +24,7 @@ for (const file of files) {
       failures.push(file + ' :: ' + name + ' — ' + (e && e.message ? e.message : e));
     }
   }
+  process.stdout.write('ok\n');
 }
 
 console.log('\n--- DRIVE AMERICA test suite ---');
