@@ -9,6 +9,11 @@
   it in `npm test`. Full suite: **124/124**; focused #234 tests: **5/5**, plus
   an 800-template seeded sweep with zero failures. No rendering or shipped
   driving-surface integration is claimed.
+- **2.3.3.1 / Issue #244 — Deterministic chunk regeneration:** extended
+  `src/world/chunks.js` with seed/bounds loader context, targeted `regenerate`,
+  `regenerateAll`, and `clearCache`. Added integration tests proving serialized
+  chunk snapshots are byte-identical after regeneration and after a full cache
+  clear and reload. Focused tests: **4/4**; current full suite: **128/128**.
 - **12.1.1.1 / Issue #45 — WebHID torque-FFB research:** recorded a conditional
   exact-device prototype path and safety/evidence gates in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`. Gamepad effects remain rumble, not torque FFB.

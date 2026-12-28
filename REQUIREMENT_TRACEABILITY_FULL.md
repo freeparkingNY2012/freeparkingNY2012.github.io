@@ -71,7 +71,7 @@ Status values: Proposed · Researched · Prototyped · Implemented · Validated 
 | WRL-0031 | WRL | SPEC §3.2 Procedural generation | Surface and material variation. | Proposed | — | — |
 | WRL-0032 | WRL | SPEC §3.2 Procedural generation | Chunk generation and streaming. | Proposed | — | — |
 | WRL-0033 | WRL | SPEC §3.2 Procedural generation | Predictive chunk loading. | Proposed | — | — |
-| WRL-0034 | WRL | SPEC §3.2 Procedural generation | Deterministic regeneration. | Implemented | 3.x seeded generation | tests/world.test.mjs determinism |
+| WRL-0034 | WRL | SPEC §3.2 Procedural generation | Deterministic regeneration. | Implemented | 3.x seeded generation + #244 `src/world/chunks.js` regenerate/clearCache helpers | tests/world.test.mjs determinism + `tests/integration/world/determinism.test.js` byte-identical snapshots ✓ |
 | WRL-0035 | WRL | SPEC §3.2 Procedural generation | Consistent rendering, collision, navigation, and road-surface data. | Prototyped | 3.4.1.1 single-source surfaceAt | surface-consistency test; navigation = route loops v1 (6.1.2.1 pending) |
 | WRL-0036 | WRL | SPEC §3.3 Traffic and police | Civilian traffic. | Prototyped | 6.1.1.1-6.1.1.2 route-loop traffic | code implemented; full graph routing 6.1.2.1 pending |
 | WRL-0037 | WRL | SPEC §3.3 Traffic and police | Lane following. | Proposed | — | — |

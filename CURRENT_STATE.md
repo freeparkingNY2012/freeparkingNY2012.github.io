@@ -22,10 +22,15 @@
 - Issue #234 data-only interchange generation is implemented in
   `src/world/interchanges.js`: deterministic diamond/cloverleaf templates,
   bridge/tunnel elevation and grade samples, explicit grade-separated crossing
-  records, road-graph elevation input, and validation. The complete suite is
-  **124/124** tests; the focused #234 suite is **5/5**, plus an 800-template
-  seeded sweep with zero failures. This is topology/elevation data only, not
-  rendered structures or a driving-surface integration.
+  records, road-graph elevation input, and validation. At the #234 checkpoint
+  the complete suite was **124/124** tests; the focused #234 suite is **5/5**,
+  plus an 800-template seeded sweep with zero failures. This is topology/
+  elevation data only, not rendered structures or a driving-surface integration.
+- Issue #244 deterministic chunk regeneration is implemented in
+  `src/world/chunks.js`: seeded loader context, targeted `regenerate`,
+  `regenerateAll`, and `clearCache`. The focused integration suite is **4/4**,
+  including byte-identical snapshots after regeneration and cache clearing;
+  the current complete suite is **128/128** tests.
 - Issue #45 WebHID research is documented in ADR-010 and
   `WEBHID_FFB_RESEARCH.md`: conditional exact-device prototype only, with
   security, protocol, fail-to-zero, and hardware-evidence gates. No WebHID
@@ -87,7 +92,8 @@ hardware evidence remain required (ADR-010) · #234 interchange structures are
 
 ## Branch / repo coordination
 - Recent pushed commits include `7567957` (pure #32 connectors), `8d162ab`
-  (#45 WebHID research), and `ddef241` (PR-blocker handoff); see `git log` for
+  (#45 WebHID research), `ddef241` (PR-blocker handoff), and `a9b9a14`
+  (#234 data-only interchanges); see `git log` for
   the current tip. A PR-creation attempt after `8d162ab` was rejected by GitHub
   with `GraphQL: was submitted too quickly (createPullRequest)`; no new PR was
   created. Retry only after the temporary limit clears and check for an existing

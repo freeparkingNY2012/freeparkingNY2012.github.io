@@ -31,6 +31,9 @@ PNG-free: every texture is a canvas texture generated at runtime
   disposed and rebuilt on crossing. Per-chunk: ground mesh, road strips with
   following terrain, `InstancedMesh` for buildings/houses/trees/poles/lamps/
   rocks/barriers (shared geometry/materials), collider circles for solids.
+  The pure `src/world/chunks.js` policy manager also supports seeded
+  `regenerate`/`regenerateAll` and `clearCache`; its loader receives seed and
+  chunk bounds so deterministic factories can reproduce byte-identical data.
 - Districts by radius+noise: city → suburban/smalltown → rural/desert/forest/
   mountain. Same seed ⇒ identical world (verified by tests on the pure core).
 - `src/world/interchanges.js` is a separate data-only generator for grade-separated

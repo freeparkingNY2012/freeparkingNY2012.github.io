@@ -39,6 +39,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 2.5 Streaming
   - 2.5.1.1 ✅ 3×3 chunk window build/dispose on crossing [WRL-008]
   - 2.5.1.2 ✅ Shared groundHeight/surfaceAt for render+physics [WRL-009]
+  - 2.3.3.1 / Issue #244 ✅ Seeded chunk regeneration, cache clearing, and byte-identical integration snapshots in `src/world/chunks.js` (4 focused tests)
 
 ## 3 Vehicles
 - 3.1 Catalogue

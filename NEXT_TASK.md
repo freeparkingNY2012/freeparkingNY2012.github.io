@@ -20,27 +20,38 @@
   still owed; this is not a browser validation claim.
 - **#234 / 2.2.3.1:** deterministic data-only interchange templates, bridge/tunnel
   elevation profiles, crossing validation, and road-graph elevation input are
-  implemented in `src/world/interchanges.js`. Focused tests are **5/5**, full
-  suite **124/124**, and an 800-template seeded sweep has zero failures. No
+  implemented in `src/world/interchanges.js`. Focused tests are **5/5**, its
+  checkpoint full suite was **124/124**, and an 800-template seeded sweep has
+  zero failures. No
   rendering or shipped driving-surface integration is claimed.
+- **#244 / 2.3.3.1:** seeded chunk regeneration, targeted `regenerate`,
+  `regenerateAll`, and `clearCache` are implemented in `src/world/chunks.js`.
+  Focused integration tests are **4/4**, including byte-identical snapshots
+  after regeneration and cache clearing; current full suite **128/128**.
 - **#45 WebHID research:** ADR-010 and `WEBHID_FFB_RESEARCH.md` record a
   conditional exact-device path and evidence requirements. Documentation only;
   no WebHID implementation, wheel compatibility, or hardware/browser test is
   claimed. Review pending.
 
-## Next engineering task — #232 intersection generation
+## Next engineering task — #242 predictive chunk loading
 
-## 2.2.2.1 — Intersection generation (Issue #232)
-- **Requirements:** WRL-0007/0008/0009/0010/0022/0036/0040 · **Status:** ready;
-  `src/world/intersections.js` is still missing.
-- **Objective:** implement DOM-free intersection nodes, approach lanes,
-  deterministic traffic-control assignment, and right-of-way data integrated
-  with the road graph.
-- **Acceptance:** every intersection connects only valid approaching roads,
-  control assignments are deterministic per seed, and no orphan lanes remain.
-- **Validation:** `node --test tests/unit/world/intersections.test.js`, then
-  `npm run verify`. No rendering or traffic-simulation expansion is required by
-  this data-only task.
+## 2.3.2.1 — Predictive chunk loading (Issue #242)
+- **Requirements:** WRL-0033/0035 · **Status:** ready; the dedicated
+  `src/world/streaming.js` policy layer is still missing.
+- **Objective:** implement DOM-free neighborhood loading, distant-chunk
+  release, and predictive prefetching along the expected travel direction.
+- **Acceptance:** chunks within the radius are present, distant chunks are
+  released, and predictive loading prefetches chunks ahead of travel.
+- **Validation:** `node --test tests/unit/world/streaming.test.js`, then
+  `npm run verify`. Keep this policy layer separate from scene management and
+  from #244's deterministic regeneration helper.
+
+## Completed data-only tasks — do not duplicate
+- **#232 intersection generation:** GitHub now labels the issue `status:done`.
+  No local implementation or PR was found in this checkout; reconcile any
+  upstream implementation before starting it again.
+- **#244 deterministic regeneration:** implemented and tested as described
+  above; do not recreate the helper or its integration tests.
 
 ## Deferred coordinated implementation — #32 rendered integration
 
@@ -104,6 +115,8 @@ must be reconciled with the upstream ramps rather than duplicated.
   rendered integration remains deferred below, not the next task.
 - **2.2.3.1 / Issue #234:** data-only interchange/elevation generation is
   complete and tested; do not recreate the module or confuse it with rendering.
+- **2.3.3.1 / Issue #244:** deterministic chunk regeneration and cache-clear
+  integration tests are complete; do not duplicate the helper.
 - **6.1.2.2 / Issue #35:** traffic signal behavior and visual heads shipped.
 - **#38/#40/#103/#43:** provenance, estimated roster expansion, grade dynamics,
   and camera audio are implemented and in review as listed above.
@@ -122,7 +135,7 @@ IDs against this file and GitHub labels before claiming.
 - Ordinary upstream merge `0249ca0` (PR #341), keyboard remapping `478252e`,
   and pure connector `7567957` commits are on this branch; no force-push was
   used. The WebHID research documents are a docs-only follow-up. The latest
-  gate passes **124/124** tests, build, standalone gate, and artifact match.
+  gate passes **128/128** tests, build, standalone gate, and artifact match.
 - No open PR for this branch was present when checked. A PR-creation attempt
   after `8d162ab` failed with `GraphQL: was submitted too quickly
   (createPullRequest)`; no new PR was created. Earlier attempts also received
