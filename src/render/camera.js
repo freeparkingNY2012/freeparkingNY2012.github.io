@@ -40,6 +40,7 @@
       eye: [0, 6, 10], target: [0, 1, 0],
       dist: 9, height: 5, lookAhead: 6,
       smooth: 0.1,
+      _inited: false,
     };
     cam.update = function (veh) {
       const st = veh.state;
@@ -54,9 +55,18 @@
         st.y + 1.2,
         st.z + Math.cos(st.yaw) * cam.lookAhead,
       ];
-      for (let i = 0; i < 3; i++) {
-        cam.eye[i] += (desiredEye[i] - cam.eye[i]) * cam.smooth;
-        cam.target[i] += (desiredTarget[i] - cam.target[i]) * cam.smooth;
+      // Snap to the vehicle on the first update so the world is on-screen
+      // immediately (the camera otherwise starts at the origin and slowly
+      // converges, leaving the view grey/off-screen while the vehicle is far
+      // from the origin).
+      if (!cam._inited) {
+        for (let i = 0; i < 3; i++) { cam.eye[i] = desiredEye[i]; cam.target[i] = desiredTarget[i]; }
+        cam._inited = true;
+      } else {
+        for (let i = 0; i < 3; i++) {
+          cam.eye[i] += (desiredEye[i] - cam.eye[i]) * cam.smooth;
+          cam.target[i] += (desiredTarget[i] - cam.target[i]) * cam.smooth;
+        }
       }
       return { eye: cam.eye, target: cam.target };
     };
