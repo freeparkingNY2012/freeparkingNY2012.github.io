@@ -33,6 +33,7 @@ const MODULES = [
   'src/render/vehiclemesh.js',
   'src/render/camera.js',
   'src/render/sky.js',
+  'src/render/sun.js',
   'src/input/input.js',
   'src/ui/flow.js',
   'src/ui/hud.js',

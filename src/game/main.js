@@ -216,6 +216,15 @@
     const cam = DA.camera.createChaseCamera();
     const sky = DA.sky.create(gl, DA.gl);
 
+    // Sun lighting: time-of-day drives the light direction, color, and sky tint.
+    // timeOfDay cycles 0..1 over the day (noon = 0.5).
+    let timeOfDay = 0.5;
+    function sunState() {
+      const dir = DA.sun.sunDirection(timeOfDay);
+      const col = DA.sun.sunColor(timeOfDay);
+      return { dir: dir, color: col.color, intensity: col.intensity };
+    }
+
     // --- Input + UI ---
     const input = DA.input.createInput(window);
     const flow = DA.flow.createFlow(container);
@@ -303,7 +312,8 @@
       gl.useProgram(prog.program);
       gl.uniformMatrix4fv(prog.loc.uProj, false, proj);
       gl.uniformMatrix4fv(prog.loc.uView, false, view);
-      gl.uniform3f(prog.loc.uLightDir, 0.4, 0.9, 0.4);
+      const sun = sunState();
+      gl.uniform3f(prog.loc.uLightDir, sun.dir[0], sun.dir[1], sun.dir[2]);
       gl.uniform3f(prog.loc.uCarPos, st.x, st.y, st.z);
 
       function drawMesh(buf, color, mode, yaw, scale) {
