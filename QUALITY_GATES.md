@@ -1,50 +1,46 @@
-# DRIVE AMERICA — QUALITY GATES
+# DRIVE AMERICA — Quality Gates
 
-Conditions that must hold before a task is marked done, a PR is merged, or a
-release is created.
+The release gate is **one command** that runs the full regression suite and the
+artifact checks. A failure at any stage fails the gate and blocks the release.
 
-## 1. Task completion gate
+## The gate
 
-A task is complete only when **all** of the following hold:
+```
+npm run gate
+```
 
-1. Acceptance criteria defined in the task are demonstrably satisfied.
-2. The task's validation command / manual procedure passes; exact results are
-   recorded in the task Issue.
-3. The diff contains only the task's defined scope (no unrelated changes).
-4. Relevant documentation and `REQUIREMENT_TRACEABILITY.md` are updated for
-   every requirement the task covers.
-5. The GitHub Issue status is accurate (`status:done`), and work is committed
-   with the task ID in the commit message.
+Equivalent to:
 
-## 2. Merge gate
+```
+npm test && npm run build && npm run validate
+```
 
-1. Task completion gate passed.
-2. No regressions in the affected test layers (unit/integration/artifact).
-3. No prohibited runtime dependencies introduced (no WASM, no remote
-   scripts/styles/assets) — verified by `tools/validate_artifact.js` for any
-   change touching the build.
-4. Documentation updated where behavior changed.
+| Stage | Command | What it runs | Fails the gate if |
+|---|---|---|---|
+| 1. Unit + integration tests | `npm test` | `node --test` over `tests/unit/**` and `tests/integration/**` | any test fails (expected: **795/795 passing**) |
+| 2. Build | `npm run build` | `node tools/build.js` — bundles the 76 `MODULE_ORDER` modules, inlines CSS, writes `dist/drive-america.html` | any `src/` module unlisted/duplicated in `MODULE_ORDER`, or a build error |
+| 3. Artifact validation | `npm run validate` | `node tools/validate_artifact.js` — self-contained check | WASM references, remote dependencies, or missing expected markup |
 
-## 3. Release gate
+`&&` chaining means the gate stops at the first failing stage and exits
+non-zero, so a broken build or failing test can never reach deployment.
 
-A GitHub Release is created only for a **meaningful, verified, runnable**
-increment:
+## Expected results (as of Phase 7 completion)
 
-1. Full test suite passes; evidence recorded in release notes.
-2. The standalone artifact builds cleanly and passes the artifact validator.
-3. Smoke check: the artifact loads and reaches a functional state (menu /
-   driving), performed manually and noted in release notes.
-4. Release notes contain: version/tag, summary, task IDs and linked
-   Issues/PRs, test evidence, known limitations, and the artifact.
-5. No broken, unverified, or non-runnable state is ever released.
+- `npm test` → `# tests 795`, `# pass 795`, `# fail 0`
+- `npm run build` → `Build OK: dist/drive-america.html` (~388 KB), `Modules bundled: 76`
+- `npm run validate` → `Artifact OK` — self-contained, no WASM, no remote dependencies
 
-## 4. Honesty gates
+## Per-release recording
 
-- Capability claims must match runtime detection; fallbacks must exist and
-  be tested.
-- Benchmark claims must be measured, not invented; impossible targets are
-  never promised.
-- Physics claims must match the implemented model and its validation level;
-  estimated values are labeled as estimated.
-- Placeholders are tracked as placeholders and are never described as
-  final visual targets.
+Run the gate before every release and record the results in
+`RELEASE_NOTES.md` for the corresponding release: date, gate command output
+summary (test count, artifact size, validator result), the deployed commit,
+and the served artifact blob SHA. A release is not cut unless the gate passes
+and the results are recorded.
+
+## Pre-deploy checklist
+
+1. `npm run gate` — all three stages green.
+2. `cp dist/drive-america.html index.html` and deploy (see `DEPLOYMENT.md`).
+3. Confirm GitHub Pages reports `built` and the served `index.html` blob SHA
+   matches `git hash-object dist/drive-america.html`.
