@@ -1654,8 +1654,8 @@ Mappings are updated by `tools/update_traceability.py` as tasks complete. This f
 | --- | --- | --- | --- | --- | --- |
 | PERF-0001 | Detect browser and device capabilities. | Implemented | 7.1.1.1 | unit test tests/unit/perf/detect.test.js (12); full suite 736/736 | Capability detection over renderer probe and device hints: browser/engine parsing, device classification, capability flags with extension passthrough, candidate quality tiers with viability/recommendation; never throws |  |
 | PERF-0002 | Detect available rendering APIs and extensions. | Implemented | 7.1.1.1 | unit test tests/unit/perf/detect.test.js (12); full suite 736/736 | Capability detection over renderer probe and device hints: browser/engine parsing, device classification, capability flags with extension passthrough, candidate quality tiers with viability/recommendation; never throws |  |
-| PERF-0003 | Run representative scenes. | Proposed | — | — | — |
-| PERF-0004 | Measure actual frame-time behavior. | Proposed | — | — | — |
+| PERF-0003 | Run representative scenes. | Implemented | 7.1.2.1 | unit test tests/unit/perf/benchmark.test.js (15); full suite 751/751 | Benchmark scenes (menu, worldDrive, heavyScene) with real clock-measured frame times, nearest-rank percentiles, warmup exclusion, frame-count caps, sync and async runners |  |
+| PERF-0004 | Measure actual frame-time behavior. | Implemented | 7.1.2.1 | unit test tests/unit/perf/benchmark.test.js (15); full suite 751/751 | Benchmark scenes (menu, worldDrive, heavyScene) with real clock-measured frame times, nearest-rank percentiles, warmup exclusion, frame-count caps, sync and async runners |  |
 | PERF-0005 | Test relevant quality settings. | Implemented | 7.1.1.1 | unit test tests/unit/perf/detect.test.js (12); full suite 736/736 | Capability detection over renderer probe and device hints: browser/engine parsing, device classification, capability flags with extension passthrough, candidate quality tiers with viability/recommendation; never throws |  |
 | PERF-0006 | Identify measurable bottlenecks. | Proposed | — | — | — |
 | PERF-0007 | Recommend a suitable configuration. | Proposed | — | — | — |
