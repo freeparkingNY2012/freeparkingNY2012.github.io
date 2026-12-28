@@ -59,3 +59,10 @@ storage is unavailable (private mode, some `file://` contexts) — try/catch.
   probes yet (catalogued in SPEC §5, deferred in traceability).
 - Traffic uses grid-lane following, not full routing/intersection right-of-way.
 - Vehicle interiors are not modelled; hood camera is the first-person view.
+
+## Appendix: src/js pure core (parallel branch, retained)
+`src/js/{rng,math3d,vehicles,world,physics,traffic,save}.js` are the tested
+pure modules from the concurrent bootstrap branch; `npm test` runs their
+suites (`tests/*.test.mjs`). They are library code today (not bundled into
+`index.html`); migrating shipped modules onto them is future work.
+Full generated requirement inventory: `REQUIREMENT_TRACEABILITY_FULL.md`.

@@ -44,3 +44,13 @@
 ## ADR-008 — Rumble ≠ force feedback
 - Browser Gamepad API offers vibration actuators only. We expose rumble and
   document that torque-based FFB is platform-limited (SPEC §8), not faked.
+
+## Parallel-branch reconciliation (v0.1.3)
+Two sessions built from `5a19739` concurrently. Decision: ship the
+chunk-streamed three.js line already on `main` (v0.1.2) as the game; keep the
+parallel branch's generated full traceability inventory and its tested pure
+core (`src/js/`) as library+tests for future migration; drop the duplicate
+custom-WebGL2 shell. Rationale: streaming world + districts shipped > finite
+world duplicate; nothing tested was deleted (both test suites run in CI).
+Consolidation/migration of `src/js` core into the shipped modules is future
+work, tracked in TASKS.md (parallel backlog section).

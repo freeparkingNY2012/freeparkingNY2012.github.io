@@ -122,3 +122,12 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 ## 10 Advanced technique research (SPEC §§5/7 catalog)
 - 10.1.1.1 ⬜ Per-technique: benefit → compat → prototype → measure → decide (§18)
 - 10.1.1.2 ⬜ Texture/geometry streaming budgets evaluation [OPT-007]
+
+## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
+Second task tree created concurrently; still-valid ready items (GitHub):
+WebGPU probe #25 · three.js-vs-custom revisit #27 · framerate soak test #28 ·
+hamlet/interchange connectors #32 · graph routing #33 (= #8 here) ·
+intersection priority/lights #35 · police outcomes #36 · manufacturer-spec
+validation #38 · roster expansion #40 · AA evaluation #42 (= #12 here) ·
+interior audio switch #43 · WebHID FFB research #45 · verify script #47.
+Chunk streaming (their #29) is already implemented on this line — superseded.

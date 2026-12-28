@@ -37,3 +37,6 @@ with a browser must run and record honestly (never fabricate results):
 ## Distinguish value kinds (SPEC §16)
 Measured (FPS, benchmark) vs simulated (physics) vs estimated (none claimed)
 vs externally verified (none claimed for vehicle data) — labelled as such.
+
+Suite note (v0.1.3): `npm test` also runs `tests/*.test.mjs` (parallel-branch
+pure core: RNG/world/physics/save/vehicle suites, 31 tests).

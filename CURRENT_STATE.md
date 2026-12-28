@@ -35,3 +35,22 @@ GitHub Issues (live task records): #1 9.1.1.1 browser smoke · #2 9.1.1.2 chunks
 #9 3.2.2.1 interiors · #10 4.2.2.1 suspension · #11 2.2.2.1 interchanges ·
 #12 5.5.2.1 post-processing probe · #13 7.3.1.1 calibration UI ·
 #14 9.1.1.3 feature sweep. Next claimable: #1 (see NEXT_TASK.md).
+
+## Parallel-branch reconciliation (PR #66, v0.1.3)
+A second agent session (branch `arena/90e6cb29-…`) independently built a
+bootstrap increment from the same base commit (`5a19739`) while this line
+advanced v0.1.0→v0.1.2. Reconciled by merge (no work discarded silently):
+- **Shipped game = this line's implementation** (`src/*.js` + three.js,
+  chunk-streamed infinite world, `index.html` via `tools/build.mjs`).
+  The parallel branch's alternative custom-WebGL2 shell (`src/js/renderer.js`,
+  `ui.js`, `main.js`, template/CSS) was superseded and removed in the merge.
+- **Retained from the parallel branch:** the complete generated requirement
+  inventory `REQUIREMENT_TRACEABILITY_FULL.md` (1,669 SPEC rows, 4-digit IDs,
+  `tools/gen_traceability.py`) alongside this file's curated status mapping;
+  the tested pure core library `src/js/{rng,math3d,vehicles,world,physics,
+  traffic,save}.js` with its suites in `tests/*.test.mjs` (BFS graph
+  connectivity, surface consistency, physics determinism) — `npm test` now
+  runs both suites; bootstrap docs decisions (spec-confidence labeling);
+  CI workflow `.github/workflows/ci.yml`; first-wave issues #25–#55.
+- Still owed (unchanged): real-browser/device pass (#1), Pages live check
+  (#7) after this merge. See NEXT_TASK.md.

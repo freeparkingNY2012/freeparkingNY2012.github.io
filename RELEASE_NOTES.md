@@ -54,3 +54,14 @@ Status: built + unit-tested + standalone-gated. Real-browser manual pass owed
 WebGL2 required; no vehicle interiors; traffic is grid-lane following (no
 traffic lights/routing); no post-processing beyond tone mapping; manual
 browser/device pass still owed. See CURRENT_STATE.md.
+
+## v0.1.3 — Parallel-branch reconciliation (PR #66)
+Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
+based on `5a19739`) into the v0.1.2 line. Shipped game unchanged
+(chunk-streamed three.js build). Added: complete generated requirement
+inventory `REQUIREMENT_TRACEABILITY_FULL.md` (1,669 rows,
+`tools/gen_traceability.py`), tested pure core `src/js/` + suites
+(`tests/*.test.mjs`; combined `npm test` runs both suites), CI workflow,
+and merged bootstrap decisions. The duplicate custom-WebGL2 shell from the
+parallel branch was removed in favour of the shipped renderer.
+Verification: combined `npm test`, `npm run build`, `npm run check` (see PR #66).

@@ -26,3 +26,8 @@
 → 9.1.1.6 save/pause → 9.1.1.7 perf correlation → 9.1.1.8 low-tier sanity →
 9.2.1.1 Pages live check → 9.2.1.2 record + gate update → then Phase 6 routing
 (6.1.2.1) as the next feature leaf.
+
+## Still-valid items carried over from the parallel branch (PR #66)
+- #28 framerate-independence soak test (add to combined suite)
+- #25 WebGPU probe · #45 WebHID FFB research · #38 manufacturer-spec validation
+- #33 graph routing (same as #8 above) · browser pass #1 remains first priority
