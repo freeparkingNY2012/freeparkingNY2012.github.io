@@ -120,8 +120,13 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   8.3.2.1 ✅ saved benchmark profiles (v0.2.7, tested)
 
 ## 9 Validation & release hardening (NEXT — browser pass owed)
-- 9.1.1.1 ⬜ Browser pass: boot→drive 2 min, zero console errors (TEST_PLAN §Manual 1–2)
+- 9.1.1.1 🔄 Browser pass: boot→drive 2 min, zero console errors — headless
+  drive soak (tools/drive-soak.mjs, `npm run soak`) drives the real game for
+  2 min wall-clock: zero page/console errors, finite player + HUD values.
+  Human interactive pass still owed (TEST_PLAN §Manual 1–2).
 - 9.1.1.2 ⬜ Chunk-crossing ×4 districts, no holes/non-finite HUD (Manual 3)
+  — headless soak evidence limited to one district (software renderer ~2 fps
+  caps travel distance); interactive multi-district pass still owed.
 - 9.1.1.3 ⬜ Garage/settings/weather/night feature sweep (Manual 4)
 - 9.1.1.4 ⬜ Police loop: speeding→pursuit→busted→R restart (Manual 5)
 - 9.1.1.5 ⬜ Gamepad + touch device checks (Manual 6)
