@@ -128,10 +128,12 @@ lifetime progress, quality tiers + measured-FPS auto mode + benchmark.
   **#36** police outcome depth; **#12/#42** post-fx probe awaits measured
   go/no-go; **OPT-007** streaming budgets unmeasured (#8).
 - **Post-#345 wiring:** pursuit policy ADOPTED in shipped loop (v0.2.31;
-  escape termination + cooldown live, CI scene 08-pursuit). Still pending:
+  escape termination + cooldown live, CI scene 08-pursuit). Traffic LOD
+  ADOPTED (v0.2.32: `lodPlan` per frame at applied quality; detail1
+  slot-staggered accumulated steps; detail2 deferred). Still pending:
   ambient police patrol adoption (`src/traffic/police.js` pure+tested),
-  LOD call-site wiring (`src/traffic/lod.js`), intersection resolver live
-  wiring (unsignalized yield in `src/traffic.js` IS live).
+  intersection resolver live wiring (unsignalized yield in
+  `src/traffic.js` IS live).
 
 ## Reconciliation (what changed on 2026-12-28)
 

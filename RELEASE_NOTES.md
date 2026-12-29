@@ -769,3 +769,15 @@ browser/device pass still owed. See CURRENT_STATE.md.
   interceptor engaged, cinematic orbit capture).
 - Verification: npm test + build/check/verify; CI capture run on push.
   Ambient patrol adoption + LOD wiring remain follow-up leaves.
+
+## v0.2.32 — Traffic LOD adoption (task 5.1.4.1 wiring)
+- The shipped loop now plans traffic detail every frame via the pure
+  policy in `src/traffic/lod.js` at the applied quality tier: nearest
+  agents step at full fidelity, mid-range agents step on staggered
+  slots with accumulated dt, far agents are deferred (mesh hidden;
+  cooldown/respawn housekeeping only, so the population stays alive).
+- Debug overlay reports full/reduced/culled LOD counts.
+- README: garage caption corrected to the 7-car catalogue (6 archetypes
+  + sourced Corvette C8); rain/pursuit captions unscrambled.
+- Verification: npm test + build/check/verify; CI capture run on push.
+  Ambient patrol adoption + intersection-resolver live wiring remain.

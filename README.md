@@ -24,7 +24,7 @@ gallery updates itself.
 *Main menu over the live city*
 
 ![Garage](screenshots/02-garage.jpg)
-*Garage — 5 archetypes + the manufacturer-sourced Corvette C8, each labelled with its data tier*
+*Garage — 6 archetypes + the manufacturer-sourced Corvette C8, each labelled with its data tier*
 
 ![Day drive](screenshots/03-drive-day.jpg)
 *Free drive in the city district (chase camera)*
@@ -36,14 +36,15 @@ gallery updates itself.
 *Night — lit windows and headlights*
 
 ![Rain drive](screenshots/07-rain.jpg)
+*Rain — wet-asphalt grip drop*
 
 ![Pursuit — interceptor engaged](screenshots/08-pursuit.jpg)
-*Rain — wet-asphalt grip drop*
+*Pursuit — sustained speeding engages the interceptor; outrun it or lay low*
 
 ## What's inside
 Seeded infinite world (interstates, city, suburbs, desert, forest,
 mountains), surface-aware driving physics, traffic, day/night + weather,
-6-car garage (5 archetypes + sourced Corvette C8), procedural audio/textures — everything generated at runtime.
+7-car garage (6 archetypes + sourced Corvette C8), procedural audio/textures — everything generated at runtime.
 Vehicle figures are labelled stylised archetypes, not verified factory data.
 
 ## Develop

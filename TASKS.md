@@ -76,9 +76,11 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 5.3 Environment — 5.3.1.1 ✅ sun cycle/day-night [VIS-003];
   5.3.2.1 ✅ fog tiers by weather [VIS-004]; 5.3.2.2 ✅ rain points [VIS-005]
 - 5.4 Cameras — 5.4.1.1 ✅ chase/hood/cinematic [UX-001]
-- 5.1.4.1 ✅ traffic LOD policy — LOD module (src/traffic/lod.js, tiered
-  budgets/update stagger, population cap) [WRL-0048, PERF-0016]; DOM-free; policy
-  only, call-site wiring (spawn/step distance scaling) is follow-up; issue #294
+- 5.1.4.1 ✅ traffic LOD policy ADOPTED (v0.2.32): src/traffic/lod.js plans
+  per-frame detail at the applied quality tier; detail 0 full step, detail 1
+  slot-staggered accumulated-dt steps, detail 2 deferred (hidden, cooldown/
+  respawn housekeeping only); debug panel shows full/reduced/culled counts
+  [WRL-0048, PERF-0016]
 - 5.5 Advanced — 5.5.1.1 ✅ reflections prototype: procedural equirect sky env (v0.2.18, tested model) [VIS-007]; browser look check owed
   5.5.2.1 🔄 post chain: capability PROBE landed (v0.2.17, tested), prototype measured still owed in-browser [VIS-008];
   5.5.3.1 ✅ volumetrics evaluation: shafts probe + gentle fog deepening (v0.2.21, tested) [VIS-007]

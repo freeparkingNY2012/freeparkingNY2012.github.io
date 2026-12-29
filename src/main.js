@@ -8,6 +8,7 @@ import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 import { createPursuitState, stepPursuit } from './traffic/pursuit.js';
+import { lodPlan } from './traffic/lod.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 import { thermalVisualState } from './thermalVisuals.js';
@@ -19,7 +20,7 @@ import { skyGradientStops, sunGlow } from './skyEnv.js';
 import { evaluateBudgets } from './streamBudgets.js';
 import { evaluateShafts } from './volumetricProbe.js';
 
-const BUILD = '0.2.31';
+const BUILD = '0.2.32';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -889,6 +890,37 @@ function stepTraffic(t, dt, px, pz) {
   if (Math.hypot(t.x - px, t.z - pz) > 620) respawnTraffic(t, px, pz, false);
 }
 
+// Traffic LOD application (task 5.1.4.1 adoption, v0.2.32): the pure
+// policy in src/traffic/lod.js decides per-agent detail from distance +
+// population budget at the applied quality tier; the loop applies it.
+// Detail 0 steps at full fidelity; detail 1 steps on its staggered slot
+// with accumulated dt (mean motion preserved); detail 2 is deferred —
+// mesh hidden, no follower steps, but cooldowns still retire and stale
+// routes respawn near the player so the world stays populated.
+let lodFrame = 0;
+let lodSummary = null;
+const lodDebt = new Map(); // traffic id -> accumulated dt owed (detail 1/2)
+function stepTrafficLOD(dt) {
+  const plan = lodPlan(traffic, player.x, player.z, appliedQuality, lodFrame);
+  lodSummary = plan.summary;
+  for (const d of plan.decisions) {
+    const t = d.vehicle;
+    if (d.detail === 0) { stepTraffic(t, dt, player.x, player.z); lodDebt.set(t.id, 0); continue; }
+    const debt = (lodDebt.get(t.id) || 0) + dt;
+    if (d.detail === 1 && d.shouldUpdate) { stepTraffic(t, debt, player.x, player.z); lodDebt.set(t.id, 0); continue; }
+    if (d.detail === 2) {
+      if (t.mesh.visible) t.mesh.visible = false;
+      if (!t.active) {
+        t.cooldown = Math.max(0, (t.cooldown || 0) - dt);
+        if (t.cooldown <= 0) respawnTraffic(t, player.x, player.z, false);
+      } else if (d.distance > 620) respawnTraffic(t, player.x, player.z, false);
+      if (t.active && t.mesh.visible) t.mesh.visible = false; // respawns place far agents; keep deferred until in range
+    }
+    lodDebt.set(t.id, debt);
+  }
+  lodFrame++;
+}
+
 // ---------- police ----------
 let policeActive = false, busted = false;
 const pursuit = createPursuitState(); // policy: src/traffic/pursuit.js (task 5.2.2.1)
@@ -1497,7 +1529,7 @@ function updateHUD(dt) {
       `${player.speed.toFixed(1)} m/s · ${Math.round(player.rpm)} rpm · gear ${gearLabel}\n` +
       `SEED ${settings.seed} · CHUNK ${Math.floor(player.x / CHUNK_SIZE)},${Math.floor(player.z / CHUNK_SIZE)} · ${districtAt(player.x, player.z, settings.seed)}\n` +
       `RENDER ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles || 0).toLocaleString()} tris\n` +
-      `AI traffic ${activeTraffic} · police ${policeMesh.visible ? 'active' : 'idle'}\n` +
+      `AI traffic ${activeTraffic} · police ${policeMesh.visible ? 'active' : 'idle'} · LOD ${lodSummary ? `${lodSummary.full}/${lodSummary.reduced}/${lodSummary.culled}` : '—'}\n` +
       `SURFACE ${surf.label} · preset ${settings.hud?.preset || 'casual'}\n` +
       `POSTFX tier=${postFxProbe.result.tier} (${summarizeCaps(postFxProbe.caps)})\n` +
       (() => { const b = evaluateBudgets({ triangles: renderer.info.render.triangles || 0, calls: renderer.info.render.calls, chunks: chunks.size }, appliedQuality);
@@ -1603,7 +1635,7 @@ function animate() {
     }
     syncCarMesh(playerMesh, playerSpec, player, inp.steer);
     // traffic + police
-    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
+    stepTrafficLOD(rawDt);
     // Speeding enforcement via the pursuit policy state machine
     // (src/traffic/pursuit.js, task 5.2.2.1 adoption v0.2.31): same v1
     // constants as the old ad-hoc code (13.5/29 m/s limits, rural exempt,
@@ -1629,7 +1661,7 @@ function animate() {
     ensureChunks(player.x, player.z);
   } else {
     // idle world life for menu background
-    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
+    stepTrafficLOD(rawDt);
     syncCarMesh(playerMesh, playerSpec, player, 0);
     if (audio.engineGain && mode !== 'driving') audio.engineGain.gain.value = mode === 'paused' ? 0 : (audio.engineGain.gain.value || 0);
   }
