@@ -5,7 +5,7 @@ import { VEHICLES, getVehicle } from '../src/vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
 import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION } from '../src/input.js';
-import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
+import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, nextJunctionAhead, junctionYieldAgent, JUNCTION_BOX_HALF, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
   const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
@@ -259,13 +259,14 @@ test('input calibration: snapshot applies pad calibration, keyboard stays exact'
   assert.deepEqual(migrateSave({ version: 2, inputCalibration: { steerDeadzone: 5 } }).inputCalibration.steerDeadzone, 0.4);
   assert.deepEqual(migrateSave(null).inputCalibration, DEFAULT_CALIBRATION);
 });
-test('vehicle catalogue: 5 archetypes + 1 sourced, all labelled honestly, sane', () => {
-  assert.equal(VEHICLES.length, 6);
+test('vehicle catalogue: 6 archetypes + 1 sourced, all labelled honestly, sane', () => {
+  assert.equal(VEHICLES.length, 7);
   const sourced = VEHICLES.filter(v => v.dataTier === 'sourced');
   assert.equal(sourced.length, 1, 'exactly one sourced entry (Corvette C8, #38)');
   assert.equal(sourced[0].id, 'corvette-c8');
   assert.match(sourced[0].sourceUrl, /^https:\/\//);
   assert.ok(Array.isArray(sourced[0].sources) && sourced[0].sources.length >= 1);
+  assert.ok(getVehicle('pickup-rwd'), 'pickup archetype present');
   for (const v of VEHICLES) {
     assert.ok(v.confidence < 1, v.id);
     assert.ok(v.mass > 900 && v.mass < 3000);
@@ -1011,24 +1012,24 @@ test('keymap sanitize: defaults, garbage rejection, dedupe/cap, conflicts', asyn
 });
 test('keymap rebindPrimary + keyLabel', async () => {
   const { rebindPrimary, keyLabel, sanitizeKeymap } = await import('../src/input.js');
-  let km = rebindPrimary(null, 'throttle', 'KeyI');
-  assert.deepEqual(km.throttle, ['KeyI', 'ArrowUp']); // primary replaced, secondary kept
+  let km = rebindPrimary('throttle', 'KeyI', null);
+  assert.deepEqual(km.throttle, ['KeyI', 'KeyW', 'ArrowUp']); // new primary prepended, existing bindings kept (cap 3)
   // rebind steals the code from other actions; emptied action falls back sans code
-  km = rebindPrimary(km, 'brake', 'KeyI');
+  km = rebindPrimary('brake', 'KeyI', km);
   assert.equal(km.brake[0], 'KeyI');
-  assert.deepEqual(km.throttle, ['ArrowUp']);
+  assert.deepEqual(km.throttle, ['KeyW', 'ArrowUp']); // stolen code removed from throttle
   // invalid inputs are no-ops returning a sanitized copy
   const before = sanitizeKeymap(null);
-  assert.deepEqual(rebindPrimary(before, 'nitro', 'KeyN'), before);
-  assert.deepEqual(rebindPrimary(before, 'brake', 'bad code'), before);
-  assert.deepEqual(rebindPrimary(before, 'brake', ''), before);
+  assert.deepEqual(rebindPrimary('nitro', 'KeyN', before), before);
+  assert.deepEqual(rebindPrimary('brake', 'bad code', before), before);
+  assert.deepEqual(rebindPrimary('brake', '', before), before);
   assert.equal(keyLabel('KeyW'), 'W');
   assert.equal(keyLabel('Digit3'), '3');
-  assert.equal(keyLabel('ArrowUp'), 'Up arrow');
+  assert.equal(keyLabel('ArrowUp'), '↑');
   assert.equal(keyLabel('Space'), 'Space');
-  assert.equal(keyLabel('ShiftLeft'), 'ShiftLeft');
-  assert.equal(keyLabel('bad code'), '—');
-  assert.equal(keyLabel(undefined), '—');
+  assert.equal(keyLabel('ShiftLeft'), 'L Shift'); // merged label table (mainline keymap)
+  assert.equal(keyLabel('bad code'), 'bad code'); // merged label table: honest passthrough
+  assert.equal(keyLabel(undefined), ''); // merged label table: empty for missing
 });
 test('InputState consumes keymap (defaults reproduce legacy; custom rebinds)', async () => {
   const { InputState } = await import('../src/input.js');
@@ -1065,7 +1066,7 @@ test('keymap survives save migration round-trip', async () => {
 });
 
 // ---------- vehicle provenance discipline (task 3.1.2.1) ----------
-test('provenance: shipped catalogue passes validation (5 archetype + 1 sourced)', async () => {
+test('provenance: shipped catalogue passes validation (6 archetype + 1 sourced)', async () => {
   const { VEHICLES, validateVehicleProvenance, DATA_TIERS } = await import('../src/vehicles.js');
   assert.deepEqual(DATA_TIERS, ['archetype', 'estimated', 'sourced']);
   assert.ok(!DATA_TIERS.includes('verified'), 'there must be no verified tier');
@@ -1078,7 +1079,7 @@ test('provenance: shipped catalogue passes validation (5 archetype + 1 sourced)'
     if (v.dataTier === 'archetype') assert.ok(v.confidence <= 0.5, `${v.id} archetype conf cap`);
     if (v.dataTier === 'sourced') assert.match(v.sourceUrl, /^https:\/\//, `${v.id} sourced needs https`);
   }
-  assert.deepEqual(tiers, { archetype: 5, sourced: 1 });
+  assert.deepEqual(tiers, { archetype: 6, sourced: 1 });
 });
 test('provenance: violations are rejected with specific errors', async () => {
   const { validateVehicleProvenance } = await import('../src/vehicles.js');
@@ -1522,4 +1523,56 @@ test('volumetric probe: garbage input safe, unknown weather/quality sane', async
   }
   assert.equal(evaluateShafts({ hour: 18.4, weather: 'snow', quality: 'high' }).tier, 'ambient', 'unknown weather treated as clear');
   assert.equal(evaluateShafts({ hour: 18.4, weather: 'fog', quality: 'ultra' }).tier, 'shafts', 'unknown quality treated as medium');
+});
+
+test('traffic right-of-way: junction yield picks perpendicular competitor, never parallel flow', () => {
+  const seedRoute = (nodes) => buildLaneRoute(nodes, 0);
+  const mk = (id, nodes) => {
+    const route = seedRoute(nodes);
+    return {
+      id, x: route[0].x, z: route[0].z, heading: headingBetween(route[0], route[1]),
+      speed: 12, targetSpeed: 12, route, waypointIndex: 1,
+    };
+  };
+  const ns = mk(1, [{ i: 0, j: 0 }, { i: 0, j: 1 }, { i: 0, j: 2 }]);
+  const ew = mk(2, [{ i: -1, j: 1 }, { i: 0, j: 1 }, { i: 1, j: 1 }]);
+  // ns is nearer its stop line (starts first in the block); both visible to each other.
+  const junc = nextJunctionAhead(ns, ns.route[ns.waypointIndex]);
+  assert.equal(junc.axis, 'z');
+  assert.equal(junc.node.j, 1);
+  // The nearer agent sees no yield (it is the priority); the further one yields to the nearer.
+  const yieldForNs = junctionYieldAgent(ns, [ns, ew], ns.route[ns.waypointIndex]);
+  const yieldForEw = junctionYieldAgent(ew, [ns, ew], ew.route[ew.waypointIndex]);
+  assert.equal(yieldForNs, null);
+  assert.equal(yieldForEw, ns);
+  // Same-axis (parallel) flow never conflicts.
+  const ns2 = mk(3, [{ i: 0, j: 0 }, { i: 0, j: 1 }, { i: 0, j: 2 }]);
+  assert.equal(junctionYieldAgent(ns, [ns, ns2], ns.route[ns.waypointIndex]), null);
+  // A competitor already inside the box blocks regardless of priority.
+  ns.x = 0; ns.z = 180; // centre of node (0,1)
+  const inside = junctionYieldAgent(ew, [ns, ew], ew.route[ew.waypointIndex]);
+  assert.equal(inside, ns);
+});
+
+test('traffic right-of-way: conflicting agents never occupy the junction box simultaneously', () => {
+  const mk = (id, nodes) => {
+    const route = buildLaneRoute(nodes, 0);
+    return {
+      id, x: route[0].x, z: route[0].z, heading: headingBetween(route[0], route[1]),
+      speed: 12, targetSpeed: 12, route, waypointIndex: 1,
+    };
+  };
+  const a = mk(1, [{ i: 0, j: 0 }, { i: 0, j: 1 }, { i: 0, j: 2 }]);
+  const b = mk(2, [{ i: -1, j: 1 }, { i: 0, j: 1 }, { i: 1, j: 1 }]);
+  const nx = 0, nz = 180;
+  const box = (t) => Math.abs(t.x - nx) < JUNCTION_BOX_HALF && Math.abs(t.z - nz) < JUNCTION_BOX_HALF;
+  let aBox = 0, bBox = 0;
+  for (let step = 0; step < 60 * 60; step++) {
+    advanceRouteFollower(a, 1 / 60, { agents: [a, b], yieldUnsignalized: true });
+    advanceRouteFollower(b, 1 / 60, { agents: [a, b], yieldUnsignalized: true });
+    if (box(a)) aBox++;
+    if (box(b)) bBox++;
+    assert.ok(!(box(a) && box(b)), `both agents inside junction box at step ${step}`);
+  }
+  assert.ok(aBox > 0 && bBox > 0, `both agents should have used the box eventually: a=${aBox} b=${bBox}`);
 });

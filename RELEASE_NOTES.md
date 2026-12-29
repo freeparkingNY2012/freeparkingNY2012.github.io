@@ -1,6 +1,138 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/4c62d6b1) — Pursuit interaction policy (5.2.2.1, #296)
+
+- New `src/traffic/pursuit.js` (DOM-free state machine, no radio/UI):
+  states inactive → alerted → pursuit → busted|escaped → inactive (cooldown);
+  v1 constants encoded exactly (13.5/29 m/s limits, rural exempt, 2.2 s
+  sustain, 8 m bust distance, 2.2 m/s bust speed, 1.6 s bust hold with
+  0.5/s decay, NEW explicit termination: police >250 m behind for 8 s ⇒
+  escaped; 6 s cooldown before re-engagement). `updateSpeedingAccumulator`
+  + `shouldEngagePursuit` exported; stable under oscillation (holds reset,
+  cooldowns gate re-engagement; unknown stage throws).
+  NOT wired into src/main.js yet — blocked on PR #345; the shipped v1
+  constants are encoded as the defaults so wiring can adopt 1:1.
+- tests/unit/traffic/pursuit.test.js: limits/rural, accumulator decay,
+  sustained-over engage, bust/escape/partial-hold/dip-reset cases, machine
+  stability (30 s wobble never alerts; busted→inactive reset; full
+  lifecycle), validation — 7 tests. Combined 158/158.
+
+## Unreleased (branch arena/4c62d6b1) — Police patrol behavior policy (5.2.1.1, #295)
+
+- New `src/traffic/police.js` (DOM-free, policy-only): `createPatrolCar`
+  (plateau route via planGridRoute/buildLaneRoute; id/kind/state='patrol'),
+  `patrolSpawnOk` (density-weighted spawn acceptance), `stepPatrol`
+  (delegates to the shared route follower — identical bend/signal rules as
+  traffic; never exceeds targetSpeed), `patrolOnRoad`, node helper.
+  **No pursuit logic** (5.2.2.1 owns that) and **no game-loop wiring yet** —
+  wiring waits for the open PR #345 (touches src/main.js). Nothing claims
+  runtime police patrol in a browser.
+- tests/unit/traffic/police.test.js: spawn on-road at lane offsets, Manhattan
+  graph adjacency of route nodes, 240 s simulated drive (never above
+  targetSpeed, stays on road, route completes), seed determinism,
+  acceptance probability, input validation — 6 tests. Combined 151/151.
+
+## Unreleased (branch arena/4c62d6b1) — Project-state documents reconciled (1.1.10.1, #340)
+
+- CURRENT_STATE.md rewritten to reconcile Git/GitHub/Pages state as of
+  2026-12-28: verified Node-side results (145/145, build ~841 KiB, gate +
+  verify PASS, CI green on all merged PRs), Pages fetch evidence, rc.1
+  pre-release status, PR #345 duplication flagged, open items listed.
+- NEXT_TASK.md rewritten to a single exact next task: #35 player-facing
+  right-of-way HUD indication — blocked on PR #345's resolution (touches
+  src/main.js); with explicit preceding dependency (version-line settle)
+  and follow-ups (LOD wiring 5.1.4.1, resolver wiring 5.1.3.1) plus the
+  standing browser-owed list.
+
+## Unreleased (branch arena/4c62d6b1) — Regression gate documented (8.2.1.1, #332)
+
+- QUALITY_GATES.md: the one command (`npm run verify`), CI mirror, failure
+  semantics (observed: failing test ⇒ exit 1; missing artifact ⇒ exit 1;
+  clean tree ⇒ verify PASS), per-release evidence-line convention. Gate
+  itself was already wired in CI — this ships the doc + the recorded
+  failure-mode check. Browser/device verification never claimed.
+
+## Unreleased (branch arena/4c62d6b1) — Known-limitations registry (8.2.3.1, #335)
+
+- LIMITATIONS.md: honest registry of verification-owed (#1/#4/#7/#8/#14),
+  deferred (with issues/rows), platform-limited (#45 FFB, Pages hosting,
+  release-asset egress, WebGPU probe), rejected (Godot/WASM, custom engine,
+  multiplayer, fake FFB, claimed-spec cars), and debt (dual cores, legacy
+  traceability file, build-stamp caveat, PR #345 duplication flagged).
+- Traceability files now reference it; TASKS.md marks 8.2.3.1 ✅.
+
+## Unreleased (branch arena/4c62d6b1) — GitHub Pages deployment check (8.1.2.1, #330)
+
+- DEPLOYMENT.md: artifact = root index.html on main; static host, no
+  build step/server/backend/cookies; offline runtime (gate proves no
+  external refs/WASM); smoke-check recipe; rollback = revert merge;
+  honest caveat — live stamp shows 0.2.11-rc.1 while serving post-rc.1
+  content (deliberate, to avoid colliding with the v0.2.24 line in open
+  PR #345). Live markup fetch 2026-12-28 recorded (build banner, garage
+  incl. half-ton pickup, key-bindings section, ANGLE/OpenGL ES 3.2).
+  Browser boot/play pass owed under #1 — never claimed.
+
+## Unreleased (branch arena/4c62d6b1) — Traffic LOD policy (5.1.4.1, #294)
+
+- New `src/traffic/lod.js` (DOM-free policy): per-frame traffic LOD —
+  tier table (low/medium/high/ultra) with population budget, full- and
+  far-detail distances, reduced-fidelity update stagger (deterministic
+  per-id frame slots); `lodPlan` sorts by distance, keeps the nearest
+  `maxActive`, culls the rest; no input mutation. Call-site wiring into
+  the live spawn/step loop is a follow-up — nothing claims frame-time
+  numbers until measured in a browser (#1/#8).
+- tests/unit/traffic/lod.test.js: near=full fidelity, distant=reduced +
+  staggering, budget cap keeps nearest, deterministic output, edge cases —
+  6 tests. Combined suites 145/145.
+
+## Unreleased (branch arena/4c62d6b1) — Roster expansion + unsignalized junction right-of-way
+
+- src/vehicles.js (shipped game): new 'pickup-rwd' American half-ton
+  pickup archetype — confidence 0.35, labelled unverified; appears in the
+  garage automatically. VEHICLES.length 6.
+- src/js/vehicles.js (ADR-005 roster): + Ranger (mid-size truck), Charger
+  1969 (classic muscle), Outback-class AWD wagon — all `confidence:
+  "estimated"`; roster now 9; schema/physics test suite green.
+- Procedural body variants and spec-confidence upgrades NOT done (7.1.2.1
+  owns those) — noted in TASKS.md.
+- [WRL-011]: unsignalized junction right-of-way for agents —
+  heading-axis competitor detection (`junctionYieldAgent`), in-box
+  blocking (JUNCTION_BOX_HALF 6 m < stop line 7 m), first-to-line /
+  lower-id tie-break, blocked-inside evacuation; applied only when not
+  stopped on a signal phase. Scenario test: two conflicting agents never
+  occupy the box simultaneously. Player-facing HUD indication NOT yet
+  surfaced — #35 stays open for that half. Browser observation owed #1.
+
+## Unreleased (branch arena/4c62d6b1) — Primary key remapping v1 (INP-006, 7.3)
+
+- src/input.js: DEFAULT_KEYMAP {throttle, brake, steerLeft, steerRight,
+  handbrake} (WASD/arrows/Space defaults reproduce current behaviour
+  exactly); sanitizeKeymap (valid codes only, dedupe, cap 3/action,
+  first-action-wins cross-action conflicts, empty action falls back to
+  default); rebindPrimary (moves a code from other actions, sets as first
+  binding); keyLabel; InputState.setKeymap + keymap consumed by snapshot/
+  attach (preventDefault + handbrake now keymap-aware).
+- Settings UI: per-action Rebind capture (next keydown binds, Esc cancels,
+  capture-phase so driving handler never sees it), Reset-to-defaults,
+  reverse/shift documented as fixed in v1, per-device profiles deferred.
+- persistence: settings.keymap with migrateSave sanitize; round-trip tested.
+- tests/keymap.test.js: defaults, validation, garbage/caps/conflicts,
+  rebind, labels, custom-keymap snapshot + handbrake, save round-trip —
+  9 tests. Combined suites 123/123; build + gate pass.
+- **Browser click-through owed under #4 (no browser here).**
+
+## Unreleased (branch arena/41ad1591) — Restore three.js line (incident 2026-12-28)
+
+On 2026-12-28 main was force-pushed to `bd212d7` (v0.1.4-era 2D top-down
+build) and release `v0.1.4` was published marked Latest with no assets.
+This branch restores the full three.js tree (all content through PR #364:
+key remap, LOD, right-of-way, police policy modules, docs) as a merge —
+history is kept, nothing rewritten. The 2D build is preserved at
+`fallback-2d.html` for browsers without WebGL, linked from the 3D build's
+unavailable screen. Build stamp remains `0.2.11-rc.1` pending the version
+line settling (PR #345). Browser pass still owed #1.
+
 ## v0.2.11-rc.1 — PRE-RELEASE: consolidated public build of the v0.1.3→v0.2.10 line
 
 First published artifact since v0.1.3. This pre-release consolidates every
@@ -591,3 +723,25 @@ browser/device pass still owed. See CURRENT_STATE.md.
   zero-console-error browser boot/drive evidence (#1 smoke, partial).
 - Verification: npm test + build/check/verify. Gallery frames refresh
   on this push via CI.
+
+## v0.2.29 — Reconcile PR #345 line with post-incident main (merge)
+- Merges main's post-incident tree (three.js restored after the 2D
+  force-push; `fallback-2d.html` preserved, police policy modules
+  #295/#296, intersections/LOD pure modules, junction right-of-way,
+  browser-smoke tooling) into this branch's v0.2.11–v0.2.28 line.
+- Key remapping existed twice (independent implementations on both
+  lines). Canonicalised to mainline's strict whitelist
+  `sanitizeKeymap/rebindPrimary/keyLabel` (real-code whitelist,
+  {id,label} actions, prepend-rebind); this branch's duplicate block,
+  renderKeymap and class dupes removed, its tests adapted (arg order,
+  prepend semantics, label table) — both test suites retained.
+  Per-device profiles (v0.2.16) and this branch's UI kept on top.
+- Catalogue = 7 entries: 6 archetypes (incl. half-ton pickup from
+  mainline + Mid-Engine Supercar archetype) + `corvette-c8` sourced
+  (distinct id; validator brand-ban scoped to archetypes).
+- Live wiring from mainline: unsignalized junction yield
+  (`yieldUnsignalized`) in shipped traffic. Police patrol/pursuit +
+  LOD + intersection resolver remain pure tested modules, adoption
+  into `main.js` is follow-up (unblocked now).
+- CURRENT_STATE/NEXT_TASK/TASKS/traceability reconciled to merged
+  truth (186/186). Verification: npm test 186/186, build/check/verify.

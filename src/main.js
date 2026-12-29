@@ -18,7 +18,7 @@ import { skyGradientStops, sunGlow } from './skyEnv.js';
 import { evaluateBudgets } from './streamBudgets.js';
 import { evaluateShafts } from './volumetricProbe.js';
 
-const BUILD = '0.2.28';
+const BUILD = '0.2.29';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -880,7 +880,7 @@ function stepTraffic(t, dt, px, pz) {
   const obstacleSlow = Math.hypot(player.x - t.x, player.z - t.z) < 16;
   const signalDistrict = districtAt(t.x, t.z, settings.seed);
   const signalsEnabled = signalDistrict === 'city' || signalDistrict === 'suburban' || signalDistrict === 'smalltown';
-  if (advanceRouteFollower(t, dt, { obstacleSlow, signalsEnabled, signalSeed: settings.seed, signalTimeSec: simTimeSec, agents: traffic }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
+  if (advanceRouteFollower(t, dt, { obstacleSlow, signalsEnabled, signalSeed: settings.seed, signalTimeSec: simTimeSec, agents: traffic, yieldUnsignalized: true }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
 
   t.wheelSpin += (t.speed / t.spec.wheelRadius) * dt;
   const st = { x: t.x, z: t.z, heading: t.heading, wheelSpin: t.wheelSpin, speed: t.speed, throttle: 0.3, brake: 0, yawRate: 0 };
@@ -1020,6 +1020,63 @@ function setHudPreset(name, announce = true) {
 document.querySelectorAll('#presetBar button').forEach((b) => {
   b.addEventListener('click', () => setHudPreset(b.dataset.hudpreset));
 });
+// Primary key rebinding (task 7.3.1 / key remapping v1): rows built from DOM,
+// capture mode intercepts the next keydown while rebinding (Esc cancels).
+let rebindingAction = null;
+function keyLabelList(codes) { return (codes || []).map(keyLabel).join(' / '); }
+function renderKeymap() {
+  const host = $('keymapRows');
+  if (!host) return;
+  host.textContent = '';
+  const map = sanitizeKeymap(settings.keymap);
+  for (const { id, label } of KEYMAP_ACTIONS) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const name = document.createElement('span');
+    name.className = 'mono';
+    name.style.cssText = 'font-size:13px;min-width:110px';
+    name.textContent = label;
+    const keys = document.createElement('span');
+    keys.className = 'mono';
+    keys.style.cssText = 'font-size:13px;color:var(--dim);min-width:120px';
+    keys.textContent = keyLabelList(map[id]);
+    const btn = document.createElement('button');
+    btn.className = 'btn small';
+    btn.textContent = rebindingAction === id ? 'Press a key…' : 'Rebind';
+    btn.dataset.action = id;
+    row.append(name, keys, btn);
+    host.appendChild(row);
+  }
+}
+$('keymapRows')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  rebindingAction = rebindingAction === btn.dataset.action ? null : btn.dataset.action;
+  renderKeymap();
+  if (rebindingAction) toast('Rebind: press a key for ' + (KEYMAP_ACTIONS.find(a => a.id === rebindingAction)?.label || rebindingAction) + ' (Esc cancels)');
+});
+$('btn-keymap-reset')?.addEventListener('click', () => {
+  settings.keymap = sanitizeKeymap(null);
+  input.setKeymap(settings.keymap);
+  rebindingAction = null;
+  save(); renderKeymap();
+  toast('Key bindings reset to defaults.');
+});
+addEventListener('keydown', (e) => {
+  if (!rebindingAction) return;
+  e.preventDefault(); e.stopPropagation();
+  const action = rebindingAction;
+  if (e.code !== 'Escape') {
+    settings.keymap = rebindPrimary(action, e.code, settings.keymap);
+    input.setKeymap(settings.keymap);
+    save();
+    toast(`${KEYMAP_ACTIONS.find(a => a.id === action)?.label || action} → ${keyLabel(e.code)}`);
+  } else {
+    toast('Rebind cancelled.');
+  }
+  rebindingAction = null;
+  renderKeymap();
+}, true); // capture phase, so the driving handler never sees it
 function syncSettingsUI() {
   $('set-seed').value = settings.seed;
   $('set-profile').value = settings.simProfile;
@@ -1138,56 +1195,6 @@ $('deviceProfiles').addEventListener('click', (e) => {
     toast(`${DEVICE_SLOT_LABELS[slot]} profile applied.`);
   }
 });
-
-function renderKeymap() {
-  const host = $('keymapList');
-  if (!host) return;
-  host.textContent = '';
-  const km = sanitizeKeymap(settings.keymap);
-  for (const action of KEYMAP_ACTIONS) {
-    const codes = km[action];
-    const row = document.createElement('div');
-    row.className = 'row';
-    const txt = document.createElement('span');
-    txt.className = 'mono';
-    txt.style.cssText = 'font-size:12.5px;color:var(--dim)';
-    const primary = codes.length ? keyLabel(codes[0]) : '(unbound)';
-    const secondary = codes.slice(1).map(keyLabel).join(', ');
-    txt.textContent = `${KEYMAP_LABELS[action]}: ${primary}${secondary ? ' (also ' + secondary + ')' : ''}`;
-    const btn = document.createElement('button');
-    btn.className = 'btn small';
-    btn.dataset.action = action;
-    btn.textContent = capturingAction === action ? 'Press a key… (Esc cancels)' : 'Rebind';
-    row.append(txt, btn);
-    host.appendChild(row);
-  }
-}
-$('keymapList').addEventListener('click', (e) => {
-  const btn = e.target.closest('button[data-action]');
-  if (!btn) return;
-  capturingAction = btn.dataset.action;
-  renderKeymap();
-});
-$('btn-keymap-reset').addEventListener('click', () => {
-  settings.keymap = sanitizeKeymap(null);
-  input.setKeymap(settings.keymap);
-  save(); renderKeymap();
-  toast('Key bindings reset to defaults.');
-});
-window.addEventListener('keydown', (e) => {
-  if (!capturingAction) return;
-  e.preventDefault(); e.stopPropagation();
-  const action = capturingAction;
-  capturingAction = null;
-  input.keys.delete(e.code);
-  if (e.code !== 'Escape') {
-    settings.keymap = rebindPrimary(settings.keymap, action, e.code);
-    input.setKeymap(settings.keymap);
-    save();
-    toast(`${KEYMAP_LABELS[action]} bound to ${keyLabel(e.code)}.`);
-  }
-  renderKeymap();
-}, true);
 
 function readSettingsUI() {
   settings.seed = parseInt($('set-seed').value, 10) || DEFAULT_SETTINGS.seed;
@@ -1515,7 +1522,8 @@ const camPos = new THREE.Vector3(30, 16, 40);
 
 function animate() {
   requestAnimationFrame(animate);
-  const rawDt = Math.min(0.1, clock.getDelta());
+  // Frames up to 0.25 s are fully simulated so the car keeps real-time speed on slow machines.
+  const rawDt = Math.min(0.25, clock.getDelta());
   simTimeSec += rawDt; // world clock for signal phases (also runs in menus)
   signalTimer += rawDt;
   if (signalTimer > 0.25) { signalTimer = 0; updateSignalHeads(); }
@@ -1560,7 +1568,8 @@ function animate() {
     const wheelGround = [[wbP / 2, -trP], [wbP / 2, trP], [-wbP / 2, -trP], [-wbP / 2, trP]].map(([ax, lat]) =>
       groundHeight(player.x + fxP * ax + rxP * lat, player.z + fzP * ax + rzP * lat) - gCentre);
     // stability assist: damp yawRate influence by trimming steering at speed
-    const sub = 4;
+    // At least 4 substeps per frame; more when frames are long so each substep stays <= 1/240 s.
+    const sub = Math.max(4, Math.ceil(rawDt * 240 - 1e-9));
     for (let i = 0; i < sub; i++) {
       // PHY-RDS: grade of the road under the car along its heading
       const gr = (groundHeight(player.x + Math.sin(player.heading) * 2.5, player.z + Math.cos(player.heading) * 2.5)

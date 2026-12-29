@@ -15,6 +15,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 1.2.1.2 ✅ Standalone gate: no .wasm/external refs (`tools/check-standalone.mjs`) [SYS-002/003]
   - 1.2.1.3 ✅ Canvas-procedural textures — zero asset files [SYS-010]
   - 1.2.2.1 ✅ Root `index.html` = Pages deliverable; .gitignore dist/node_modules [SYS-004]
+  1.1.10.1 ✅ RELEASE_NOTES/CURRENT_STATE/NEXT_TASK reconciled to live state (2026-12-28) [SYS-0001]
   - 1.2.2.2 🔄 Dev server (`tools/dev.mjs`, 0.0.0.0:8080) — used for preview
 - 1.3 Documentation set (MASTER_PROMPT §4)
   - 1.3.1.1 ✅ TRACEABILITY / ARCHITECTURE / DECISIONS / ROADMAP / TASKS
@@ -75,6 +76,9 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 5.3 Environment — 5.3.1.1 ✅ sun cycle/day-night [VIS-003];
   5.3.2.1 ✅ fog tiers by weather [VIS-004]; 5.3.2.2 ✅ rain points [VIS-005]
 - 5.4 Cameras — 5.4.1.1 ✅ chase/hood/cinematic [UX-001]
+- 5.1.4.1 ✅ traffic LOD policy — LOD module (src/traffic/lod.js, tiered
+  budgets/update stagger, population cap) [WRL-0048, PERF-0016]; DOM-free; policy
+  only, call-site wiring (spawn/step distance scaling) is follow-up; issue #294
 - 5.5 Advanced — 5.5.1.1 ✅ reflections prototype: procedural equirect sky env (v0.2.18, tested model) [VIS-007]; browser look check owed
   5.5.2.1 🔄 post chain: capability PROBE landed (v0.2.17, tested), prototype measured still owed in-browser [VIS-008];
   5.5.3.1 ✅ volumetrics evaluation: shafts probe + gentle fog deepening (v0.2.21, tested) [VIS-007]
@@ -84,7 +88,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 6.1 Traffic — 6.1.1.1 ✅ graph lane following (src/traffic.js) [WRL-010];
   6.1.1.2 ✅ spawn/recycle by radius + district density gate [WRL-013];
   6.1.2.1 ✅ grid-graph route planning + lane waypoints + follower (Issue #33, tested) [WRL-011];
-  6.1.2.2 🔄 signals/right-of-way/lane changes [WRL-011] — 6.1.2.2.1 ✅ pure signal phase + 6.1.2.2.2 ✅ follower stop-on-red (v0.1.5, tested); 6.1.2.2.3 ✅ visual signal heads synced to phases (v0.1.6, tested mapping/placement); lane changes (overtake v1) ✅ (v0.2.10, tested)
+  6.1.2.2 🔄 signals/right-of-way/lane changes [WRL-011] — 6.1.2.2.1 ✅ pure signal phase + 6.1.2.2.2 ✅ follower stop-on-red (v0.1.5, tested); 6.1.2.2.3 ✅ visual signal heads synced to phases (v0.1.6, tested mapping/placement); lane changes (overtake v1) ✅ (v0.2.10, tested); unsignalized junction right-of-way ✅ (heading-axis competitor yield + in-box blocking, box scenario test, agent-side; player HUD indication owed) — issue stays open for the HUD/guidance half
 - 6.2 Police — 6.2.1.1 ✅ speeding detection [WRL-012];
   6.2.1.2 ✅ pursuit steering + light bar [WRL-012];
   6.2.1.3 ✅ bust when stopped by patrol; R restart [WRL-012]
@@ -94,7 +98,10 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   7.1.3.1 ✅ touch buttons [INP-003]
 - 7.2 Peripherals — 7.2.1.1 ✅ rumble adapter, labelled not-FFB [INP-005];
   7.2.2.1 ✅ wheel/pedal/shifter adapters (detection + mapping helpers, v0.2.14, tested) [INP-004]; hardware check owed #4
-- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; key remapping (primary bindings v1) ✅ (v0.2.11, tested); per-device profiles ✅ manual save/apply v1 (v0.2.16, tested)
+  7.2.1.2 🔄 roster expansion [VEH] — shipped game catalogue (7 entries incl. half-ton pickup + sourced C8) tested; ADR-005 `src/js` roster + Ranger
+  (mid-size truck), Charger 1969 (classic muscle), Outback-class AWD wagon
+  (schema tests green); procedural body variants remain ⬜
+- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; primary key bindings v1 ✅ (canonical strict whitelist impl, mainline #344; PR #345 variant consolidated v0.2.29 — both test suites retained, 186/186); per-device profiles ✅ manual save/apply v1 (v0.2.16, tested)
 - 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
   7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 ✅ spatial/interior-exterior mix by camera (v0.2.5, tested) [AUD-003]
 
@@ -117,6 +124,12 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 9.1.1.7 ⬜ Perf overlay vs benchmark correlation (Manual 8)
 - 9.1.1.8 ⬜ Low-tier + auto-step-down sanity (Manual 9)
 - 9.2.1.1 ⬜ GitHub Pages URL verification (root index.html live)
+  8.2.1.1 ✅ full regression gate — `npm run verify` (+ CI); failure semantics verified; QUALITY_GATES.md [TST-0001, SYS-0001..3]
+  5.2.1.1 🔄 police patrol behavior — src/traffic/police.js (policy + tests; wiring post-#345) [WRL-0046/0047] — issue #295 stays open for wiring
+  5.2.2.1 🔄 pursuit interaction — src/traffic/pursuit.js (state machine + termination, tests; wiring post-#345) [WRL-0048/0049] — issue #296 stays open for wiring
+  8.2.3.1 ✅ known-limitations registry — LIMITATIONS.md; traceability files reference it [SYS-0008]
+  8.1.2.1 ✅ Pages deployment check — DEPLOYMENT.md + live markup fetch 2026-12-28
+  (served; browser pass owed #1) [SYS-0004]
 - 9.2.1.2 ⬜ Record results honestly in RELEASE_NOTES/CURRENT_STATE; bump gates
 
 ## 10 Advanced technique research (SPEC §§5/7 catalog)
@@ -132,7 +145,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 12.1.1.1 WebHID torque FFB research [INP] issue #45 — no-go, documented
 - 7.4.2.1 / #43 interior audio — superseded by main v0.2.5; this branch's variant retired
 - 1.2.1.4 Three.js inline-bundle — closed on GitHub (ADR-002/003) · 3.6.1.1 chunk seam — closed (shipped 2.5.1.1)
-- 6.1.2.2 Signals — stop-on-red/proceed-on-green shipped; lane changes v1 merged (v0.2.10); priority right-of-way not found; issue stays open
+- 6.1.2.2 Signals — stop-on-red/proceed-on-green shipped; lane changes v1 merged (v0.2.10); unsignalized junction right-of-way implemented (agent-side, this branch, tested) — issue stays open for player-facing indication
 
 ## Parallel backlog retained from branch arena/90e6cb29 (PR #66)
 Second task tree created concurrently; still-valid ready items (GitHub):

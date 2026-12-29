@@ -3,6 +3,7 @@
 Scheme (SPEC §17): `SYS/WRL/VEH/PHY/VIS/OPT/INP/UX/PERF/AUD/SAV-NNN`.
 Statuses (SPEC §19): Proposed / Researched / Prototyped / Implemented /
 Validated / Deferred / Platform-limited / Rejected. "Implemented" here means
+Deferred/limited/rejected items aggregate in LIMITATIONS.md (8.2.3.1); this file keeps per-row evidence.
 real behaviour in v0.1.0 with the cited file; full *Validated* additionally
 needs the real-browser pass (TEST_PLAN.md) — only pure-core items are Validated
 by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
@@ -33,12 +34,12 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-008 | Chunk generation/streaming + predictive(3×3) | Implemented | ensureChunks → 2.5.1.1 | drive test owed |
 | WRL-009 | Consistent render/collision/surface data | Implemented | groundHeight/surfaceAt/colliders share fns → 2.5.1.2 | physics tests ✓ |
 | WRL-010 | Civilian traffic lane following | Implemented | advanceRouteFollower + stepTraffic → 6.1.1.1/6.1.2.1 | follower simulation test ✓; manual pass owed |
-| WRL-011 | Lane changes/intersections/lights/routing | Implemented in part (routing + signal behaviour) | planGridRoute/buildLaneRoute/chooseRouteGoal → 6.1.2.1 (#33); signalStateAt/upcomingSignal + follower stop cap → 6.1.2.2.1/.2 (#35, v0.1.5) | sampled-route/follower tests ✓; phase determinism + stop-on-red/proceed-on-green tests ✓; visual signal heads Implemented (signalHeadPlacements/signalLampPlacements + instanced heads/lamps in buildChunk, 6.1.2.2.3 v0.1.6) | lane changes Implemented (overtake v1, decideLaneChange/advanceRouteFollower lateral shift → 6.1.2.2.3 lane-change leaf, v0.2.10) tests ✓; manual in-browser observation owed #1/#14 |
+| WRL-011 | Lane changes/intersections/lights/routing | Implemented in part (routing + signal behaviour) | planGridRoute/buildLaneRoute/chooseRouteGoal → 6.1.2.1 (#33); signalStateAt/upcomingSignal + follower stop cap → 6.1.2.2.1/.2 (#35, v0.1.5) | sampled-route/follower tests ✓; phase determinism + stop-on-red/proceed-on-green tests ✓; visual signal heads Implemented (signalHeadPlacements/signalLampPlacements + instanced heads/lamps in buildChunk, 6.1.2.2.3 v0.1.6) | lane changes Implemented (overtake v1, decideLaneChange/advanceRouteFollower lateral shift → 6.1.2.2.3 lane-change leaf, v0.2.10) tests ✓; unsignalized junction right-of-way Implemented agent-side (heading-axis competitor yield + in-box blocking; scenario test; player HUD indication owed) — #35 stays open; manual in-browser observation owed #1/#14 |
 | WRL-012 | Police + pursuit + interaction | Implemented | stepPolice/busted → 6.2.1.1 | manual pass owed |
 | WRL-013 | Traffic spawning/despawn/LOD | Implemented (radius recycle + district density gate) | respawnTraffic + districtTrafficWeightAt → 6.1.1.2/6.1.2.1 | weights test ✓; manual density pass owed |
 
 ## Vehicles & presentation (SPEC §4)
-| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | vehicles.js (6 entries: 5 archetypes conf 0.35 + corvette-c8 manufacturer-sourced conf 0.9 w/ cited sources) → 3.1.1.1 / 7.1.2.1 (#38, main PR #342); dataTier + validateVehicleProvenance (brand-ban archetypes only) → 3.1.2.1 (v0.2.12, merged v0.2.23) | provenance validator + catalogue tests ✓; no verified tier by design; garage shows tier label per entry |
+| VEH-001 | Broad vehicle selection w/ provenance/confidence | Implemented | shipped vehicles.js 7 entries (6 archetypes conf 0.35 incl. half-ton pickup + Mid-Engine Supercar; corvette-c8 manufacturer-sourced 0.9 w/ cited sources, distinct id) → 3.1.1.1 / 7.1.2.1 (#38) / 7.2.1.2 (#40, partial — body variants owed); dataTier + validateVehicleProvenance (brand-ban archetypes only) → 3.1.2.1 (v0.2.12); ADR-005 src/js roster 9 retained unwired | provenance validator + catalogue tests ✓; no verified tier by design; garage shows tier label per entry |
 | VEH-002 | Exterior models | Implemented | buildCarMesh → 3.2.1.1 | visual pass owed |
 | VEH-003 | Interior/cockpit/dashboard | Implemented | mapCockpitInstruments (src/cockpit.js, PR #336) + buildCockpit/syncCockpit in src/main.js → 3.2.2.1 (#9, v0.1.8) | cockpit mapping tests ✓; manual hood-cam observation owed #1; duplicate instruments.js implementation removed in v0.2.9 reconciliation |
 | VEH-004 | Functional lights | Implemented | emissive + spot headlight → 3.2.1.2 | night pass owed |
@@ -89,7 +90,7 @@ OPT-007 shader/texture streaming budgets — Deferred 10.x · profiling overlay 
 | INP-003 | Touch/mobile layout | Implemented | touch buttons → 7.1.3.1 | device pass owed |
 | INP-004 | Wheel/pedals/shifter adapters | Platform-limited | detectWheelLike/mapWheelPad/pedalFromAxis → 7.2.2.1 (v0.2.14) | mapping tests ✓; assumed DirectInput pedal layout; hardware check owed #4 |
 | INP-005 | Torque FFB vs rumble distinction | Platform-limited (rumble only) | ADR-008 → 7.2.1.1 | honest labelling ✓ |
-| INP-006 | Calibration/deadzones/remap UI | Implemented in part (calibration) | applyDeadzone/applyCurve/calibrateSteer/calibratePedal + sanitizeCalibration, settings sliders, save migration → 7.3.1.1 (#13, v0.1.7) | dead-zone/curve/sanitise/snapshot/migration tests ✓; key remapping Implemented (primary bindings v1, sanitizeKeymap/rebindPrimary → 7.3, v0.2.11, tests ✓); per-device profiles Implemented (manual save/apply snapshots → 7.3 remainder, v0.2.16, tests ✓; auto-switching deferred); device check owed #4 |
+| INP-006 | Calibration/deadzones/remap UI | Implemented in part (calibration) | applyDeadzone/applyCurve/calibrateSteer/calibratePedal + sanitizeCalibration, settings sliders, save migration → 7.3.1.1 (#13, v0.1.7) | dead-zone/curve/sanitise/snapshot/migration tests + keymap suites ✓ (186/186 post-merge); key remapping Implemented (primary bindings v1, STRICT whitelist sanitizeKeymap/rebindPrimary/keyLabel — canonical mainline impl from #344; PR #345 duplicate variant's UI/tests adapted+retained v0.2.29); per-device profiles Implemented (manual save/apply snapshots → 7.3 remainder, v0.2.16, tests ✓; auto-switching deferred); device check owed #4 |
 
 ## UX / profiles / persistence / audio / perf (SPEC §§9–14)
 UX-001 Boot/main/garage/settings/pause/HUD/save-resume ✓ 8.1.x ·

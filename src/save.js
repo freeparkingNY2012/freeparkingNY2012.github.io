@@ -32,13 +32,9 @@ export const DEFAULT_SETTINGS = {
   progress: { distanceMi: 0, topSpeedMph: 0, drives: 0, vehiclesDriven: [] },
   inputCalibration: { ...DEFAULT_CALIBRATION },
   // Remappable primary keys (task 7.3 v1): see src/input.js.
-  keymap: {
-    throttle: [...DEFAULT_KEYMAP.throttle], brake: [...DEFAULT_KEYMAP.brake],
-    steerLeft: [...DEFAULT_KEYMAP.steerLeft], steerRight: [...DEFAULT_KEYMAP.steerRight],
-    handbrake: [...DEFAULT_KEYMAP.handbrake],
-  },
-  // Per-device input profiles (task 7.3 remainder): sanitized below on
-  // every migrate; literal defaults here mirror sanitize(null).
+  keymap: sanitizeKeymap(null),
+  // Per-device input profiles (task 7.3 remainder): sanitized on every
+  // migrate; defaults here mirror sanitize(null).
   deviceProfiles: sanitizeDeviceProfiles(null),
 };
 
