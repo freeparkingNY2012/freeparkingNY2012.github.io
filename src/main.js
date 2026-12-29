@@ -18,7 +18,7 @@ import { skyGradientStops, sunGlow } from './skyEnv.js';
 import { evaluateBudgets } from './streamBudgets.js';
 import { evaluateShafts } from './volumetricProbe.js';
 
-const BUILD = '0.2.25';
+const BUILD = '0.2.26';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -663,21 +663,23 @@ function buildCarMesh(spec, opts = {}) {
 // (src/cockpit.js, PR #336) from real physics state. Visible only in hood cam.
 function buildCockpit(spec) {
   const L = spec.length, W = spec.width;
+  const T = 0.32 + spec.height * 0.52; // body-top (cowl) line: cockpit sits on it
   const group = new THREE.Group();
   const dashMat = new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: 0.9 });
   const faceMat = new THREE.MeshBasicMaterial({ color: 0x10151c });
   const add = (geo, mat, sx, sy, sz, x, y, z, rx = 0) => {
     const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.x = rx; group.add(m); return m;
   };
-  add(GEO.box, dashMat, W * 0.92, 0.3, 0.38, 0, 0.78, L * 0.30);                    // dash
-  add(GEO.box, dashMat, W * 0.36, 0.17, 0.1, -W * 0.16, 0.97, L * 0.24, -0.35);     // cluster hood
+  add(GEO.box, dashMat, W * 0.92, 0.3, 0.5, 0, T - 0.02, L * 0.26);                     // dash (top above cowl line)
+  add(GEO.box, dashMat, W * 0.92, 0.12, L * 0.2, 0, T + 0.02, L * 0.2, -0.25);          // cowl (hides body-top strip)
+  add(GEO.box, dashMat, W * 0.36, 0.17, 0.1, -W * 0.16, T + 0.15, L * 0.22, -0.35);     // cluster hood
   const gaugeGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.03, 20);
   const mkNeedle = (x, color) => {
     const face = new THREE.Mesh(gaugeGeo, faceMat);
-    face.rotation.x = Math.PI / 2; face.position.set(x, 0.99, L * 0.22); group.add(face);
+    face.rotation.x = Math.PI / 2; face.position.set(x, T + 0.10, L * 0.22); group.add(face);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.012, 8, 24), MAT.hub);
-    rim.position.set(x, 0.99, L * 0.22 - 0.016); group.add(rim);
-    const pivot = new THREE.Group(); pivot.position.set(x, 0.99, L * 0.22 - 0.028); group.add(pivot);
+    rim.position.set(x, T + 0.10, L * 0.22 - 0.016); group.add(rim);
+    const pivot = new THREE.Group(); pivot.position.set(x, T + 0.10, L * 0.22 - 0.028); group.add(pivot);
     const needleGeo = new THREE.BoxGeometry(0.014, 0.075, 0.008); needleGeo.translate(0, 0.032, 0);
     pivot.add(new THREE.Mesh(needleGeo, new THREE.MeshBasicMaterial({ color })));
     return pivot;
@@ -686,19 +688,19 @@ function buildCockpit(spec) {
   const rpmNeedle = mkNeedle(-W * 0.16 + 0.11, 0xff5533);
   const warnRed = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2222, emissiveIntensity: 0.06 });
   const warnAmber = new THREE.MeshStandardMaterial({ color: 0x221a00, emissive: 0xffa020, emissiveIntensity: 0.06 });
-  add(GEO.box, warnRed, 0.055, 0.032, 0.012, -W * 0.16 + 0.19, 0.99, L * 0.22 - 0.02);
+  add(GEO.box, warnRed, 0.055, 0.032, 0.012, -W * 0.16 + 0.19, T + 0.10, L * 0.22 - 0.02);
   add(GEO.box, warnAmber, 0.055, 0.032, 0.012, -W * 0.16 + 0.19, 0.93, L * 0.22 - 0.02);
   // Steering wheel (tilt group -> spin group so spokes show rotation)
-  const wheelTilt = new THREE.Group(); wheelTilt.position.set(-W * 0.17, 0.95, L * 0.17); wheelTilt.rotation.x = 0.45; group.add(wheelTilt);
+  const wheelTilt = new THREE.Group(); wheelTilt.position.set(-W * 0.17, T + 0.04, L * 0.17); wheelTilt.rotation.x = 0.45; group.add(wheelTilt);
   const wheelSpin = new THREE.Group(); wheelTilt.add(wheelSpin);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.022, 10, 28), dashMat); wheelSpin.add(rim);
   const spokeH = new THREE.Mesh(GEO.box, dashMat); spokeH.scale.set(0.34, 0.035, 0.02); wheelSpin.add(spokeH);
   const spokeV = new THREE.Mesh(GEO.box, dashMat); spokeV.scale.set(0.035, 0.18, 0.02); spokeV.position.y = -0.09; wheelSpin.add(spokeV);
   const column = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 8), dashMat);
-  column.rotation.x = 1.15; column.position.set(-W * 0.17, 0.87, L * 0.215); group.add(column);
+  column.rotation.x = 1.15; column.position.set(-W * 0.17, T - 0.08, L * 0.215); group.add(column);
   // A-pillars + rear-view mirror
-  for (const sx of [-1, 1]) add(GEO.box, dashMat, 0.05, 0.8, 0.05, sx * W * 0.35, 1.18, L * 0.16, 0.35);
-  add(GEO.box, MAT.hub, 0.26, 0.09, 0.03, 0, 1.3, L * 0.12, 0.2);
+  for (const sx of [-1, 1]) add(GEO.box, dashMat, 0.05, 0.8, 0.05, sx * W * 0.36, T + 0.38, L * 0.17, 0.35);
+  add(GEO.box, MAT.hub, 0.24, 0.08, 0.03, 0, T + 0.44, L * 0.22, 0.2);
   group.visible = false;
   return { group, speedNeedle, rpmNeedle, wheelSpin, warnRed, warnAmber };
 }
@@ -1626,7 +1628,7 @@ function animate() {
       // offset sat over the hood itself, whose sky-reflecting top face
       // filled the frame — caught by the CI screenshot pipeline.)
       const fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
-      const eyeY = Math.max(1.18, Math.min(1.45, playerSpec.height * 0.88));
+      const eyeY = 0.32 + playerSpec.height * 0.52 + 0.34; // cowl line + seated eye height
       camera.position.copy(playerMesh.position).addScaledVector(fwd, playerSpec.length * 0.02);
       camera.position.y = playerMesh.position.y + eyeY;
       camera.lookAt(camera.position.clone().add(fwd.multiplyScalar(10)));

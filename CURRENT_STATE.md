@@ -29,7 +29,7 @@ the canonical issue tree; duplicate parallel-session PR #341 remains open
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.2.25 (v0.2.24 + hood-cam fix from screenshot evidence)
+## Shipped through v0.2.26 (v0.2.25 + cockpit geometry on cowl line)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **driver cockpit with live instruments (hood camera, v0.1.8), six configurable HUD presets (v0.1.9, keys 1-6), graph-routed traffic with district density gating and signal stop/go

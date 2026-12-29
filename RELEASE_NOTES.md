@@ -561,3 +561,14 @@ browser/device pass still owed. See CURRENT_STATE.md.
   re-captured CI frame 04-cockpit.
 - Rain points 0.55 → 0.15 size (near-camera flakes were huge squares).
 - Verification: `npm test` + build/check/verify; cockpit frame re-captured.
+
+## v0.2.26 — Cockpit geometry sits on the cowl line (hood cam, round 2)
+- Re-capture after v0.2.25 showed the authored cockpit (dash top y≈0.93)
+  was *below* the body-top face (y≈1.07 on the sedan), so the paint hid
+  the instruments; the rear-view mirror also loomed centre-frame.
+- buildCockpit now parametrises heights from the cowl line
+  T = 0.32+0.52·height: dash top above T, added cowl panel hides the
+  body-top strip, gauges/wheel/column/pillars/mirror repositioned
+  relative to T; driver eye at T+0.34.
+- Verification: npm test + build/check/verify; cockpit frame re-captured
+  in CI (04-cockpit) — see screenshots/.
