@@ -1,6 +1,25 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/a89f3142) — Bridges and tunnels (2.2.2.2, WRL-003)
+
+- `src/bridges.js` (new): deterministic, DOM-free placement rules for
+  bridges and tunnels. Each 180 m road segment (axis, line, k) samples
+  road-centreline terrain across the segment; a valley that dips ≥2.5 m
+  below the road-end elevation qualifies for a flat bridge deck (clearance
+  1.1 m above the higher end), a ridge that rises ≥2.5 m qualifies for a
+  tunnel tube. A `hash2` gate keeps structures sparse and deterministic.
+  `bridgeDeckHeight` returns the ramped deck surface height (approach ramps
+  blend into the natural road elevation, so no cliff at the abutments).
+- `src/main.js`: `groundHeight` returns the deck elevation on the road
+  corridor where a bridge carries the road, so the ground mesh, road
+  strips, and physics height field all follow the deck and agree by
+  construction. `buildChunk` builds instanced bridge piers under decks and
+  tunnel portal slabs at entrances; each structure is owned by the chunk
+  containing its segment midpoint so nothing duplicates across seams.
+- Verification: `npm test` 160/160, build + standalone gate pass, 60 s
+  drive soak with zero page errors, `npm run verify` PASSED.
+
 ## Unreleased (branch arena/a89f3142) — Intersection resolver wiring (5.1.3.1)
 
 - `resolveJunctionRightOfWay` in `src/traffic.js` derives each agent's
