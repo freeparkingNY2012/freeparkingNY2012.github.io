@@ -572,3 +572,11 @@ browser/device pass still owed. See CURRENT_STATE.md.
   relative to T; driver eye at T+0.34.
 - Verification: npm test + build/check/verify; cockpit frame re-captured
   in CI (04-cockpit) — see screenshots/.
+
+## v0.2.27 — Cockpit round 3: mirror + gauges (from CI frame 04-cockpit)
+- Re-capture after v0.2.26: dash/cowl/wheel now correct, but the
+  sky-reflecting mirror slab still floated centre-frame and the
+  cluster hood (same z as the gauge faces) hid the instruments.
+- Mirror smaller (0.20x0.065), higher (T+0.48), darker glass material;
+  cluster hood moved forward/up (z 0.26L, T+0.19) uncovering the
+  gauge faces. Verification: frame re-captured in CI.

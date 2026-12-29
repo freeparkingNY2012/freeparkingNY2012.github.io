@@ -18,7 +18,7 @@ import { skyGradientStops, sunGlow } from './skyEnv.js';
 import { evaluateBudgets } from './streamBudgets.js';
 import { evaluateShafts } from './volumetricProbe.js';
 
-const BUILD = '0.2.26';
+const BUILD = '0.2.27';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -667,12 +667,13 @@ function buildCockpit(spec) {
   const group = new THREE.Group();
   const dashMat = new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: 0.9 });
   const faceMat = new THREE.MeshBasicMaterial({ color: 0x10151c });
+  const mirrorMat = new THREE.MeshStandardMaterial({ color: 0x39424c, roughness: 0.22, metalness: 0.85 });
   const add = (geo, mat, sx, sy, sz, x, y, z, rx = 0) => {
     const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.x = rx; group.add(m); return m;
   };
   add(GEO.box, dashMat, W * 0.92, 0.3, 0.5, 0, T - 0.02, L * 0.26);                     // dash (top above cowl line)
   add(GEO.box, dashMat, W * 0.92, 0.12, L * 0.2, 0, T + 0.02, L * 0.2, -0.25);          // cowl (hides body-top strip)
-  add(GEO.box, dashMat, W * 0.36, 0.17, 0.1, -W * 0.16, T + 0.15, L * 0.22, -0.35);     // cluster hood
+  add(GEO.box, dashMat, W * 0.36, 0.17, 0.1, -W * 0.16, T + 0.19, L * 0.26, -0.35);     // cluster hood
   const gaugeGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.03, 20);
   const mkNeedle = (x, color) => {
     const face = new THREE.Mesh(gaugeGeo, faceMat);
@@ -700,7 +701,7 @@ function buildCockpit(spec) {
   column.rotation.x = 1.15; column.position.set(-W * 0.17, T - 0.08, L * 0.215); group.add(column);
   // A-pillars + rear-view mirror
   for (const sx of [-1, 1]) add(GEO.box, dashMat, 0.05, 0.8, 0.05, sx * W * 0.36, T + 0.38, L * 0.17, 0.35);
-  add(GEO.box, MAT.hub, 0.24, 0.08, 0.03, 0, T + 0.44, L * 0.22, 0.2);
+  add(GEO.box, mirrorMat, 0.2, 0.065, 0.025, 0, T + 0.48, L * 0.25, 0.2);
   group.visible = false;
   return { group, speedNeedle, rpmNeedle, wheelSpin, warnRed, warnAmber };
 }
