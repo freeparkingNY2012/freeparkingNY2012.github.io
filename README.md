@@ -18,6 +18,22 @@ condition model, traffic, day/night + weather + drifting clouds,
 5-car garage, procedural spatial audio (interior/exterior mix, positional traffic/patrol voices)/textures — everything generated at runtime.
 Vehicle figures are labelled stylised archetypes, not verified factory data.
 
+## Gameplay gallery
+
+Real captures from the current standalone build (regenerate with `npm run gallery`):
+
+| City free drive | Cockpit interior |
+|---|---|
+| ![City free drive](docs/gallery/city-drive.jpg) | ![Cockpit interior with live gauges](docs/gallery/cockpit-drive.jpg) |
+
+| Storm drive at night |
+|---|
+| ![Storm drive at night](docs/gallery/storm-night.jpg) |
+
+The [capture manifest](docs/gallery/manifest.json) records the exact build hash,
+world seed, browser, camera/weather state, and validation result. See the
+[gallery guide](docs/gallery/README.md) for the repeatable capture workflow.
+
 ## Develop
 ```bash
 npm install
@@ -25,6 +41,8 @@ npm test          # pure-core unit tests (physics, determinism, saves)
 npm run build     # -> index.html + dist/drive-america.html (single file)
 npm run check     # standalone gate: no WASM / no external refs
 npm run dev       # build + serve on 0.0.0.0:8080
+npm run gallery   # refresh real README gameplay captures (dev-only browser)
+npm run gallery:check # fail if captures are stale for index.html
 ```
 Docs: SPEC.md (requirements) · MASTER_PROMPT.md · AGENT_PROTOCOL.md ·
 ARCHITECTURE.md · TASKS.md / NEXT_TASK.md · REQUIREMENT_TRACEABILITY.md · REQUIREMENT_TRACEABILITY_FULL.md (complete generated inventory) ·

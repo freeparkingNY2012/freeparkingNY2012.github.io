@@ -20,6 +20,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 1.3.1.1 ✅ TRACEABILITY / ARCHITECTURE / DECISIONS / ROADMAP / TASKS
   - 1.3.1.2 ✅ TEMPLATE / COMPATIBILITY / ASSET_MANIFEST / TEST_PLAN / QUALITY_GATES
   - 1.3.1.3 ✅ RELEASE_NOTES v0.1.0 / CURRENT_STATE / NEXT_TASK
+  - 1.3.1.4 ✅ README gameplay gallery + artifact-freshness workflow (v0.1.21)
 
 ## 2 World generation
 - 2.1 Determinism & terrain

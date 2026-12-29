@@ -1,0 +1,21 @@
+name: Gameplay gallery freshness
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  gallery-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install development and capture tools
+        run: npm ci
+      - name: Build standalone artifact
+        run: npm run build
+      - name: Verify committed screenshots match this artifact
+        run: npm run gallery:check

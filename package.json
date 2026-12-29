@@ -1,6 +1,6 @@
 {
   "name": "drive-america",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "private": true,
   "type": "module",
   "description": "Drive America — procedural American open-world driving simulator (standalone HTML, no WASM)",
@@ -9,6 +9,8 @@
     "build": "node tools/build.mjs",
     "check": "node tools/check-standalone.mjs",
     "verify": "node tools/verify.mjs",
+    "gallery": "node tools/capture-gallery.mjs",
+    "gallery:check": "node tools/capture-gallery.mjs --check",
     "test": "node --test tests/*.test.js tests/*.test.mjs"
   },
   "devDependencies": {

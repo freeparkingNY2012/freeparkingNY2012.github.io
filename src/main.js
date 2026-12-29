@@ -12,7 +12,7 @@ import { roadStripIndices } from './roadGeometry.js';
 import { suspensionVisual } from './suspension.js';
 import { buildCockpitMesh, syncCockpitMesh } from './cockpitMesh.js';
 
-const BUILD = '0.1.20';
+const BUILD = '0.1.21';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;

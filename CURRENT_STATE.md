@@ -13,7 +13,7 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.1.20 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.1.21 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears, longitudinal load transfer and bounded four-corner suspension travel/damping with visible body/wheel movement, **graph-
@@ -34,7 +34,7 @@ generated 1,669-row `REQUIREMENT_TRACEABILITY_FULL.md`, and CI workflow
 three.js line in `src/*.js`; consolidating the two pure cores is future work.
 
 ## NOT yet verified (owed, Phase 9 — never claim otherwise)
-- Software-WebGL browser smoke (#1 partial): boot, menu, free drive, visible road surfaces, zero console errors (v0.1.17). Full real-browser/device play pass (#1–#6, #14): visuals, console errors,
+- Software-WebGL browser smoke (#1 partial): boot, menu, free drive, visible road surfaces, zero console errors (v0.1.17). Three real gallery captures (city, cockpit, storm/night) generated from the standalone build with zero console/page errors (v0.1.21). Full real-browser/device play pass (#1–#6, #14): visuals, console errors,
   gamepad, touch, chunk-crossing feel, low-end performance.
 - In-browser boot/drive confirmation on the live Pages URL (#7 remainder).
 

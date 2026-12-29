@@ -1,5 +1,16 @@
 # Drive America — Release Notes
 
+## v0.1.21 — Real gameplay gallery + freshness gate
+- Added `npm run gallery`: real Chromium/SwiftShader captures of city driving,
+  the procedural cockpit, and storm/night driving from the standalone HTML.
+  The run drives through actual controls and fails on browser console/page errors.
+- Added `docs/gallery/` images and a manifest with build version, artifact SHA-256,
+  world seed, browser/renderer, camera/weather/state, and validation results.
+- Added `npm run gallery:check` and a GitHub Actions freshness workflow so stale
+  README screenshots fail CI instead of silently drifting from the game build.
+- Documented the repeatable contributor workflow in `docs/gallery/README.md` and
+  recorded the captures in `ASSET_MANIFEST.md` as original repo output.
+
 ## v0.1.20 — Runtime highway lane changes
 - Connected the lane-change helpers to `advanceRouteFollower`: agents now steer
   toward a signed passing-lane offset and smoothly return to the cruising lane.

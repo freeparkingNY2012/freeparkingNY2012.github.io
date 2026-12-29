@@ -14,6 +14,7 @@ Policy (SPEC §15): public assets must be cleared for redistribution.
 | Audio (engine/tyre/rain/thud) | Procedural WebAudio (`src/audio.js`) | Original code | Public | No samples |
 | Fonts/icons | System font stack + unicode glyphs | OS/browser fonts | — | No webfont downloads |
 | Box geometry shared | `THREE.BoxGeometry` unit box scaled | three.js MIT | Public | Instancing keeps memory low |
+| README gameplay captures | Actual screenshots of this repo's procedural game via `tools/capture-gallery.mjs` | Original repo output | Public | No third-party imagery; manifest records build hash, seed and browser validation |
 
 Uncleared/personal assets: none present, none permitted in this public repo
 (SPEC §15). Future assets must be added here *before* commit with source,
