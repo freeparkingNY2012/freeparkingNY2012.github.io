@@ -6,6 +6,7 @@
   "description": "Drive America \u2014 procedural American open-world driving simulator (standalone HTML, no WASM)",
   "scripts": {
     "dev": "node tools/dev.mjs",
+    "screenshots": "node tools/capture-readme-screenshots.cjs",
     "build": "node tools/build.mjs",
     "check": "node tools/check-standalone.mjs",
     "verify": "node tools/verify.mjs",

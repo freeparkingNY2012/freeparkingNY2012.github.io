@@ -1,0 +1,47 @@
+{
+  "sourceRef": "origin/main",
+  "sourceCommit": "bd212d72df956f4551fd9897788e8632454cf839",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "captures": [
+    {
+      "file": "latest-main-start.png",
+      "speed": 0,
+      "distance": 0,
+      "position": [
+        547.2962689846754,
+        0,
+        -592.4181232620031
+      ],
+      "gear": 1,
+      "arrived": false
+    },
+    {
+      "file": "latest-main-driving.png",
+      "speed": 10.002274013133464,
+      "distance": 9.572568750852701,
+      "position": [
+        537.7514152365711,
+        0,
+        -593.1460239537881
+      ],
+      "gear": 1,
+      "arrived": false
+    },
+    {
+      "file": "latest-main-turning.png",
+      "speed": 11.692653071170808,
+      "distance": 12.471140906007063,
+      "position": [
+        534.8584963436034,
+        0,
+        -593.2623047534563
+      ],
+      "gear": 1,
+      "arrived": false
+    }
+  ],
+  "browserErrors": []
+}
