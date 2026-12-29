@@ -54,6 +54,36 @@
     return { x: points[segs][0], z: points[segs][2] };
   }
 
+  // Heading (yaw, radians, +z = 0, matching the world's atan2(dz,dx)) of the
+  // polyline at parameter t in [0,1]. Used to orient rendered traffic vehicles.
+  function roadYawAt(points, t) {
+    const segs = points.length - 1;
+    if (segs <= 0) return 0;
+    if (t <= 0) {
+      const a = points[0], b = points[1];
+      return Math.atan2(b[2] - a[2], b[0] - a[0]);
+    }
+    if (t >= 1) {
+      const a = points[segs - 1], b = points[segs];
+      return Math.atan2(b[2] - a[2], b[0] - a[0]);
+    }
+    let total = 0;
+    const lens = new Array(segs);
+    for (let i = 0; i < segs; i++) {
+      lens[i] = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][2] - points[i][2]);
+      total += lens[i];
+    }
+    let target = t * total;
+    for (let i = 0; i < segs; i++) {
+      if (target <= lens[i] || i === segs - 1) {
+        const a = points[i], b = points[i + 1];
+        return Math.atan2(b[2] - a[2], b[0] - a[0]);
+      }
+      target -= lens[i];
+    }
+    return 0;
+  }
+
   // Endpoint key matching the network's nodeKey so shared intersection nodes
   // group roads correctly. Rounds to 0.1 to absorb float drift.
   function endpointKey(x, z) { return x.toFixed(1) + ',' + z.toFixed(1); }
@@ -215,6 +245,7 @@
         position: { x: pos.x, z: pos.z },
         speed: speed,
         surface: startRoadObj.surface,
+        yaw: roadYawAt(startRoadObj.points, t),
         distance: 0,
         lifetime: 0,
       };
@@ -276,6 +307,7 @@
             const pos = pointAt(road.points, v.t);
             v.position.x = pos.x; v.position.z = pos.z;
             v.surface = road.surface;
+            v.yaw = roadYawAt(road.points, v.t);
           }
         }
       }
@@ -308,5 +340,6 @@
     reconstructRoute: reconstructRoute,
     roadLength: roadLength,
     pointAt: pointAt,
+    roadYawAt: roadYawAt,
   };
 });

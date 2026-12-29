@@ -1317,6 +1317,36 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     return { x: points[segs][0], z: points[segs][2] };
   }
 
+  // Heading (yaw, radians, +z = 0, matching the world's atan2(dz,dx)) of the
+  // polyline at parameter t in [0,1]. Used to orient rendered traffic vehicles.
+  function roadYawAt(points, t) {
+    const segs = points.length - 1;
+    if (segs <= 0) return 0;
+    if (t <= 0) {
+      const a = points[0], b = points[1];
+      return Math.atan2(b[2] - a[2], b[0] - a[0]);
+    }
+    if (t >= 1) {
+      const a = points[segs - 1], b = points[segs];
+      return Math.atan2(b[2] - a[2], b[0] - a[0]);
+    }
+    let total = 0;
+    const lens = new Array(segs);
+    for (let i = 0; i < segs; i++) {
+      lens[i] = Math.hypot(points[i + 1][0] - points[i][0], points[i + 1][2] - points[i][2]);
+      total += lens[i];
+    }
+    let target = t * total;
+    for (let i = 0; i < segs; i++) {
+      if (target <= lens[i] || i === segs - 1) {
+        const a = points[i], b = points[i + 1];
+        return Math.atan2(b[2] - a[2], b[0] - a[0]);
+      }
+      target -= lens[i];
+    }
+    return 0;
+  }
+
   // Endpoint key matching the network's nodeKey so shared intersection nodes
   // group roads correctly. Rounds to 0.1 to absorb float drift.
   function endpointKey(x, z) { return x.toFixed(1) + ',' + z.toFixed(1); }
@@ -1478,6 +1508,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
         position: { x: pos.x, z: pos.z },
         speed: speed,
         surface: startRoadObj.surface,
+        yaw: roadYawAt(startRoadObj.points, t),
         distance: 0,
         lifetime: 0,
       };
@@ -1539,6 +1570,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
             const pos = pointAt(road.points, v.t);
             v.position.x = pos.x; v.position.z = pos.z;
             v.surface = road.surface;
+            v.yaw = roadYawAt(road.points, v.t);
           }
         }
       }
@@ -1571,6 +1603,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     reconstructRoute: reconstructRoute,
     roadLength: roadLength,
     pointAt: pointAt,
+    roadYawAt: roadYawAt,
   };
 });
 
@@ -6688,6 +6721,19 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     const terrain = DA.terrain.createTerrain(network, prng, { terrainAmp: 40, terrainScale: 0.002, chunkManager: chunkManager });
     const world = DA.build.buildWorld(network, terrain);
 
+    // --- Traffic ---
+    // Spawn other vehicles on the road network so the world feels alive.
+    // Routing + spawn/despawn is handled by the traffic system; we render the
+    // vehicles as simple oriented boxes.
+    const traffic = DA.traffic.createTrafficSystem(network, {
+      density: config.traffic.density,
+      maxVehicles: config.traffic.maxVehicles,
+      speedLimitScale: config.traffic.speedLimitScale,
+    }, seed);
+    const trafficColors = [0xcccccc, 0x3366aa, 0xcc4444, 0xddcc66, 0x66aa55, 0xdd7733, 0x666677, 0xb088c8];
+    const trafficSpec = DA.specs.get('citycar') || DA.specs.VEHICLES[0];
+    const TRAFFIC_SCALE = trafficSpec.wheelbase * 1.4;
+
     // --- Vehicle ---
     const spec = DA.specs.get('citycar') || DA.specs.VEHICLES[0];
     const vehicle = DA.physics.createVehicle(spec);
@@ -6925,6 +6971,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
             vehicle.state.vz = Math.max(-120, Math.min(120, vehicle.state.vz));
           }
           lastValidState = { x: vehicle.state.x, z: vehicle.state.z, vx: vehicle.state.vx, vz: vehicle.state.vz, yaw: vehicle.state.yaw };
+          // advance traffic at the same fixed step (other cars move with the world)
+          traffic.update(DT);
           acc -= DT; steps++;
         }
         hud.update(vehicle);
@@ -7016,13 +7064,28 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       drawMesh(carBodyBuf, 0xcc3333, 1, st.yaw, carScale);
       drawMesh(carGlassBuf, 0x88aacc, 1, st.yaw, carScale);
       drawMesh(carWheelsBuf, 0x222222, 1, st.yaw, carScale);
+
+      // traffic: simple oriented boxes on the road, culled to a ring around
+      // the player so we never draw (or pay for) distant vehicles.
+      const cullX = st.x, cullZ = st.z;
+      for (let i = 0; i < traffic.vehicles.length; i++) {
+        const tv = traffic.vehicles[i];
+        const dx = tv.position.x - cullX, dz = tv.position.z - cullZ;
+        if (dx * dx + dz * dz > 900 * 900) continue;
+        const y = terrain.terrainHeight(tv.position.x, tv.position.z) + 0.4;
+        // bump the traffic car's y up by the drawMesh origin offset: drawMesh
+        // centers on the origin, so translate via a tiny position offset in yaw.
+        gl.uniform3f(prog.loc.uCarPos, tv.position.x, y, tv.position.z);
+        drawMesh(carBodyBuf, trafficColors[(tv.id | 0) % trafficColors.length], 1, tv.yaw || 0, TRAFFIC_SCALE);
+      }
+      gl.uniform3f(prog.loc.uCarPos, st.x, st.y, st.z);
     }
 
     // --- Flow wiring ---
     const origShow = flow.show.bind(flow);
     flow.show = function (name) {
       origShow(name);
-      if (name === 'drive') { hud.show(); running = true; paused = false; last = performance.now(); }
+      if (name === 'drive') { hud.show(); running = true; paused = false; last = performance.now(); traffic.spawn(); }
       else { hud.hide(); running = (name === 'pause'); }
     };
 
@@ -7035,7 +7098,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     flow.show('boot');
     running = false;
     requestAnimationFrame(frame);
-    return { flow: flow, vehicle: vehicle, terrain: terrain, network: network };
+    return { flow: flow, vehicle: vehicle, terrain: terrain, network: network, traffic: traffic };
   }
 
   return { start: start };

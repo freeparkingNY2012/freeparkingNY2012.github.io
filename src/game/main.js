@@ -92,6 +92,19 @@
     const terrain = DA.terrain.createTerrain(network, prng, { terrainAmp: 40, terrainScale: 0.002, chunkManager: chunkManager });
     const world = DA.build.buildWorld(network, terrain);
 
+    // --- Traffic ---
+    // Spawn other vehicles on the road network so the world feels alive.
+    // Routing + spawn/despawn is handled by the traffic system; we render the
+    // vehicles as simple oriented boxes.
+    const traffic = DA.traffic.createTrafficSystem(network, {
+      density: config.traffic.density,
+      maxVehicles: config.traffic.maxVehicles,
+      speedLimitScale: config.traffic.speedLimitScale,
+    }, seed);
+    const trafficColors = [0xcccccc, 0x3366aa, 0xcc4444, 0xddcc66, 0x66aa55, 0xdd7733, 0x666677, 0xb088c8];
+    const trafficSpec = DA.specs.get('citycar') || DA.specs.VEHICLES[0];
+    const TRAFFIC_SCALE = trafficSpec.wheelbase * 1.4;
+
     // --- Vehicle ---
     const spec = DA.specs.get('citycar') || DA.specs.VEHICLES[0];
     const vehicle = DA.physics.createVehicle(spec);
@@ -329,6 +342,8 @@
             vehicle.state.vz = Math.max(-120, Math.min(120, vehicle.state.vz));
           }
           lastValidState = { x: vehicle.state.x, z: vehicle.state.z, vx: vehicle.state.vx, vz: vehicle.state.vz, yaw: vehicle.state.yaw };
+          // advance traffic at the same fixed step (other cars move with the world)
+          traffic.update(DT);
           acc -= DT; steps++;
         }
         hud.update(vehicle);
@@ -420,13 +435,28 @@
       drawMesh(carBodyBuf, 0xcc3333, 1, st.yaw, carScale);
       drawMesh(carGlassBuf, 0x88aacc, 1, st.yaw, carScale);
       drawMesh(carWheelsBuf, 0x222222, 1, st.yaw, carScale);
+
+      // traffic: simple oriented boxes on the road, culled to a ring around
+      // the player so we never draw (or pay for) distant vehicles.
+      const cullX = st.x, cullZ = st.z;
+      for (let i = 0; i < traffic.vehicles.length; i++) {
+        const tv = traffic.vehicles[i];
+        const dx = tv.position.x - cullX, dz = tv.position.z - cullZ;
+        if (dx * dx + dz * dz > 900 * 900) continue;
+        const y = terrain.terrainHeight(tv.position.x, tv.position.z) + 0.4;
+        // bump the traffic car's y up by the drawMesh origin offset: drawMesh
+        // centers on the origin, so translate via a tiny position offset in yaw.
+        gl.uniform3f(prog.loc.uCarPos, tv.position.x, y, tv.position.z);
+        drawMesh(carBodyBuf, trafficColors[(tv.id | 0) % trafficColors.length], 1, tv.yaw || 0, TRAFFIC_SCALE);
+      }
+      gl.uniform3f(prog.loc.uCarPos, st.x, st.y, st.z);
     }
 
     // --- Flow wiring ---
     const origShow = flow.show.bind(flow);
     flow.show = function (name) {
       origShow(name);
-      if (name === 'drive') { hud.show(); running = true; paused = false; last = performance.now(); }
+      if (name === 'drive') { hud.show(); running = true; paused = false; last = performance.now(); traffic.spawn(); }
       else { hud.hide(); running = (name === 'pause'); }
     };
 
@@ -439,7 +469,7 @@
     flow.show('boot');
     running = false;
     requestAnimationFrame(frame);
-    return { flow: flow, vehicle: vehicle, terrain: terrain, network: network };
+    return { flow: flow, vehicle: vehicle, terrain: terrain, network: network, traffic: traffic };
   }
 
   return { start: start };
