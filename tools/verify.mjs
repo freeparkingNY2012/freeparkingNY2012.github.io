@@ -1,5 +1,8 @@
 // One-command local verification mirroring CI. The build is allowed to refresh the
 // artifacts, but a stale before/after artifact is a failure, not a silent rewrite.
+// Note: `dist/` is git-ignored, so a clean checkout has no artifact there — the
+// build producing one is normal and is not "staleness". Only `index.html` (tracked)
+// or a pre-existing `dist/` differing after the build counts as stale.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -56,7 +59,13 @@ run('Build standalone artifact', 'npm', ['run', 'build']);
 built = snapshot();
 run('Standalone / no-WASM / no-network gate', 'npm', ['run', 'check']);
 
-const stale = artifactPaths.filter((_, index) => !sameFile(before[index], built[index]));
+const stale = artifactPaths.filter((path, index) => {
+  const was = before[index];
+  if (sameFile(was, built[index])) return false;
+  // git-ignored dist/ appearing because of the build is expected, not stale.
+  if (!was.exists && path !== 'index.html') return false;
+  return true;
+});
 if (stale.length) {
   fail(`artifact changed during fresh build (stale before verification): ${stale.join(', ')}. Review the diff and commit the regenerated artifact.`);
 }
