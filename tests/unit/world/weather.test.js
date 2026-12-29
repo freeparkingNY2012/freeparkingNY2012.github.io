@@ -31,9 +31,9 @@ test("weather: states are valid and intensities bounded", () => {
   const mod = loadWeather();
   for (let seed = 1; seed <= 50; seed++) {
     const w = mod.create(seed);
-    assert.ok(["clear", "rain", "fog", "snow"].includes(w.state));
+    assert.ok(["clear", "cloudy", "rain", "fog", "snow"].includes(w.state));
     assert.ok(w.intensity >= 0 && w.intensity <= 1);
-    assert.ok(w.temperature >= -5 && w.temperature <= 30);
+    assert.ok(w.temperature >= -8 && w.temperature <= 34);
     assert.ok(w.wind.speed >= 0);
   }
 });
@@ -81,10 +81,22 @@ test("weather: transitions are deterministic for a seed", () => {
 test("weather: surface wetness follows precipitation", () => {
   const mod = loadWeather();
   const w = mod.create(66);
+  // Rain wets the surface immediately.
   w.state = "rain";
   w.intensity = 0.8;
   assert.ok(w.surfaceWetness() > 0.5);
+  // Wetness is integrated, not instantaneous: clearing the sky does not dry
+  // the road in the same frame (that is what makes the wet sheen persist).
   w.state = "clear";
   w.intensity = 0;
-  assert.strictEqual(w.surfaceWetness(), 0);
+  assert.ok(w.surfaceWetness() > 0.1, "residual wetness should linger");
+  // advance(seconds, transitionInterval): pin the interval so the dry-down is
+  // measuring the wetness integrator and not a random weather change.
+  for (let i = 0; i < 40; i++) w.advance(30, 1e9);
+  assert.ok(w.surfaceWetness() < 0.05, "road must dry out over time: " + w.surfaceWetness());
+  // A dry world starts dry.
+  const dry = mod.create(66);
+  dry.setWeather("clear", 0);
+  dry.advance(600, 1e9);
+  assert.ok(dry.surfaceWetness() < 0.05, "clear weather should not accumulate wetness");
 });

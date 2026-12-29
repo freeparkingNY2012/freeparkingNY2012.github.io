@@ -17,9 +17,12 @@ DA.vehicleDrivetrain = (function () {
   function createDrivetrain(params) {
     const p = Object.assign({}, DEFAULTS, params || {});
     return {
-      gearRatios: p.gearRatios.slice(),
+      gearRatios: (p.gearRatios || DEFAULTS.gearRatios).slice(),
       finalDrive: p.finalDrive,
-      type: p.type,
+      // `transmission` is the name used by the vehicle parameter tables; `type`
+      // is the internal field. Accept either so the gearbox is never silently
+      // left in first.
+      type: p.type || p.transmission || DEFAULTS.type,
       clutchEngagement: p.clutchEngagement,
       diffType: p.diffType,
       lsdLock: p.lsdLock,

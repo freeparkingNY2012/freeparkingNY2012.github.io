@@ -15,6 +15,16 @@ DA.terrainNoise = (function () {
 
   function smooth(t) { return t * t * (3 - 2 * t); }
 
+  // Relief shaping constants, tuned against measured slope/height statistics
+  // (see tools/terrain-stats.js): worst grade ~0.35 m/m, ~110 m of relief,
+  // with enough deep basins to keep water a real class.
+  const ELEV_BASE = 118;      // mean-ish land height before basins
+  const ELEV_RELIEF = 92;     // amplitude of the shaped land field
+  const ELEV_CONTRAST = 1.25; // fractal averages cluster near 0.5: expand
+  const BASIN_DEPTH = 104;    // deepest carved basins, drives lake coverage
+  const BASIN_CUT = 0.48;     // only the low part of the basin field carves
+  const BASIN_SCALE = 0.0006; // ~1.7 km lattice: lakes are rare and gentle
+
   class TerrainNoise {
     constructor(seed) {
       this.seed = (seed >>> 0) || 1;
@@ -53,11 +63,25 @@ DA.terrainNoise = (function () {
       return maxAmp > 0 ? total / maxAmp : 0;
     }
 
-    // Elevation sample in meters-ish units: fractal field over a plausible
-    // band. The lowest band of this field is the water/wetland class.
+    // Elevation sample in metres. Layered so the land reads as *drivable
+    // countryside* rather than crags: a low-frequency regional shape carries
+    // most of the relief, a medium octave adds rolls, and only a whisper of
+    // high frequency adds texture. Very low frequency basins push the floor
+    // under the water line so lakes and rivers still exist.
+    //
+    // The old single field (200 m of relief on a 250 m lattice) produced
+    // slopes up to ~0.9 m/m, i.e. 40 degree cliffs every few hundred metres,
+    // which no road can cross and which made the whole world look like jagged
+    // dark walls.
     elevation(x, y) {
-      const e = this.fractal(x, y, 5, 0.5, 2.0, 0.004);
-      return 200 * e + 40;
+      const regional = this.fractal(x, y, 3, 0.5, 2.0, 0.0016);
+      const rolls = this.fractal(x, y, 3, 0.5, 2.0, 0.0062);
+      const texture = this.fractal(x + 913.5, y - 707.25, 2, 0.5, 2.0, 0.014);
+      const basin = this.fractal(x - 1234.5, y + 421.75, 2, 0.5, 2.0, BASIN_SCALE);
+      const carve = Math.max(0, Math.min(1, (basin - BASIN_CUT) * 2.4));
+      const raw = 0.63 * regional + 0.30 * rolls + 0.07 * texture;
+      const shaped = Math.max(0, Math.min(1, (raw - 0.5) * ELEV_CONTRAST + 0.5));
+      return ELEV_BASE + ELEV_RELIEF * shaped - BASIN_DEPTH * carve;
     }
 
     // Grade (slope) via finite differences of elevation, in radians.
@@ -73,5 +97,5 @@ DA.terrainNoise = (function () {
     return new TerrainNoise(seed);
   }
 
-  return { TerrainNoise, create, hashInt };
+  return { TerrainNoise, create, hashInt, ELEV_BASE, ELEV_RELIEF, ELEV_CONTRAST, BASIN_DEPTH };
 })();

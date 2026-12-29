@@ -37,19 +37,20 @@ DA.terrainClass = (function () {
       const moisture = this.moistureAt(x, y);
 
       let name;
-      const WATER_ELEVATION = 95; // meters-ish: the lowest elevation band
+      const WATER_ELEVATION = 95; // metres: the lowest elevation band
+      // Steep ground reads as rock, which is what makes cliffs legible instead
+      // of looking like green walls. Grade is in radians (atan of the slope).
+      const grade = this.terrain && this.terrain.gradeAt ? this.terrain.gradeAt(x, y) : 0;
       if (elevation < WATER_ELEVATION) {
         name = "water";
-      } else if (elevation > 185) {
+      } else if (grade > 0.42 || elevation > 185) {
         name = "rock";
       } else if (moisture < 0.28) {
         name = "desert";
       } else if (moisture > 0.7) {
         name = "forest";
-      } else if (elevation < 60 && moisture > 0.45) {
-        name = "meadow";
-      } else if (elevation < 90) {
-        name = "agriculture";
+      } else if (elevation < 126 && moisture > 0.34) {
+        name = "agriculture";   // low ground near water is farmland
       } else {
         name = "meadow";
       }

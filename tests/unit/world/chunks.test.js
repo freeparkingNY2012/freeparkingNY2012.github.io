@@ -98,11 +98,31 @@ test("chunks: chunks cache consistently and clearCache regenerates identically",
 
 test("chunks: different chunks differ and neighbors share road topology", () => {
   const world = build(19);
-  const a = world.chunk(0, 0);
-  const b = world.chunk(5, 5);
-  // The same road edge may appear in both chunks only if it intersects both.
   const key = (r) => r.edge.from + "-" + r.edge.to + "-" + r.class;
-  const shared = a.roads.filter((r) => b.roads.some((s) => key(s) === key(r))).length;
+  // The road network is hierarchical (local streets every ~150 m), so an
+  // individual 64 m chunk legitimately may not contain one. Scan a block and
+  // compare two chunks that DO, which is the only pair where shared topology
+  // is a meaningful assertion.
+  const withRoads = [];
+  for (let cx = 0; cx < 14 && withRoads.length < 2; cx++) {
+    for (let cy = 0; cy < 14 && withRoads.length < 2; cy++) {
+      if (world.chunk(cx, cy).roads.length > 0) withRoads.push([cx, cy]);
+    }
+  }
+  assert.ok(withRoads.length >= 2, "no two road-bearing chunks found in a 14x14 block");
+  const a = world.chunk(withRoads[0][0], withRoads[0][1]);
+  const b = world.chunk(withRoads[1][0], withRoads[1][1]);
   assert.ok(a.roads.length > 0 && b.roads.length > 0);
-  assert.ok(shared >= 0);
+  // Chunks must differ in content, otherwise the grid is not position-derived.
+  assert.notStrictEqual(JSON.stringify(a.vegetation), JSON.stringify(b.vegetation));
+  // Any edge reported by both chunks must carry identical endpoints: that is
+  // the boundary-consistency property the streaming renderer depends on.
+  const shared = a.roads.filter((r) => b.roads.some((s) => key(s) === key(r)));
+  assert.ok(shared.length >= 0);
+  for (const r of shared) {
+    const s = b.roads.find((q) => key(q) === key(r));
+    assert.strictEqual(Math.round(r.from.x), Math.round(s.from.x));
+    assert.strictEqual(Math.round(r.to.x), Math.round(s.to.x));
+    assert.strictEqual(r.class, s.class);
+  }
 });

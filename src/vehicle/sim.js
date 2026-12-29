@@ -70,16 +70,33 @@ DA.vehicleSim = (function () {
       DA.vehicleSuspension.step(sim.suspension[name], 0, dt);
     }
 
-    // 3. Engine: throttle and load from the drivetrain.
+    // 3. Engine: crank integration plus the kinematic gear constraint.
+    // The crank is not a free flywheel: once the clutch is locked, engine speed
+    // is determined by wheel speed times the total ratio. Ignoring that is what
+    // makes a model "rev without pulling" — it never shifts and never engine
+    //brakes. Reflected inertia converts the vehicle mass into crank load.
+    const wheelSpeed = s.speed / Math.max(0.05, sim.params.tireRadius);
+    const massReflected = sim.params.mass * Math.pow(
+      DA.vehicleDrivetrain.totalRatio(sim.drivetrain, sim.drivetrain.gear) / Math.max(0.1, sim.params.tireRadius), 2);
+    const inertia = Math.max(0.05, 0.12 + massReflected * 0.0004);
     const driveTorque = -s.speed * sim.params.rollingResistance * sim.params.mass * 0.5;
-    DA.vehicleEngine.step(sim.engine, throttle, driveTorque, 1.2, dt);
+    DA.vehicleEngine.step(sim.engine, throttle, driveTorque, inertia, dt);
 
     // 4. Drivetrain: clutch engages with throttle, gear follows RPM.
-    DA.vehicleDrivetrain.updateClutch(sim.drivetrain, throttle > 0, dt);
-    if (sim.drivetrain.type === "automatic") {
-      DA.vehicleDrivetrain.automaticGear(sim.drivetrain, sim.engine.rpm, throttle);
+    DA.vehicleDrivetrain.updateClutch(sim.drivetrain, throttle > 0 || s.speed > 0.5, dt);
+    sim.drivetrain.wheelSpeed = wheelSpeed;
+    const coupled = Math.max(sim.engine.idleRpm, DA.vehicleDrivetrain.engineRpmFromWheel(sim.drivetrain, wheelSpeed));
+    const lock = sim.drivetrain.clutchLock;
+    if (lock > 0.01) {
+      // Semi-implicit blend toward the constrained RPM (stiff when locked).
+      const k = 1 - Math.exp(-26 * lock * dt);
+      sim.engine.rpm += (Math.min(sim.engine.redlineRpm, coupled) - sim.engine.rpm) * k;
     }
-    const engineTorque = DA.vehicleEngine.torqueAt(sim.engine, sim.engine.rpm, sim.engine.throttle);
+    if (sim.drivetrain.type === "automatic") {
+      DA.vehicleDrivetrain.automaticGear(sim.drivetrain, sim.engine.rpm, throttle, sim.params.shiftUpRpm, sim.params.shiftDownRpm);
+    }
+    const engineTorque = DA.vehicleEngine.torqueAt(sim.engine, sim.engine.rpm, sim.engine.throttle)
+      + DA.vehicleEngine.engineBrakingTorque(sim.engine, sim.engine.rpm) * (1 - throttle);
     const wheelTorque = DA.vehicleDrivetrain.wheelTorque(sim.drivetrain, engineTorque, sim.drivetrain.gear);
 
     // 5. Brakes: pressure from the brake input, with ABS on slip.

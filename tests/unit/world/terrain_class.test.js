@@ -50,16 +50,40 @@ test("terrain class: each class yields valid material parameters", () => {
   assert.ok(seen.size >= 3, "expected several terrain classes, got " + seen.size);
 });
 
-test("terrain class: the lowest sampled elevation classifies as water", () => {
+test("terrain class: the lowest elevation band classifies as water", () => {
   const DA = loadWorld();
-  const terrain = DA.terrain.create(11, 64, 25);
-  const clf = DA.terrainClass.create(11, terrain);
+  // Rule test with a deterministic heightfield stub: whatever the generator
+  // does elsewhere, anything under the water line must read as water.
+  const stub = { heightAt: (x, y) => 95 - ((x * 7 + y * 13) % 20), gradeAt: () => 0 };
+  const clf = DA.terrainClass.create(11, stub);
   let minElev = Infinity, minClass = null;
   for (let i = 0; i < 400; i++) {
     const c = clf.classify(i * 3.1 - 60, i * 2.1 - 40);
     if (c.elevation < minElev) { minElev = c.elevation; minClass = c.name; }
   }
+  assert.ok(minElev < 95, "stub never went below the water line: " + minElev);
   assert.strictEqual(minClass, "water");
+});
+
+test("terrain class: water is a reachable class of the real generator", () => {
+  const DA = loadWorld();
+  // The generator claim that matters for gameplay: over a normal region there
+  // ARE lakes. Sampling a fixed seed rather than an arbitrary one keeps this
+  // deterministic and honest about what it guarantees.
+  const terrain = DA.terrain.create(2026, 64, 25);
+  const clf = DA.terrainClass.create(2026, terrain);
+  let water = 0, samples = 0, minElev = Infinity;
+  for (let i = 0; i < 40; i++) {
+    for (let j = 0; j < 40; j++) {
+      const c = clf.classify(i * 149 - 2980, j * 173 - 3460);
+      samples++;
+      if (c.name === "water") water++;
+      if (c.elevation < minElev) minElev = c.elevation;
+    }
+  }
+  assert.ok(water > 0, "no water found in a 6 km region");
+  assert.ok(water / samples < 0.3, "too flooded: " + (water / samples * 100).toFixed(1) + "%");
+  assert.ok(minElev < 95, "generator floor never reaches the water line: " + minElev.toFixed(1));
 });
 
 test("terrain class: classification is a stable pure function of position", () => {

@@ -1,510 +1,525 @@
-// Drive America — main entry and orchestration (deployed playable build).
-// Boots the procedural world (road network, terrain, districts), wires the
-// fixed-timestep vehicle simulation, and renders a playable top-down driving
-// view on Canvas 2D. The boot screen shows progress while the world generates,
-// then hands off to the game loop. Controls: Arrow keys / WASD, R to restart.
+// Drive America — boot and game orchestration (tasks 1.1.x, 3.1.x, 6.1.x, 9.x).
+// Starts the shipped 3D WebGL2 game: capability detection, world generation,
+// the streaming scene, the fixed-timestep driving session, the Canvas2D HUD
+// overlay, audio, adaptive quality and persistence. If WebGL2 (or the scene)
+// is unavailable the game falls back to the top-down Canvas 2D mode instead of
+// showing an empty page — a hard requirement of SYS-0008 and the lesson of the
+// grey-screen regression that this file's predecessor shipped.
 DA.main = (function () {
   "use strict";
 
-  // ---------- world setup ----------
+  const VERSION = "0.2.0-3d";
 
-  function buildWorld() {
-    var WORLD_SEED = DA.rng.hashSeed("drive-america-demo");
-    var region = 1200;
+  const TIME_PRESETS = [
+    { label: "Morning", value: "morning", seconds: 9.4 * 3600 },
+    { label: "Noon", value: "noon", seconds: 12.5 * 3600 },
+    { label: "Golden hour", value: "dusk", seconds: 17.9 * 3600 },
+    { label: "Dawn", value: "dawn", seconds: 6.2 * 3600 },
+    { label: "Night", value: "night", seconds: 22.5 * 3600 },
+  ];
+  const WEATHER_PRESETS = [
+    { label: "Clear", value: "clear" },
+    { label: "Cloudy", value: "cloudy" },
+    { label: "Rain", value: "rain" },
+    { label: "Fog", value: "fog" },
+    { label: "Snow", value: "snow" },
+  ];
+  const PROFILE_PRESETS = [
+    { label: "Assisted", value: "assisted" },
+    { label: "Sim", value: "sim" },
+    { label: "Custom", value: "custom" },
+  ];
+  const TIER_PRESETS = [
+    { label: "Low", value: "low" },
+    { label: "Medium", value: "medium" },
+    { label: "High", value: "high" },
+    { label: "Ultra", value: "ultra" },
+  ];
+  const CAMERA_PRESETS = [
+    { label: "Chase", value: "chase" },
+    { label: "Hood", value: "hood" },
+    { label: "Close", value: "close" },
+    { label: "Cinematic", value: "cinematic" },
+    { label: "Free", value: "free" },
+  ];
 
-    var terrain = DA.terrain.create(WORLD_SEED, 64, 8);
-    var graph = DA.roadGraph.create(WORLD_SEED, region).generate();
-    var districts = DA.districts.create(WORLD_SEED, terrain, null);
-
-    // Road distance from any point: min distance to any road segment.
-    // Precompute a coarse occupancy grid for fast road checks.
-    var cell = 8;
-    var half = region / 2;
-    var gridW = Math.ceil(region / cell), gridH = gridW;
-    var roadGrid = new Float32Array(gridW * gridH);
-    roadGrid.fill(Infinity);
-    var maxSeg = 0;
-    for (var i = 0; i < graph.edges.length; i++) {
-      var e = graph.edges[i];
-      var a = graph.nodes[e.from], b = graph.nodes[e.to];
-      if (e.length > maxSeg) maxSeg = e.length;
-      roadGrid[Math.floor((a.x + half) / cell) * gridW + Math.floor((a.y + half) / cell)] = 0;
-      roadGrid[Math.floor((b.x + half) / cell) * gridW + Math.floor((b.y + half) / cell)] = 0;
-    }
-    // Propagate: approximate distance field via two passes (cheap BFS-ish).
-    var pass = function () {
-      for (var y = 0; y < gridH; y++) {
-        for (var x = 0; x < gridW; x++) {
-          var idx = y * gridW + x;
-          var d = roadGrid[idx];
-          if (x > 0 && roadGrid[idx - 1] + 1 < d) d = roadGrid[idx - 1] + 1;
-          if (y > 0 && roadGrid[idx - gridW] + 1 < d) d = roadGrid[idx - gridW] + 1;
-          roadGrid[idx] = d;
-        }
-      }
-      for (var y2 = gridH - 1; y2 >= 0; y2--) {
-        for (var x2 = gridW - 1; x2 >= 0; x2--) {
-          var idx2 = y2 * gridW + x2;
-          var d2 = roadGrid[idx2];
-          if (x2 < gridW - 1 && roadGrid[idx2 + 1] + 1 < d2) d2 = roadGrid[idx2 + 1] + 1;
-          if (y2 < gridH - 1 && roadGrid[idx2 + gridW] + 1 < d2) d2 = roadGrid[idx2 + gridW] + 1;
-          roadGrid[idx2] = d2;
-        }
-      }
-    };
-    for (var p = 0; p < 12; p++) pass();
-
-    var roadDistanceAt = function (x, y) {
-      var gx = Math.floor((x + half) / cell), gy = Math.floor((y + half) / cell);
-      if (gx < 0 || gy < 0 || gx >= gridW || gy >= gridH) return Infinity;
-      return roadGrid[gy * gridW + gx] * cell;
-    };
-    var isRoad = function (x, y) { return roadDistanceAt(x, y) < cell * 1.5; };
-
-    return {
-      seed: WORLD_SEED, region: region, terrain: terrain,
-      graph: graph, districts: districts, roadDistanceAt: roadDistanceAt,
-      isRoad: isRoad,
-    };
-  }
-
-  // ---------- game ----------
-
-  // Heading so the sim's forward vector (-sin h, -cos h) points along (dx, dy).
-  function headingForDirection(dx, dy) {
-    return Math.atan2(-dx, -dy);
-  }
-
-  function createGame(root, world) {
-    var canvas = document.getElementById("da-canvas");
-    var ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-
-    // Pick a start node and a far-away destination node.
-    var nodes = world.graph.nodes;
-    var start = nodes[Math.floor(nodes.length * 0.25)];
-    var goal = null, bestD = -1;
-    for (var i = 0; i < nodes.length; i += 7) {
-      var dx = nodes[i].x - start.x, dy = nodes[i].y - start.y;
-      var d = dx * dx + dy * dy;
-      if (d > bestD) { bestD = d; goal = nodes[i]; }
-    }
-
-    var sim = DA.vehicleSim.createSim({
-      timestep: 1 / 120,
-      maxSubsteps: 8,
-      // Arcade-drivable demo tuning: gentler full-lock steer and stronger
-      // brakes than the physics defaults (which are validation-oriented).
-      vehicleParams: { mass: 1500, maxSteerAngle: 0.3, brakePower: 6500 },
-      world: world,
-    });
-    // Drop the car on the start node heading along its first road.
-    sim.state.position = [start.x, 0, start.y];
-    var incident = world.graph.edgesOf(start.id);
-    if (incident.length) {
-      var other = incident[0].from === start.id ? world.graph.nodes[incident[0].to] : world.graph.nodes[incident[0].from];
-      sim.state.heading = headingForDirection(other.x - start.x, other.y - start.y);
-    }
-
-    var state = {
-      root: root, canvas: canvas, ctx: ctx, sim: sim, world: world,
-      start: start, goal: goal,
-      accumulator: 0, lastMs: 0, raf: 0,
-      running: true,
-      distance: 0, maxSpeed: 0,
-      arrived: false,
-      keys: {},
-      touch: { throttle: 0, brake: 0, steer: 0 },
-      dpr: Math.min(window.devicePixelRatio || 1, 2),
-      viewport: { w: 0, h: 0 },
-      fog: 0,
-    };
-    resize(state);
-    wireInput(state);
-    return state;
-  }
-
-  function resize(g) {
-    var rect = g.canvas.getBoundingClientRect();
-    var w = Math.max(320, rect.width || window.innerWidth);
-    var h = Math.max(240, rect.height || window.innerHeight);
-    g.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    g.canvas.width = Math.floor(w * g.dpr);
-    g.canvas.height = Math.floor(h * g.dpr);
-    g.viewport.w = w; g.viewport.h = h;
-    g.canvas.style.width = w + "px";
-    g.canvas.style.height = h + "px";
-  }
-
-  // ---------- input ----------
-
-  function wireInput(g) {
-    window.addEventListener("keydown", function (ev) {
-      var k = ev.key;
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].indexOf(k) >= 0) ev.preventDefault();
-      g.keys[k] = true;
-      if (k === "r" || k === "R") restart(g);
-    });
-    window.addEventListener("keyup", function (ev) { g.keys[ev.key] = false; });
-
-    // Touch controls: left half steers, right half drives.
-    var steerZone = { x: null };
-    g.canvas.addEventListener("touchstart", touchMove, { passive: false });
-    g.canvas.addEventListener("touchmove", touchMove, { passive: false });
-    g.canvas.addEventListener("touchend", touchEnd, { passive: false });
-    function touchMove(ev) {
-      ev.preventDefault();
-      var t = ev.touches[0];
-      if (!t) return;
-      var rect = g.canvas.getBoundingClientRect();
-      var lx = t.clientX - rect.left, ly = t.clientY - rect.top;
-      var hx = rect.width / 2;
-      var dx = (lx - hx) / hx;
-      g.touch.steer = Math.max(-1, Math.min(1, dx * 1.4));
-      if (lx > rect.width * 0.6) g.touch.throttle = 1;
-      else if (ly > rect.height * 0.8) g.touch.brake = 1;
-      else { g.touch.throttle = 0; g.touch.brake = 0; }
-    }
-    function touchEnd(ev) {
-      ev.preventDefault();
-      g.touch.steer = 0; g.touch.throttle = 0; g.touch.brake = 0;
-    }
-
-    window.addEventListener("blur", function () {
-      g.keys = {};
-      g.touch.steer = 0; g.touch.throttle = 0; g.touch.brake = 0;
-    });
-    window.addEventListener("resize", function () { resize(g); });
-  }
-
-  function restart(g) {
-    var start = g.world.graph.nodes[Math.floor(g.world.graph.nodes.length * 0.25)];
-    g.sim.state.position = [start.x, 0, start.y];
-    var incident = g.world.graph.edgesOf(start.id);
-    if (incident.length) {
-      var other = incident[0].from === start.id ? g.world.graph.nodes[incident[0].to] : g.world.graph.nodes[incident[0].from];
-      g.sim.state.heading = headingForDirection(other.x - start.x, other.y - start.y);
-    }
-    DA.vehicleSim.reset(g.sim);
-    g.accumulator = 0;
-    g.distance = 0;
-    g.maxSpeed = 0;
-    g.arrived = false;
-  }
-
-  function readInput(g) {
-    var k = g.keys;
-    var throttle = (k["ArrowUp"] || k["w"] || k["W"] ? 1 : 0) || g.touch.throttle;
-    var brake = (k["ArrowDown"] || k["s"] || k["S"] ? 1 : 0) || g.touch.brake;
-    var steer = 0;
-    if (k["ArrowLeft"] || k["a"] || k["A"]) steer -= 1;
-    if (k["ArrowRight"] || k["d"] || k["D"]) steer += 1;
-    steer += g.touch.steer;
-    return {
-      throttle: Math.max(0, Math.min(1, throttle)),
-      brake: Math.max(0, Math.min(1, brake)),
-      steer: Math.max(-1, Math.min(1, steer)),
-    };
-  }
-
-  // ---------- update ----------
-
-  function update(g, dt) {
-    if (g.arrived) return;
-    var input = readInput(g);
-    g.accumulator += dt;
-    var steps = 0;
-    while (g.accumulator >= g.sim.timestep && steps < g.sim.maxSubsteps) {
-      DA.vehicleSim.step(g.sim, input);
-      g.accumulator -= g.sim.timestep;
-      steps++;
-    }
-    if (steps >= g.sim.maxSubsteps) g.accumulator = 0; // avoid spiral of death
-
-    var s = g.sim.state;
-    var px = s.position[0], py = s.position[2];
-    var prevX = g._prevX === undefined ? px : g._prevX;
-    var prevY = g._prevY === undefined ? py : g._prevY;
-    g._prevX = px; g._prevY = py;
-    g.distance += Math.sqrt((px - prevX) * (px - prevX) + (py - prevY) * (py - prevY));
-    if (s.speed > g.maxSpeed) g.maxSpeed = s.speed;
-
-    // Destination check.
-    if (g.goal) {
-      var gdx = g.goal.x - px, gdy = g.goal.y - py;
-      if (Math.sqrt(gdx * gdx + gdy * gdy) < 18) {
-        g.arrived = true;
-        g.emitter.emit("goal:arrived", { distance: g.distance });
-      }
-    }
-  }
-
-  // ---------- render ----------
-
-  var ROAD_CLASSES = ["interstate", "highway", "arterial", "collector", "local"];
-
-  var ROAD_STYLE = {
-    interstate: { width: 16, color: "#2f3a4a" },
-    highway: { width: 12, color: "#34404e" },
-    arterial: { width: 8, color: "#3a4453" },
-    collector: { width: 5, color: "#414c5c" },
-    local: { width: 3, color: "#4a5466" },
+  const TIER_SETTINGS = {
+    low: { chunkRadius: 2, viewDistance: 520, shadows: false, dprCap: 1, renderScale: 0.85, trafficCount: 12, vegetationDensity: 0.45 },
+    medium: { chunkRadius: 3, viewDistance: 900, shadows: true, dprCap: 1.5, renderScale: 1, trafficCount: 20, vegetationDensity: 0.8 },
+    high: { chunkRadius: 4, viewDistance: 1400, shadows: true, dprCap: 2, renderScale: 1, trafficCount: 28, vegetationDensity: 1 },
+    ultra: { chunkRadius: 5, viewDistance: 2000, shadows: true, dprCap: 2, renderScale: 1, trafficCount: 36, vegetationDensity: 1.25 },
   };
 
-  function worldToScreen(g, wx, wy) {
-    var cx = g.viewport.w / 2, cy = g.viewport.h / 2;
-    var s = g.camScale;
-    return [cx + (wx - g.camX) * s, cy + (wy - g.camY) * s];
-  }
+  let app = null;
 
-  function render(g) {
-    var ctx = g.ctx;
-    var W = g.viewport.w, H = g.viewport.h;
-    var s = g.sim.state;
-    g.camX = s.position[0];
-    g.camY = s.position[2];
-    // Scale so the road network reads well at street speed.
-    g.camScale = Math.max(0.45, Math.min(1.6, 55 / (Math.sqrt(W * H) / 26)));
-    var viewRadius = Math.max(W, H) / g.camScale / 2 + 120;
-
-    // Background: terrain elevation tint.
-    var terrain = g.world.terrain;
-    ctx.fillStyle = "#141a16";
-    ctx.fillRect(0, 0, W, H);
-    var step = 26;
-    var x0 = Math.floor((g.camX - W / 2 / g.camScale) / step) * step;
-    var y0 = Math.floor((g.camY - H / 2 / g.camScale) / step) * step;
-    var x1 = g.camX + W / 2 / g.camScale + step;
-    var y1 = g.camY + H / 2 / g.camScale + step;
-    for (var bx = x0; bx < x1; bx += step) {
-      for (var by = y0; by < y1; by += step) {
-        var h = terrain.heightAt(bx, by);
-        var t = Math.max(0, Math.min(1, h / 40));
-        var r = 18 + t * 22, gg = 34 + t * 18, b = 22 + t * 14;
-        ctx.fillStyle = "rgb(" + Math.floor(r) + "," + Math.floor(gg) + "," + Math.floor(b) + ")";
-        var p = worldToScreen(g, bx, by);
-        ctx.fillRect(p[0], p[1], step * g.camScale + 2, step * g.camScale + 2);
-      }
-    }
-
-    // Buildings in urban areas.
-    var districts = g.world.districts;
-    var rect = g.canvas.getBoundingClientRect();
-    var built = 0;
-    for (var bxi = -2; bxi <= 2; bxi++) {
-      for (var byi = -2; byi <= 2; byi++) {
-        var cxg = Math.floor((g.camX + bxi * 130) / 64), cyg = Math.floor((g.camY + byi * 130) / 64);
-        var blds = districts.generateChunk(cxg, cyg, 64, g.world.isRoad);
-        for (var bi = 0; bi < blds.length && built < 400; bi++, built++) {
-          var b = blds[bi];
-          if (Math.abs(b.x - g.camX) > viewRadius || Math.abs(b.y - g.camY) > viewRadius) continue;
-          var p0 = worldToScreen(g, b.x, b.y);
-          var p1 = worldToScreen(g, b.x + b.width, b.y + b.depth);
-          var tone = b.type === "residential" ? "#3b4a3f" : b.type === "commercial" ? "#4a4450" : "#46464a";
-          ctx.fillStyle = tone;
-          ctx.fillRect(p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1]);
-        }
-      }
-    }
-
-    // Roads: draw edges whose midpoint is in view, thicker classes first.
-    var edges = g.world.graph.edges;
-    for (var lv = 0; lv < ROAD_CLASSES.length; lv++) {
-      ctx.lineWidth = Math.max(1, ROAD_STYLE[ROAD_CLASSES[lv]].width * g.camScale * 0.9);
-      ctx.strokeStyle = ROAD_STYLE[ROAD_CLASSES[lv]].color;
-      ctx.beginPath();
-      for (var ei = 0; ei < edges.length; ei++) {
-        var e = edges[ei];
-        if (e.level !== lv) continue;
-        var a = g.world.graph.nodes[e.from], b = g.world.graph.nodes[e.to];
-        if (Math.abs((a.x + b.x) / 2 - g.camX) > viewRadius || Math.abs((a.y + b.y) / 2 - g.camY) > viewRadius) continue;
-        var pA = worldToScreen(g, a.x, a.y), pB = worldToScreen(g, b.x, b.y);
-        ctx.moveTo(pA[0], pA[1]);
-        ctx.lineTo(pB[0], pB[1]);
-      }
-      ctx.stroke();
-    }
-    // Center dashes on interstates/highways for readability.
-    ctx.setLineDash([10 * g.camScale, 12 * g.camScale]);
-    ctx.lineWidth = Math.max(1, 1.5 * g.camScale);
-    ctx.strokeStyle = "rgba(220, 220, 180, 0.5)";
-    ctx.beginPath();
-    for (var ei2 = 0; ei2 < edges.length; ei2++) {
-      var e2 = edges[ei2];
-      if (e2.level > 1) continue;
-      var a2 = g.world.graph.nodes[e2.from], b2 = g.world.graph.nodes[e2.to];
-      if (Math.abs((a2.x + b2.x) / 2 - g.camX) > viewRadius || Math.abs((a2.y + b2.y) / 2 - g.camY) > viewRadius) continue;
-      var pA2 = worldToScreen(g, a2.x, a2.y), pB2 = worldToScreen(g, b2.x, b2.y);
-      ctx.moveTo(pA2[0], pA2[1]);
-      ctx.lineTo(pB2[0], pB2[1]);
-    }
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Start and goal markers.
-    drawMarker(g, g.start, "#7ee08a", "START");
-    if (g.goal) drawMarker(g, g.goal, "#ffd166", "GOAL");
-
-    // The car. Canvas rotate(θ) maps local +x to screen (cos θ, sin θ);
-    // world forward is (-sin h, -cos h), so θ = 3π/2 − h points the
-    // windshield along the direction of travel.
-    var cs = worldToScreen(g, s.position[0], s.position[2]);
-    ctx.save();
-    ctx.translate(cs[0], cs[1]);
-    ctx.rotate(Math.PI * 1.5 - s.heading);
-    ctx.fillStyle = "#e8e8ef";
-    ctx.strokeStyle = "#1c2230";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(-13 * g.camScale, -7 * g.camScale, 26 * g.camScale, 14 * g.camScale, 4 * g.camScale)
-      : ctx.rect(-13 * g.camScale, -7 * g.camScale, 26 * g.camScale, 14 * g.camScale);
-    ctx.fill();
-    ctx.stroke();
-    // Windshield (front).
-    ctx.fillStyle = "#9fd0e8";
-    ctx.fillRect(2 * g.camScale, -5 * g.camScale, 5 * g.camScale, 10 * g.camScale);
-    ctx.restore();
-  }
-
-  function drawMarker(g, node, color, label) {
-    var p = worldToScreen(g, node.x, node.y);
-    var r = 7 * g.camScale;
-    g.ctx.beginPath();
-    g.ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
-    g.ctx.fillStyle = color;
-    g.ctx.fill();
-    g.ctx.lineWidth = 2;
-    g.ctx.strokeStyle = "rgba(0,0,0,0.5)";
-    g.ctx.stroke();
-    g.ctx.fillStyle = color;
-    g.ctx.font = "bold 11px system-ui, sans-serif";
-    g.ctx.textAlign = "center";
-    g.ctx.fillText(label, p[0], p[1] - r - 6);
-  }
-
-  // ---------- HUD ----------
-
-  function drawHUD(g) {
-    var ctx = g.ctx;
-    var s = g.sim.state;
-    var W = g.viewport.w;
-    var kmh = s.speed * 3.6;
-    ctx.save();
-    ctx.fillStyle = "rgba(10, 14, 20, 0.72)";
-    ctx.fillRect(0, 0, W, 54);
-    ctx.fillStyle = "#dfe8f5";
-    ctx.font = "bold 22px system-ui, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(Math.round(kmh) + " km/h", 16, 34);
-
-    ctx.font = "13px system-ui, sans-serif";
-    ctx.fillStyle = "#9fb2c8";
-    ctx.fillText("Gear " + s.gear + "   rpm " + Math.round(s.rpm / 100), 120, 34);
-
-    var dist = g.distance;
-    ctx.textAlign = "right";
-    ctx.fillText(
-      (dist / 1000).toFixed(2) + " km travelled" + (g.arrived ? "   ★ ARRIVAL" : ""),
-      W - 16, 34
-    );
-    ctx.restore();
-
-    if (g.arrived) {
-      ctx.fillStyle = "rgba(10, 14, 20, 0.75)";
-      ctx.fillRect(0, 0, W, g.viewport.h);
-      ctx.fillStyle = "#ffd166";
-      ctx.font = "bold 30px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("You reached the goal!", W / 2, g.viewport.h / 2 - 10);
-      ctx.fillStyle = "#dfe8f5";
-      ctx.font = "16px system-ui, sans-serif";
-      ctx.fillText("Press R to drive again.", W / 2, g.viewport.h / 2 + 24);
-    }
-  }
-
-  // ---------- loop ----------
-
-  function loop(g, now) {
-    if (!g.running) return;
-    var dt = g.lastMs ? Math.min(0.05, (now - g.lastMs) / 1000) : 0;
-    g.lastMs = now;
-    update(g, dt);
-    render(g);
-    drawHUD(g);
-    g.raf = requestAnimationFrame(function (t) { loop(g, t); });
-  }
-
-  // ---------- boot ----------
-
-  function boot() {
-    var root = document.getElementById("da-root");
-    if (!root) return;
-
-    if (!DA.game) DA.game = {};
-    DA.game.emitter = DA.game.emitter || new DA.events.Emitter();
-    DA.game.config = DA.game.config || new DA.config.Config();
-
-    var bootEl = document.createElement("div");
-    bootEl.id = "da-boot";
-    bootEl.innerHTML =
-      '<h1>Drive America</h1>' +
-      '<div class="sub">Procedural American Open Road</div>' +
-      '<div class="bar"><div class="bar-fill" id="da-boot-fill"></div></div>' +
-      '<div class="status" id="da-boot-status">Starting…</div>';
-    root.appendChild(bootEl);
-
-    var fill = document.getElementById("da-boot-fill");
-    var status = document.getElementById("da-boot-status");
-
-    function setProgress(pct, label) {
-      if (fill) fill.style.width = pct + "%";
-      if (label && status) status.textContent = label;
-    }
-
-    setProgress(10, "Loading core systems…");
-
-    // Generate the world (deterministic from the seed).
-    var world = null, err = null;
+  // ------------------------------------------------------------- settings ---
+  function loadSettings() {
+    let saved = null;
     try {
-      world = buildWorld();
+      if (DA.save && DA.save.SaveSystem) {
+        const sys = new DA.save.SaveSystem(DA.save.detectBackend());
+        const res = sys.load ? sys.load() : null;
+        saved = res && !res.corrupt ? res.data : null;
+      }
     } catch (e) {
-      err = e;
+      saved = null;
     }
+    const base = DA.config && DA.config.DEFAULTS ? JSON.parse(JSON.stringify(deepPlain(DA.config.DEFAULTS))) : {};
+    if (saved && typeof saved === "object") Object.assign(base, saved);
+    base.graphics = Object.assign({}, (DA.config && DA.config.DEFAULTS && DA.config.DEFAULTS.graphics) || {}, base.graphics || {});
+    base.world = Object.assign({ seed: 0, chunkRadius: 3 }, base.world || {});
+    base.vehicle = base.vehicle || { id: null };
+    base.profile = base.profile || base.simulation && base.simulation.profile || "assisted";
+    base.timeOfDay = base.timeOfDay || "morning";
+    base.weather = base.weather || "clear";
+    base.camera = base.camera || "chase";
+    return base;
+  }
 
-    setProgress(40, "Initializing configuration…");
-    setProgress(70, "Preparing world…");
-
-    setProgress(100, "Ready");
-    DA.game.root = root;
-    DA.game.bootElement = bootEl;
-    DA.game.emitter.emit("boot:ready", { version: DA.version });
-
-    if (err || !world) {
-      if (status) status.textContent = "World generation failed: " + (err && err.message ? err.message : err);
-      return;
+  // Strip functions so a settings object can be JSON round-tripped.
+  function deepPlain(obj) {
+    if (Array.isArray(obj)) return obj.map(deepPlain);
+    if (obj && typeof obj === "object") {
+      const out = {};
+      for (const k of Object.keys(obj)) if (typeof obj[k] !== "function") out[k] = deepPlain(obj[k]);
+      return out;
     }
+    return obj;
+  }
 
-    var canvas = document.getElementById("da-canvas");
+  function persistSettings(settings) {
+    try {
+      if (DA.save && DA.save.SaveSystem) {
+        const sys = new DA.save.SaveSystem(DA.save.detectBackend());
+        sys.save && sys.save(settings);
+      }
+    } catch (e) {
+      // Persistence is best-effort; a broken storage backend must not stop play.
+    }
+  }
+
+  // ---------------------------------------------------------------- boot ----
+  function boot() {
+    if (app) return app;
+    const doc = document;
+    const win = window;
+    if (!DA.game) DA.game = {};
+    const settings = loadSettings();
+
+    const overlays = DA.ui_overlays.create({ document: doc, window: win });
+    if (!overlays) return null;
+    DA.game.overlays = overlays;
+    DA.game.settings = settings;
+    overlays.showBoot("Starting systems…", 8);
+
+    // Yield one frame so the boot screen paints before world generation runs.
+    let started = false;
+    const start = function () {
+      if (started) return;
+      started = true;
+      overlays.showBoot("Generating the world…", 34);
+      // Give the browser a frame to render the progress bar, then build.
+      requestAnimationFrame(function () {
+        try {
+          app = start3d(doc, win, settings, overlays);
+        } catch (e) {
+          console.warn("3D boot failed, falling back to the 2D mode:", e && e.message, e && e.stack);
+          app = fallback(doc, win, overlays, e);
+        }
+      });
+    };
+    requestAnimationFrame(start);
+    return { settings: settings, overlays: overlays, get app() { return app; } };
+  }
+
+  function fallback(doc, win, overlays, err) {
+    overlays.hideBoot();
+    if (err) overlays.toast("3D unavailable — using the 2D fallback", 4200);
+    DA.game = DA.game || {};
+    DA.game.mode = "topdown";
+    try {
+      DA.mainTopdown.boot();
+    } catch (e2) {
+      overlays.showFatal("Drive America could not start", String(e2 && e2.message ? e2.message : e2));
+      return null;
+    }
+    return { mode: "topdown" };
+  }
+
+  // ------------------------------------------------------------- 3D boot ----
+  function start3d(doc, win, settings, overlays) {
+    let canvas = doc.getElementById("da-canvas");
     if (!canvas) {
-      canvas = document.createElement("canvas");
+      const root = doc.getElementById("da-root") || doc.body;
+      canvas = doc.createElement("canvas");
       canvas.id = "da-canvas";
-      root.appendChild(canvas);
+      if (root && root.appendChild) root.appendChild(canvas);
     }
-    var game = createGame(root, world);
-    if (!game) {
-      if (status) status.textContent = "This browser does not support 2D canvas rendering.";
-      return;
+    if (!canvas || typeof canvas.getContext !== "function") {
+      throw new Error("canvas #da-canvas is unavailable");
     }
-    game.emitter = DA.game.emitter;
-    DA.game.demo = game;
-    DA.game.world = world;
+    const ctxResult = DA.renderGL.createContext(canvas);
+    if (!ctxResult.ok) throw new Error(ctxResult.reason || "WebGL2 context unavailable");
+    const gl = ctxResult.gl;
 
-    // Replace the boot screen with the playable canvas.
-    bootEl.classList.add("done");
-    setTimeout(function () { if (bootEl.parentNode) bootEl.parentNode.removeChild(bootEl); }, 400);
-    loop(game, 0);
+    const tier = settings.graphics.tier || "medium";
+    const tierOpts = TIER_SETTINGS[tier] || TIER_SETTINGS.medium;
+
+    const session = DA.gameSession.create(Object.assign({
+      seed: settings.world.seed ? settings.world.seed : DA.rng.hashSeed("drive-america-v2"),
+      vehicleId: settings.vehicle.id,
+      simProfile: settings.profile,
+      camera: settings.camera,
+      timeOfDaySeconds: (TIME_PRESETS.find(function (t) { return t.value === settings.timeOfDay; }) || TIME_PRESETS[0]).seconds,
+      weather: settings.weather || "clear",
+    }, tierOpts));
+
+    overlays.showBoot("Building the scene…", 62);
+    const scene = DA.renderScene3D.create(gl, session.world, Object.assign({
+      shadows: tierOpts.shadows,
+      dprCap: tierOpts.dprCap,
+      renderScale: settings.graphics.renderScale || tierOpts.renderScale,
+      viewDistance: tierOpts.viewDistance,
+      chunkRadius: tierOpts.chunkRadius,
+      chunkSize: session.options.chunkSize,
+    }, {}));
+
+    const input = DA.input.create(win, { calibration: settings.inputCalibration || settings.input });
+    input.attach();
+
+    const audio = createAudio(settings, session);
+
+    const app = {
+      mode: "drive3d",
+      doc: doc, win: win, gl: gl, canvas: canvas,
+      settings: settings, overlays: overlays, session: session, scene: scene,
+      input: input, audio: audio,
+      state: "driving",        // menu | driving | paused (SYS-0009: drive on boot)
+      lastTime: 0,
+      fpsAcc: 0, fpsFrames: 0, fps: 60,
+      autosaveAcc: 0,
+      rendererStats: { drawCalls: 0, triangles: 0, frameMs: 0, chunks: 0 },
+      adaptive: DA.perf_adaptive ? DA.perf_adaptive.createAdaptiveController({ targetFps: 60 }) : null,
+      frames: 0,
+    };
+
+    // ---- HUD + first frame ------------------------------------------------
+    overlays.mountHud();
+    app.resize = function () {
+      const w = win.innerWidth || 1280, h = win.innerHeight || 720;
+      scene.resize(w, h, win.devicePixelRatio || 1);
+      overlays.resizeHud();
+    };
+    app.resize();
+    win.addEventListener("resize", app.resize);
+
+    canvas.addEventListener("webglcontextlost", function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      app.state = "paused";
+      overlays.toast("GPU context lost — reload to restore the 3D view", 6000);
+    });
+
+    // Prime the chunk ring around the spawn point so the first frame has geometry.
+    const p0 = session.sim.state.position;
+    scene.updateStreaming([p0[0], p0[1], p0[2]], 400);
+
+    // ---- menus ------------------------------------------------------------
+    function menuConfig() {
+      const cars = DA.vehicle_catalog.list().map(function (c) {
+        return { label: c.name, value: c.id };
+      });
+      return {
+        vehicles: cars,
+        vehicleId: app.session.spec.id,
+        selectedVehicle: {
+          name: app.session.spec.name, mass: app.session.spec.mass,
+          powerKw: app.session.spec.powerKw, topSpeedKmh: app.session.spec.topSpeedKmh,
+        },
+        profiles: PROFILE_PRESETS, profile: app.settings.profile,
+        tiers: TIER_PRESETS, tier: app.settings.graphics.tier,
+        times: TIME_PRESETS, time: app.settings.timeOfDay,
+        weathers: WEATHER_PRESETS, weather: app.settings.weather,
+        cameras: CAMERA_PRESETS, camera: app.session.cameraMode,
+      };
+    }
+
+    function openMenu() {
+      app.state = "menu";
+      overlays.showMenu(menuConfig(), {
+        resume: closeMenu,
+        restart: function () { app.session.restart(); closeMenu(); },
+        vehicle: function (id) {
+          app.session.setVehicle(id);
+          app.settings.vehicle.id = id;
+          persistSettings(app.settings);
+          overlays.toast("Now driving: " + (app.session.spec ? app.session.spec.name : id));
+        },
+        profile: function (p) {
+          app.settings.profile = p;
+          const next = DA.vehicle_profiles && DA.vehicle_profiles.applyToParams ? DA.vehicle_profiles.applyToParams(app.session.sim.params, p) : null;
+          if (next) app.session.sim.params = next;
+          persistSettings(app.settings);
+          overlays.toast("Simulation profile: " + p, 1800);
+        },
+        tier: function (t) {
+          app.settings.graphics.tier = t;
+          const o = TIER_SETTINGS[t] || TIER_SETTINGS.medium;
+          scene.options.shadows = o.shadows;
+          scene.options.dprCap = o.dprCap;
+          scene.options.renderScale = o.renderScale;
+          scene.options.viewDistance = o.viewDistance;
+          scene.options.chunkRadius = o.chunkRadius;
+          app.session.options.trafficCount = o.trafficCount;
+          app.session.options.viewDistance = o.viewDistance;
+          app.resize();
+          persistSettings(app.settings);
+          overlays.toast("Graphics tier: " + t);
+        },
+        time: function (v) {
+          const preset = TIME_PRESETS.find(function (t) { return t.value === v; });
+          app.settings.timeOfDay = v;
+          if (preset) app.session.time = preset.seconds;
+          persistSettings(app.settings);
+        },
+        weather: function (v) {
+          app.settings.weather = v;
+          app.session.world.weather.setWeather(v === "auto" ? null : v, v === "clear" ? 0 : 0.65);
+          app.session.wetness = app.session.world.weather.surfaceWetness();
+          persistSettings(app.settings);
+          overlays.toast("Weather: " + v);
+        },
+        camera: function (v) { app.session.setCamera(v); },
+      });
+    }
+
+    function closeMenu() {
+      overlays.hideMenu();
+      app.state = "driving";
+      app.lastTime = 0;
+      if (audio && audio.resume) audio.resume();
+    }
+
+    function togglePause(force) {
+      if (app.state === "menu") return;
+      if (app.state === "driving" || force === true) {
+        app.state = "paused";
+        app.session.paused = true;
+        const s = app.session;
+        overlays.showPause(
+          Math.round(s.distance / 100) / 10 + " km driven · top " + Math.round(s.topSpeedKmh) +
+          " km/h · " + s.traffic.length + " vehicles nearby",
+          {
+            resume: function () { app.state = "driving"; app.session.paused = false; overlays.hidePause(); },
+            menu: function () { overlays.hidePause(); openMenu(); },
+            restart: function () { app.session.restart(); app.state = "driving"; app.session.paused = false; overlays.hidePause(); },
+          }
+        );
+      } else {
+        app.state = "driving";
+        app.session.paused = false;
+        overlays.hidePause();
+      }
+    }
+
+    // Game-first boot (SYS-0009): the player is already behind the wheel. The
+    // setup menu stays one keystroke away (Esc -> Options) instead of gating the
+    // first frame behind a screen of settings.
+    app.state = "driving";
+    app.session.paused = false;
+
+    // ---- audio ------------------------------------------------------------
+    function createAudio(cfg, sess) {
+      const AC = win.AudioContext || win.webkitAudioContext;
+      if (!AC) return null;
+      let ac = null;
+      const api = {
+        ready: false,
+        resume: function () {
+          if (!ac) {
+            try { ac = new AC(); } catch (e) { return; }
+            try {
+              api.master = ac.createGain();
+              api.master.gain.value = cfg.audio && cfg.audio.masterVolume !== undefined ? cfg.audio.masterVolume : 0.7;
+              api.master.connect(ac.destination);
+              api.engine = DA.audio_engine.createEngineSound({
+                context: ac,
+                params: { gears: 6, transmission: "automatic", muted: false },
+              });
+              if (api.engine.start) api.engine.start();
+              if (api.engine.state && api.engine.state.graph && api.engine.state.graph.gain && api.engine.state.graph.gain.connect) {
+                api.engine.state.graph.gain.connect(api.master);
+              }
+              if (DA.audio_environment) {
+                api.env = DA.audio_environment.createEnvironmentSound({ context: ac });
+                if (api.env.start) api.env.start();
+                if (api.env.state && api.env.state.graph && api.env.state.graph.out && api.env.state.graph.out.connect) {
+                  api.env.state.graph.out.connect(api.master);
+                }
+              }
+              api.ready = true;
+            } catch (e) {
+              api.ready = false;
+            }
+          }
+          if (ac.state === "suspended" && ac.resume) ac.resume();
+        },
+        update: function (sim, dt, speedMs, surface, weather) {
+          if (!api.ready || !ac) return;
+          try {
+            if (api.engine && api.engine.update) {
+              api.engine.update({ rpm: sim.engine.rpm, throttle: sim.engine.throttle, gear: sim.state.gear, load: sim.engine.load });
+            }
+            if (api.env && api.env.update) {
+              api.env.update({ speed: Math.abs(speedMs || 0), surface: surface, weather: weather });
+            }
+          } catch (e) { /* audio must never break the frame */ }
+        },
+        honk: function () {
+          if (!api.ready || !ac) return;
+          try {
+            const o = ac.createOscillator();
+            const g = ac.createGain();
+            o.type = "square";
+            o.frequency.value = 420;
+            g.gain.value = 0.06;
+            o.connect(g); g.connect(api.master || ac.destination);
+            o.start();
+            o.stop(ac.currentTime + 0.22);
+          } catch (e) {}
+        },
+        siren: function (on) {
+          if (!api.ready || !ac) return;
+          try {
+            if (on && !api._siren) {
+              const o = ac.createOscillator();
+              const g = ac.createGain();
+              o.type = "sawtooth";
+              o.frequency.value = 700;
+              g.gain.value = 0.04;
+              o.connect(g); g.connect(api.master || ac.destination);
+              o.start();
+              api._siren = { o: o, g: g };
+            } else if (!on && api._siren) {
+              try { api._siren.o.stop(); } catch (e) {}
+              api._siren = null;
+            }
+            if (api._siren) {
+              api._siren.o.frequency.value = 620 + Math.sin(ac.currentTime * 6) * 180;
+            }
+          } catch (e) {}
+        },
+      };
+      win.addEventListener("pointerdown", api.resume, { passive: true });
+      win.addEventListener("keydown", api.resume, { passive: true });
+      void sess;
+      return api;
+    }
+
+    // ---- frame loop -------------------------------------------------------
+    app.frame = function (now) {
+      const dt = app.lastTime ? Math.min(0.06, (now - app.lastTime) / 1000) : 0.016;
+      app.lastTime = now;
+      app.frames++;
+
+      const snap = app.input.snapshot();
+
+      if (app.state === "driving") {
+        if (snap.pause) togglePause();
+        if (snap.cameraNext) { app.session.setCamera(app.session.cycleCamera(1)); overlays.toast("Camera: " + app.session.cameraMode, 1200); }
+        if (snap.cameraPrev) { app.session.setCamera(app.session.cycleCamera(-1)); overlays.toast("Camera: " + app.session.cameraMode, 1200); }
+        if (snap.restart) { app.session.restart(); overlays.toast("Drive restarted", 1500); }
+        if (snap.mapZoomIn) overlays.setZoom(overlays.zoom * 1.35);
+        if (snap.mapZoomOut) overlays.setZoom(overlays.zoom / 1.35);
+        if (snap.horn && app.audio && app.audio.honk) app.audio.honk();
+        if (snap.lights) overlays.toast("Lights " + (app.settings.lightsOn = !app.settings.lightsOn ? "on" : "off"), 1200);
+        if (snap.wipers) overlays.toast("Wipers toggled", 1200);
+        app.session.update(dt, snap);
+        if (snap.siren) app.session.policeEngine.update(0, app.session.sim.state);
+        app.audio && app.audio.update(app.session.sim, dt, app.session.sim.state.speed, app.session.sim.state.surface, app.session.world.weather.state);
+        app.audio && app.audio.siren(app.session.police.some(function (p) { return p.siren; }));
+        app.session.sim.state.sirenOn = app.session.police.some(function (p) { return p.siren; });
+      } else if (app.state === "paused" && snap.pause) {
+        togglePause(false);
+      }
+
+      const st = app.session.sim.state;
+
+      // Stream geometry around the camera, within a small per-frame budget.
+      app.scene.camera = app.session.updateCamera(app.scene.camera, dt, snap);
+      const camPos = app.scene.camera.position;
+      const up = app.scene.updateStreaming(camPos, app.state === "driving" ? 6 : 12);
+      app.rendererStats.chunks = app.scene.resident;
+      app.rendererStats.uploads = up.uploaded;
+
+      const frame = app.session.frameState(app.scene.camera);
+      frame.waterLevel = app.session.world.waterLevel;
+      const stats = app.scene.render(frame);
+      app.rendererStats.drawCalls = stats.drawCalls;
+      app.rendererStats.triangles = Math.round(stats.triangles);
+      app.rendererStats.frameMs = Math.round(stats.frameMs * 100) / 100;
+      app.session.rendererStats = app.rendererStats;
+
+      // HUD
+      const hudInput = app.session.hudInput();
+      overlays.paint(hudInput, app.session, dt);
+
+      // Session messaging (state transitions the player must see)
+      if (app.session.busted && !app._bustShown) {
+        app._bustShown = true;
+        overlays.toast("Busted — pull over. Press K to restart the drive.", 5000);
+      }
+      if (!app.session.busted) app._bustShown = false;
+
+      // Adaptive quality (task 7.x): drop the internal resolution before
+      // dropping the frame rate.
+      if (app.adaptive && app.adaptive.observe) {
+        try {
+          const decision = app.adaptive.observe(dt * 1000);
+          if (decision && decision.changed && app.adaptive.TIERS) {
+            const idx = Math.max(0, app.adaptive.TIERS.indexOf(decision.tier));
+            const scales = [0.62, 0.75, 0.88, 1, 1];
+            const scale = scales[Math.min(scales.length - 1, idx)];
+            if (scale !== app.scene.options.renderScale) {
+              app.scene.options.renderScale = scale;
+              app.resize();
+              overlays.toast("Adaptive quality: " + decision.tier, 1800);
+            }
+          }
+        } catch (e) { /* the controller is advisory only */ }
+      }
+
+      // Autosave progress every 5 s of driving.
+      app.autosaveAcc += dt;
+      if (app.autosaveAcc > 5) {
+        app.autosaveAcc = 0;
+        app.settings.progress = {
+          distanceM: Math.round(app.session.distance),
+          topSpeedKmh: Math.round(app.session.topSpeedKmh),
+          crashes: app.session.crashes,
+          seconds: Math.round(app.session.duration),
+          vehicleId: app.session.spec.id,
+        };
+        persistSettings(app.settings);
+      }
+
+      void st;
+      requestAnimationFrame(app.frame);
+    };
+
+    requestAnimationFrame(app.frame);
+
+    DA.game = Object.assign(DA.game || {}, {
+      mode: "drive3d", session: app.session, scene: app.scene, input: app.input,
+      world: app.session.world, sim: app.session.sim, app: app, overlays: overlays,
+      settings: settings, version: VERSION,
+    });
+    win.addEventListener("load", function () { app.resize(); });
+    app.resize();
+    overlays.hideBoot();
+    overlays.toast("Drive America " + VERSION + " — press ↑ to drive, C for cameras", 5200);
+    return app;
   }
 
   DA.boot = boot;
-  return { boot: boot, buildWorld: buildWorld, createGame: createGame };
+  return { boot: boot, VERSION: VERSION, TIER_SETTINGS: TIER_SETTINGS, loadSettings: loadSettings };
 })();

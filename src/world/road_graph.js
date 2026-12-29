@@ -8,11 +8,15 @@ DA.roadGraph = (function () {
 
   // level -> road class parameters. Spacing is in world units.
   const LEVELS = [
-    { class: "interstate", spacing: 400, lanes: 2, speedLimit: 75 },
-    { class: "highway", spacing: 200, lanes: 2, speedLimit: 70 },
-    { class: "arterial", spacing: 100, lanes: 2, speedLimit: 55 },
-    { class: "collector", spacing: 50, lanes: 1, speedLimit: 45 },
-    { class: "local", spacing: 25, lanes: 1, speedLimit: 35 },
+    // Spacings follow a real hierarchical network: freeways are rare corridors,
+    // local streets fill the block grid. Earlier values (25-400) stacked five
+    // full-region grids on top of each other and turned the whole map into one
+    // continuous paved surface, which erased the terrain and the districts.
+    { class: "interstate", spacing: 2600, lanes: 2, speedLimit: 75 },
+    { class: "highway", spacing: 1150, lanes: 2, speedLimit: 70 },
+    { class: "arterial", spacing: 560, lanes: 2, speedLimit: 55 },
+    { class: "collector", spacing: 300, lanes: 1, speedLimit: 45 },
+    { class: "local", spacing: 150, lanes: 1, speedLimit: 35 },
   ];
 
   class RoadGraph {
