@@ -26,6 +26,10 @@ export const ROADSIDE_CLEARANCE = Object.freeze({
   barrier: 0.8,
 });
 
+// Scatter objects need room for their whole footprint, not just their centre.
+// The margin also covers the small procedural rotation/overhang tolerances.
+export const SCATTER_FOOTPRINT_MARGIN = 0.5;
+
 function optionsWithDefaults(options) {
   return { ...ROAD_FIELD_DEFAULTS, ...(options || {}) };
 }
@@ -142,4 +146,19 @@ export function clearOfRoad(point, clearance = 0, options = {}) {
   }
 
   return gridRoadField(p.x, p.z, o).edgeDistance >= clearance ? { ...p, iterations: maxIterations } : null;
+}
+
+/**
+ * Whether a scatter candidate keeps its complete circular footprint off the
+ * road union. `minCenterlineDistance` retains the existing scatter preference;
+ * `footprintRadius` is the circumscribed radius of the rendered object.
+ */
+export function isScatterPositionClear(x, z, minCenterlineDistance = 0, footprintRadius = 0, options = {}) {
+  if (!Number.isFinite(x) || !Number.isFinite(z) ||
+      !Number.isFinite(minCenterlineDistance) || minCenterlineDistance < 0 ||
+      !Number.isFinite(footprintRadius) || footprintRadius < 0) return false;
+  const field = gridRoadField(x, z, options);
+  return Number.isFinite(field.distance) && Number.isFinite(field.edgeDistance) &&
+    field.distance > minCenterlineDistance &&
+    field.edgeDistance + 1e-9 >= footprintRadius + SCATTER_FOOTPRINT_MARGIN;
 }

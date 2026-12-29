@@ -15,13 +15,13 @@ One-command gate: `npm run verify` (tests + build + standalone + committed-artif
 Gates (`tools/check-standalone.mjs`): single file exists; no `.wasm`; no
 external `<script src>`/stylesheet/`src|href` URLs; sane size; game marker.
 
-## Automated browser smoke (v0.1.24)
+## Automated browser smoke (v0.1.25)
 `npm run validate:browser` runs real Chromium/SwiftShader scenarios and writes
 `docs/validation/browser.json`. It covers pause/resume, standalone save reload,
 low-quality rendering, road-surface transitions and emitted roadside/signal/
-barrier clearance (including barrier endpoints), four scripted district chunk
-streams, natural pursuit plus scripted close-range bust/R restart, and
-reset-save. Teleport/police setup is explicitly labelled in the report; this is
+barrier clearance (including barrier endpoints), scatter-collider footprints,
+four scripted district chunk streams, natural pursuit plus scripted close-range
+bust/R restart, and reset-save. Teleport/police setup is explicitly labelled in the report; this is
 not a physical-device or full manual playtest. Pure tests separately cover 324
 signal heads and 972 lamps across local, highway, and mixed junctions.
 

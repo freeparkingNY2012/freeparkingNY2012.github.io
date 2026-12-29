@@ -1,9 +1,9 @@
 # Drive America — Current State (verified, no fabrications)
 
 ## Verified in Node + headless Chromium
-- Baseline restored with `npm ci`; `npm run build` ✅ (~849 KiB single file)
+- Baseline restored with `npm ci`; `npm run build` ✅ (~850 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm test` ✅ **113/113 pass** combined suites (incl. cockpit helper, fixed-step chunking soak from PRs #336/#159, thermal/tyre/damage + cloud placement suites added v0.1.8, spatial/interior audio suite added v0.1.9, wheel-adapter suite added v0.1.10, benchmark-profile suite added v0.1.11, key-remap tests added v0.1.12, settings-preset suite added v0.1.13)
+- `npm test` ✅ **115/115 pass** combined suites (incl. cockpit helper, fixed-step chunking soak from PRs #336/#159, thermal/tyre/damage + cloud placement suites added v0.1.8, spatial/interior audio suite added v0.1.9, wheel-adapter suite added v0.1.10, benchmark-profile suite added v0.1.11, key-remap tests added v0.1.12, settings-preset suite added v0.1.13)
   (determinism, physics, load transfer, saves/progress, and traffic routing:
   adjacent-node shortest paths, right-hand lane offsets, sampled on-road
   routes, seeded goals, multi-turn follower completion, signal phases +
@@ -13,14 +13,19 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.1.24 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
-Road/surface consistency (v0.1.24): `src/roadField.js` shares the rendered
+## Shipped through v0.1.25 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+Road/surface consistency (v0.1.24, footprint refinement in v0.1.25): `src/roadField.js` shares the rendered
 11.2 m local and 21 m highway widths with physics, uses signed pavement-edge
 distance at junctions, and gradient-clears roadside props. Lights retain a 3 m
 shoulder plus a 6 m verge (9 m beyond pavement); signal heads retain the local
 7.6 m corner layout and widen only where needed for a 1 m pavement margin.
 Pure tests cover 324 signal heads and 972 lamps; the Chromium report checks
 emitted light, signal, and barrier records, including barrier endpoints.
+Scatter placement now uses the complete procedural footprint (including roof
+overhangs and scaled vegetation) plus a 0.5 m margin, with deterministic safe
+cell-centre fallbacks instead of a fixed potentially-on-road point. A measured
+city building that reached the highway pavement is covered by a regression and
+by the browser collider checks.
 
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
@@ -42,7 +47,7 @@ generated 1,669-row `REQUIREMENT_TRACEABILITY_FULL.md`, and CI workflow
 three.js line in `src/*.js`; consolidating the two pure cores is future work.
 
 ## NOT yet verified (owed, Phase 9 — never claim otherwise)
-- Automated Chromium/SwiftShader suite (`npm run validate:browser`, v0.1.24): pause/resume, standalone save reload, low-quality renderer settings, road-surface/roadside-clearance checks, four scripted district chunk streams, natural pursuit + scripted close-range bust/R restart, and reset-save all passed with zero console errors. Report: `docs/validation/browser.json`. Three real gallery captures are refreshed by the same-artifact workflow; natural and physical-device validation remains separate.
+- Automated Chromium/SwiftShader suite (`npm run validate:browser`, v0.1.25): pause/resume, standalone save reload, low-quality renderer settings, road-surface/roadside-clearance and scatter-collider checks, four scripted district chunk streams, natural pursuit + scripted close-range bust/R restart, and reset-save all passed with zero console errors. Report: `docs/validation/browser.json`. Three real gallery captures are refreshed by the same-artifact workflow; natural and physical-device validation remains separate.
 - Still owed: natural 2-minute drive and chunk-boundary feel, garage/seed/weather natural sweep, fully natural police bust, physical gamepad/touch/device checks, perf/benchmark correlation, auto-step-down soak, and live GitHub Pages in-browser confirmation (#1–#8, #14).
 - In-browser boot/drive confirmation on the live Pages URL (#7 remainder).
 

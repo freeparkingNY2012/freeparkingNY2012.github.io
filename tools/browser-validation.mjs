@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import chromium, { inflate, setupLambdaEnvironment } from '@sparticuz/chromium';
 import { chromium as playwright } from 'playwright-core';
 import { districtAt } from '../src/rng.js';
-import { gridRoadField } from '../src/roadField.js';
+import { gridRoadField, SCATTER_FOOTPRINT_MARGIN } from '../src/roadField.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artifact = resolve(root, 'index.html');
@@ -96,9 +96,12 @@ try {
       const d = window.__driveAmerica;
       const points = [[185.5, 30], [185.7, 30], [188.6, 30], [188.7, 30], [10.4, 30], [10.6, 30]];
       const records = [...d.chunks.values()].flatMap((chunk) => chunk.roadside || []);
+      const colliders = [...d.chunks.values()].flatMap((chunk) => chunk.colliders || [])
+        .map((collider) => ({ x: collider.x, z: collider.z, r: collider.r }));
       return {
         surfaces: points.map(([x, z]) => ({ x, z, label: d.surfaceAt(x, z) })),
         records,
+        colliders,
       };
     });
     assert.deepEqual(result.surfaces.map((item) => item.label), [
@@ -112,11 +115,15 @@ try {
         gridRoadField(record.x, record.z + offset).edgeDistance + 1e-7 < record.clearance);
     });
     assert.deepEqual(failures, [], 'roadside record below its required pavement clearance');
+    const colliderFailures = result.colliders.filter((collider) =>
+      !Number.isFinite(collider.r) || collider.r < 0 ||
+      gridRoadField(collider.x, collider.z).edgeDistance + 1e-7 < collider.r + SCATTER_FOOTPRINT_MARGIN);
+    assert.deepEqual(colliderFailures, [], 'scatter collider footprint overlaps pavement');
     const byKind = result.records.reduce((out, record) => {
       out[record.kind] = (out[record.kind] || 0) + 1;
       return out;
     }, {});
-    return { surfaceChecks: result.surfaces, roadsideRecords: result.records.length, byKind };
+    return { surfaceChecks: result.surfaces, roadsideRecords: result.records.length, colliderRecords: result.colliders.length, byKind };
   });
 
   const seed = await page.evaluate(() => window.__driveAmerica.settings.seed);

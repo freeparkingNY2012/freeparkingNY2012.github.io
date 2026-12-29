@@ -34,7 +34,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 2.3 Districts
   - 2.3.1.1 ✅ city/suburban/smalltown/rural/desert/forest/mountain [WRL-005] (tests)
 - 2.4 Roadside placement
-  - 2.4.1.1 ✅ Instanced buildings/houses/trees/pines/rocks/poles/lamps/barriers [WRL-006]; v0.1.24 adds grid-distance-field surface widths, gradient clearance, and wide-junction signal offsets (tests + Chromium)
+  - 2.4.1.1 ✅ Instanced buildings/houses/trees/pines/rocks/poles/lamps/barriers [WRL-006]; v0.1.25 adds grid-distance-field surface widths, gradient/footprint clearance, and wide-junction signal offsets (tests + Chromium)
   - 2.4.1.2 ✅ Per-chunk colliders from same placements [WRL-009]
 - 2.5 Streaming
   - 2.5.1.1 ✅ 3×3 chunk window build/dispose on crossing [WRL-008]
@@ -109,15 +109,15 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   8.3.2.1 ✅ saved benchmark profiles (v0.1.11, tested) [PERF-002]
 
 ## 9 Validation & release hardening (NEXT — browser pass owed)
-- 9.1.1.1 🔄 Automated boot/drive/pause smoke passed (v0.1.24); full natural 2-minute/hardware pass still ⬜
-- 9.1.1.2 🔄 Scripted four-district 3×3 chunk streams passed finite/HUD checks (v0.1.24); natural boundary driving still ⬜
+- 9.1.1.1 🔄 Automated boot/drive/pause smoke passed (v0.1.25); full natural 2-minute/hardware pass still ⬜
+- 9.1.1.2 🔄 Scripted four-district 3×3 chunk streams passed finite/HUD checks (v0.1.25); natural boundary driving still ⬜
 - 9.1.1.3 🔄 Gallery weather/night/cockpit + low-quality sweep passed; garage/seed natural sweep still ⬜
-- 9.1.1.4 🔄 Natural pursuit + scripted close-range bust/R restart passed (v0.1.24); fully natural bust still ⬜
+- 9.1.1.4 🔄 Natural pursuit + scripted close-range bust/R restart passed (v0.1.25); fully natural bust still ⬜
 - 9.1.1.5 ⬜ Gamepad + touch device checks (Manual 6)
-- 9.1.1.6 ✅ Automated pause/save-reload/reset-save checks passed (v0.1.24; standalone file URL)
+- 9.1.1.6 ✅ Automated pause/save-reload/reset-save checks passed (v0.1.25; standalone file URL)
 - 9.1.1.7 ⬜ Perf overlay vs benchmark correlation (Manual 8)
 - 9.1.1.8 🔄 Low-tier renderer settings passed; auto-step-down soak still ⬜
-- 9.1.1.9 ✅ Road-surface widths and roadside/signal/barrier clearance passed pure junction tests + automated Chromium checks (v0.1.24) [WRL-006/WRL-009]; full natural visual pass still ⬜
+- 9.1.1.9 ✅ Road-surface widths and roadside/signal/barrier/scatter-footprint clearance passed pure junction tests + automated Chromium checks (v0.1.25) [WRL-006/WRL-009]; full natural visual pass still ⬜
 - 9.2.1.1 ⬜ GitHub Pages URL verification (root index.html live)
 - 9.2.1.2 🔄 Automated browser report recorded in docs/validation/browser.json; full release gates remain
 

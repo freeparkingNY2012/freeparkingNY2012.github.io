@@ -5,8 +5,8 @@ Chromium/SwiftShader scenarios. The latest report is `browser.json`.
 
 Covered automatically: pause/resume, save reload, low-quality renderer settings,
 road-surface transitions and emitted roadside/signal/barrier clearance (including
-barrier endpoints), four district chunk streams, speeding pursuit and bust/R
-restart, and reset-save. The report records zero console errors and the exact
+barrier endpoints), scatter-collider footprints, four district chunk streams,
+speeding pursuit and bust/R restart, and reset-save. The report records zero console errors and the exact
 artifact SHA-256. Pure tests separately cover 324 signal heads and 972 lamps.
 
 The district checks use scripted road-grid teleports, and the bust check uses a

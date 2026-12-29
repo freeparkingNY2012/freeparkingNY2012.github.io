@@ -1,5 +1,20 @@
 # Drive America — Release Notes
 
+## v0.1.25 — Footprint-aware scatter clearance
+- Fixed a measured city-placement defect: a building centre passed the old 13 m
+  centreline test even though its 23.18 m × 12.99 m footprint reached the
+  highway pavement. Scatter candidates now require the complete circumscribed
+  footprint plus a 0.5 m margin to remain outside the road union.
+- Bounds include roof overhangs and scaled trees/rocks. Deterministic cell-centre
+  fallbacks replace the old fixed point, and placements are skipped if no safe
+  candidate exists.
+- Added pure regression coverage for the measured building and fallback sizes;
+  Chromium now checks loaded scatter colliders as well as roadside records.
+- Verified: **115/115 tests**, **850 KiB** standalone build, standalone gate,
+  **7/7 browser scenarios**, and refreshed same-artifact gallery captures with
+  zero console errors. Natural driving and physical-device validation remain
+  unverified.
+
 ## v0.1.24 — Road-field surface and roadside clearance
 - Added `src/roadField.js`: the renderer and physics now share the actual 11.2 m
   local and 21 m highway pavement widths, with signed pavement-edge distance at

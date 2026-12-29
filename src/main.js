@@ -9,11 +9,11 @@ import { GameAudio } from './audio.js';
 import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } from './perf.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt, shouldChangeLane, LANE_CHANGE_GAP_M } from './traffic.js';
 import { roadStripIndices } from './roadGeometry.js';
-import { gridRoadField, gridRoadHalfWidth, isHighwayLine, clearOfRoad, ROAD_FIELD_DEFAULTS, ROADSIDE_CLEARANCE } from './roadField.js';
+import { gridRoadField, gridRoadHalfWidth, isHighwayLine, clearOfRoad, isScatterPositionClear, ROAD_FIELD_DEFAULTS, ROADSIDE_CLEARANCE } from './roadField.js';
 import { suspensionVisual } from './suspension.js';
 import { buildCockpitMesh, syncCockpitMesh } from './cockpitMesh.js';
 
-const BUILD = '0.1.24';
+const BUILD = '0.1.25';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -251,53 +251,107 @@ function buildChunk(cx, cz) {
     if (colorArr) colorArr.push(new THREE.Color(colorArr.length && rng() < 0.3 ? 0x9aa3ad : 0xffffff).multiplyScalar(0.85 + rng() * 0.3));
     colliders.push({ x, z, r: Math.max(w, d) * 0.58 });
   };
-  const scatterPos = (minRoadDist) => {
+  const scatterPos = (minRoadDist, footprintRadius = 0) => {
+    const clear = (x, z) => isScatterPositionClear(x, z, minRoadDist, footprintRadius, ROAD_FIELD_OPTIONS);
     for (let t = 0; t < 24; t++) {
       const x = ox + rng() * CHUNK_SIZE, z = oz + rng() * CHUNK_SIZE;
-      if (distToRoad(x, z) > minRoadDist) return [x, z];
+      if (clear(x, z)) return [x, z];
     }
-    return [ox + 30, oz + 30];
+    // Deterministic cell centres are 90 m from both grid centrelines. Try all
+    // four rather than returning the old fixed point, which could be on a road.
+    for (const [fx, fz] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+      const x = ox + CHUNK_SIZE * fx, z = oz + CHUNK_SIZE * fz;
+      if (clear(x, z)) return [x, z];
+    }
+    return null;
+  };
+
+  // Upper bounds from the procedural geometry, including roof overhangs and
+  // scale. scatterPos adds SCATTER_FOOTPRINT_MARGIN to these radii.
+  const scatterRadii = {
+    cityBuilding: Math.hypot(24, 24) / 2,
+    suburbanRoof: Math.hypot(10.2, 9.2) / 2,
+    smalltownBuilding: Math.hypot(12, 9) / 2,
+    ruralHouse: Math.hypot(11, 10) / 2,
+    silo: Math.hypot(2.6, 2.6) / 2,
+    desertHouse: Math.hypot(8, 5) / 2,
+    tree: 1.9,
+    forestTree: 1.9 * 1.6,
+    desertRock: 1.2 * 1.8,
+    mountainRock: 1.2 * 3.4,
   };
 
   if (district === 'city') {
     const n = Math.round(16 * qualityFactor.bld);
     for (let i = 0; i < n; i++) {
-      const [x, z] = scatterPos(13);
+      const pos = scatterPos(13, scatterRadii.cityBuilding);
+      if (!pos) continue;
+      const [x, z] = pos;
       const h = 14 + rng() * 52 * (1 - Math.min(1, Math.hypot(x, z) / 2600));
       pushBuilding(x, z, 10 + rng() * 14, h, 10 + rng() * 14, buildings, bColors);
     }
   } else if (district === 'suburban' || district === 'smalltown') {
     const n = Math.round((district === 'suburban' ? 13 : 8) * qualityFactor.bld);
     for (let i = 0; i < n; i++) {
-      const [x, z] = scatterPos(10);
+      const pos = scatterPos(10, scatterRadii.suburbanRoof);
+      if (!pos) continue;
+      const [x, z] = pos;
       const w = 6 + rng() * 3, d = 5 + rng() * 3, h = 3 + rng() * 1.6;
       pushBuilding(x, z, w, h, d, houses, null);
       roofs.push(mat4(x, groundHeight(x, z) + h + 0.9, z, rng() * Math.PI, w + 1.2, 1.5, d + 1.2, 0, 0.6));
-      if (rng() < 0.6) { const [tx, tz] = scatterPos(8); trees.push(mat4(tx, groundHeight(tx, tz), tz, rng() * 6.3, 1, 0.8 + rng() * 0.6, 1)); colliders.push({ x: tx, z: tz, r: 0.7 }); }
+      if (rng() < 0.6) {
+        const treePos = scatterPos(8, scatterRadii.tree);
+        if (treePos) { const [tx, tz] = treePos; trees.push(mat4(tx, groundHeight(tx, tz), tz, rng() * 6.3, 1, 0.8 + rng() * 0.6, 1)); colliders.push({ x: tx, z: tz, r: 0.7 }); }
+      }
     }
-    if (district === 'smalltown') { const [x, z] = scatterPos(14); pushBuilding(x, z, 12, 7, 9, buildings, bColors); }
+    if (district === 'smalltown') {
+      const pos = scatterPos(14, scatterRadii.smalltownBuilding);
+      if (pos) { const [x, z] = pos; pushBuilding(x, z, 12, 7, 9, buildings, bColors); }
+    }
   } else if (district === 'rural') {
     for (let i = 0; i < 3; i++) {
-      const [x, z] = scatterPos(14);
+      const pos = scatterPos(14, scatterRadii.ruralHouse);
+      if (!pos) continue;
+      const [x, z] = pos;
       pushBuilding(x, z, 7 + rng() * 4, 4 + rng() * 2, 6 + rng() * 4, houses, null);
-      if (rng() < 0.5) { const [sx, sz] = scatterPos(15); pushesilo(sx, sz); }
+      if (rng() < 0.5) {
+        const siloPos = scatterPos(15, scatterRadii.silo);
+        if (siloPos) { const [sx, sz] = siloPos; pushesilo(sx, sz); }
+      }
     }
     const n = Math.round(10 * qualityFactor.veg);
-    for (let i = 0; i < n; i++) { const [x, z] = scatterPos(7); trees.push(mat4(x, groundHeight(x, z), z, rng() * 6.3, 1, 0.9 + rng() * 0.7, 1)); colliders.push({ x, z, r: 0.7 }); }
+    for (let i = 0; i < n; i++) {
+      const pos = scatterPos(7, scatterRadii.tree);
+      if (pos) { const [x, z] = pos; trees.push(mat4(x, groundHeight(x, z), z, rng() * 6.3, 1, 0.9 + rng() * 0.7, 1)); colliders.push({ x, z, r: 0.7 }); }
+    }
     function pushesilo(x, z) { houses.push(mat4(x, groundHeight(x, z) + 3.4, z, 0, 2.6, 7.5, 2.6)); colliders.push({ x, z, r: 1.8 }); }
   } else if (district === 'desert') {
-    for (let i = 0; i < 2; i++) { const [x, z] = scatterPos(14); pushBuilding(x, z, 5 + rng() * 3, 3 + rng() * 2, 5, houses, null); }
-    for (let i = 0; i < Math.round(6 * qualityFactor.veg); i++) { const [x, z] = scatterPos(8); rocks.push(mat4(x, groundHeight(x, z) + 0.3, z, rng() * 6.3, 0.8 + rng(), 0.7 + rng() * 0.8, 0.8 + rng())); colliders.push({ x, z, r: 1.2 }); }
+    for (let i = 0; i < 2; i++) {
+      const pos = scatterPos(14, scatterRadii.desertHouse);
+      if (pos) { const [x, z] = pos; pushBuilding(x, z, 5 + rng() * 3, 3 + rng() * 2, 5, houses, null); }
+    }
+    for (let i = 0; i < Math.round(6 * qualityFactor.veg); i++) {
+      const pos = scatterPos(8, scatterRadii.desertRock);
+      if (pos) { const [x, z] = pos; rocks.push(mat4(x, groundHeight(x, z) + 0.3, z, rng() * 6.3, 0.8 + rng(), 0.7 + rng() * 0.8, 0.8 + rng())); colliders.push({ x, z, r: 1.2 }); }
+    }
   } else if (district === 'forest') {
     const n = Math.round(46 * qualityFactor.veg);
     for (let i = 0; i < n; i++) {
-      const [x, z] = scatterPos(7);
+      const pos = scatterPos(7, scatterRadii.forestTree);
+      if (!pos) continue;
+      const [x, z] = pos;
       (rng() < 0.55 ? pines : trees).push(mat4(x, groundHeight(x, z), z, rng() * 6.3, 0.9 + rng() * 0.7, 0.9 + rng() * 0.9, 0.9 + rng() * 0.7));
       colliders.push({ x, z, r: 0.8 });
     }
   } else { // mountain
-    for (let i = 0; i < Math.round(16 * qualityFactor.veg); i++) { const [x, z] = scatterPos(7); rocks.push(mat4(x, groundHeight(x, z) + 0.4, z, rng() * 6.3, 1 + rng() * 2.4, 0.8 + rng() * 1.6, 1 + rng() * 2)); colliders.push({ x, z, r: 1.8 }); }
-    for (let i = 0; i < Math.round(12 * qualityFactor.veg); i++) { const [x, z] = scatterPos(8); pines.push(mat4(x, groundHeight(x, z), z, rng() * 6.3, 1, 1 + rng() * 0.6, 1)); colliders.push({ x, z, r: 0.8 }); }
+    for (let i = 0; i < Math.round(16 * qualityFactor.veg); i++) {
+      const pos = scatterPos(7, scatterRadii.mountainRock);
+      if (pos) { const [x, z] = pos; rocks.push(mat4(x, groundHeight(x, z) + 0.4, z, rng() * 6.3, 1 + rng() * 2.4, 0.8 + rng() * 1.6, 1 + rng() * 2)); colliders.push({ x, z, r: 1.8 }); }
+    }
+    for (let i = 0; i < Math.round(12 * qualityFactor.veg); i++) {
+      const pos = scatterPos(8, scatterRadii.tree);
+      if (pos) { const [x, z] = pos; pines.push(mat4(x, groundHeight(x, z), z, rng() * 6.3, 1, 1 + rng() * 0.6, 1)); colliders.push({ x, z, r: 0.8 }); }
+    }
   }
 
   // Roadside poles + lamps + highway barriers. A prop's own road segment is
