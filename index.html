@@ -6983,7 +6983,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
   function start(canvas, container) {
     const ctx = DA.gl.createContext(canvas);
     if (!ctx.ok) {
-      container.innerHTML = '<div class="panel"><h2>WebGL2 not supported</h2><p>This game requires WebGL2.</p></div>';
+      container.innerHTML = '<div class="panel"><h2>WebGL2 not supported</h2><p>This game requires WebGL2.</p><p><a class="btn" style="display:inline-block;width:auto;text-decoration:none" href="fallback-2d.html">Play the 2D drive</a></p></div>';
       return;
     }
     const gl = ctx.gl;

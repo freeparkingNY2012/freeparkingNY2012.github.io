@@ -84,6 +84,14 @@ Statuses: **DEFERRED** (scheduled later, issue exists) ·
 - **PLATFORM (Pages)** — GitHub Pages serves the artifact; no server means
   no authoritative leaderboard, accounts, or cross-device save sync. Saves
   are local only (ADR-006).
+- **DA-ENGINE (index.html, 2026-12-29)** — the game Pages currently serves
+  is the hand-authored "DA engine" single-file WebGL2 game. It has NO unit
+  tests and has NOT had a browser-based gameplay pass in this environment
+  (no browser binary available). Gates on it prove only self-containment
+  (`check-standalone`) and inline-script parse (`check-inline-scripts`).
+  Its module sources are not in this repository; the file is the source.
+  The 2D `fallback-2d.html` has likewise never had a browser pass. Claims
+  about either beyond those gates are not verified.
 - **PLATFORM (repo uploads)** — Binary release assets cannot be uploaded
   from the build sandbox (uploads.github.com egress). The v0.2.11-rc.1
   pre-release therefore points to the committed `index.html` at the tag

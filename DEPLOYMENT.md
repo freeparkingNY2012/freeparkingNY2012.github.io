@@ -7,18 +7,23 @@ more — see "Owed verification" below.
 
 ## The artifact
 
-- The deployable unit is the single self-contained file **`index.html` at the
-  repository root on `main`** (~836–841 KiB). No build step on the host, no
-  server, no functions, no backend, no cookies, no analytics.
-- One three.js build is bundled inline (MIT attribution in the page) — the
-  host never sees npm, esbuild, or network fetches.
+- The Pages site serves the root **`index.html` at repository root on
+  `main`**. As of 2026-12-29, `index.html` is the hand-authored single-file
+  WebGL2 game ("DA engine") — it is source, not build output. It was landed
+  by the direct `deploy: publish …` commits on `main` (see CURRENT_STATE.md
+  2026-12-29 and DECISIONS.md) and is self-contained (no external runtime
+  references; verified by `npm run check` against it).
+- The three.js procedural line builds with `npm run build` →
+  `dist/drive-america.html`. `dist/` is git-ignored; the build no longer
+  writes `index.html`.
 - `npm run check` (`tools/check-standalone.mjs`) proves: no WebAssembly, no
-  external runtime references (scripts/styles/images/fonts/fetches). This is
-  the gate for acceptance criterion "no network dependency at runtime".
-- `npm run verify` proves artifact ↔ source match (rebuilds and byte-compares
-  `dist/drive-america.html` with the committed `index.html`) plus the full
-  test suite. Any PR that changes sources that affect the bundle must
-  rebuild and commit `index.html` or verify fails — this keeps Pages honest.
+  external runtime references (scripts/styles/images/fonts/fetches). It runs
+  on both `dist/drive-america.html` and the committed `index.html`.
+- `npm run verify` runs the full test suite, the build, the standalone gate
+  on both files, and a compile-only inline-script syntax check of
+  `index.html`. It does NOT prove `index.html` matches any build (it is not
+  built) and it does NOT exercise gameplay — see CURRENT_STATE.md and
+  LIMITATIONS.md for what is and is not verified.
 
 ## Hosting facts (as configured on GitHub)
 
@@ -70,8 +75,8 @@ assets observed in the fetched markup.
 ## No-WebGL fallback (added 2026-12-28)
 
 `fallback-2d.html` at the repo root is the legacy v0.1.4-era 2D top-down
-build, preserved verbatim for browsers where the 3D build cannot run. The
-3D page's "WebGL unavailable" screen links to it. It is self-contained
+build, preserved verbatim for browsers where the 3D game cannot run. The
+DA-engine's "WebGL2 not supported" screen links to it (since 2026-12-29). It is self-contained
 (no network), older (its own feature set), and its in-game behaviour has
 never had a browser pass either — label it, do not claim otherwise.
 Primary product remains `index.html`.

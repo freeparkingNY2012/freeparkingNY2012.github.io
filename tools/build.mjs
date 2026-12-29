@@ -1,7 +1,9 @@
 // Build the single-file deliverable: esbuild bundle (three inline) injected
-// into index.template.html -> dist/drive-america.html and ./index.html (Pages).
+// into index.template.html -> dist/drive-america.html.
+// NOTE: root ./index.html is NOT generated here. It is the hand-authored
+// single-file game (see CURRENT_STATE.md); build/verify must not overwrite it.
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +23,5 @@ if (!template.includes('/*__BUNDLE__*/')) throw new Error('template missing bund
 const html = template.replace('/*__BUNDLE__*/', () => js);
 mkdirSync(resolve(root, 'dist'), { recursive: true });
 writeFileSync(resolve(root, 'dist/drive-america.html'), html);
-writeFileSync(resolve(root, 'index.html'), html);
-console.log(`built dist/drive-america.html + index.html (${(html.length / 1024).toFixed(0)} KiB, gzip-uncompressed; no WASM, no external refs)`);
+console.log(`built dist/drive-america.html (${(html.length / 1024).toFixed(0)} KiB, gzip-uncompressed; no WASM, no external refs)`);
 console.log('bundle js bytes:', result.outputFiles[0].text.length);
