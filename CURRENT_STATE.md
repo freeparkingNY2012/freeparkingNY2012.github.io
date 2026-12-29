@@ -127,11 +127,11 @@ lifetime progress, quality tiers + measured-FPS auto mode + benchmark.
 - **#35** stays open for the player-facing HUD right-of-way indication;
   **#36** police outcome depth; **#12/#42** post-fx probe awaits measured
   go/no-go; **OPT-007** streaming budgets unmeasured (#8).
-- **Post-#345 wiring (unblocked, not yet done):** LOD call-site wiring,
-  police patrol + pursuit adoption (`src/traffic/police.js`, `pursuit.js`
-  — pure + tested, not yet called from shipped `main.js`), and wiring the
-  5.1.3.1 intersection resolver into the live loop (unsignalized yield in
-  `src/traffic.js` IS live via `yieldUnsignalized`).
+- **Post-#345 wiring:** pursuit policy ADOPTED in shipped loop (v0.2.31;
+  escape termination + cooldown live, CI scene 08-pursuit). Still pending:
+  ambient police patrol adoption (`src/traffic/police.js` pure+tested),
+  LOD call-site wiring (`src/traffic/lod.js`), intersection resolver live
+  wiring (unsignalized yield in `src/traffic.js` IS live).
 
 ## Reconciliation (what changed on 2026-12-28)
 

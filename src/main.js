@@ -7,6 +7,7 @@ import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeymap, rebi
 import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
+import { createPursuitState, shouldEngagePursuit, stepPursuit } from './traffic/pursuit.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 import { thermalVisualState } from './thermalVisuals.js';
@@ -18,7 +19,7 @@ import { skyGradientStops, sunGlow } from './skyEnv.js';
 import { evaluateBudgets } from './streamBudgets.js';
 import { evaluateShafts } from './volumetricProbe.js';
 
-const BUILD = '0.2.30';
+const BUILD = '0.2.31';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -790,7 +791,7 @@ function resetPlayer() {
   player = createVehicleState(playerSpec);
   bankedDistanceM = 0;
   player.x = SPAWN.x; player.z = SPAWN.z; player.heading = 0;
-  busted = false; speeding = 0; policeActive = false; bustTimer = 0;
+  busted = false; policeActive = false; Object.assign(pursuit, createPursuitState());
   if (policeMesh) policeMesh.visible = false;
 }
 function setVehicle(id) {
@@ -889,7 +890,8 @@ function stepTraffic(t, dt, px, pz) {
 }
 
 // ---------- police ----------
-let policeActive = false, speeding = 0, bustTimer = 0, busted = false;
+let policeActive = false, busted = false;
+const pursuit = createPursuitState(); // policy: src/traffic/pursuit.js (task 5.2.2.1)
 const policeSpec = getVehicle('patrol-suv');
 const policeState = createVehicleState(policeSpec);
 let policeMesh = buildCarMesh(policeSpec, { police: true });
@@ -919,11 +921,8 @@ function stepPolice(dt, inputForPlayer) {
   // Light bar flash ~4 Hz alternating
   const lb = policeMesh.userData.lightBar;
   if (lb) { const on = Math.floor(performance.now() / 130) % 2 === 0; lb.red.material.emissiveIntensity = on ? 3 : 0.15; lb.blue.material.emissiveIntensity = on ? 0.15 : 3; }
-  // Bust condition: close + player slow
-  if (dist < 8 && Math.abs(player.speed) < 2.2) {
-    bustTimer += dt;
-    if (bustTimer > 1.6 && !busted) { busted = true; $('hudBusted').style.display = ''; toast('Busted! Press R or resume → restart drive.'); audio.thud(0.6); }
-  } else bustTimer = Math.max(0, bustTimer - dt * 0.5);
+  // Bust/escape transitions are owned by the pursuit policy in the main
+  // loop (stepPursuit); this function only drives the interceptor mesh.
 }
 
 // ---------- weather / rain ----------
@@ -1605,19 +1604,24 @@ function animate() {
     syncCarMesh(playerMesh, playerSpec, player, inp.steer);
     // traffic + police
     for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
-    // speeding enforcement
+    // Speeding enforcement via the pursuit policy state machine
+    // (src/traffic/pursuit.js, task 5.2.2.1 adoption v0.2.31): same v1
+    // constants as the old ad-hoc code (13.5/29 m/s limits, rural exempt,
+    // 2.2 s sustain, 8 m + 1.6 s bust hold), plus explicit escape
+    // termination (>250 m for 8 s) and a 6 s post-incident cooldown.
     const district = districtAt(player.x, player.z, settings.seed);
-    const limit = (district === 'city' || district === 'suburban' || district === 'smalltown') ? 13.5 : 29;
-    const over = Math.abs(player.speed) > limit;
-    if (over && district !== 'rural') {
-      speeding += rawDt;
-      if (speeding > 2.2 && !policeMesh.visible) activatePolice();
-    } else speeding = Math.max(0, speeding - rawDt * 0.7);
-    if (policeMesh.visible) {
-      if (!over && Math.abs(player.speed) < limit * 0.6) { policeActive = false; }
-      stepPolice(rawDt, inp);
-      if (!policeActive && !over) { /* cooldown handled in stepPolice distance check */ }
+    const policeDist = policeMesh.visible ? Math.hypot(player.x - policeState.x, player.z - policeState.z) : NaN;
+    if (shouldEngagePursuit(pursuit) && !policeMesh.visible) activatePolice();
+    const prevStage = pursuit.stage;
+    stepPursuit(pursuit, { playerSpeed: player.speed, district, policeDistance: policeDist }, rawDt);
+    if (pursuit.stage === 'busted' && prevStage !== 'busted' && !busted) {
+      busted = true; policeActive = false;
+      $('hudBusted').style.display = ''; toast('Busted! Press R or resume → restart drive.'); audio.thud(0.6);
+    } else if (pursuit.stage === 'escaped' && prevStage !== 'escaped') {
+      policeActive = false; policeMesh.visible = false;
+      toast('You lost the police. Lay low for a bit…');
     }
+    if (policeMesh.visible) stepPolice(rawDt, inp);
     audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm', interior: interiorForCamera(settings.camera) });
     bankTimer += rawDt; if (bankTimer > 5) { bankTimer = 0; bankProgressNow(); }
     ensureChunks(player.x, player.z);

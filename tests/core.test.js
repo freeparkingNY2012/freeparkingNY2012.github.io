@@ -473,7 +473,7 @@ test('main.js imports every helper module it uses (missing-import regression gua
   for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js', './postfxProbe.js', './skyEnv.js', './streamBudgets.js', './volumetricProbe.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles', 'probePostFx', 'skyGradientStops', 'evaluateBudgets', 'evaluateShafts']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles', 'probePostFx', 'skyGradientStops', 'evaluateBudgets', 'evaluateShafts', 'createPursuitState', 'shouldEngagePursuit', 'stepPursuit']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });

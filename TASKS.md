@@ -126,7 +126,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 9.2.1.1 ⬜ GitHub Pages URL verification (root index.html live)
   8.2.1.1 ✅ full regression gate — `npm run verify` (+ CI); failure semantics verified; QUALITY_GATES.md [TST-0001, SYS-0001..3]
   5.2.1.1 🔄 police patrol behavior — src/traffic/police.js (policy + tests; wiring post-#345) [WRL-0046/0047] — issue #295 stays open for wiring
-  5.2.2.1 🔄 pursuit interaction — src/traffic/pursuit.js (state machine + termination, tests; wiring post-#345) [WRL-0048/0049] — issue #296 stays open for wiring
+  5.2.2.1 ✅ pursuit interaction ADOPTED in shipped loop (v0.2.31): speeding/bust/escape/cooldown via src/traffic/pursuit.js, spawn on shouldEngagePursuit, interceptor physics unchanged; CI capture scene 08-pursuit [WRL-0048/0049]
   8.2.3.1 ✅ known-limitations registry — LIMITATIONS.md; traceability files reference it [SYS-0008]
   8.1.2.1 ✅ Pages deployment check — DEPLOYMENT.md + live markup fetch 2026-12-28
   (served; browser pass owed #1) [SYS-0004]

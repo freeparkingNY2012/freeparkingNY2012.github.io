@@ -108,6 +108,19 @@ try {
   await shot(rain.page, '07-rain.jpg');
   await rain.page.keyboard.up('w');
   await rain.ctx.close();
+  // --- Sustained speeding in the city: pursuit policy should engage ---
+  const chase = await newSeededPage(browser, { seed: 42, timeOfDay: 10.2, weather: 'clear', quality: 'medium' }, 'pursuit');
+  await bootToMenu(chase.page);
+  await chase.page.click('#btn-drive');
+  await chase.page.waitForTimeout(2500);
+  await chase.page.keyboard.down('w');
+  await chase.page.waitForTimeout(16000); // city limit 13.5 m/s, sustain 2.2 s -> interceptor spawns behind
+  await chase.page.keyboard.press('c'); // hood
+  await chase.page.keyboard.press('c'); // cinematic orbit (interceptor comes into view)
+  await chase.page.waitForTimeout(3000);
+  await shot(chase.page, '08-pursuit.jpg');
+  await chase.page.keyboard.up('w');
+  await chase.ctx.close();
 } finally {
   await browser.close();
 }
