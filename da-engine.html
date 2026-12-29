@@ -6747,7 +6747,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       speedLimitScale: { type: 'number', default: 1.0, min: 0.1, max: 2 },
     },
     // weather
-    weather: { type: 'select', options: ['clear', 'rain'], default: 'clear' },
+    weather: {
+      mode: { type: 'select', options: ['clear', 'rain'], default: 'clear' },
+    },
   };
 
   // Deep clone of a plain object.
@@ -7534,7 +7536,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     const cam = DA.camera.createChaseCamera();
     const sky = DA.sky.create(gl, DA.gl);
     const weather = DA.weather.createWeather(gl, DA.gl);
-    weather.setWeather(config.weather);
+    weather.setWeather(config.weather.mode);
     weather.setViewport(canvas.width, canvas.height);
 
     // Sun lighting: time-of-day drives the light direction, color, and sky tint.
@@ -7618,7 +7620,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
           if (traffic.count > traffic.targetCount) { traffic.clear(); }
           traffic.spawn();
         } else if (section === 'weather') {
-          weather.setWeather(cfg.weather);
+          weather.setWeather(cfg.weather.mode);
         }
       }
 
@@ -7649,12 +7651,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       const wSel = document.createElement('select');
       ['clear', 'rain'].forEach(function (opt) {
         const o = document.createElement('option');
-        o.value = opt; o.textContent = opt; o.selected = cfg.weather === opt;
+        o.value = opt; o.textContent = opt; o.selected = cfg.weather.mode === opt;
         wSel.appendChild(o);
       });
       wSel.addEventListener('change', function () {
-        cfg.weather = wSel.value;
-        weather.setWeather(cfg.weather);
+        cfg.weather.mode = wSel.value;
+        weather.setWeather(cfg.weather.mode);
         persist();
       });
       wRow.appendChild(wLab); wRow.appendChild(wSel);
@@ -7677,7 +7679,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     }
 
     function frame(now) {
-      if (!running) return;
+      // Keep the loop alive even in menus: resize + render run every frame so
+      // the world is visible behind menu screens (and HUD/canvas never freeze).
       const rdt = Math.min((now - last) / 1000, 0.1);
       last = now;
 
