@@ -1,0 +1,56 @@
+# Drive America — Decision Records
+
+## ADR-001 — Godot evaluated first, rejected for the shipped game
+- **Constraints (SPEC §2):** one self-contained HTML, *no WASM*, no remote deps.
+- Godot's browser export is a WASM build (Godot 3 HTML5/4 web export both ship
+  wasm + JS glue), so any Godot export violates the hard no-WASM constraint.
+- **Decision:** reject Godot for the deliverable; keep it citable as evaluated.
+  Non-WASM path proceeds with prototypes + measurements (SPEC §18).
+- Status: Accepted. Revisit only if a non-WASM Godot web export ever exists.
+
+## ADR-002 — three.js bundled inline (no CDN)
+- CDN would violate "no required network/external runtime dependency".
+- esbuild bundles three r188 into `src/main.js` output; build injects it into
+  the single HTML. Licence (MIT) recorded in `ASSET_MANIFEST.md`.
+- Trade-off: ~800 KiB HTML. Accepted for offline/GitHub Pages robustness.
+
+## ADR-003 — Deterministic infinite grid world (v1)
+- Grid roads every 180 m with wider interstate lines every 720 m, district
+  rings (city/suburb/rural/desert/forest/mountain), chunk-streamed 3×3.
+- Gives connected roads, lane traffic and collision consistency from one
+  height/surface function family. Real-map replication (SPEC §3.2 optional
+  mode) is deferred, never displacing procedural generation.
+
+## ADR-004 — Pure physics core, no renderer imports
+- `src/physics.js` + `src/rng.js` + `src/save.js` import nothing from three/DOM,
+  so dynamics, determinism and save migration are unit-testable in Node.
+- Model: torque curve, ratio gearbox (auto/manual/reverse), ABS-capped brakes
+  with heat fade, aero+rolling resistance, bicycle yaw, surface grip with
+  wheelspin loss, TCS intervention. Same model across sim-depth profiles.
+
+## ADR-005 — Vehicle archetypes, not claimed real specs
+- SPEC §4.1 forbids presenting invented data as verified. Catalogue entries
+  are stylised archetypes with `confidence: 0.35`, labelled in-game
+  ("Stylised archetype — not verified factory data").
+
+## ADR-006 — localStorage v2 save with migration
+- Versioned schema, tested migration, garbage-safe clamping. No cookies/backend.
+
+## ADR-007 — Measured auto-quality, honest benchmark
+- Auto mode adapts tiers from rolling measured frame times vs target FPS.
+- Benchmark renders the *live scene* N times and reports real ms/FPS/calls.
+  No fabricated numbers anywhere (MASTER_PROMPT §7).
+
+## ADR-008 — Rumble ≠ force feedback
+- Browser Gamepad API offers vibration actuators only. We expose rumble and
+  document that torque-based FFB is platform-limited (SPEC §8), not faked.
+
+## Parallel-branch reconciliation (v0.1.3)
+Two sessions built from `5a19739` concurrently. Decision: ship the
+chunk-streamed three.js line already on `main` (v0.1.2) as the game; keep the
+parallel branch's generated full traceability inventory and its tested pure
+core (`src/js/`) as library+tests for future migration; drop the duplicate
+custom-WebGL2 shell. Rationale: streaming world + districts shipped > finite
+world duplicate; nothing tested was deleted (both test suites run in CI).
+Consolidation/migration of `src/js` core into the shipped modules is future
+work, tracked in TASKS.md (parallel backlog section).

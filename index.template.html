@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Drive America — Procedural Open-World Driving</title>
+<meta name="description" content="Drive America: a realistic procedural American open-world driving simulator in a single standalone HTML file. No downloads, no WASM.">
+<style>
+:root{--panel:rgba(10,14,20,.82);--panel2:rgba(16,22,32,.92);--line:rgba(255,255,255,.14);--txt:#eef2f6;--dim:#9fb0c0;--acc:#ffb020;--acc2:#2f9e44;--bad:#e03131;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b0e13;color:var(--txt);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+#game{position:fixed;inset:0}canvas{display:block}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:30;background:radial-gradient(120% 100% at 50% 0%,rgba(20,30,45,.35),rgba(4,6,10,.88) 70%)}
+.screen.on{display:flex}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:22px 24px;max-width:min(920px,94vw);max-height:92vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+h1{margin:0;font-size:clamp(30px,6vw,54px);letter-spacing:.02em;font-weight:900;text-transform:uppercase}
+h1 .us{color:var(--acc)} .sub{color:var(--dim);margin:4px 0 14px}
+.btn{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--txt);padding:10px 16px;border-radius:10px;font:600 15px inherit;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.13)} .btn.primary{background:var(--acc);color:#1a1200;border-color:transparent}
+.btn.primary:hover{background:#ffc14d} .btn.danger{background:var(--bad);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.col{display:flex;flex-direction:column;gap:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:720px){.grid2{grid-template-columns:1fr}}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--dim)}
+select,input[type=number],input[type=text]{background:#0d131c;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+input[type=range]{width:100%} .check{display:flex;gap:8px;align-items:center;font-size:14px}
+.vehicle{border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;background:rgba(255,255,255,.04)}
+.vehicle.sel{outline:2px solid var(--acc);background:rgba(255,176,32,.10)}
+.vehicle h3{margin:0 0 3px;font-size:16px}.vehicle p{margin:2px 0;color:var(--dim);font-size:12.5px}
+.swatch{width:26px;height:26px;border-radius:6px;display:inline-block;border:1px solid rgba(255,255,255,.3);vertical-align:-6px;margin-right:8px}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:20;display:none}
+#hud.on{display:block}
+#speedo{position:absolute;right:18px;bottom:16px;text-align:right;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 16px;min-width:190px}
+#speedNum{font:800 44px/1 var(--mono)} #gearBox{font:700 20px var(--mono);color:var(--acc)}
+#rpmBarWrap{height:8px;background:rgba(255,255,255,.12);border-radius:99px;margin:8px 0 4px;overflow:hidden}
+#rpmBar{height:100%;width:0%;background:linear-gradient(90deg,#37b24d,#fab005 70%,#e03131)}
+#hudTop{position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:6px}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font:600 13px var(--mono);width:max-content}
+.pill.warn{color:#ffd43b;border-color:#ffd43b} .pill.bad{color:#ff8787;border-color:#ff8787}
+#minimapWrap{position:absolute;left:18px;bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px}
+#minimap{display:block}
+#helpbar{position:absolute;top:12px;right:12px;text-align:right;color:var(--dim);font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;max-width:250px}
+#centerMsg{position:absolute;top:22%;left:50%;transform:translateX(-50%);font:800 26px inherit;text-shadow:0 2px 12px #000;text-align:center}
+#perf{position:absolute;top:12px;left:50%;transform:translateX(-50%);font:12px var(--mono);background:rgba(0,0,0,.65);border:1px solid var(--line);border-radius:10px;padding:6px 10px;display:none;white-space:pre}
+#touch{position:fixed;inset:auto 0 0 0;z-index:25;display:none;justify-content:space-between;padding:0 12px 92px;pointer-events:none}
+#touch.on{display:flex}
+.tbtn{pointer-events:auto;width:64px;height:64px;border-radius:50%;border:1px solid var(--line);background:rgba(10,14,20,.55);color:#fff;font:700 13px inherit;touch-action:none}
+.tbtn.active{background:var(--acc);color:#000}
+.tgroup{display:flex;gap:10px;align-items:flex-end}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:40;background:#101722;border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-size:14px;display:none;max-width:92vw}
+small.dim{color:var(--dim)} .mono{font-family:var(--mono)}
+.kbd{background:#1c2534;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;font:12px var(--mono)}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left}
+#nogl{position:fixed;inset:0;display:none;place-items:center;z-index:60;background:#0b0e13;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<div id="game" aria-label="Drive America 3D view"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="hudTop">
+    <div class="pill" id="hudClock">--:--</div>
+    <div class="pill" id="hudSurface">Asphalt</div>
+    <div class="pill" id="hudDistrict">—</div>
+    <div class="pill warn" id="hudPolice" style="display:none">⚠ SPEEDING — police pursuit</div>
+    <div class="pill bad" id="hudBusted" style="display:none">BUSTED — press R to restart drive</div>
+  </div>
+  <div id="helpbar"><span class="kbd">W A S D</span> drive · <span class="kbd">Space</span> handbrake · <span class="kbd">C</span> camera · <span class="kbd">E</span>/<span class="kbd">Q</span> shift · <span class="kbd">R</span> reverse · <span class="kbd">Esc</span> pause · <span class="kbd">H</span> help</div>
+  <div id="centerMsg"></div>
+  <div id="perf"></div>
+  <div id="minimapWrap"><canvas id="minimap" width="170" height="170"></canvas></div>
+  <div id="speedo">
+    <div id="rpmBarWrap"><div id="rpmBar"></div></div>
+    <div><span id="speedNum">0</span> <span id="speedUnit">mph</span> &nbsp;<span id="gearBox">D1</span></div>
+    <div class="mono" style="font-size:12px;color:var(--dim)"><span id="odo">0.0 mi</span> · <span id="hudAssists">ABS TCS</span> · <span id="hudCtrl">KB</span></div>
+  </div>
+</div>
+
+<!-- Touch controls -->
+<div id="touch">
+  <div class="tgroup"><button class="tbtn" id="touch-left">◀</button><button class="tbtn" id="touch-right">▶</button></div>
+  <div class="tgroup"><button class="tbtn" id="touch-hand">HB</button><button class="tbtn" id="touch-brake">BRAKE</button><button class="tbtn" id="touch-gas">GAS</button></div>
+</div>
+
+<!-- Boot -->
+<div class="screen" id="scr-boot"><div class="card" style="text-align:center;min-width:min(520px,92vw)">
+  <div class="sub mono" id="bootLog">Initialising…</div>
+  <h1>Drive <span class="us">America</span></h1>
+  <p class="sub">Procedural open-world driving · single HTML · no WASM · works offline</p>
+  <div class="row" style="justify-content:center"><button class="btn primary" id="btn-enter" disabled>Enter</button></div>
+  <p><small class="dim" id="bootMeta"></small></p>
+  <p><small class="dim">Build <span class="mono" id="bootVer"></span> · three.js bundled inline (MIT) · all world/audio procedural · vehicle figures are labelled archetypes, not verified factory data.</small></p>
+</div></div>
+
+<!-- Main menu -->
+<div class="screen" id="scr-main"><div class="card">
+  <h1>Drive <span class="us">America</span></h1>
+  <p class="sub">Free drive in a deterministic procedural USA — interstate grid, city, suburbs, small towns, desert, forest &amp; mountain country.</p>
+  <div class="col" style="max-width:420px">
+    <button class="btn primary" id="btn-drive">▶ Free Drive</button>
+    <button class="btn" id="btn-garage">Garage — choose vehicle</button>
+    <button class="btn" id="btn-settings">Settings &amp; performance</button>
+    <button class="btn" id="btn-how">How to drive</button>
+  </div>
+  <p><small class="dim" id="mainMeta"></small></p>
+</div></div>
+
+<!-- Garage -->
+<div class="screen" id="scr-garage"><div class="card" style="width:min(920px,94vw)">
+  <h2 style="margin-top:0">Garage</h2>
+  <p class="sub">Stylised archetypes. Colours &amp; handling differ; figures below are gameplay parameters, <b>not</b> verified manufacturer specs.</p>
+  <div class="grid2" id="vehicleList"></div>
+  <div class="row" style="margin-top:14px"><button class="btn primary" id="btn-garage-drive">Drive selected</button><button class="btn" data-back="main">Back</button></div>
+</div></div>
+
+<!-- Settings -->
+<div class="screen" id="scr-settings"><div class="card" style="width:min(920px,94vw)">
+  <h2 style="margin-top:0">Settings</h2>
+  <div class="grid2">
+    <div class="col">
+      <label class="f">World seed (deterministic)<input type="number" id="set-seed"></label>
+      <label class="f">Simulation depth
+        <select id="set-profile"><option value="arcade">Arcade</option><option value="assisted">Assisted</option><option value="simulation">Simulation</option><option value="hardcore">Hardcore</option></select></label>
+      <label class="check"><input type="checkbox" id="set-abs"> ABS</label>
+      <label class="check"><input type="checkbox" id="set-tcs"> Traction control</label>
+      <label class="check"><input type="checkbox" id="set-manual"> Manual shift (E/Q or pad bumpers)</label>
+      <label class="f">Units<select id="set-units"><option value="mph">mph (US)</option><option value="kmh">km/h</option></select></label>
+      <label class="f">Camera<select id="set-camera"><option value="chase">Chase</option><option value="hood">Hood</option><option value="cinematic">Cinematic orbit</option></select></label>
+      <label class="f">Traffic density <span id="trafficVal"></span><input type="range" id="set-traffic" min="0" max="1" step="0.05"></label>
+      <label class="f">Gamepad steering dead-zone <span id="calSteerDzVal"></span><input type="range" id="set-cal-steer-dz" min="0" max="0.4" step="0.01"></label>
+      <label class="f">Gamepad steering curve (expo) <span id="calSteerExpoVal"></span><input type="range" id="set-cal-steer-expo" min="0.5" max="2.5" step="0.05"></label>
+      <label class="f">Gamepad pedal dead-zone <span id="calPedalDzVal"></span><input type="range" id="set-cal-pedal-dz" min="0" max="0.3" step="0.01"></label>
+      <label class="f">Gamepad pedal curve (expo) <span id="calPedalExpoVal"></span><input type="range" id="set-cal-pedal-expo" min="0.5" max="2.5" step="0.05"></label>
+      <small class="dim">Calibration applies to gamepad axes/triggers; keyboard &amp; touch stay exact. Defaults match previous feel.</small>
+    </div>
+    <div class="col">
+      <label class="f">Quality (Auto = measured FPS adaptation)<select id="set-quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+      <label class="f">Target FPS<select id="set-targetfps"><option>30</option><option>60</option><option>90</option><option>120</option></select></label>
+      <label class="f">Time of day <span id="timeVal"></span><input type="range" id="set-time" min="0" max="24" step="0.25"></label>
+      <label class="f">Weather<select id="set-weather"><option value="clear">Clear</option><option value="rain">Rain (wet roads)</option><option value="fog">Fog</option><option value="storm">Storm (heavy rain + dark)</option></select></label>
+      <label class="check"><input type="checkbox" id="set-showperf"> Show performance overlay (measured FPS)</label>
+      <label class="check"><input type="checkbox" id="set-mute"> Mute audio</label>
+      <label class="f">Volume<input type="range" id="set-volume" min="0" max="1" step="0.05"></label>
+      <div class="row"><button class="btn" id="btn-bench">Run benchmark (real measurement)</button></div>
+      <div class="mono" id="benchOut" style="font-size:12.5px;color:var(--dim)">Benchmark not run yet.</div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:14px"><button class="btn primary" id="btn-settings-drive">Drive</button><button class="btn" data-back="main">Back</button><button class="btn danger" id="btn-reset-save">Reset save</button></div>
+  <p><small class="dim">Changing the seed rebuilds the world deterministically. Settings auto-save to this browser (versioned).</small></p>
+</div></div>
+
+<!-- How -->
+<div class="screen" id="scr-how"><div class="card">
+  <h2 style="margin-top:0">How to drive</h2>
+  <table>
+    <tr><td><span class="kbd">W</span>/<span class="kbd">↑</span></td><td>Accelerate</td><td><span class="kbd">S</span>/<span class="kbd">↓</span></td><td>Brake / reverse (hold at standstill)</td></tr>
+    <tr><td><span class="kbd">A</span>/<span class="kbd">D</span></td><td>Steer</td><td><span class="kbd">Space</span></td><td>Handbrake</td></tr>
+    <tr><td><span class="kbd">E</span>/<span class="kbd">Q</span></td><td>Shift up/down (manual)</td><td><span class="kbd">R</span></td><td>Reverse gear</td></tr>
+    <tr><td><span class="kbd">C</span></td><td>Camera: chase → hood → cinematic</td><td><span class="kbd">Esc</span>/<span class="kbd">P</span></td><td>Pause</td></tr>
+    <tr><td>Gamepad</td><td>Left stick steer · RT gas · LT brake · RB/LB shift · A handbrake (rumble only — no torque FFB in browser)</td><td>Touch</td><td>On-screen pedals/steer on mobile</td></tr>
+  </table>
+  <p><small class="dim">Speeding in the city attracts a police patrol. Busted = drive restarts at spawn. Rain lowers grip; grass/sand slows you down. Colliding with buildings sheds speed.</small></p>
+  <div class="row"><button class="btn primary" data-back="main">Back</button></div>
+</div></div>
+
+<!-- Pause -->
+<div class="screen" id="scr-pause"><div class="card">
+  <h2 style="margin-top:0">Paused</h2>
+  <div class="col" style="max-width:360px">
+    <button class="btn primary" id="btn-resume">Resume</button>
+    <button class="btn" id="btn-pause-settings">Settings</button>
+    <button class="btn" id="btn-pause-garage">Garage / change vehicle</button>
+    <button class="btn" id="btn-quit-main">Quit to main menu</button>
+  </div>
+  <p><small class="dim" id="pauseStats"></small></p>
+</div></div>
+
+<div id="toast" role="status"></div>
+<div id="nogl"><div><h2>WebGL unavailable</h2><p>Drive America needs WebGL to render the 3D world.<br>Try a current desktop/mobile browser with hardware acceleration enabled.</p></div></div>
+
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>

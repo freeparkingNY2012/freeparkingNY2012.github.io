@@ -1,0 +1,34 @@
+# Drive America — Next Task (exact, claimable cold)
+
+## 4.2.2.1-remainder — Suspension travel/damping model
+- **Requirements:** PHY-002 · **GitHub:** #10 (remainder) · **Phase:** 4 dynamics
+- **Objective:** Replace the visual lean proxy with per-axle spring/damper
+  travel driven by longitudinal/lateral load transfer, feeding body
+  pitch/roll visible motion (and, if stable, load-sensitive grip).
+- **Exact scope:**
+  1. Add per-axle travel + velocity state to `createVehicleState` (front/
+     rear compression, damped spring toward load equilibrium, clamped).
+  2. Step it in `stepVehicle` from existing axle loads + lateral accel proxy
+     (yawRate*speed); expose travel in state for the renderer.
+  3. Renderer: body pitch/roll/heave from travel (replace lean proxy),
+     wheel vertical offset hint if cheap. Keep 120 Hz stability.
+- **Non-goals:** full multi-body rig, per-wheel terrain following, tyre
+  vertical viscoelastics (separate leaves).
+- **Dependencies:** longitudinal load transfer (v0.1.2, shipped).
+- **Expected files:** `src/physics.js`, `src/main.js`, `tests/core.test.js`, docs.
+- **Acceptance:** unit tests prove travel responds to accel/brake/steer,
+  settles without oscillation blow-up over 60 s sim, stays clamped/finite;
+  all prior physics tests still pass; combined `npm test` + build + gate.
+- **Validation:** `npm test && npm run build && npm run check` (+ `npm run verify`).
+- **Risk & rollback:** damping must be conservative (overdamped defaults);
+  reverting the travel state restores v0.1.8 visuals/physics.
+- **Claim:** comment on #10 with this session branch before starting.
+
+### Blocked-on-browser queue (do not fake; run when a real browser exists)
+#1 smoke → #2 chunks → #14 feature sweep → #3 police → #5 save/pause →
+#6 low-tier → #7 Pages in-browser → #4 devices.
+
+### Other ready leaves after 4.2.2.1-remainder
+#11/#32 interchanges · #12 post-processing probe · #25 WebGPU probe ·
+#45 WebHID FFB research · #38 manufacturer-spec validation · lane changes
+(6.1.2.2 remainder) · key remapping/per-device profiles (7.3 backlog).
