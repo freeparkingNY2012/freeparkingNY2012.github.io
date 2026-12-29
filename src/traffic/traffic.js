@@ -88,6 +88,21 @@
   // group roads correctly. Rounds to 0.1 to absorb float drift.
   function endpointKey(x, z) { return x.toFixed(1) + ',' + z.toFixed(1); }
 
+  // World-space position of a traffic vehicle accounting for its lane offset
+  // from the road centerline. Uses the lanes module's frameAt + laneOffset.
+  // Falls back to the centerline if the lanes module is unavailable.
+  function lanePosition(road, t, lane) {
+    const pos = pointAt(road.points, t);
+    if (typeof DA === 'undefined' || !DA.lanes || lane == null || lane < 0) {
+      return { x: pos.x, z: pos.z };
+    }
+    const numLanes = DA.lanes.lanesForSurface(road.surface && road.surface.type);
+    const off = DA.lanes.laneOffset(lane, numLanes, road.width || 12);
+    if (off === 0) return { x: pos.x, z: pos.z };
+    const fr = DA.lanes.frameAt(road.points, t);
+    return { x: pos.x + fr.nx * off, z: pos.z + fr.nz * off };
+  }
+
   // Build a road adjacency map from a set of roads. Returns
   // Map<roadId, Set<roadId>> — the roads directly reachable from each road via a
   // shared endpoint. Roads with no shared endpoint (isolated) map to an empty set.
@@ -237,11 +252,18 @@
       const t = prng.range(0.05, 0.95);
       const pos = pointAt(startRoadObj.points, t);
       const speed = Math.max(1, (startRoadObj.speedLimit || 30) * cfg.speedLimitScale * MPH_TO_MS);
+      // pick a lane for this road's surface class so vehicles spread across
+      // the road instead of all driving on the centerline.
+      const numLanes = (typeof DA !== 'undefined' && DA.lanes)
+        ? DA.lanes.lanesForSurface(startRoadObj.surface && startRoadObj.surface.type)
+        : 1;
+      const lane = numLanes > 1 ? Math.floor(prng.next() * numLanes) : 0;
       const v = {
         id: nextId++,
         route: route,
         roadIndex: 0,
         t: t,
+        lane: lane,
         position: { x: pos.x, z: pos.z },
         speed: speed,
         surface: startRoadObj.surface,
@@ -300,11 +322,11 @@
           }
         }
         if (despawn) { vehicles.splice(i, 1); continue; }
-        // refresh position on the current road segment
+        // refresh position on the current road segment (with lane offset)
         if (v.roadIndex < v.route.length) {
           const road = roadById.get(v.route[v.roadIndex]);
           if (road) {
-            const pos = pointAt(road.points, v.t);
+            const pos = lanePosition(road, v.t, v.lane);
             v.position.x = pos.x; v.position.z = pos.z;
             v.surface = road.surface;
             v.yaw = roadYawAt(road.points, v.t);

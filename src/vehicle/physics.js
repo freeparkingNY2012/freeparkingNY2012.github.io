@@ -215,7 +215,12 @@
       return collision.resolve(state, objects);
     }
 
-    return { state: state, tires: tires, transmission: transmission, collision: collision, resolveCollisions: resolveCollisions, step: step, reset: reset, setSurface: setSurface, DT: DT };
+    return {
+      state: state, tires: tires, transmission: transmission, collision: collision,
+      resolveCollisions: resolveCollisions, step: step, reset: reset, setSurface: setSurface, DT: DT,
+      get damage() { return collision.state.damage; },
+      get lastImpact() { return collision.state.lastImpact; },
+    };
   }
 
   return { createVehicle: createVehicle, DT: DT };

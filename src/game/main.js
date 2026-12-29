@@ -293,6 +293,20 @@
       return out;
     }
 
+    // Traffic vehicles near the player, shaped as collision objects.
+    function nearbyTraffic(x, z, radius) {
+      const out = [];
+      const vs = traffic.vehicles;
+      for (let i = 0; i < vs.length; i++) {
+        const tv = vs[i];
+        const dx = tv.position.x - x, dz = tv.position.z - z;
+        if (dx * dx + dz * dz < radius * radius) {
+          out.push({ x: tv.position.x, z: tv.position.z, radius: 1.8 });
+        }
+      }
+      return out;
+    }
+
     const cam = DA.camera.createChaseCamera();
     const sky = DA.sky.create(gl, DA.gl);
 
@@ -345,6 +359,7 @@
         // fixed-step simulation
         acc += rdt;
         let steps = 0;
+        let collRes = null;
         while (acc >= DT && steps < 8) {
           // stream chunks around the vehicle (update before sampling)
           chunkManager.update(vehicle.state.x, vehicle.state.z, vehicle.state.vx, vehicle.state.vz);
@@ -365,8 +380,9 @@
           vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
           vehicle.state.y = s.height + vehicle.state.rideHeight;
           vehicle.step({ throttle: input.state.throttle, brake: input.state.brake, steer: input.state.steer, dt: DT });
-          // resolve collisions with nearby roadside props (damage + response)
-          vehicle.resolveCollisions(nearbyProps(vehicle.state.x, vehicle.state.z, 25));
+          // resolve collisions with nearby roadside props and traffic vehicles
+          const collObjs = nearbyProps(vehicle.state.x, vehicle.state.z, 25).concat(nearbyTraffic(vehicle.state.x, vehicle.state.z, 30));
+          collRes = vehicle.resolveCollisions(collObjs);
           // telemetry: collect the step and validate physics sanity
           telemetry.sample(vehicle.state, DT, { damage: vehicle.damage || 0 });
           const violations = DA.telemetry.validateState(vehicle.state, lastValidState, { damage: vehicle.damage || 0 });
@@ -384,7 +400,8 @@
         // audio: engine follows RPM/throttle, environment follows speed/surface
         const st = vehicle.state;
         engineSound.update(st.rpm || 0, input.state.throttle || 0);
-        envSound.update({ speed: st.speed, surface: st.surfaceType || 'arterial', weather: 'clear' });
+        const impacts = (collRes && collRes.impact > 0) ? [{ speed: collRes.impact }] : [];
+        envSound.update({ speed: st.speed, surface: st.surfaceType || 'arterial', weather: 'clear', impacts: impacts });
         // auto-save every ~10s of play time
         saveTimer += DT;
         if (saveTimer >= 10) {
