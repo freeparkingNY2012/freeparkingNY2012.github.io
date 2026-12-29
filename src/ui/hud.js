@@ -14,6 +14,7 @@
     el.innerHTML =
       '<div class="hud-speed"><span id="hudSpeed">0</span><small>mph</small></div>' +
       '<div class="hud-limit" id="hudLimit"></div>' +
+      '<div class="hud-speeding" id="hudSpeeding"></div>' +
       '<div class="hud-bars"><div class="bar throttle" id="hudThr"></div><div class="bar brake" id="hudBrk"></div>' +
       '<div class="bar rpm" id="hudRpm"></div></div>' +
       '<div class="hud-gear" id="hudGear">P</div>' +
@@ -22,6 +23,7 @@
 
     const speedEl = el.querySelector('#hudSpeed');
     const limitEl = el.querySelector('#hudLimit');
+    const speedingEl = el.querySelector('#hudSpeeding');
     const thrEl = el.querySelector('#hudThr');
     const brkEl = el.querySelector('#hudBrk');
     const rpmEl = el.querySelector('#hudRpm');
@@ -31,8 +33,19 @@
     const mpsToMph = 2.23694;
     function update(veh) {
       const st = veh.state;
-      speedEl.textContent = Math.round(st.speed * mpsToMph);
+      const mph = st.speed * mpsToMph;
+      speedEl.textContent = Math.round(mph);
       limitEl.textContent = st.speedLimit != null ? (st.speedLimit + ' mph limit') : '';
+      // speeding warning when over the posted limit
+      if (st.speedLimit != null && mph > st.speedLimit) {
+        speedingEl.textContent = 'SPEEDING';
+        if (speedingEl.classList) speedingEl.classList.add('active');
+        else speedingEl.className = (speedingEl.className || '') + ' active';
+      } else {
+        speedingEl.textContent = '';
+        if (speedingEl.classList) speedingEl.classList.remove('active');
+        else speedingEl.className = (speedingEl.className || '').replace(' active', '');
+      }
       thrEl.style.width = Math.round(st.throttle * 100) + '%';
       brkEl.style.width = Math.round(st.brake * 100) + '%';
       // damage warning: warn once past 30% damage
