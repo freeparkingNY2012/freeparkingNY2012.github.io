@@ -34,10 +34,13 @@
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     return {
       prog: prog, vao: vao,
-      draw: function (w, h) {
+      draw: function (w, h, topColor, bottomColor) {
         gl.useProgram(prog.program);
-        gl.uniform3f(prog.loc.uTop, 0.30, 0.52, 0.82);
-        gl.uniform3f(prog.loc.uBottom, 0.78, 0.86, 0.95);
+        // Default blue sky if no time-based colors are supplied.
+        gl.uniform3f(prog.loc.uTop,
+          (topColor ? topColor[0] : 0.30), (topColor ? topColor[1] : 0.52), (topColor ? topColor[2] : 0.82));
+        gl.uniform3f(prog.loc.uBottom,
+          (bottomColor ? bottomColor[0] : 0.78), (bottomColor ? bottomColor[1] : 0.86), (bottomColor ? bottomColor[2] : 0.95));
         gl.viewport(0, 0, w, h);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       },

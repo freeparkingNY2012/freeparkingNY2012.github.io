@@ -16,6 +16,7 @@
   uniform vec3 uColor;
   uniform float uCarScale;
   uniform float uCarYaw;
+  uniform float uAmbient;
   uniform int uMode; // 0 = world, 1 = car
   uniform int uInstanced; // 1 = apply aInstance matrix
   in mat4 aInstance;
@@ -50,6 +51,7 @@
   uniform vec3 uLightDir;
   uniform vec3 uColor;
   uniform vec3 uCarPos;
+  uniform float uAmbient;
   uniform int uTonemap; // 0 none, 1 reinhard, 2 aces
   out vec4 frag;
   vec3 tonemapReinhard(vec3 c){ return c / (1.0 + c); }
@@ -60,7 +62,7 @@
   void main(){
     vec3 n = normalize(vN);
     float diff = max(dot(n, normalize(uLightDir)), 0.0);
-    float ambient = 0.35;
+    float ambient = 0.12 + 0.32 * uAmbient;
     // distance fog
     float d = length(vWorld - uCarPos);
     float fog = clamp(1.0 - d / 3500.0, 0.0, 1.0);
@@ -322,10 +324,29 @@
     // Sun lighting: time-of-day drives the light direction, color, and sky tint.
     // timeOfDay cycles 0..1 over the day (noon = 0.5).
     let timeOfDay = 0.5;
+    function lerp3(a, b, t) {
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    }
+    // Sky gradient colors for a time of day, blended from night → day → sunset.
+    function skyColors(t) {
+      const dir = DA.sun.sunDirection(t);
+      const elev = dir[1];
+      const nightTop = [0.04, 0.06, 0.13], nightBot = [0.10, 0.13, 0.22];
+      const dayTop = [0.30, 0.55, 0.85], dayBot = [0.78, 0.88, 0.96];
+      const sunsetTop = [0.40, 0.48, 0.72], sunsetBot = [0.96, 0.62, 0.42];
+      const dayMix = Math.max(0, Math.min(1, (elev + 0.12) / 0.5));
+      let top = lerp3(nightTop, dayTop, dayMix);
+      let bot = lerp3(nightBot, dayBot, dayMix);
+      const sunsetMix = Math.max(0, 1 - Math.abs(elev) / 0.28);
+      top = lerp3(top, sunsetTop, sunsetMix * 0.6);
+      bot = lerp3(bot, sunsetBot, sunsetMix * 0.7);
+      return { top: top, bot: bot };
+    }
     function sunState() {
       const dir = DA.sun.sunDirection(timeOfDay);
       const col = DA.sun.sunColor(timeOfDay);
-      return { dir: dir, color: col.color, intensity: col.intensity };
+      const sky = skyColors(timeOfDay);
+      return { dir: dir, color: col.color, intensity: col.intensity, sky: sky };
     }
 
     // --- Input + UI ---
@@ -406,6 +427,8 @@
           traffic.update(DT);
           acc -= DT; steps++;
         }
+        // advance the day cycle (a full day over ~2 minutes of driving)
+        timeOfDay = (timeOfDay + rdt / 120) % 1;
         hud.update(vehicle);
         // audio: engine follows RPM/throttle, environment follows speed/surface
         const st = vehicle.state;
@@ -435,13 +458,14 @@
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);
 
-      sky.draw(canvas.width, canvas.height);
+      const sun = sunState();
+      sky.draw(canvas.width, canvas.height, sun.sky.top, sun.sky.bot);
 
       gl.useProgram(prog.program);
       gl.uniformMatrix4fv(prog.loc.uProj, false, proj);
       gl.uniformMatrix4fv(prog.loc.uView, false, view);
-      const sun = sunState();
       gl.uniform3f(prog.loc.uLightDir, sun.dir[0], sun.dir[1], sun.dir[2]);
+      gl.uniform1f(prog.loc.uAmbient, sun.intensity);
       gl.uniform3f(prog.loc.uCarPos, st.x, st.y, st.z);
       const tmMap = { none: 0, reinhard: 1, aces: 2 };
       gl.uniform1i(prog.loc.uTonemap, tmMap[config.render.tonemap] || 1);
