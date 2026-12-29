@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mapCockpitInstruments, gearLabel, clamp01 } from '../src/cockpit.js';
+import { migrateSave, DEFAULT_SETTINGS } from '../src/save.js';
 
 test('cockpit instruments: clamping, redline flag, gear labels, needle sweep', () => {
   assert.equal(clamp01(-0.5), 0);
@@ -23,4 +24,10 @@ test('cockpit instruments: clamping, redline flag, gear labels, needle sweep', (
   assert.equal(hot.brakeOn, true);
   assert.ok(hot.rpmNeedleRad > idle.rpmNeedleRad);
   assert.ok(hot.speedNeedleRad > idle.speedNeedleRad);
+});
+
+test('cockpit camera is preserved by save migration and invalid cameras fall back safely', () => {
+  const saved = migrateSave({ ...DEFAULT_SETTINGS, camera: 'cockpit' });
+  assert.equal(saved.camera, 'cockpit');
+  assert.equal(migrateSave({ ...DEFAULT_SETTINGS, camera: 'not-a-camera' }).camera, 'chase');
 });

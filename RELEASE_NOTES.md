@@ -1,5 +1,18 @@
 # Drive America — Release Notes
 
+## v0.1.19 — Procedural cockpit and live dashboard
+- Added `src/cockpitMesh.js`: a vehicle-local interior shell, seats, windshield
+  pillars, steering wheel, analogue speed/RPM gauges, gear display and brake
+  indicator. Needles and indicators are driven by `mapCockpitInstruments` from
+  actual vehicle state, not decorative values.
+- Added a dedicated `cockpit` camera and settings option while preserving the
+  existing chase/hood/cinematic views. Cockpit view hides only the exterior
+  shell, keeps the interior attached to suspension motion, and uses the existing
+  interior audio mix.
+- Save migration accepts the new camera id and rejects unknown values safely.
+- Verified: **104/104 tests**, build + standalone gate, and repeated real
+  Chromium/SwiftShader cockpit captures with zero console/page errors.
+
 ## v0.1.18 — Four-corner suspension travel and damping
 - Added pure `src/suspension.js`: bounded four-corner spring/damper state,
   load-dependent equilibrium travel, lateral load transfer, rough-surface

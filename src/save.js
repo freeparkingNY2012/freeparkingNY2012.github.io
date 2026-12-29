@@ -66,7 +66,7 @@ export function migrateSave(raw) {
   if (typeof out.seed !== 'number' || !Number.isFinite(out.seed)) out.seed = DEFAULT_SETTINGS.seed;
   if (!['auto', 'high', 'medium', 'low'].includes(out.quality)) out.quality = 'auto';
   if (!['arcade', 'assisted', 'simulation', 'hardcore'].includes(out.simProfile)) out.simProfile = 'assisted';
-  if (!['chase', 'hood', 'cinematic'].includes(out.camera)) out.camera = 'chase';
+  if (!['chase', 'hood', 'cockpit', 'cinematic'].includes(out.camera)) out.camera = 'chase';
   if (!['clear', 'rain', 'fog', 'storm'].includes(out.weather)) out.weather = 'clear';
   out.timeOfDay = Math.max(0, Math.min(24, Number(out.timeOfDay) || 10.5));
   out.volume = Math.max(0, Math.min(1, Number(out.volume) ?? 0.7));

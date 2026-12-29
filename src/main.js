@@ -10,8 +10,9 @@ import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } fro
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 import { roadStripIndices } from './roadGeometry.js';
 import { suspensionVisual } from './suspension.js';
+import { buildCockpitMesh, syncCockpitMesh } from './cockpitMesh.js';
 
-const BUILD = '0.1.18';
+const BUILD = '0.1.19';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -517,11 +518,19 @@ function buildCarMesh(spec, opts = {}) {
   }
   // Keep the shell separate from the wheel groups so suspension travel is
   // visible as body movement relative to the contact patches.
-  const bodyGroup = new THREE.Group();
+  const shellGroup = new THREE.Group();
   const wheelChildren = new Set(wheels.map((w) => w.steerG));
-  for (const child of [...g.children]) if (!wheelChildren.has(child)) bodyGroup.add(child);
+  for (const child of [...g.children]) if (!wheelChildren.has(child)) shellGroup.add(child);
+  const bodyGroup = new THREE.Group();
+  bodyGroup.add(shellGroup);
   g.add(bodyGroup);
   g.userData.bodyGroup = bodyGroup;
+  g.userData.exteriorGroup = shellGroup;
+  if (opts.player) {
+    const cockpit = buildCockpitMesh(spec);
+    bodyGroup.add(cockpit);
+    g.userData.cockpit = cockpit;
+  }
   return g;
 }
 function syncCarMesh(mesh, spec, state, steerVis) {
@@ -532,6 +541,7 @@ function syncCarMesh(mesh, spec, state, steerVis) {
   mesh.rotation.x = suspension.pitch;
   mesh.rotation.z = suspension.roll;
   if (mesh.userData.bodyGroup) mesh.userData.bodyGroup.position.y = suspension.height;
+  if (mesh.userData.cockpit) syncCockpitMesh(mesh.userData.cockpit, spec, state);
   // Dirt + damage visuals (tasks 3.2.2.2/3.2.2.3), driven by physics state.
   const dirt = clamp(state.dirtLevel || 0, 0, 1);
   const dmgBody = clamp(state.damageBody || 0, 0, 1);
@@ -1048,8 +1058,8 @@ function pauseGame() {
   audio.silenceExternalSources();
 }
 function cycleCamera() {
-  const order = ['chase', 'hood', 'cinematic'];
-  settings.camera = order[(order.indexOf(settings.camera) + 1) % 3];
+  const order = ['chase', 'hood', 'cockpit', 'cinematic'];
+  settings.camera = order[(order.indexOf(settings.camera) + 1) % order.length];
   $('set-camera').value = settings.camera; save();
   toast('Camera: ' + settings.camera);
 }
@@ -1282,6 +1292,9 @@ function animate() {
     if (settings.camera === 'hood') {
       listener.x += Math.sin(player.heading) * playerSpec.length * 0.18;
       listener.z += Math.cos(player.heading) * playerSpec.length * 0.18;
+    } else if (settings.camera === 'cockpit') {
+      const offset = new THREE.Vector3(0.38, 0, -0.25).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.heading);
+      listener.x += offset.x; listener.z += offset.z;
     } else if (settings.camera === 'cinematic') {
       listener.x = player.x + Math.sin(menuOrbit) * 14;
       listener.z = player.z + Math.cos(menuOrbit) * 14;
@@ -1311,13 +1324,23 @@ function animate() {
 
   updateEnvironment(driving ? rawDt : rawDt * 0.1);
 
-  // Camera
+  // Camera. The cockpit shell is visible only from the dedicated interior view.
+  const cockpitView = settings.camera === 'cockpit' && (mode === 'driving' || mode === 'paused');
+  if (playerMesh.userData.cockpit) playerMesh.userData.cockpit.visible = cockpitView;
+  if (playerMesh.userData.exteriorGroup) playerMesh.userData.exteriorGroup.visible = !cockpitView;
   if (mode === 'driving' || mode === 'paused') {
     if (settings.camera === 'hood') {
       const fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
       camera.position.copy(playerMesh.position).add(fwd.clone().multiplyScalar(playerSpec.length * 0.18)).add(new THREE.Vector3(0, 1.12, 0));
       camera.lookAt(camera.position.clone().add(fwd.multiplyScalar(10)));
       camera.fov = lerp(camera.fov, 66 + Math.abs(player.speed) * 0.12, 0.05); camera.updateProjectionMatrix();
+    } else if (settings.camera === 'cockpit') {
+      const fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
+      playerMesh.updateMatrixWorld(true);
+      const driverLocal = new THREE.Vector3(0.38, 1.18, -0.25);
+      camera.position.copy(playerMesh.userData.bodyGroup.localToWorld(driverLocal));
+      camera.lookAt(camera.position.clone().add(fwd.multiplyScalar(10)).add(new THREE.Vector3(0, -0.12, 0)));
+      camera.fov = lerp(camera.fov, 72 + Math.abs(player.speed) * 0.08, 0.05); camera.updateProjectionMatrix();
     } else if (settings.camera === 'cinematic') {
       menuOrbit += rawDt * 0.25;
       const t = menuOrbit;

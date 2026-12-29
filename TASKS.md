@@ -49,7 +49,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 3.2.1.3 ✅ Lean/pitch suspension-visual proxy [VEH-005]
   - 3.2.1.4 ✅ Steer/spin wheels [VEH-006]
   - 3.2.1.5 ✅ Paint material per vehicle [VEH-008]
-  - 3.2.2.1 ⬜ Interior/cockpit/dashboard [VEH-003]
+  - 3.2.2.1 ✅ Procedural cockpit shell, steering wheel, live dash gauges/gear/brake indicators + dedicated camera [VEH-003] (v0.1.19, browser smoke)
   - 3.2.2.2 ✅ Brake glow + tyre deformation visuals [VEH-007] (v0.1.8: emissive brake discs by brakeTemp, defG squash by slip/load/damage in syncCarMesh)
   - 3.2.2.3 ✅ Dirt/damage surface layering [VEH-009] (v0.1.8: dirt band opacity + paint grime/roughness + nose/body damage proxy from physics condition state)
 
@@ -74,7 +74,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   5.2.2.1 ✅ PCF soft shadows, tier-sized [VIS-002]
 - 5.3 Environment — 5.3.1.1 ✅ sun cycle/day-night [VIS-003];
   5.3.2.1 ✅ fog tiers by weather [VIS-004]; 5.3.2.2 ✅ rain points [VIS-005]; 5.3.2.3 ✅ deterministic cloud layer (seeded sprites, wind drift, weather coverage) [VIS-004] (v0.1.8, placement tests)
-- 5.4 Cameras — 5.4.1.1 ✅ chase/hood/cinematic [UX-001]
+- 5.4 Cameras — 5.4.1.1 ✅ chase/hood/cockpit/cinematic [UX-001] (cockpit added v0.1.19)
 - 5.5 Advanced — 5.5.1.1 ⬜ reflections/probes prototype [VIS-007];
   5.5.2.1 ⬜ post chain prototype (bloom/SMAA) measured [VIS-008];
   5.5.3.1 ⬜ volumetrics evaluation [VIS-007]

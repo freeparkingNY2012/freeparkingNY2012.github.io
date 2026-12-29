@@ -5,7 +5,7 @@ self-contained HTML file** — no WASM, no downloads, no network. Open
 `index.html` in any WebGL2 browser (or visit the GitHub Pages site).
 
 ## Play
-- **W/A/S/D** or arrows drive · **Space** handbrake · **C** camera ·
+- **W/A/S/D** or arrows drive · **Space** handbrake · **C** camera (chase/hood/cockpit/cinematic) ·
   **E/Q** shift (manual) · **R** reverse/restart · **Esc** pause · **M** mute
 - Gamepad: stick steer, RT/LT pedals, bumpers shift (rumble only, not FFB) ·
   Touch pedals appear on mobile.
