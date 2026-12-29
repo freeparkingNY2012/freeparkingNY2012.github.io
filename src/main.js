@@ -1,20 +1,26 @@
 import * as THREE from 'three';
 import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkOrigin, hash2 } from './rng.js';
-import { VEHICLES, getVehicle } from './vehicles.js';
+import { VEHICLES, getVehicle, vehicleProvenanceLabel } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph } from './physics.js';
-import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress } from './save.js';
-import { InputState, bindTouchButtons, sanitizeCalibration, KEYMAP_ACTIONS, sanitizeKeymap, rebindPrimary, keyLabel } from './input.js';
+import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress, progressWithVehicle, sanitizeDeviceProfiles, snapshotDeviceProfile, applyDeviceProfile, DEVICE_PROFILE_SLOTS } from './save.js';
+import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeymap, rebindPrimary, keyLabel, KEYMAP_ACTIONS } from './input.js';
 import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
+import { createPursuitState, stepPursuit } from './traffic/pursuit.js';
+import { lodPlan } from './traffic/lod.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 import { thermalVisualState } from './thermalVisuals.js';
 import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.js';
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
 import { impactDamageStep, damageTint } from './damage.js';
+import { probePostFx, summarizeCaps } from './postfxProbe.js';
+import { skyGradientStops, sunGlow } from './skyEnv.js';
+import { evaluateBudgets } from './streamBudgets.js';
+import { evaluateShafts } from './volumetricProbe.js';
 
-const BUILD = '0.2.11-rc.1';
+const BUILD = '0.2.33';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -42,9 +48,67 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 container.appendChild(renderer.domElement);
 
+// Post-fx capability probe (task 5.5.2.1 probe / issue #12): reads real
+// GL extensions + renderer limits once at boot, decides viability of a
+// FUTURE bloom/SMAA pass, and reports it in the debug panel. Renders
+// nothing itself — no post chain is enabled by this probe.
+const postFxProbe = (() => {
+  try {
+    const gl = renderer.getContext();
+    const caps = {
+      webgl2: !!gl && typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext,
+      floatRT: !!gl && !!gl.getExtension('EXT_color_buffer_float'),
+      halfFloatRT: !!gl && !!gl.getExtension('EXT_color_buffer_half_float'),
+      maxTextureSize: renderer.capabilities ? renderer.capabilities.maxTextureSize : 0,
+      dpr: renderer.getPixelRatio ? renderer.getPixelRatio() : 1,
+      mobile: /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''),
+    };
+    return { caps, result: probePostFx(caps) };
+  } catch (e) {
+    return { caps: {}, result: probePostFx({}) };
+  }
+})();
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87b5d9);
 scene.fog = new THREE.Fog(0xa8c4dd, 120, 900);
+
+// Environment reflections prototype (task 5.5.1.1): procedural equirect
+// sky canvas as scene.environment for PBR paint/glass/hub reflections.
+// Repainted per 30-minute time-of-day bucket from src/skyEnv.js stops
+// (stylised gradient only; background colour sky unchanged).
+const skyEnvCanvas = document.createElement('canvas');
+skyEnvCanvas.width = 512; skyEnvCanvas.height = 256;
+const skyEnvCtx = skyEnvCanvas.getContext('2d');
+const skyEnvTex = new THREE.CanvasTexture(skyEnvCanvas);
+skyEnvTex.mapping = THREE.EquirectangularReflectionMapping;
+skyEnvTex.colorSpace = THREE.SRGBColorSpace;
+scene.environment = skyEnvTex;
+if ('environmentIntensity' in scene) scene.environmentIntensity = 0.5;
+let skyEnvBucket = -1;
+let shaftState = { tier: 'none', intensity: 0 };
+function paintSkyEnv(hour) {
+  const W = skyEnvCanvas.width, H = skyEnvCanvas.height;
+  const grad = skyEnvCtx.createLinearGradient(0, 0, 0, H);
+  for (const stop of skyGradientStops(hour)) {
+    const [r, g, b] = stop.color;
+    grad.addColorStop(stop.at, `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`);
+  }
+  skyEnvCtx.fillStyle = grad;
+  skyEnvCtx.fillRect(0, 0, W, H);
+  const glow = sunGlow(hour);
+  if (glow.intensity > 0.02) {
+    const gx = glow.u * W, gy = glow.v * H, rad = 70;
+    const rg = skyEnvCtx.createRadialGradient(gx, gy, 0, gx, gy, rad);
+    rg.addColorStop(0, `rgba(255,240,200,${(glow.intensity * 0.85).toFixed(3)})`);
+    rg.addColorStop(1, 'rgba(255,240,200,0)');
+    skyEnvCtx.fillStyle = rg;
+    skyEnvCtx.beginPath(); skyEnvCtx.arc(gx, gy, rad, 0, Math.PI * 2); skyEnvCtx.fill();
+  }
+  skyEnvTex.needsUpdate = true;
+}
+paintSkyEnv(settings.timeOfDay);
+skyEnvBucket = Math.floor(settings.timeOfDay * 2);
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 6000);
 camera.position.set(30, 18, 40);
@@ -601,21 +665,24 @@ function buildCarMesh(spec, opts = {}) {
 // (src/cockpit.js, PR #336) from real physics state. Visible only in hood cam.
 function buildCockpit(spec) {
   const L = spec.length, W = spec.width;
+  const T = 0.32 + spec.height * 0.52; // body-top (cowl) line: cockpit sits on it
   const group = new THREE.Group();
   const dashMat = new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: 0.9 });
   const faceMat = new THREE.MeshBasicMaterial({ color: 0x10151c });
+  const mirrorMat = new THREE.MeshStandardMaterial({ color: 0x39424c, roughness: 0.22, metalness: 0.85 });
   const add = (geo, mat, sx, sy, sz, x, y, z, rx = 0) => {
     const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.x = rx; group.add(m); return m;
   };
-  add(GEO.box, dashMat, W * 0.92, 0.3, 0.38, 0, 0.78, L * 0.30);                    // dash
-  add(GEO.box, dashMat, W * 0.36, 0.17, 0.1, -W * 0.16, 0.97, L * 0.24, -0.35);     // cluster hood
+  add(GEO.box, dashMat, W * 0.92, 0.3, 0.5, 0, T - 0.02, L * 0.26);                     // dash (top above cowl line)
+  add(GEO.box, dashMat, W * 0.92, 0.12, L * 0.2, 0, T + 0.02, L * 0.2, -0.25);          // cowl (hides body-top strip)
+  add(GEO.box, dashMat, W * 0.36, 0.17, 0.1, -W * 0.16, T + 0.19, L * 0.26, -0.35);     // cluster hood
   const gaugeGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.03, 20);
   const mkNeedle = (x, color) => {
     const face = new THREE.Mesh(gaugeGeo, faceMat);
-    face.rotation.x = Math.PI / 2; face.position.set(x, 0.99, L * 0.22); group.add(face);
+    face.rotation.x = Math.PI / 2; face.position.set(x, T + 0.10, L * 0.22); group.add(face);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.012, 8, 24), MAT.hub);
-    rim.position.set(x, 0.99, L * 0.22 - 0.016); group.add(rim);
-    const pivot = new THREE.Group(); pivot.position.set(x, 0.99, L * 0.22 - 0.028); group.add(pivot);
+    rim.position.set(x, T + 0.10, L * 0.22 - 0.016); group.add(rim);
+    const pivot = new THREE.Group(); pivot.position.set(x, T + 0.10, L * 0.22 - 0.028); group.add(pivot);
     const needleGeo = new THREE.BoxGeometry(0.014, 0.075, 0.008); needleGeo.translate(0, 0.032, 0);
     pivot.add(new THREE.Mesh(needleGeo, new THREE.MeshBasicMaterial({ color })));
     return pivot;
@@ -624,19 +691,19 @@ function buildCockpit(spec) {
   const rpmNeedle = mkNeedle(-W * 0.16 + 0.11, 0xff5533);
   const warnRed = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2222, emissiveIntensity: 0.06 });
   const warnAmber = new THREE.MeshStandardMaterial({ color: 0x221a00, emissive: 0xffa020, emissiveIntensity: 0.06 });
-  add(GEO.box, warnRed, 0.055, 0.032, 0.012, -W * 0.16 + 0.19, 0.99, L * 0.22 - 0.02);
+  add(GEO.box, warnRed, 0.055, 0.032, 0.012, -W * 0.16 + 0.19, T + 0.10, L * 0.22 - 0.02);
   add(GEO.box, warnAmber, 0.055, 0.032, 0.012, -W * 0.16 + 0.19, 0.93, L * 0.22 - 0.02);
   // Steering wheel (tilt group -> spin group so spokes show rotation)
-  const wheelTilt = new THREE.Group(); wheelTilt.position.set(-W * 0.17, 0.95, L * 0.17); wheelTilt.rotation.x = 0.45; group.add(wheelTilt);
+  const wheelTilt = new THREE.Group(); wheelTilt.position.set(-W * 0.17, T + 0.04, L * 0.17); wheelTilt.rotation.x = 0.45; group.add(wheelTilt);
   const wheelSpin = new THREE.Group(); wheelTilt.add(wheelSpin);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.022, 10, 28), dashMat); wheelSpin.add(rim);
   const spokeH = new THREE.Mesh(GEO.box, dashMat); spokeH.scale.set(0.34, 0.035, 0.02); wheelSpin.add(spokeH);
   const spokeV = new THREE.Mesh(GEO.box, dashMat); spokeV.scale.set(0.035, 0.18, 0.02); spokeV.position.y = -0.09; wheelSpin.add(spokeV);
   const column = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 8), dashMat);
-  column.rotation.x = 1.15; column.position.set(-W * 0.17, 0.87, L * 0.215); group.add(column);
+  column.rotation.x = 1.15; column.position.set(-W * 0.17, T - 0.08, L * 0.215); group.add(column);
   // A-pillars + rear-view mirror
-  for (const sx of [-1, 1]) add(GEO.box, dashMat, 0.05, 0.8, 0.05, sx * W * 0.43, 1.15, L * 0.10, 0.35);
-  add(GEO.box, MAT.hub, 0.26, 0.09, 0.03, 0, 1.3, L * 0.12, 0.2);
+  for (const sx of [-1, 1]) add(GEO.box, dashMat, 0.05, 0.8, 0.05, sx * W * 0.36, T + 0.38, L * 0.17, 0.35);
+  add(GEO.box, mirrorMat, 0.2, 0.065, 0.025, 0, T + 0.48, L * 0.25, 0.2);
   group.visible = false;
   return { group, speedNeedle, rpmNeedle, wheelSpin, warnRed, warnAmber };
 }
@@ -725,7 +792,7 @@ function resetPlayer() {
   player = createVehicleState(playerSpec);
   bankedDistanceM = 0;
   player.x = SPAWN.x; player.z = SPAWN.z; player.heading = 0;
-  busted = false; speeding = 0; policeActive = false; bustTimer = 0;
+  busted = false; policeActive = false; Object.assign(pursuit, createPursuitState());
   if (policeMesh) policeMesh.visible = false;
 }
 function setVehicle(id) {
@@ -823,8 +890,40 @@ function stepTraffic(t, dt, px, pz) {
   if (Math.hypot(t.x - px, t.z - pz) > 620) respawnTraffic(t, px, pz, false);
 }
 
+// Traffic LOD application (task 5.1.4.1 adoption, v0.2.32): the pure
+// policy in src/traffic/lod.js decides per-agent detail from distance +
+// population budget at the applied quality tier; the loop applies it.
+// Detail 0 steps at full fidelity; detail 1 steps on its staggered slot
+// with accumulated dt (mean motion preserved); detail 2 is deferred —
+// mesh hidden, no follower steps, but cooldowns still retire and stale
+// routes respawn near the player so the world stays populated.
+let lodFrame = 0;
+let lodSummary = null;
+const lodDebt = new Map(); // traffic id -> accumulated dt owed (detail 1/2)
+function stepTrafficLOD(dt) {
+  const plan = lodPlan(traffic, player.x, player.z, appliedQuality, lodFrame);
+  lodSummary = plan.summary;
+  for (const d of plan.decisions) {
+    const t = d.vehicle;
+    if (d.detail === 0) { stepTraffic(t, dt, player.x, player.z); lodDebt.set(t.id, 0); continue; }
+    const debt = (lodDebt.get(t.id) || 0) + dt;
+    if (d.detail === 1 && d.shouldUpdate) { stepTraffic(t, debt, player.x, player.z); lodDebt.set(t.id, 0); continue; }
+    if (d.detail === 2) {
+      if (t.mesh.visible) t.mesh.visible = false;
+      if (!t.active) {
+        t.cooldown = Math.max(0, (t.cooldown || 0) - dt);
+        if (t.cooldown <= 0) respawnTraffic(t, player.x, player.z, false);
+      } else if (d.distance > 620) respawnTraffic(t, player.x, player.z, false);
+      if (t.active && t.mesh.visible) t.mesh.visible = false; // respawns place far agents; keep deferred until in range
+    }
+    lodDebt.set(t.id, debt);
+  }
+  lodFrame++;
+}
+
 // ---------- police ----------
-let policeActive = false, speeding = 0, bustTimer = 0, busted = false;
+let policeActive = false, busted = false;
+const pursuit = createPursuitState(); // policy: src/traffic/pursuit.js (task 5.2.2.1)
 const policeSpec = getVehicle('patrol-suv');
 const policeState = createVehicleState(policeSpec);
 let policeMesh = buildCarMesh(policeSpec, { police: true });
@@ -854,11 +953,8 @@ function stepPolice(dt, inputForPlayer) {
   // Light bar flash ~4 Hz alternating
   const lb = policeMesh.userData.lightBar;
   if (lb) { const on = Math.floor(performance.now() / 130) % 2 === 0; lb.red.material.emissiveIntensity = on ? 3 : 0.15; lb.blue.material.emissiveIntensity = on ? 0.15 : 3; }
-  // Bust condition: close + player slow
-  if (dist < 8 && Math.abs(player.speed) < 2.2) {
-    bustTimer += dt;
-    if (bustTimer > 1.6 && !busted) { busted = true; $('hudBusted').style.display = ''; toast('Busted! Press R or resume → restart drive.'); audio.thud(0.6); }
-  } else bustTimer = Math.max(0, bustTimer - dt * 0.5);
+  // Bust/escape transitions are owned by the pursuit policy in the main
+  // loop (stepPursuit); this function only drives the interceptor mesh.
 }
 
 // ---------- weather / rain ----------
@@ -869,7 +965,7 @@ const rainGeo = new THREE.BufferGeometry();
   for (let i = 0; i < RAIN_N; i++) { arr[i * 3] = (Math.random() - 0.5) * 90; arr[i * 3 + 1] = Math.random() * 45; arr[i * 3 + 2] = (Math.random() - 0.5) * 90; }
   rainGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
 }
-const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaac4dd, size: 0.55, transparent: true, opacity: 0.55 }));
+const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaac4dd, size: 0.15, transparent: true, opacity: 0.5 }));
 rain.visible = false; rain.frustumCulled = false;
 scene.add(rain);
 
@@ -885,7 +981,15 @@ function toast(msg, ms = 4200) {
   const t = $('toast'); t.textContent = msg; t.style.display = 'block';
   clearTimeout(toast._h); toast._h = setTimeout(() => t.style.display = 'none', ms);
 }
-function setMode(m) { mode = m; show(m === 'driving' ? null : 'scr-' + m); }
+function setMode(m) {
+  mode = m; show(m === 'driving' ? null : 'scr-' + m);
+  // Garage collection (ADR-011): entering drive mode records the vehicle.
+  if (m === 'driving') {
+    const before = (settings.progress?.vehiclesDriven || []).length;
+    settings.progress = progressWithVehicle(settings.progress, settings.vehicleId);
+    if ((settings.progress.vehiclesDriven || []).length > before) save();
+  }
+}
 
 // ---------- quality ----------
 const QUALITY = {
@@ -1025,6 +1129,7 @@ function syncSettingsUI() {
   if ((settings.progress?.drives || 0) > 0) $('mainMeta').textContent += ` · Lifetime: ${settings.progress.distanceMi.toFixed(1)} mi · top ${Math.round(settings.progress.topSpeedMph)} mph · ${settings.progress.drives} drives`;
   renderBenchmarkProfiles();
   renderKeymap();
+  renderDeviceProfiles();
 }
 
 // Saved benchmark profiles (task 8.3.2.1): list + Apply/Delete. Built with
@@ -1076,6 +1181,52 @@ $('benchProfiles').addEventListener('click', (e) => {
     toast(`Applied benchmark profile: ${tier} quality.`);
   }
 });
+
+// Key remapping UI (task 7.3 v1): per-action primary binding, capture-next-key.
+const KEYMAP_LABELS = { throttle: 'Throttle', brake: 'Brake', steerLeft: 'Steer left', steerRight: 'Steer right', handbrake: 'Handbrake' };
+let capturingAction = null;
+// Per-device input profiles UI (task 7.3 remainder): manual save/apply.
+const DEVICE_SLOT_LABELS = { keyboard: 'Keyboard', gamepad: 'Gamepad / wheel' };
+function renderDeviceProfiles() {
+  const host = $('deviceProfiles');
+  if (!host) return;
+  host.textContent = '';
+  const profiles = sanitizeDeviceProfiles(settings.deviceProfiles);
+  for (const slot of DEVICE_PROFILE_SLOTS) {
+    const p = profiles[slot];
+    const row = document.createElement('div');
+    row.className = 'row';
+    const txt = document.createElement('span');
+    txt.className = 'mono';
+    txt.style.cssText = 'font-size:12.5px;color:var(--dim)';
+    txt.textContent = `${DEVICE_SLOT_LABELS[slot]}: steer dz ${p.calibration.steerDeadzone.toFixed(2)} · expo ${p.calibration.steerExpo.toFixed(1)} · throttle ${p.keymap.throttle.length ? keyLabel(p.keymap.throttle[0]) : '—'}`;
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'btn small'; saveBtn.textContent = 'Save current';
+    saveBtn.dataset.slot = slot; saveBtn.dataset.op = 'save';
+    const applyBtn = document.createElement('button');
+    applyBtn.className = 'btn small'; applyBtn.textContent = 'Apply';
+    applyBtn.dataset.slot = slot; applyBtn.dataset.op = 'apply';
+    row.append(txt, saveBtn, applyBtn);
+    host.appendChild(row);
+  }
+}
+$('deviceProfiles').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-op]');
+  if (!btn) return;
+  const slot = btn.dataset.slot;
+  if (btn.dataset.op === 'save') {
+    settings.deviceProfiles = snapshotDeviceProfile(settings, slot);
+    save(); renderDeviceProfiles();
+    toast(`${DEVICE_SLOT_LABELS[slot]} profile saved from current settings.`);
+  } else if (btn.dataset.op === 'apply') {
+    settings = applyDeviceProfile(settings, slot);
+    input.setCalibration(settings.inputCalibration);
+    input.setKeymap(settings.keymap);
+    save(); syncSettingsUI();
+    toast(`${DEVICE_SLOT_LABELS[slot]} profile applied.`);
+  }
+});
+
 function readSettingsUI() {
   settings.seed = parseInt($('set-seed').value, 10) || DEFAULT_SETTINGS.seed;
   settings.simProfile = $('set-profile').value;
@@ -1195,8 +1346,16 @@ function runBenchmark() {
 }
 
 function renderGarage() {
-  // Garage repairs impact damage (task 4.10.2.1 repair rule).
-  if (playerDamage > 0) { playerDamage = 0; toast('Damage repaired in the garage.'); }
+  // Garage repairs impact damage + engine (tasks 4.10.2.1/4.10.2.2).
+  {
+    const repaired = [];
+    if (playerDamage > 0) { playerDamage = 0; repaired.push('body damage'); }
+    if ((player.engineDamage || 0) > 0 || player.overheatStall) {
+      player.engineDamage = 0; player.overheatStall = false; player.overheatTimer = 0;
+      repaired.push('engine');
+    }
+    if (repaired.length) toast(`Repaired in the garage: ${repaired.join(' + ')}.`);
+  }
   const list = $('vehicleList'); list.innerHTML = '';
   for (const v of VEHICLES) {
     const div = document.createElement('div');
@@ -1204,7 +1363,7 @@ function renderGarage() {
     const hex = '#' + v.color.toString(16).padStart(6, '0');
     div.innerHTML = `<h3><span class="swatch" style="background:${hex}"></span>${v.name}</h3>
       <p>${v.category} · ${v.drivetrain} · ${v.mass} kg · ~${v.powerKw} kW (gameplay) · ${v.gears.length}-speed auto${settings.manualShift ? '/manual' : ''}</p>
-      <p>${v.note} Confidence ${v.confidence}.</p>`;
+      <p>${v.note} ${vehicleProvenanceLabel(v)}.${(settings.progress?.vehiclesDriven || []).includes(v.id) ? ' ★ In your collection' : ''}</p>`;
     div.addEventListener('click', () => { setVehicle(v.id); renderGarage(); syncSettingsUI(); });
     list.appendChild(div);
   }
@@ -1249,6 +1408,12 @@ const fogDay = new THREE.Color(0xa8c4dd), fogNight = new THREE.Color(0x101824);
 function updateEnvironment(dt) {
   settings.timeOfDay = (settings.timeOfDay + dt / 600) % 24; // 10 min real = 1 game hour... 600s per hour
   const h = settings.timeOfDay;
+  // Volumetric shafts evaluation (task 5.5.3.1): pure model, updated
+  // per frame; gently deepens fog at peak, shown in debug panel.
+  shaftState = evaluateShafts({ hour: h, weather: settings.weather, quality: appliedQuality });
+  // Repaint reflection sky per 30-min bucket (task 5.5.1.1).
+  const bucket = Math.floor(h * 2);
+  if (bucket !== skyEnvBucket) { skyEnvBucket = bucket; paintSkyEnv(h); }
   const dayT = clamp(1 - Math.abs(h - 12.5) / 6.5, 0, 1); // 1 midday, 0 midnight
   const sunAngle = ((h - 6) / 12) * Math.PI; // sunrise 6, sunset 18
   const elev = Math.sin(sunAngle);
@@ -1269,6 +1434,7 @@ function updateEnvironment(dt) {
   if (settings.weather === 'fog') { fogC.lerp(new THREE.Color(0xb8c0c8), 0.7); scene.fog.near = 8; scene.fog.far = QUALITY[appliedQuality].far * 0.32; }
   else { scene.fog.near = 120; scene.fog.far = QUALITY[appliedQuality].far * (storm ? 0.55 : 1); }
   scene.fog.color.copy(fogC);
+  if (shaftState.tier === 'shafts') scene.fog.far *= (1 - 0.08 * shaftState.intensity);
   MAT.lamp.emissiveIntensity = night * 2.2;
   MAT.building.emissiveIntensity = night * 1.5;
   const raining = settings.weather === 'rain' || settings.weather === 'storm';
@@ -1345,13 +1511,13 @@ function updateHUD(dt) {
   if (settings.assists.abs || prof.abs) parts.push('ABS');
   if (settings.assists.tcs || prof.tcs) parts.push('TCS');
   $('hudAssists').textContent = parts.join(' ') || 'no assists';
-  $('hudCtrl').textContent = lastPad ? 'PAD' : ('ontouchstart' in window ? 'TOUCH' : 'KB');
+  $('hudCtrl').textContent = lastPad ? (input.padKind === 'wheel' ? 'WHEEL' : 'PAD') : ('ontouchstart' in window ? 'TOUCH' : 'KB');
   $('hudPolice').style.display = policeActive && policeMesh.visible ? '' : 'none';
   if (hudWidgets.race) {
     const topTxt = settings.units === 'mph' ? speedMph(player.topSpeedSeen).toFixed(0) + ' mph' : speedKmh(player.topSpeedSeen).toFixed(0) + ' km/h';
     $('racePanel').textContent =
       `TELEMETRY\nSESSION ${(player.distance * 0.000621371).toFixed(2)} mi · TOP ${topTxt}\n` +
-      `BRAKE ${Math.round((player.brakeTemp || 0) * 100)}% · SLIP ${(player.slip || 0).toFixed(2)} · DMG ${Math.round(playerDamage * 100)}%\n` +
+      `BRAKE ${Math.round((player.brakeTemp || 0) * 100)}% · SLIP ${(player.slip || 0).toFixed(2)} · DMG ${Math.round(playerDamage * 100)}% ENG ${Math.round((player.engineDamage || 0) * 100)}%${player.overheatStall ? ' STALL' : ''}\n` +
       `LOAD F ${Math.round((player.axleLoadF || 0.5) * 100)}% R ${Math.round((player.axleLoadR || 0.5) * 100)}%\n` +
       `TYRE ${Math.round((player.tyreTemp || 0) * 100)}% GRIP ${Math.round((player.tyreGripFactor || 1) * 100)}% WEAR ${Math.round((player.tyreWear || 0) * 100)}% · COOL ${Math.round((player.coolantTemp || 0) * 100)}%\n` +
       `STEER ${(player.steering || 0).toFixed(2)} · YAW ${(player.yawRate || 0).toFixed(2)} rad/s`;
@@ -1363,8 +1529,12 @@ function updateHUD(dt) {
       `${player.speed.toFixed(1)} m/s · ${Math.round(player.rpm)} rpm · gear ${gearLabel}\n` +
       `SEED ${settings.seed} · CHUNK ${Math.floor(player.x / CHUNK_SIZE)},${Math.floor(player.z / CHUNK_SIZE)} · ${districtAt(player.x, player.z, settings.seed)}\n` +
       `RENDER ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles || 0).toLocaleString()} tris\n` +
-      `AI traffic ${activeTraffic} · police ${policeMesh.visible ? 'active' : 'idle'}\n` +
-      `SURFACE ${surf.label} · preset ${settings.hud?.preset || 'casual'}`;
+      `AI traffic ${activeTraffic} · police ${policeMesh.visible ? 'active' : 'idle'} · LOD ${lodSummary ? `${lodSummary.full}/${lodSummary.reduced}/${lodSummary.culled}` : '—'}\n` +
+      `SURFACE ${surf.label} · preset ${settings.hud?.preset || 'casual'}\n` +
+      `POSTFX tier=${postFxProbe.result.tier} (${summarizeCaps(postFxProbe.caps)})\n` +
+      (() => { const b = evaluateBudgets({ triangles: renderer.info.render.triangles || 0, calls: renderer.info.render.calls, chunks: chunks.size }, appliedQuality);
+              return `BUDGET ${b.ok ? 'ok' : 'OVER: ' + b.warnings.join('; ')} [${b.tier}]`; })() + `\n` +
+      `VOL ${shaftState.tier} ${shaftState.intensity.toFixed(2)}`;
   }
   if (hudWidgets.perf && settings.showPerf) {
     const p = $('perf'); p.style.display = 'block';
@@ -1465,26 +1635,33 @@ function animate() {
     }
     syncCarMesh(playerMesh, playerSpec, player, inp.steer);
     // traffic + police
-    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
-    // speeding enforcement
+    stepTrafficLOD(rawDt);
+    // Speeding enforcement via the pursuit policy state machine
+    // (src/traffic/pursuit.js, task 5.2.2.1 adoption v0.2.31): same v1
+    // constants as the old ad-hoc code (13.5/29 m/s limits, rural exempt,
+    // 2.2 s sustain, 8 m + 1.6 s bust hold), plus explicit escape
+    // termination (>250 m for 8 s) and a 6 s post-incident cooldown.
     const district = districtAt(player.x, player.z, settings.seed);
-    const limit = (district === 'city' || district === 'suburban' || district === 'smalltown') ? 13.5 : 29;
-    const over = Math.abs(player.speed) > limit;
-    if (over && district !== 'rural') {
-      speeding += rawDt;
-      if (speeding > 2.2 && !policeMesh.visible) activatePolice();
-    } else speeding = Math.max(0, speeding - rawDt * 0.7);
-    if (policeMesh.visible) {
-      if (!over && Math.abs(player.speed) < limit * 0.6) { policeActive = false; }
-      stepPolice(rawDt, inp);
-      if (!policeActive && !over) { /* cooldown handled in stepPolice distance check */ }
+    const policeDist = policeMesh.visible ? Math.hypot(player.x - policeState.x, player.z - policeState.z) : NaN;
+    const prevStage = pursuit.stage;
+    stepPursuit(pursuit, { playerSpeed: player.speed, district, policeDistance: policeDist }, rawDt);
+    // Module contract: spawning on the alerted transition IS the
+    // engagement; the next tick advances alerted -> pursuit.
+    if (pursuit.stage === 'alerted' && !policeMesh.visible) activatePolice();
+    if (pursuit.stage === 'busted' && prevStage !== 'busted' && !busted) {
+      busted = true; policeActive = false;
+      $('hudBusted').style.display = ''; toast('Busted! Press R or resume → restart drive.'); audio.thud(0.6);
+    } else if (pursuit.stage === 'escaped' && prevStage !== 'escaped') {
+      policeActive = false; policeMesh.visible = false;
+      toast('You lost the police. Lay low for a bit…');
     }
+    if (policeMesh.visible) stepPolice(rawDt, inp);
     audio.update({ rpm: player.rpm, load: inp.throttle, speed: player.speed, baseHz: playerSpec.engineSoundBase, offroad: surf === SURFACES.grass || surf === SURFACES.desert ? Math.abs(player.speed) * 0.01 : 0, raining: settings.weather === 'rain' || settings.weather === 'storm', interior: interiorForCamera(settings.camera) });
     bankTimer += rawDt; if (bankTimer > 5) { bankTimer = 0; bankProgressNow(); }
     ensureChunks(player.x, player.z);
   } else {
     // idle world life for menu background
-    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
+    stepTrafficLOD(rawDt);
     syncCarMesh(playerMesh, playerSpec, player, 0);
     if (audio.engineGain && mode !== 'driving') audio.engineGain.gain.value = mode === 'paused' ? 0 : (audio.engineGain.gain.value || 0);
   }
@@ -1495,8 +1672,13 @@ function animate() {
   if (mode === 'driving' || mode === 'paused') {
     if (playerMesh.userData.cockpit) playerMesh.userData.cockpit.group.visible = settings.camera === 'hood';
     if (settings.camera === 'hood') {
+      // Driver eye point: just inside the cab, behind the dash. (The old
+      // offset sat over the hood itself, whose sky-reflecting top face
+      // filled the frame — caught by the CI screenshot pipeline.)
       const fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
-      camera.position.copy(playerMesh.position).add(fwd.clone().multiplyScalar(playerSpec.length * 0.18)).add(new THREE.Vector3(0, 1.12, 0));
+      const eyeY = 0.32 + playerSpec.height * 0.52 + 0.34; // cowl line + seated eye height
+      camera.position.copy(playerMesh.position).addScaledVector(fwd, playerSpec.length * 0.02);
+      camera.position.y = playerMesh.position.y + eyeY;
       camera.lookAt(camera.position.clone().add(fwd.multiplyScalar(10)));
       camera.fov = lerp(camera.fov, 66 + Math.abs(player.speed) * 0.12, 0.05); camera.updateProjectionMatrix();
       syncCockpit(playerSpec, player, player.steering);

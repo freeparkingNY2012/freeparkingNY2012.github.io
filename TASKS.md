@@ -43,7 +43,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 ## 3 Vehicles
 - 3.1 Catalogue
   - 3.1.1.1 ✅ 5 archetypes w/ confidence+unverified labels [VEH-001] (tests)
-  - 3.1.2.1 ⬜ Add categories only w/ sourced-data discipline (never invented-as-verified)
+  - 3.1.2.1 ✅ Provenance tiers + validator + garage labels (v0.2.12, tested) — no verified tier exists
 - 3.2 Presentation
   - 3.2.1.1 ✅ Procedural exterior mesh (body/cab/nose/glass) [VEH-002]
   - 3.2.1.2 ✅ Emissive lights + night headlight spotlight [VEH-004]
@@ -66,7 +66,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 4.8 Aero — 4.8.1.1 ✅ Cd·A drag + rolling [PHY-008] (60 s test)
 - 4.9 Thermal — 4.9.1.1 ✅ brakeTemp fade proxy [PHY-009]; 4.9.2.1 ✅ tyre temp/wear + engine cooling proxies, grip derate (v0.2.3, tested)
 - 4.10 Collision/damage — 4.10.1.1 ✅ circle push-out + speed shed [PHY-011];
-  4.10.2.1 ✅ impact damage + grip/power derate, garage repair (v0.2.8, tested) [PHY-012]
+  4.10.2.1 ✅ impact damage + grip/power derate, garage repair (v0.2.8, tested) [PHY-012]; 4.10.2.2 ✅ mechanical failures v1: overheat stall + over-rev engine damage (v0.2.13, tested)
 - 4.11 Numerics — 4.11.1.1 ✅ 120 Hz substep tests [PHY-013]
 
 ## 5 Rendering & environment
@@ -76,12 +76,14 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 5.3 Environment — 5.3.1.1 ✅ sun cycle/day-night [VIS-003];
   5.3.2.1 ✅ fog tiers by weather [VIS-004]; 5.3.2.2 ✅ rain points [VIS-005]
 - 5.4 Cameras — 5.4.1.1 ✅ chase/hood/cinematic [UX-001]
-- 5.1.4.1 ✅ traffic LOD policy — LOD module (src/traffic/lod.js, tiered
-  budgets/update stagger, population cap) [WRL-0048, PERF-0016]; DOM-free; policy
-  only, call-site wiring (spawn/step distance scaling) is follow-up; issue #294
-- 5.5 Advanced — 5.5.1.1 ⬜ reflections/probes prototype [VIS-007];
-  5.5.2.1 ⬜ post chain prototype (bloom/SMAA) measured [VIS-008];
-  5.5.3.1 ⬜ volumetrics evaluation [VIS-007]
+- 5.1.4.1 ✅ traffic LOD policy ADOPTED (v0.2.32): src/traffic/lod.js plans
+  per-frame detail at the applied quality tier; detail 0 full step, detail 1
+  slot-staggered accumulated-dt steps, detail 2 deferred (hidden, cooldown/
+  respawn housekeeping only); debug panel shows full/reduced/culled counts
+  [WRL-0048, PERF-0016]
+- 5.5 Advanced — 5.5.1.1 ✅ reflections prototype: procedural equirect sky env (v0.2.18, tested model) [VIS-007]; browser look check owed
+  5.5.2.1 🔄 post chain: capability PROBE landed (v0.2.17, tested), prototype measured still owed in-browser [VIS-008];
+  5.5.3.1 ✅ volumetrics evaluation: shafts probe + gentle fog deepening (v0.2.21, tested) [VIS-007]
 - 5.6 Vegetation — 5.6.1.1 ✅ instanced flora density by tier [VIS-009]
 
 ## 6 Traffic & police
@@ -97,12 +99,11 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 7.1 Devices — 7.1.1.1 ✅ keyboard [INP-001]; 7.1.2.1 ✅ gamepad poll [INP-002];
   7.1.3.1 ✅ touch buttons [INP-003]
 - 7.2 Peripherals — 7.2.1.1 ✅ rumble adapter, labelled not-FFB [INP-005];
-  7.2.2.1 ⬜ wheel/pedal/shifter adapters where APIs allow [INP-004]
-  7.2.1.2 🔄 roster expansion [VEH] — shipped game catalogue + American
-  half-ton pickup (this branch, tested); ADR-005 `src/js` roster + Ranger
+  7.2.2.1 ✅ wheel/pedal/shifter adapters (detection + mapping helpers, v0.2.14, tested) [INP-004]; hardware check owed #4
+  7.2.1.2 🔄 roster expansion [VEH] — shipped game catalogue (7 entries incl. half-ton pickup + sourced C8) tested; ADR-005 `src/js` roster + Ranger
   (mid-size truck), Charger 1969 (classic muscle), Outback-class AWD wagon
-  (this branch, schema tests green); procedural body variants remain ⬜
-- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; primary key bindings v1 ✅ this branch (rebind capture UI, tested); per-device profiles ⬜ backlog
+  (schema tests green); procedural body variants remain ⬜
+- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; primary key bindings v1 ✅ (canonical strict whitelist impl, mainline #344; PR #345 variant consolidated v0.2.29 — both test suites retained, 186/186); per-device profiles ✅ manual save/apply v1 (v0.2.16, tested)
 - 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
   7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 ✅ spatial/interior-exterior mix by camera (v0.2.5, tested) [AUD-003]
 
@@ -110,7 +111,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 8.1 Flow — 8.1.1.1 ✅ boot/menu/garage/settings/how/pause/HUD [UX-001];
   8.1.1.2 ✅ minimap [UX-003]; 8.1.2.1 ✅ six UI presets as mixable widgets (v0.1.9, #261) [UX-002]
 - 8.2 Saves — 8.2.1.1 ✅ versioned settings/seed/vehicle migration [SAV-001] (tests);
-  8.2.2.1 🔄 lifetime distance/top-speed/drives persisted + banked (Issue #16) [SAV-002]; garage collection/unlocks still ⬜
+  8.2.2.1 ✅ lifetime progress + garage collection tracking, no locks (ADR-011) (v0.2.15, tested) [SAV-002]
 - 8.3 Performance — 8.3.1.1 ✅ tiers + measured auto + target FPS [PERF-001/002];
   8.3.1.2 ✅ perf overlay (FPS/ms/calls/tris) [PERF-003];
   8.3.2.1 ✅ saved benchmark profiles (v0.2.7, tested)
@@ -127,15 +128,15 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 9.2.1.1 ⬜ GitHub Pages URL verification (root index.html live)
   8.2.1.1 ✅ full regression gate — `npm run verify` (+ CI); failure semantics verified; QUALITY_GATES.md [TST-0001, SYS-0001..3]
   5.2.1.1 🔄 police patrol behavior — src/traffic/police.js (policy + tests; wiring post-#345) [WRL-0046/0047] — issue #295 stays open for wiring
-  5.2.2.1 🔄 pursuit interaction — src/traffic/pursuit.js (state machine + termination, tests; wiring post-#345) [WRL-0048/0049] — issue #296 stays open for wiring
+  5.2.2.1 ✅ pursuit interaction ADOPTED in shipped loop (v0.2.31): speeding/bust/escape/cooldown via src/traffic/pursuit.js, spawn on shouldEngagePursuit, interceptor physics unchanged; CI capture scene 08-pursuit [WRL-0048/0049]
   8.2.3.1 ✅ known-limitations registry — LIMITATIONS.md; traceability files reference it [SYS-0008]
   8.1.2.1 ✅ Pages deployment check — DEPLOYMENT.md + live markup fetch 2026-12-28
   (served; browser pass owed #1) [SYS-0004]
 - 9.2.1.2 ⬜ Record results honestly in RELEASE_NOTES/CURRENT_STATE; bump gates
 
 ## 10 Advanced technique research (SPEC §§5/7 catalog)
-- 10.1.1.1 ⬜ Per-technique: benefit → compat → prototype → measure → decide (§18)
-- 10.1.1.2 ⬜ Texture/geometry streaming budgets evaluation [OPT-007]
+- 10.1.1.1 ✅ Per-technique ledger benefit → compat → prototype → measure → decide (§18) — TECHNIQUE_EVALUATIONS.md (v0.2.22); measures pending in-browser #1/#4/#8
+- 10.1.1.2 ✅ Texture/geometry streaming budgets vs tier, debug BUDGET line (v0.2.19, tested; numbers are starting points to calibrate in-browser #8) [OPT-007]
 
 ## In-flight on branch arena/f03ee632 (pending merge + browser pass)
 - 4.2.6.2 Slope gravity on grades [PHY-RDS] issue #103 (tests/grade.test.js) — grade flows via env.grade (main's env pattern adopted)

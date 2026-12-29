@@ -492,3 +492,301 @@ browser/device pass still owed. See CURRENT_STATE.md.
   negotiation with the player/oncoming beyond the 75 m corridor
   check. Browser visual pass owed under #1.
 - Verification: `npm test` 99/99, build + standalone + verify pass.
+
+## v0.2.11 — Key remapping, primary bindings v1 (task 7.3)
+- Pure keymap model in src/input.js (tested): DEFAULT_KEYMAP for
+  throttle/brake/steerLeft/steerRight/handbrake, sanitizeKeymap
+  (valid KeyboardEvent codes only, dedupe, cap 3/action, defaults
+  fallback, first-action-wins conflicts), rebindPrimary (replace
+  primary, keep secondaries such as arrows, steals the code from
+  other actions), keyLabel.
+- InputState consumes the keymap everywhere (snapshot/attach/gamepad
+  handbrake latch); defaults reproduce previous behaviour exactly.
+  Persisted as settings.keymap via save migration.
+- Settings UI: per-action rows with Rebind… capture-next-key
+  (Esc cancels, captured key never leaks into driving input) and a
+  Reset button.
+- Honest scope: reverse (R) and keyboard shift edges stay fixed in
+  v1; per-device profiles remain backlog. Browser interaction check
+  owed under #1/#4.
+- Verification: `npm test` 103/103, build + standalone + verify pass.
+
+## v0.2.12 — Vehicle provenance / sourced-data discipline (task 3.1.2.1)
+- Explicit `dataTier` on every shipped catalogue entry
+  ('archetype'|'estimated'|'sourced'); there is deliberately NO
+  'verified' tier, so nothing can claim verified factory data.
+- Pure validator `validateVehicleProvenance` (tested): confidence
+  caps per tier, archetype notes must state "not verified", sourced
+  requires an https sourceUrl, real-brand tokens banned from
+  generic archetype names/ids.
+- Garage now shows `vehicleProvenanceLabel` per vehicle
+  ("Data tier: archetype — stylised, not verified (confidence 35%)").
+- Honest scope: all 5 entries remain archetypes at confidence 0.35;
+  no sourced figures were added (that needs real sources, issue #38).
+- Verification: `npm test` 106/106, build + standalone + verify pass.
+
+## v0.2.13 — Mechanical failures v1 (task 4.10.2.2, SPEC §6.12)
+- Over-revving: rpm above redline*1.02 under throttle accumulates
+  engineDamage (0..1); power derates to 50% at full damage.
+- Overheat failure: coolant >=0.98 sustained >2 s latches an
+  overheat stall (power x0.05) until coolant falls below 0.7.
+  Race panel shows ENG% and a STALL flag; garage repairs engine
+  damage + clears the stall (same repair rule as body damage).
+- Honest scope: failures v1 only — gearbox/differential/steering/
+  brake component failures and fatigue models remain deferred;
+  no engine is ever destroyed outright (power floors at 5%/50%).
+- Verification: `npm test` 110/110 (helper curves, manual-gear
+  over-rev accumulation, stall latch/recovery, gentle-driving
+  safety), build + standalone + verify pass.
+
+## v0.2.14 — Wheel/pedal/shifter adapters (task 7.2.2.1)
+- Pure helpers in src/input.js (tested): detectWheelLike (name
+  heuristic over common wheel IDs, plain gamepads excluded),
+  pedalFromAxis, mapWheelPad (axes[0] steer, axes[2]/[3] pedal axes
+  resting at -1 combined by max() with analog triggers, paddles on
+  buttons[5]/[4]).
+- InputState.pollGamepad routes wheel-like pads through the adapter
+  and records padKind; the HUD controller label shows WHEEL.
+  Standard pad path is unchanged.
+- Honest scope: assumed DirectInput-style pedal layout without
+  hardware to verify against (check owed under #4); detection can
+  false-positive/negative on unusual IDs. No torque FFB claimed —
+  rumble only, as before.
+- Verification: `npm test` 113/113, build + standalone + verify pass.
+
+## v0.2.15 — Garage collection tracking (task 8.2.2.1 remainder, ADR-011)
+- `progress.vehiclesDriven` persisted in the save (sanitized id
+  list, deduped, capped): entering drive mode records the current
+  vehicle; the garage shows a "★ In your collection" badge.
+- ADR-011 records the design decision: collection is informational
+  only. SPEC defines no unlock rules, so no vehicle is locked —
+  inventing gating would fabricate game rules.
+- Pure helpers (tested): sanitizeProgress field, progressWithVehicle
+  (idempotent, garbage-id no-op), bankProgress preserves the list,
+  migration round-trips legacy saves without the field.
+- Verification: `npm test` 116/116, build + standalone + verify pass.
+
+## v0.2.16 — Per-device input profiles (task 7.3 remainder)
+- settings.deviceProfiles {keyboard, gamepad} snapshots of
+  {calibration, keymap}, sanitized through the existing sanitizers
+  and persisted via save migration.
+- Pure helpers (tested): sanitizeDeviceProfiles,
+  snapshotDeviceProfile, applyDeviceProfile — deep-copied in both
+  directions (no aliasing between live settings and stored profiles),
+  invalid slots are safe no-ops.
+- Settings UI: per-slot summary with "Save current" / "Apply";
+  applying updates the live InputState calibration+keymap immediately.
+- Honest scope: manual apply only — no automatic switching when a
+  device connects (documented v1 limit). Device check owed under #4.
+- Verification: `npm test` 119/119, build + standalone + verify pass.
+
+## v0.2.17 — Post-processing capability probe (task 5.5.2.1 probe, issue #12)
+- Pure decision module `src/postfxProbe.js` (tested): from injected
+  capability flags (webgl2, float/half-float RTs, max texture size,
+  dpr, mobile-class) it tiers devices none/smaa-only/bloom with
+  human-readable reasons. Garbage input degrades safely.
+- Boot-time adapter in main.js reads the REAL GL extensions +
+  renderer limits once; the debug panel shows the tier + raw caps.
+- Honest scope: PROBE ONLY — no post pass renders, no pixels change.
+  The measured bloom/SMAA prototype remains a browser-gated leaf.
+- Verification: `npm test` 121/121, build + standalone + verify pass.
+
+## v0.2.18 — Environment reflections prototype (task 5.5.1.1)
+- Procedural equirect sky canvas (512x256) from the pure model in
+  `src/skyEnv.js` (tested): vertical gradient stops + sun glow by
+  hour of day, warm dusk horizons, dark night sky.
+- Wired as `scene.environment` (three core equirect support, no
+  examples modules) with environmentIntensity 0.5, so PBR paint/
+  glass/hub materials gain sky reflections. Repainted only when the
+  30-minute time-of-day bucket changes (no per-frame cost).
+- Honest limits: stylised gradient only (no clouds/stars/reflection
+  probes of actual geometry); the visible sky background remains the
+  existing colour sky. SSAO/GI/volumetrics stay deferred.
+- Verification: `npm test` 123/123, build + standalone + verify pass.
+  Visual check in a real browser still owed under #1.
+
+## v0.2.19 — Texture/geometry streaming budgets (task 10.1.1.2)
+- Pure evaluator `src/streamBudgets.js` (tested): per-tier budgets
+  {triangles, calls, chunks} for low/medium/high, utilization ratios,
+  warnings when over; unknown tier falls back to medium, garbage-safe
+  (incl. `__proto__` key guard).
+- Debug panel now appends a `BUDGET ok|OVER: ... [tier]` line from
+  live renderer.info + loaded chunk count.
+- Honest scope: budget numbers are starting points to calibrate
+  against real browser/device measurements (issue #8), not truths.
+- Verification: `npm test` 125/125, build + standalone + verify pass.
+
+## v0.2.20 — Docs/code consistency sweep (no behaviour change)
+- TASKS.md: 10.1.1.2 marked done (v0.2.19); all v0.2.10–v0.2.19 leaf
+  markers verified against code + release notes.
+- CURRENT_STATE.md: fixed unbalanced bold in the shipped-features
+  paragraph; version refs audited (remaining v0.1.x/v0.2.x strings
+  are historical release references, not stale "current" claims).
+- No code, content, or save-format changes. NOTE: never run
+  tools/gen_traceability.py blindly — it would revert the curated
+  REQUIREMENT_TRACEABILITY.md.
+
+## v0.2.21 — Volumetric shafts evaluation (task 5.5.3.1)
+- Pure evaluator `src/volumetricProbe.js` (tested): tiers
+  none/ambient/shafts + intensity from hour (reuses skyEnv
+  duskFactor), weather, quality; storm/occluded suppress, low
+  quality caps at ambient. Garbage-safe.
+- main.js: evaluated per frame in updateEnvironment; at 'shafts'
+  tier the existing fog far plane deepens by ≤8%×intensity; debug
+  panel shows `VOL <tier> <intensity>`. No god-ray geometry exists —
+  honest evaluation/program-input, visual pass owed in-browser #1.
+- Verification: `npm test` 127/127, build + standalone + verify pass.
+
+## v0.2.22 — Technique evaluation ledger (task 10.1.1.1, SPEC §18)
+- New `TECHNIQUE_EVALUATIONS.md`: per-technique benefit → compat →
+  prototype → measure → decide records for post chain (VIS-008),
+  environment reflections (VIS-007), volumetric shafts (VIS-007),
+  and streaming budgets (PERF-001) — reflecting exactly what shipped
+  in v0.2.17–v0.2.21, with honest "measure pending in-browser"
+  states (#1/#4/#8). No behaviour change.
+- Honest backlog state: remaining ⬜ leaves are browser-gated
+  (9.1.1.x manual pass, 9.2.1.x Pages verify) or blocked pending a
+  road-grade model (2.2.2.2 bridges/tunnels). No new code leaves
+  are invented to look busy; next progress needs browser evidence.
+- Verification: `npm test` 127/127, build + standalone + verify pass.
+
+## v0.2.23 — Merge main PRs #342/#343 into the v0.2.11–v0.2.22 line
+- Folds parallel-agent mainline work into this branch (mechanically
+  clean except docs/vehicles/main BUILD): per-corner load transfer
+  (#102, wheelLoads exposed; tyre model still axle-level — honest
+  caveat in traceability), slope gravity on grades (#103, env.grade
+  fed from terrain in main.js), distinct elevation regimes per road
+  type (#69), dev-only WebGPU capability probe + ADR-009 (#25,
+  probe/webgpu.html, WebGL2 stays baseline), WebHID FFB research
+  no-go (#45), and the v0.2.11-rc.1 pre-release consolidation (#343).
+- Vehicle catalogue is now 6 entries: the 5 archetypes (incl. the
+  Mid-Engine Supercar archetype, retained) + Chevrolet Corvette
+  Stingray (2020 C8) as a manufacturer-sourced entry `corvette-c8`
+  (conf 0.9, cited https sources, dataTier 'sourced'; distinct id —
+  main's branch had reused `supercar-rwd`). Provenance validator's
+  brand-token ban now scopes to archetypes only (a sourced entry
+  names the real vehicle by design); catalogue/provenance tests
+  updated to the 5+1 composition. My garage-collection ADR renumbered
+  ADR-009 → ADR-010 (main's WebGPU ADR-009 landed first), then ADR-010 → ADR-011 at v0.2.30 (mainline ADR-010 = built-artifact contract).
+- Version: package.json/BUILD 0.2.23 (supersedes 0.2.22 and main's
+  0.2.11-rc.1 for this combined line).
+- Verification: `npm test` 141/141, build + standalone + verify pass.
+  Browser/device evidence still owed (#1/#4/#8) — unchanged.
+
+## v0.2.24 — Automated screenshot pipeline (README gallery + browser smoke)
+- `tools/screenshots.mjs`: Playwright-driven captures of the built
+  single-file game (menu, garage, day drive, cockpit cam, night, rain)
+  with a seeded deterministic save; fails the run on any page/console
+  error — doubles as the first real-browser boot evidence (#1 smoke).
+- `.github/workflows/screenshots.yml`: runs on push (same branches as
+  CI) + manual dispatch; uploads frames as the `screenshots` artifact.
+- README gains a Screenshots gallery fed from `screenshots/` (frames
+  committed from CI captures; re-run the workflow any time to refresh).
+- No game behaviour change. Verification: `npm test` + build/check/verify.
+
+## v0.2.25 — Hood-camera fix (found by the screenshot pipeline)
+- The hood/driver camera sat over the hood itself (z=+0.18L, y=1.12):
+  the paint's sky-reflecting top face filled the frame and the cockpit
+  (dash/gauges/wheel, authored around a driver eye point) was unusable.
+  Eye point is now inside the cab (z=+0.02L, y≈0.88×height clamped
+  1.18–1.45), A-pillars moved into the frustum edges. Verified via
+  re-captured CI frame 04-cockpit.
+- Rain points 0.55 → 0.15 size (near-camera flakes were huge squares).
+- Verification: `npm test` + build/check/verify; cockpit frame re-captured.
+
+## v0.2.26 — Cockpit geometry sits on the cowl line (hood cam, round 2)
+- Re-capture after v0.2.25 showed the authored cockpit (dash top y≈0.93)
+  was *below* the body-top face (y≈1.07 on the sedan), so the paint hid
+  the instruments; the rear-view mirror also loomed centre-frame.
+- buildCockpit now parametrises heights from the cowl line
+  T = 0.32+0.52·height: dash top above T, added cowl panel hides the
+  body-top strip, gauges/wheel/column/pillars/mirror repositioned
+  relative to T; driver eye at T+0.34.
+- Verification: npm test + build/check/verify; cockpit frame re-captured
+  in CI (04-cockpit) — see screenshots/.
+
+## v0.2.27 — Cockpit round 3: mirror + gauges (from CI frame 04-cockpit)
+- Re-capture after v0.2.26: dash/cowl/wheel now correct, but the
+  sky-reflecting mirror slab still floated centre-frame and the
+  cluster hood (same z as the gauge faces) hid the instruments.
+- Mirror smaller (0.20x0.065), higher (T+0.48), darker glass material;
+  cluster hood moved forward/up (z 0.26L, T+0.19) uncovering the
+  gauge faces. Verification: frame re-captured in CI.
+
+## v0.2.28 — README screenshots gallery (live, CI-refreshed)
+- README.md gains a Screenshots section embedding the CI-captured frames
+  from screenshots/ (menu, garage, day drive, cockpit, night, rain),
+  refreshed automatically on every push by the Screenshots workflow.
+  (Also fixed stale "5-car garage" → 6 entries.)
+- The pipeline already earned its keep: three real cockpit-camera bugs
+  found and fixed via captured frames (v0.2.25–v0.2.27), plus the first
+  zero-console-error browser boot/drive evidence (#1 smoke, partial).
+- Verification: npm test + build/check/verify. Gallery frames refresh
+  on this push via CI.
+
+## v0.2.29 — Reconcile PR #345 line with post-incident main (merge)
+- Merges main's post-incident tree (three.js restored after the 2D
+  force-push; `fallback-2d.html` preserved, police policy modules
+  #295/#296, intersections/LOD pure modules, junction right-of-way,
+  browser-smoke tooling) into this branch's v0.2.11–v0.2.28 line.
+- Key remapping existed twice (independent implementations on both
+  lines). Canonicalised to mainline's strict whitelist
+  `sanitizeKeymap/rebindPrimary/keyLabel` (real-code whitelist,
+  {id,label} actions, prepend-rebind); this branch's duplicate block,
+  renderKeymap and class dupes removed, its tests adapted (arg order,
+  prepend semantics, label table) — both test suites retained.
+  Per-device profiles (v0.2.16) and this branch's UI kept on top.
+- Catalogue = 7 entries: 6 archetypes (incl. half-ton pickup from
+  mainline + Mid-Engine Supercar archetype) + `corvette-c8` sourced
+  (distinct id; validator brand-ban scoped to archetypes).
+- Live wiring from mainline: unsignalized junction yield
+  (`yieldUnsignalized`) in shipped traffic. Police patrol/pursuit +
+  LOD + intersection resolver remain pure tested modules, adoption
+  into `main.js` is follow-up (unblocked now).
+- CURRENT_STATE/NEXT_TASK/TASKS/traceability reconciled to merged
+  truth (186/186). Verification: npm test 186/186, build/check/verify.
+
+## v0.2.30 — Reconcile with post-incident main contract (DA-engine episode closed)
+- Merges main's remediation of the direct-to-main "deploy publish" series:
+  the hand-authored DA-engine index.html window (56551c8..dadfb04) was
+  rolled back; root `index.html` is again the deterministic three.js build
+  output (CI green on main). Episode recorded in DECISIONS ADR-010 +
+  LIMITATIONS; `fallback-2d.html` retained.
+- This branch's garage-collection ADR renumbered ADR-010 → ADR-011
+  (mainline ADR-010 = built-artifact contract). All references updated.
+- Version 0.2.30 (package/BUILD). Verification: npm test 186/186,
+  build/check/verify PASS; CI screenshot captures refresh on push.
+
+## v0.2.31 — Pursuit policy adoption (task 5.2.2.1 wiring)
+- Shipped loop now drives speeding/bust/escape/cooldown through the
+  tested pure state machine in `src/traffic/pursuit.js` (same v1
+  constants as the old ad-hoc code: 13.5/29 m/s limits, rural exempt,
+  2.2 s sustain, 8 m/1.6 s bust hold) plus explicit escape termination
+  (>250 m for 8 s) which the old code lacked. Interceptor spawning and
+  driving physics unchanged; spawn fires on the alerted transition
+  (the module's engage contract); `resetPlayer` resets the machine.
+- Screenshot harness gains scene 08-pursuit (sustained city speeding →
+  interceptor engaged, cinematic orbit capture).
+- Verification: npm test + build/check/verify; CI capture run on push.
+  Ambient patrol adoption + LOD wiring remain follow-up leaves.
+
+## v0.2.32 — Traffic LOD adoption (task 5.1.4.1 wiring)
+- The shipped loop now plans traffic detail every frame via the pure
+  policy in `src/traffic/lod.js` at the applied quality tier: nearest
+  agents step at full fidelity, mid-range agents step on staggered
+  slots with accumulated dt, far agents are deferred (mesh hidden;
+  cooldown/respawn housekeeping only, so the population stays alive).
+- Debug overlay reports full/reduced/culled LOD counts.
+- README: garage caption corrected to the 7-car catalogue (6 archetypes
+  + sourced Corvette C8); rain/pursuit captions unscrambled.
+- Verification: npm test + build/check/verify; CI capture run on push.
+  Ambient patrol adoption + intersection-resolver live wiring remain.
+
+## v0.2.33 — Deployment-contract convergence (ADR-012)
+- Merged main #375's side-by-side split: root `index.html` is the
+  hand-authored DA engine (no longer overwritten by our build);
+  the three.js artifact ships as committed `3d.html` == fresh
+  `dist/drive-america.html` (verify + CI `cmp` enforce equality).
+- Screenshot harness now captures the freshly built `dist/` artifact.
+- Carries v0.2.31 pursuit adoption + v0.2.32 traffic-LOD adoption into
+  the served `/3d.html` build. Verification: npm test + verify; CI on push.

@@ -1,0 +1,55 @@
+name: Screenshots — README gallery captures
+
+# Automated gameplay screenshots (tools/screenshots.mjs) + zero-console-error
+# smoke evidence. Runs on every push alongside CI; download the `screenshots`
+# artifact from a run and commit chosen frames into screenshots/ for README.md.
+# Manual re-run: Actions tab -> "Screenshots — README gallery captures" -> Run workflow.
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  workflow_dispatch:
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: screenshots-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dev dependencies (build-time only; never shipped)
+        run: npm install
+      - name: Install Playwright + Chromium (CI-only tooling)
+        run: |
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+      - name: Build single-file artifact
+        run: npm run build
+      - name: Capture scenes (fails on any page/console error)
+        run: node tools/screenshots.mjs
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/*.jpg
+          retention-days: 30
+      # Sandbox egress cannot fetch Azure artifact blobs, so CI commits the
+      # frames straight back to the branch (README gallery stays current).
+      # GITHUB_TOKEN pushes do not retrigger workflows; [skip ci] is belt+braces.
+      - name: Commit gallery frames back to branch
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898278+github-actions[bot]@users.noreply.github.com"
+          git add screenshots/*.jpg
+          if git diff --cached --quiet; then echo "frames unchanged"; exit 0; fi
+          git commit -m "shots: refresh README gallery frames [skip ci]"
+          git push

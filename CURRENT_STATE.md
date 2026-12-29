@@ -1,5 +1,14 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Session 2026-12-29 (d): PR #345 converges to the split contract; pursuit + LOD live in /3d.html (v0.2.33)
+- Branch merged main #375/#376 and adopted ADR-012: build writes `dist/` only;
+  `3d.html` refreshed by copy and gated byte-equal (verify + CI `cmp`);
+  root `index.html` is the chooser menu (#376), DA engine at `/da-engine.html`;
+  neither is build output. Screenshot harness captures fresh `dist/`; CI keeps
+  committing frames to `screenshots/`.
+- v0.2.31 pursuit-policy adoption and v0.2.32 traffic-LOD adoption now ship
+  in the served three.js build. PR #345 mergeable again after convergence.
+
 ## Session 2026-12-29 (c): choose-a-build page at / (side-by-side playtest for the maintainer)
 - `/` is now a static chooser menu linking `/da-engine.html` (DA engine) and
   `/3d.html` (three.js build); keys `1`/`2` switch builds. The old hand-
@@ -17,6 +26,29 @@
   can overwrite the menu (restore from git); it cannot touch
   `/da-engine.html` or `/3d.html`.
 - Decision still pending (#369): which build stays at `/` after playtest.
+
+## Session 2026-12-29 (b): side-by-side deploy — both builds live; CI contract split
+- Both builds are live for the maintainer's comparison decision (#369):
+  `/` = DA engine (hand-authored, maintained as source; boot panel now links
+  `/3d.html`); `/3d.html` = deterministic three.js build from `src/`
+  (committed copy; `npm run verify` + CI enforce `3d.html` == fresh
+  `dist/drive-america.html` byte-for-byte). Cross-links in both.
+- CI/verify contract split (supersedes pre-side-by-side state): the build
+  writes `dist/` only and never touches `index.html`; `ci.yml`/`verify` gate
+  the hand-authored `index.html` on self-containment (`check-standalone`)
+  and compile-only inline-script parse (`check-inline-scripts`), NOT
+  byte-equality with a build. The red-CI deploy fight is resolved without
+  reverting what is live.
+- Verified on branch this session: `npm test` 158/158; `npm run verify`
+  PASSED (tests + build + standalone ×3 + inline-script parse + 3d.html══dist);
+  `index.html` and `3d.html` both self-contained; `3d.html` byte-identical
+  to a fresh build.
+- NOT verified here: gameplay of either build in a real browser. The
+  /3d.html gameplay claim remains #368's headless-Chromium report
+  (25 mph after 6 s throttle), not independently observed. Live fetch after
+  merge is required to confirm pages serve (see below).
+- Decision pending (#369): which build stays at `/`.
+
 
 ## Session 2026-12-29 (b): side-by-side deploy — both builds live; CI contract split
 - Both builds are live for the maintainer's comparison decision (#369):
@@ -103,7 +135,7 @@ authoritative in `git log`)._
 
 - `npm ci` · `npm run build` ✅ (~841 KiB single file, no WASM, no external refs)
 - `npm run check` ✅ standalone gate (no WASM/network refs)
-- `npm test` ✅ **145/145** combined suites (Node) —
+- `npm test` ✅ **186/186** combined suites (Node, after v0.2.29 merge of PR #345 line) —
   determinism, physics, load transfer, saves/progress, traffic routing,
   signals (phase machine, stop-on-red, lamp/head mapping), lane changes,
   **junction yield (5.1.3.1 resolver in `src/traffic/intersections.js` +
@@ -111,14 +143,18 @@ authoritative in `git log`)._
   **LOD policy (`src/traffic/lod.js`)**, save migration, cockpit mapping,
   vehicles/ADR-005 schema, cockpit/soak suites.
 - `npm run verify` ✅ artifact match on every merged PR since rc.1.
+- **Real-browser captures (CI Chromium):** `.github/workflows/screenshots.yml`
+  runs `tools/screenshots.mjs` on every push (menu/garage/drive/cockpit/
+  night/rain frames committed to `screenshots/`; zero page/console errors
+  asserted). Partial #1 evidence — scripted input only, no human playtest.
 - CI (`.github/workflows/ci.yml`, job `verify`) green on every merged PR
   this period: #342, #343, #344, #354, #355, #356, #357, #358, #359, #360.
 
-## Shipped content (all on `main`, all labelled honestly)
+## Shipped content (main + PR #345 line reconciled at v0.2.29; all labelled honestly)
 
 Procedural chunk-streamed world (7 district types), shipped garage roster
-6 entries incl. manufacturer-sourced 2020 C8 (0.9) + American half-ton
-pickup (0.35); ADR-005 backlog roster `src/js` at 9 (C8-era muscle/Supra/
+7 entries: 6 archetypes (incl. American half-ton pickup + Mid-Engine
+Supercar, 0.35) + manufacturer-sourced 2020 C8 `corvette-c8` (0.9); ADR-005 backlog roster `src/js` at 9 (C8-era muscle/Supra/
 Model 3 + Ranger/Charger-1969/Outback wagon) — retained for the future
 consolidation, NOT wired into the shipped garage. Graph-routed traffic
 with district density gating, urban signal compliance + synced signal
@@ -136,9 +172,9 @@ lifetime progress, quality tiers + measured-FPS auto mode + benchmark.
   post-rc.1 content (garage: half-ton pickup, C8 0.9; Settings: "Primary
   key bindings / Rebind" section). Deploy path + smoke recipe:
   `DEPLOYMENT.md`.
-- **Build stamp reads `0.2.11-rc.1` while serving post-rc.1 content** —
-  deliberate (version not bumped pending the open v0.2.24 line in PR #345);
-  documented caveat in DEPLOYMENT.md and LIMITATIONS.md.
+- **Build stamp:** main still reads `0.2.11-rc.1` while serving post-rc.1
+  content; the PR #345 line bumps the combined tree to **0.2.29** at merge
+  (this reconciliation) — caveat in DEPLOYMENT.md/LIMITATIONS.md until then.
 - **NOT verified by driving** — boot/play/visual/FPS on the live URL
   remains owed under #1/#7 and is never claimed.
 
@@ -155,18 +191,21 @@ lifetime progress, quality tiers + measured-FPS auto mode + benchmark.
 
 ## Open items (honest)
 
-- **PR #345** (v0.2.11–v0.2.23, another session's branch) — duplicates the
-  key-remap work merged in #344 and likely conflicts heavily on merge;
-  deliberately left untouched; flagged in LIMITATIONS.md and to the
-  maintainer. Version-line collision awaits its resolution.
+- **PR #345** (v0.2.11–v0.2.29) reconciled 2026-12-29: duplicate key-remap
+  implementations canonicalised to mainline's strict whitelist version
+  (other branch's UI/tests adapted, both suites retained); collection ADR
+  renumbered ADR-011 at v0.2.30 (mainline ADR-010 = built-artifact contract; ADR-009 = WebGPU probe). Version 0.2.30.
 - **Verification-owed** #1/#4/#7/#8/#14 — no browser/device in sandbox.
 - **#35** stays open for the player-facing HUD right-of-way indication;
   **#36** police outcome depth; **#12/#42** post-fx probe awaits measured
   go/no-go; **OPT-007** streaming budgets unmeasured (#8).
-- **#345 dependency:** LOD call-site wiring, police patrol + pursuit adoption, and wiring the
-  5.1.3.1 intersection resolver into the live traffic loop should wait
-  until #345's blast radius is known; `src/traffic.js` itself is untouched
-  by #345.
+- **Post-#345 wiring:** pursuit policy ADOPTED in shipped loop (v0.2.31;
+  escape termination + cooldown live, CI scene 08-pursuit). Traffic LOD
+  ADOPTED (v0.2.32: `lodPlan` per frame at applied quality; detail1
+  slot-staggered accumulated steps; detail2 deferred). Still pending:
+  ambient police patrol adoption (`src/traffic/police.js` pure+tested),
+  intersection resolver live wiring (unsignalized yield in
+  `src/traffic.js` IS live).
 
 ## Reconciliation (what changed on 2026-12-28)
 

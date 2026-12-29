@@ -15,10 +15,40 @@ any of them in a WebGL2 browser (GitHub Pages site):
   Touch pedals appear on mobile.
 - Speed in town and a police patrol will come after you.
 
+## Screenshots
+Real captures from headless Chromium (seeded save, scripted driving) via
+`tools/screenshots.mjs`. The
+[Screenshots workflow](.github/workflows/screenshots.yml) re-captures on
+every push and CI commits the fresh frames back into `screenshots/` — so
+this gallery is always the current build. Everyone: just push gameplay
+changes (or run the workflow manually from the Actions tab) and the
+gallery updates itself.
+
+![Main menu](screenshots/01-menu.jpg)
+*Main menu over the live city*
+
+![Garage](screenshots/02-garage.jpg)
+*Garage — 6 archetypes + the manufacturer-sourced Corvette C8, each labelled with its data tier*
+
+![Day drive](screenshots/03-drive-day.jpg)
+*Free drive in the city district (chase camera)*
+
+![Cockpit camera](screenshots/04-cockpit.jpg)
+*Driver cockpit camera — dash, wheel and live gauges*
+
+![Night drive](screenshots/06-night.jpg)
+*Night — lit windows and headlights*
+
+![Rain drive](screenshots/07-rain.jpg)
+*Rain — wet-asphalt grip drop*
+
+![Pursuit — interceptor engaged](screenshots/08-pursuit.jpg)
+*Pursuit — sustained speeding engages the interceptor; outrun it or lay low*
+
 ## What's inside
 Seeded infinite world (interstates, city, suburbs, desert, forest,
 mountains), surface-aware driving physics, traffic, day/night + weather,
-5-car garage, procedural audio/textures — everything generated at runtime.
+7-car garage (6 archetypes + sourced Corvette C8), procedural audio/textures — everything generated at runtime.
 Vehicle figures are labelled stylised archetypes, not verified factory data.
 
 ## Develop

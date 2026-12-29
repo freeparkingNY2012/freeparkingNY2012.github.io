@@ -133,11 +133,12 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px
       <label class="f">Gamepad steering curve (expo) <span id="calSteerExpoVal"></span><input type="range" id="set-cal-steer-expo" min="0.5" max="2.5" step="0.05"></label>
       <label class="f">Gamepad pedal dead-zone <span id="calPedalDzVal"></span><input type="range" id="set-cal-pedal-dz" min="0" max="0.3" step="0.01"></label>
       <label class="f">Gamepad pedal curve (expo) <span id="calPedalExpoVal"></span><input type="range" id="set-cal-pedal-expo" min="0.5" max="2.5" step="0.05"></label>
+      <div class="f">Per-device input profiles (save current, apply manually)</div>
+      <div id="deviceProfiles"></div>
       <small class="dim">Calibration applies to gamepad axes/triggers; keyboard &amp; touch stay exact. Defaults match previous feel.</small>
       <label class="f">Primary key bindings <small class="dim">Click Rebind, press a key (Esc cancels) · max 3 keys/action · defaults: WASD + Space</small></label>
       <div id="keymapRows" class="col" style="gap:4px"></div>
       <div class="row"><button class="btn small danger" id="btn-keymap-reset">Reset bindings to defaults</button></div>
-      <small class="dim">Reverse/shift keys (R, E/Q) are fixed in this version; per-device profiles are a later task.</small>
     </div>
     <div class="col">
       <label class="f">Quality (Auto = measured FPS adaptation)<select id="set-quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>

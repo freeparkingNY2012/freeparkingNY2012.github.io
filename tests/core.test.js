@@ -259,14 +259,20 @@ test('input calibration: snapshot applies pad calibration, keyboard stays exact'
   assert.deepEqual(migrateSave({ version: 2, inputCalibration: { steerDeadzone: 5 } }).inputCalibration.steerDeadzone, 0.4);
   assert.deepEqual(migrateSave(null).inputCalibration, DEFAULT_CALIBRATION);
 });
-test('vehicle catalogue: 6 archetypes, all labelled unverified, sane', () => {
-  assert.equal(VEHICLES.length, 6);
+test('vehicle catalogue: 6 archetypes + 1 sourced, all labelled honestly, sane', () => {
+  assert.equal(VEHICLES.length, 7);
+  const sourced = VEHICLES.filter(v => v.dataTier === 'sourced');
+  assert.equal(sourced.length, 1, 'exactly one sourced entry (Corvette C8, #38)');
+  assert.equal(sourced[0].id, 'corvette-c8');
+  assert.match(sourced[0].sourceUrl, /^https:\/\//);
+  assert.ok(Array.isArray(sourced[0].sources) && sourced[0].sources.length >= 1);
+  assert.ok(getVehicle('pickup-rwd'), 'pickup archetype present');
   for (const v of VEHICLES) {
     assert.ok(v.confidence < 1, v.id);
     assert.ok(v.mass > 900 && v.mass < 3000);
     assert.ok(v.gears.length >= 4);
     assert.ok(v.length > 4 && v.length < 5.6);
-    assert.match(v.note, /not verified/i);
+    if (v.dataTier === 'archetype') assert.match(v.note, /not verified/i);
   }
   assert.equal(getVehicle('nope'), VEHICLES[0]);
 });
@@ -346,9 +352,9 @@ test('load transfer: accel shifts load rearward, braking forward; driven grip re
   assert.ok(launchR.axleLoadF < rwd.weightFront + 0.05);
 });
 test('progress: defaults, sanitisation, banking without double-count basics', () => {
-  assert.deepEqual(sanitizeProgress(null), { distanceMi: 0, topSpeedMph: 0, drives: 0 });
+  assert.deepEqual(sanitizeProgress(null), { distanceMi: 0, topSpeedMph: 0, drives: 0, vehiclesDriven: [] });
   assert.deepEqual(sanitizeProgress({ distanceMi: -5, topSpeedMph: NaN, drives: 2.9 }),
-    { distanceMi: 0, topSpeedMph: 0, drives: 2 });
+    { distanceMi: 0, topSpeedMph: 0, drives: 2, vehiclesDriven: [] });
   const p1 = bankProgress({ distanceMi: 10, topSpeedMph: 80, drives: 3 }, 2.5, 65);
   assert.equal(p1.distanceMi, 12.5); assert.equal(p1.topSpeedMph, 80); assert.equal(p1.drives, 3);
   const p2 = bankProgress(p1, 0.5, 121);
@@ -464,10 +470,10 @@ test('interchanges: distance queries find ramps and reject far points', async ()
 test('main.js imports every helper module it uses (missing-import regression guard)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js']) {
+  for (const mod of ['./hudPresets.js', './cockpit.js', './interchanges.js', './thermalVisuals.js', './dirtVisuals.js', './benchmarkProfiles.js', './damage.js', './postfxProbe.js', './skyEnv.js', './streamBudgets.js', './volumetricProbe.js']) {
     assert.ok(src.includes(`from '${mod}'`), `src/main.js must import ${mod}`);
   }
-  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep']) {
+  for (const name of ['resolveHudWidgets', 'hudWithPreset', 'hudWithWidgetToggle', 'mapCockpitInstruments', 'distToRamps', 'rampArcs', 'thermalVisualState', 'dirtStep', 'interiorForCamera', 'makeBenchmarkProfile', 'addBenchmarkProfile', 'impactDamageStep', 'rebindPrimary', 'sanitizeKeymap', 'vehicleProvenanceLabel', 'padKind', 'progressWithVehicle', 'snapshotDeviceProfile', 'applyDeviceProfile', 'renderDeviceProfiles', 'probePostFx', 'skyGradientStops', 'evaluateBudgets', 'evaluateShafts', 'createPursuitState', 'stepPursuit', 'lodPlan']) {
     assert.ok(src.includes(name), `src/main.js should use ${name}`);
   }
 });
@@ -974,6 +980,549 @@ test('laneChange legacy: without options.agents behaviour is unchanged', async (
   assert.equal(a.x, b.x); assert.equal(a.z, b.z); assert.equal(a.heading, b.heading); assert.equal(a.speed, b.speed);
   assert.equal(lateralOffsetFor(a), 0);
   assert.equal(a.lane, undefined, 'no lane state created without agents option');
+});
+
+// ---------- key remapping (task 7.3 v1) ----------
+test('keymap sanitize: defaults, garbage rejection, dedupe/cap, conflicts', async () => {
+  const { sanitizeKeymap, DEFAULT_KEYMAP, isValidKeyCode } = await import('../src/input.js');
+  assert.deepEqual(sanitizeKeymap(null), DEFAULT_KEYMAP);
+  assert.deepEqual(sanitizeKeymap('junk'), DEFAULT_KEYMAP);
+  assert.deepEqual(sanitizeKeymap({}), DEFAULT_KEYMAP);
+  const custom = sanitizeKeymap({ throttle: ['KeyI', 'KeyI', 'ArrowUp', 'bad code', '', 42, 'KeyJ', 'KeyK'] });
+  assert.deepEqual(custom.throttle, ['KeyI', 'ArrowUp', 'KeyJ']); // dedupe + valid-only + cap 3
+  assert.deepEqual(custom.brake, DEFAULT_KEYMAP.brake); // untouched actions default
+  assert.equal(isValidKeyCode('KeyW'), true);
+  assert.equal(isValidKeyCode('ArrowLeft'), true);
+  assert.equal(isValidKeyCode('Digit3'), true);
+  assert.equal(isValidKeyCode('Space'), true);
+  assert.equal(isValidKeyCode('Key W'), false);
+  assert.equal(isValidKeyCode(''), false);
+  assert.equal(isValidKeyCode(42), false);
+  assert.equal(isValidKeyCode('A'.repeat(25)), false);
+  // conflict: first action wins, later action loses the code
+  const conflict = sanitizeKeymap({ throttle: ['KeyW'], brake: ['KeyW', 'KeyS'] });
+  assert.deepEqual(conflict.throttle, ['KeyW']);
+  assert.deepEqual(conflict.brake, ['KeyS']);
+  // unknown actions dropped; result has exactly the known actions
+  const extra = sanitizeKeymap({ nitro: ['KeyN'], throttle: ['KeyW'] });
+  assert.deepEqual(Object.keys(extra).sort(), ['brake', 'handbrake', 'steerLeft', 'steerRight', 'throttle']);
+  // defaults are not shared/mutated by sanitization
+  const a = sanitizeKeymap(null); a.throttle.push('KeyZ');
+  assert.deepEqual(sanitizeKeymap(null).throttle, ['KeyW', 'ArrowUp']);
+});
+test('keymap rebindPrimary + keyLabel', async () => {
+  const { rebindPrimary, keyLabel, sanitizeKeymap } = await import('../src/input.js');
+  let km = rebindPrimary('throttle', 'KeyI', null);
+  assert.deepEqual(km.throttle, ['KeyI', 'KeyW', 'ArrowUp']); // new primary prepended, existing bindings kept (cap 3)
+  // rebind steals the code from other actions; emptied action falls back sans code
+  km = rebindPrimary('brake', 'KeyI', km);
+  assert.equal(km.brake[0], 'KeyI');
+  assert.deepEqual(km.throttle, ['KeyW', 'ArrowUp']); // stolen code removed from throttle
+  // invalid inputs are no-ops returning a sanitized copy
+  const before = sanitizeKeymap(null);
+  assert.deepEqual(rebindPrimary('nitro', 'KeyN', before), before);
+  assert.deepEqual(rebindPrimary('brake', 'bad code', before), before);
+  assert.deepEqual(rebindPrimary('brake', '', before), before);
+  assert.equal(keyLabel('KeyW'), 'W');
+  assert.equal(keyLabel('Digit3'), '3');
+  assert.equal(keyLabel('ArrowUp'), '↑');
+  assert.equal(keyLabel('Space'), 'Space');
+  assert.equal(keyLabel('ShiftLeft'), 'L Shift'); // merged label table (mainline keymap)
+  assert.equal(keyLabel('bad code'), 'bad code'); // merged label table: honest passthrough
+  assert.equal(keyLabel(undefined), ''); // merged label table: empty for missing
+});
+test('InputState consumes keymap (defaults reproduce legacy; custom rebinds)', async () => {
+  const { InputState } = await import('../src/input.js');
+  const inp = new InputState();
+  inp.keys.add('KeyW'); inp.keys.add('ArrowLeft');
+  let s = inp.snapshot();
+  assert.equal(s.throttle, 1);
+  assert.equal(s.steer, -1);
+  inp.keys.clear();
+  assert.equal(inp.snapshot().throttle, 0);
+  inp.setKeymap({ throttle: ['KeyI'], brake: ['KeyK'], steerLeft: ['KeyJ'], steerRight: ['KeyL'], handbrake: ['KeyH'] });
+  inp.keys.add('KeyW'); // old default no longer bound
+  assert.equal(inp.snapshot().throttle, 0);
+  inp.keys.delete('KeyW'); inp.keys.add('KeyI'); inp.keys.add('KeyL'); inp.keys.add('KeyH');
+  s = inp.snapshot();
+  assert.equal(s.throttle, 1);
+  assert.equal(s.steer, 1);
+  assert.equal(s.handbrake, true);
+  // garbage keymap sanitizes to defaults instead of throwing
+  inp.setKeymap({ throttle: 'nope' });
+  inp.keys.clear(); inp.keys.add('KeyW');
+  assert.equal(inp.snapshot().throttle, 1);
+});
+test('keymap survives save migration round-trip', async () => {
+  const { migrateSave, DEFAULT_SETTINGS } = await import('../src/save.js');
+  const out = migrateSave({ ...DEFAULT_SETTINGS, keymap: { throttle: ['KeyI', 'ArrowUp'], handbrake: ['KeyH'], evil: ['KeyW'] } });
+  assert.deepEqual(out.keymap.throttle, ['KeyI', 'ArrowUp']);
+  assert.deepEqual(out.keymap.handbrake, ['KeyH']);
+  assert.equal(out.keymap.evil, undefined);
+  const fresh = migrateSave(null);
+  assert.deepEqual(fresh.keymap.throttle, ['KeyW', 'ArrowUp']);
+  fresh.keymap.throttle.push('KeyZ');
+  assert.deepEqual(DEFAULT_SETTINGS.keymap.throttle, ['KeyW', 'ArrowUp'], 'defaults not polluted');
+});
+
+// ---------- vehicle provenance discipline (task 3.1.2.1) ----------
+test('provenance: shipped catalogue passes validation (6 archetype + 1 sourced)', async () => {
+  const { VEHICLES, validateVehicleProvenance, DATA_TIERS } = await import('../src/vehicles.js');
+  assert.deepEqual(DATA_TIERS, ['archetype', 'estimated', 'sourced']);
+  assert.ok(!DATA_TIERS.includes('verified'), 'there must be no verified tier');
+  const tiers = {};
+  for (const v of VEHICLES) {
+    const r = validateVehicleProvenance(v);
+    assert.deepEqual(r.errors, [], `${v.id} should validate clean: ${r.errors.join('; ')}`);
+    assert.equal(r.ok, true);
+    tiers[v.dataTier] = (tiers[v.dataTier] || 0) + 1;
+    if (v.dataTier === 'archetype') assert.ok(v.confidence <= 0.5, `${v.id} archetype conf cap`);
+    if (v.dataTier === 'sourced') assert.match(v.sourceUrl, /^https:\/\//, `${v.id} sourced needs https`);
+  }
+  assert.deepEqual(tiers, { archetype: 6, sourced: 1 });
+});
+test('provenance: violations are rejected with specific errors', async () => {
+  const { validateVehicleProvenance } = await import('../src/vehicles.js');
+  const base = { id: 'test-car', name: 'Test Archetype Coupe', category: 'Test', confidence: 0.35, dataTier: 'archetype', note: 'Stylised archetype — not verified factory data.' };
+  const errs = (patch) => validateVehicleProvenance({ ...base, ...patch }).errors.join(' | ');
+  assert.equal(validateVehicleProvenance(base).ok, true);
+  assert.match(errs({ confidence: 0.95 }), /archetype confidence/);
+  assert.match(errs({ confidence: 1.2 }), /confidence must be/);
+  assert.match(errs({ confidence: NaN }), /confidence must be/);
+  assert.match(errs({ dataTier: 'verified', confidence: 0.99 }), /not allowed/);
+  assert.match(errs({ dataTier: 'factory' }), /unknown dataTier/);
+  assert.match(errs({ note: 'Great car, trust us.' }), /not verified/);
+  assert.match(errs({ dataTier: 'estimated', confidence: 0.85, note: 'Derived from public reviews.' }), /estimated confidence/);
+  assert.match(errs({ dataTier: 'estimated', confidence: 0.6, note: 'short' }), /substantive note/);
+  assert.match(errs({ dataTier: 'sourced', confidence: 0.9, note: 'From manufacturer press kit.' }), /https sourceUrl/);
+  assert.match(errs({ dataTier: 'sourced', confidence: 0.9, note: 'From manufacturer press kit.', sourceUrl: 'http://example.com/spec' }), /https sourceUrl/);
+  assert.equal(validateVehicleProvenance({ ...base, dataTier: 'sourced', confidence: 0.9, note: 'From manufacturer press kit.', sourceUrl: 'https://example.com/spec' }).ok, true);
+  assert.match(errs({ name: 'Ford Mustang GT' }), /real-brand token "ford"/);
+  assert.match(errs({ id: 'toyota-thing' }), /real-brand token "toyota"/);
+  assert.match(errs({ name: '' }), /name is required/);
+  assert.match(errs({ category: '' }), /category is required/);
+  assert.equal(validateVehicleProvenance(null).ok, false);
+  assert.equal(validateVehicleProvenance(42).ok, false);
+});
+test('provenance label: garage-facing strings per tier, garbage-safe', async () => {
+  const { vehicleProvenanceLabel } = await import('../src/vehicles.js');
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'archetype', confidence: 0.35 }).includes('archetype'));
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'archetype', confidence: 0.35 }).includes('35%'));
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'archetype', confidence: 0.35 }).includes('not verified'));
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'estimated', confidence: 0.7 }).includes('estimated'));
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'estimated', confidence: 0.7 }).includes('70%'));
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'sourced', confidence: 0.95, sourceUrl: 'https://x.example/s' }).includes('sourced'));
+  assert.equal(vehicleProvenanceLabel(null), 'Data tier: unknown');
+  assert.equal(vehicleProvenanceLabel({}), 'Data tier: unknown');
+  assert.ok(vehicleProvenanceLabel({ dataTier: 'archetype', confidence: NaN }).includes('?'));
+});
+
+// ---------- mechanical failures v1 (task 4.10.2.2) ----------
+test('failure helpers: overRevRate/engineDamageFactor/stall factor curves', async () => {
+  const { overRevRate, engineDamageFactor, overheatStallFactor } = await import('../src/physics.js');
+  const spec = getVehicle('muscle-rwd');
+  assert.equal(overRevRate(0, spec, 1), 0);
+  assert.equal(overRevRate(spec.redlineRpm, spec, 1), 0); // at redline: fine
+  assert.equal(overRevRate(spec.redlineRpm * 1.02, spec, 1), 0); // exactly at line: fine
+  const hot = overRevRate(spec.redlineRpm * 1.08, spec, 1);
+  assert.ok(hot > 0.015 && hot <= 0.08, `over-rev rate ${hot}`);
+  assert.ok(overRevRate(spec.redlineRpm * 3, spec, 1) <= 0.08, 'rate capped');
+  assert.equal(overRevRate(spec.redlineRpm * 1.5, spec, 0.2), 0, 'no throttle, no damage');
+  assert.equal(overRevRate(NaN, spec, 1), 0);
+  assert.equal(overRevRate(9000, null, 1), 0);
+  assert.equal(engineDamageFactor(0), 1);
+  assert.equal(engineDamageFactor(1), 0.5);
+  assert.ok(Math.abs(engineDamageFactor(0.5) - 0.75) < 1e-12);
+  assert.equal(engineDamageFactor(undefined), 1);
+  assert.equal(overheatStallFactor({ overheatStall: true }), 0.05);
+  assert.equal(overheatStallFactor({ overheatStall: false }), 1);
+  assert.equal(overheatStallFactor(null), 1);
+});
+test('failures: holding over-rev in manual 1st accumulates engine damage', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  const input = { throttle: 1, manual: true }; // never shifts: rpm pins past redline
+  for (let i = 0; i < 120 * 8; i++) stepVehicle(s, spec, input, 1 / 120, SURFACES.asphalt, { autoShift: false });
+  assert.ok(s.rpm > spec.redlineRpm * 1.02, `rpm should be over the line, got ${s.rpm}`);
+  assert.ok(s.engineDamage > 0.08, `engineDamage should accumulate, got ${s.engineDamage}`);
+  assert.ok(s.engineDamage <= 1);
+  // a wrecked engine accelerates measurably less than a healthy one
+  const run = (dmg) => {
+    const st = createVehicleState(spec); st.engineDamage = dmg;
+    for (let i = 0; i < 120 * 2; i++) stepVehicle(st, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, {});
+    return st;
+  };
+  assert.ok(run(1).distance < run(0).distance * 0.8, 'full engine damage should sap the launch');
+});
+test('failures: sustained max coolant latches overheat stall, recovers when cool', async () => {
+  const spec = getVehicle('muscle-rwd');
+  const s = createVehicleState(spec);
+  // Hold the car against brake+handbrake (heat-soak): at speed, airflow
+  // would cool the engine below the latch threshold instead.
+  const held = { throttle: 0.6, brake: 1, handbrake: true };
+  s.coolantTemp = 0.99;
+  for (let i = 0; i < 120 * 1; i++) stepVehicle(s, spec, held, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(s.overheatStall, false, '1 s at max coolant must not latch yet');
+  for (let i = 0; i < 120 * 3; i++) stepVehicle(s, spec, held, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(s.overheatStall, true, 'sustained max coolant should latch the stall');
+  const vStall = s.speed;
+  for (let i = 0; i < 120 * 2; i++) stepVehicle(s, spec, { throttle: 1 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.speed < 2.5, `stalled engine should barely move, speed ${s.speed} (was ${vStall})`);
+  // cool the engine below the recovery threshold: stall clears
+  s.coolantTemp = 0.6;
+  for (let i = 0; i < 120; i++) stepVehicle(s, spec, { throttle: 0 }, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(s.overheatStall, false);
+  assert.equal(s.overheatTimer, 0);
+});
+test('failures: normal auto-shift driving does not damage the engine; legacy safe', async () => {
+  const spec = getVehicle('daily-awn');
+  const s = createVehicleState(spec);
+  for (let i = 0; i < 120 * 10; i++) stepVehicle(s, spec, { throttle: 0.8 }, 1 / 120, SURFACES.asphalt, {});
+  assert.ok(s.engineDamage < 0.02, `gentle driving should not hurt the engine, got ${s.engineDamage}`);
+  assert.equal(s.overheatStall, false);
+  const legacy = createVehicleState(spec);
+  delete legacy.engineDamage; delete legacy.overheatStall; delete legacy.overheatTimer;
+  stepVehicle(legacy, spec, { throttle: 0.5 }, 1 / 120, SURFACES.asphalt, {});
+  assert.equal(legacy.engineDamage, 0);
+  assert.equal(legacy.overheatStall, false);
+});
+
+// ---------- wheel/pedal/shifter adapters (task 7.2.2.1) ----------
+test('detectWheelLike: wheel ids match, standard pads and garbage do not', async () => {
+  const { detectWheelLike } = await import('../src/input.js');
+  assert.equal(detectWheelLike('Logitech G29 Driving Force Racing Wheel'), true);
+  assert.equal(detectWheelLike('Thrustmaster T300RS GT Edition'), true);
+  assert.equal(detectWheelLike('Fanatec CSL Elite Wheel Base'), true);
+  assert.equal(detectWheelLike('MOZA Racing Direct Drive'), true);
+  assert.equal(detectWheelLike('Xbox 360 Controller'), false);
+  assert.equal(detectWheelLike('Sony Wireless Controller'), false);
+  assert.equal(detectWheelLike('0514:0x28de (Xbox One)'), false);
+  assert.equal(detectWheelLike('Logitech Gamepad F310'), false, 'plain Logitech pad must not false-positive');
+  assert.equal(detectWheelLike(''), false);
+  assert.equal(detectWheelLike(null), false);
+  assert.equal(detectWheelLike(42), false);
+  assert.equal(detectWheelLike(undefined), false);
+});
+test('pedalFromAxis + mapWheelPad: layout mapping, clamps, garbage-safe', async () => {
+  const { pedalFromAxis, mapWheelPad } = await import('../src/input.js');
+  assert.equal(pedalFromAxis(-1), 0);
+  assert.equal(pedalFromAxis(1), 1);
+  assert.equal(pedalFromAxis(0), 0.5);
+  assert.equal(pedalFromAxis(NaN), 0);
+  assert.equal(pedalFromAxis(5), 1);
+  assert.equal(pedalFromAxis(-5), 0);
+  const btn = (pressed, value = 0) => ({ pressed, value });
+  const pad = {
+    id: 'Thrustmaster T300RS', connected: true,
+    axes: [0.5, 0.1, 1, -1], // steer .5, accel fully in, brake pedal resting
+    buttons: [btn(false), btn(false), btn(false), btn(false), btn(false), btn(true), btn(false), btn(false, 0.25)],
+  };
+  const m = mapWheelPad(pad);
+  assert.equal(m.wheelLike, true);
+  assert.equal(m.steer, 0.5);
+  assert.equal(m.throttle, 1); // pedal axis wins over trigger 0.25
+  assert.equal(m.brake, 0);
+  assert.equal(m.shiftUp, true);
+  assert.equal(m.shiftDown, false);
+  // triggers still honoured when pedal axes rest
+  const m2 = mapWheelPad({ id: 'x', axes: [0, 0, -1, -1], buttons: [btn(false), btn(false), btn(false), btn(false), btn(true), btn(false), btn(false, 0.8), btn(false, 0.3)] });
+  assert.equal(m2.throttle, 0.3);
+  assert.equal(m2.brake, 0.8);
+  assert.equal(m2.shiftDown, true);
+  // garbage shapes never throw and yield zeros
+  for (const junk of [null, undefined, {}, { axes: 'no', buttons: null }, { axes: [NaN, undefined], buttons: [null] }]) {
+    const g = mapWheelPad(junk);
+    assert.equal(g.steer, 0); assert.equal(g.throttle, 0); assert.equal(g.brake, 0);
+    assert.equal(g.shiftUp, false); assert.equal(g.wheelLike, false);
+  }
+  assert.equal(mapWheelPad({ id: 'Xbox 360 Controller', axes: [2], buttons: [] }).steer, 1, 'steer clamped');
+});
+test('pollGamepad: wheel-like pad feeds snapshot; standard pad path unchanged', async () => {
+  const { InputState } = await import('../src/input.js');
+  const btn = (pressed, value = 0) => ({ pressed, value });
+  const wheelPad = {
+    id: 'Logitech G923 Racing Wheel', connected: true,
+    axes: [-0.5, 0, 0.6, -1],
+    buttons: [btn(false), btn(false), btn(false), btn(false), btn(false), btn(false), btn(false), btn(false)],
+  };
+  const stdPad = {
+    id: 'Xbox 360 Controller', connected: true,
+    axes: [0.25, 0, -1, -1],
+    buttons: [btn(false), btn(false), btn(false), btn(false), btn(false), btn(true), btn(false, 0.4), btn(false, 0.9)],
+  };
+  const origDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  let installed = false;
+  try {
+    Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [wheelPad] }, configurable: true });
+    installed = true;
+  } catch { installed = false; }
+  try {
+    const inp = new InputState();
+    if (installed) {
+      const pad = inp.pollGamepad();
+      assert.ok(pad, 'wheel pad should be found');
+      assert.equal(inp.padKind, 'wheel');
+      let s = inp.snapshot();
+      assert.ok(s.steer < -0.1, `wheel steer should flow through calibration, got ${s.steer}`);
+      assert.ok(s.throttle > 0.5, `pedal axis throttle ${s.throttle}`);
+      // swap to a standard pad: legacy trigger path
+      Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [stdPad] }, configurable: true });
+      inp.pollGamepad();
+      assert.equal(inp.padKind, 'pad');
+      s = inp.snapshot();
+      assert.equal(s.throttle, 0.9);
+      assert.equal(s.brake, 0.4);
+      assert.equal(inp.shiftUpPressed, true, 'standard paddle edge still works');
+    } else {
+      // environment cannot stub navigator: pollGamepad must still be safe
+      assert.equal(inp.pollGamepad(), null);
+      assert.equal(inp.padKind, null);
+    }
+  } finally {
+    if (origDesc) { try { Object.defineProperty(globalThis, 'navigator', origDesc); } catch { /* ignore */ } }
+  }
+});
+
+// ---------- garage collection tracking (task 8.2.2.1 remainder, ADR-011) ----------
+test('collection: sanitizeProgress filters/dedupes/caps vehiclesDriven', async () => {
+  const { sanitizeProgress } = await import('../src/save.js');
+  assert.deepEqual(sanitizeProgress(null).vehiclesDriven, []);
+  assert.deepEqual(sanitizeProgress({}).vehiclesDriven, []);
+  const out = sanitizeProgress({ vehiclesDriven: ['daily-awn', 42, 'Bad Id', 'daily-awn', '', 'muscle-rwd', null, 'UPPER', 'a'.repeat(40)] });
+  assert.deepEqual(out.vehiclesDriven, ['daily-awn', 'muscle-rwd']);
+  const many = sanitizeProgress({ vehiclesDriven: Array.from({ length: 50 }, (_, i) => 'car-' + i) });
+  assert.equal(many.vehiclesDriven.length, 32);
+  assert.equal(many.vehiclesDriven[0], 'car-0');
+  assert.equal(many.vehiclesDriven[31], 'car-31');
+});
+test('collection: progressWithVehicle adds idempotently without mutating input', async () => {
+  const { progressWithVehicle } = await import('../src/save.js');
+  const p0 = { distanceMi: 5, topSpeedMph: 90, drives: 3, vehiclesDriven: ['daily-awn'] };
+  const p1 = progressWithVehicle(p0, 'muscle-rwd');
+  assert.deepEqual(p1.vehiclesDriven, ['daily-awn', 'muscle-rwd']);
+  assert.equal(p1.distanceMi, 5);
+  assert.deepEqual(p0.vehiclesDriven, ['daily-awn'], 'input not mutated');
+  const p2 = progressWithVehicle(p1, 'muscle-rwd');
+  assert.deepEqual(p2.vehiclesDriven, ['daily-awn', 'muscle-rwd'], 'idempotent');
+  for (const bad of ['', 'Bad', 42, null, undefined, 'a'.repeat(40)]) {
+    assert.deepEqual(progressWithVehicle(p1, bad).vehiclesDriven, ['daily-awn', 'muscle-rwd'], `bad id ${String(bad)} is a no-op`);
+  }
+  assert.deepEqual(progressWithVehicle(null, 'daily-awn').vehiclesDriven, ['daily-awn']);
+});
+test('collection: bankProgress preserves the list; migration round-trips', async () => {
+  const { bankProgress, migrateSave, DEFAULT_SETTINGS } = await import('../src/save.js');
+  const banked = bankProgress({ distanceMi: 1, topSpeedMph: 50, drives: 2, vehiclesDriven: ['daily-awn'] }, 2, 80);
+  assert.deepEqual(banked.vehiclesDriven, ['daily-awn']);
+  assert.equal(banked.distanceMi, 3);
+  const out = migrateSave({ ...DEFAULT_SETTINGS, progress: { distanceMi: 9, topSpeedMph: 100, drives: 5, vehiclesDriven: ['supercar-rwd', 'junk id'] } });
+  assert.deepEqual(out.progress.vehiclesDriven, ['supercar-rwd']);
+  const fresh = migrateSave(null);
+  assert.deepEqual(fresh.progress.vehiclesDriven, []);
+  fresh.progress.vehiclesDriven.push('daily-awn');
+  assert.deepEqual(DEFAULT_SETTINGS.progress.vehiclesDriven, [], 'defaults not polluted');
+  // legacy-shaped progress (no vehiclesDriven field) migrates cleanly
+  const legacy = migrateSave({ progress: { distanceMi: 3, topSpeedMph: 60, drives: 1 } });
+  assert.deepEqual(legacy.progress.vehiclesDriven, []);
+});
+
+// ---------- per-device input profiles (task 7.3 remainder) ----------
+test('device profiles: sanitize defaults and per-slot garbage handling', async () => {
+  const { sanitizeDeviceProfiles, DEVICE_PROFILE_SLOTS } = await import('../src/save.js');
+  assert.deepEqual(DEVICE_PROFILE_SLOTS, ['keyboard', 'gamepad']);
+  const d = sanitizeDeviceProfiles(null);
+  for (const slot of DEVICE_PROFILE_SLOTS) {
+    assert.equal(d[slot].calibration.steerDeadzone, 0.14);
+    assert.deepEqual(d[slot].keymap.throttle, ['KeyW', 'ArrowUp']);
+  }
+  const g = sanitizeDeviceProfiles({ keyboard: { calibration: { steerDeadzone: 99, steerExpo: NaN }, keymap: { throttle: ['bad code'] } }, gamepad: 'junk' });
+  assert.equal(g.keyboard.calibration.steerDeadzone, 0.4); // clamped by calibration sanitizer
+  assert.deepEqual(g.keyboard.keymap.throttle, ['KeyW', 'ArrowUp']); // invalid code -> default
+  assert.equal(g.gamepad.calibration.steerExpo, 1); // garbage slot -> defaults
+  assert.deepEqual(Object.keys(g).sort(), ['gamepad', 'keyboard']);
+});
+test('device profiles: snapshot/apply round-trip without aliasing', async () => {
+  const { snapshotDeviceProfile, applyDeviceProfile, sanitizeDeviceProfiles } = await import('../src/save.js');
+  const settings = {
+    inputCalibration: { steerDeadzone: 0.3, steerExpo: 1.6, pedalDeadzone: 0.1, pedalExpo: 1.2 },
+    keymap: { throttle: ['KeyI'], brake: ['KeyK'], steerLeft: ['KeyJ'], steerRight: ['KeyL'], handbrake: ['KeyH'] },
+    deviceProfiles: sanitizeDeviceProfiles(null),
+  };
+  const withKb = { ...settings, deviceProfiles: snapshotDeviceProfile(settings, 'keyboard') };
+  assert.equal(withKb.deviceProfiles.keyboard.calibration.steerDeadzone, 0.3);
+  assert.deepEqual(withKb.deviceProfiles.keyboard.keymap.throttle, ['KeyI']);
+  assert.equal(withKb.deviceProfiles.gamepad.calibration.steerDeadzone, 0.14, 'other slot untouched');
+  // mutate the live settings arrays: stored profile must not change (copies)
+  settings.keymap.throttle.push('KeyZ');
+  settings.inputCalibration.steerDeadzone = 0.01;
+  assert.deepEqual(withKb.deviceProfiles.keyboard.keymap.throttle, ['KeyI']);
+  assert.equal(withKb.deviceProfiles.keyboard.calibration.steerDeadzone, 0.3);
+  // apply restores the snapshot as active settings
+  const applied = applyDeviceProfile(withKb, 'keyboard');
+  assert.equal(applied.inputCalibration.steerDeadzone, 0.3);
+  assert.deepEqual(applied.keymap.throttle, ['KeyI']);
+  // mutating applied result must not corrupt the stored profile
+  applied.keymap.throttle.push('KeyQ');
+  assert.deepEqual(applied.deviceProfiles.keyboard.keymap.throttle, ['KeyI']);
+  // gamepad slot still defaults
+  const appliedPad = applyDeviceProfile(withKb, 'gamepad');
+  assert.equal(appliedPad.inputCalibration.steerDeadzone, 0.14);
+  assert.deepEqual(appliedPad.keymap.throttle, ['KeyW', 'ArrowUp']);
+});
+test('device profiles: invalid slot is a safe no-op; migration round-trips', async () => {
+  const { snapshotDeviceProfile, applyDeviceProfile, migrateSave, DEFAULT_SETTINGS } = await import('../src/save.js');
+  const settings = { inputCalibration: { steerDeadzone: 0.2, steerExpo: 1, pedalDeadzone: 0, pedalExpo: 1 }, keymap: null, deviceProfiles: null };
+  const snap = snapshotDeviceProfile(settings, 'steering-wheel');
+  assert.equal(snap.keyboard.calibration.steerDeadzone, 0.14, 'invalid slot leaves sanitized defaults');
+  const applied = applyDeviceProfile(settings, 'nope');
+  assert.equal(applied.inputCalibration.steerDeadzone, 0.2, 'invalid slot leaves active settings untouched');
+  const custom = {
+    keyboard: { calibration: { steerDeadzone: 0.22, steerExpo: 1.3, pedalDeadzone: 0, pedalExpo: 1 }, keymap: { throttle: ['KeyT'], brake: ['KeyG'], steerLeft: ['KeyF'], steerRight: ['KeyH'], handbrake: ['Space'] } },
+    gamepad: null,
+  };
+  const out = migrateSave({ ...DEFAULT_SETTINGS, deviceProfiles: custom });
+  assert.equal(out.deviceProfiles.keyboard.calibration.steerDeadzone, 0.22);
+  assert.deepEqual(out.deviceProfiles.keyboard.keymap.throttle, ['KeyT']);
+  assert.equal(out.deviceProfiles.gamepad.calibration.steerDeadzone, 0.14);
+  const legacy = migrateSave({ version: 2 });
+  assert.equal(legacy.deviceProfiles.keyboard.calibration.steerDeadzone, 0.14, 'legacy save gets default profiles');
+  const fresh = migrateSave(null);
+  fresh.deviceProfiles.keyboard.keymap.throttle.push('KeyZ');
+  assert.deepEqual(DEFAULT_SETTINGS.deviceProfiles.keyboard.keymap.throttle, ['KeyW', 'ArrowUp'], 'defaults not polluted');
+});
+
+// ---------- post-fx capability probe (task 5.5.2.1 probe / issue #12) ----------
+test('postfx probe: decision table across capability tiers', async () => {
+  const { probePostFx } = await import('../src/postfxProbe.js');
+  const desktop = { webgl2: true, floatRT: true, halfFloatRT: true, maxTextureSize: 16384, dpr: 2, mobile: false };
+  assert.equal(probePostFx(desktop).tier, 'bloom');
+  assert.equal(probePostFx(desktop).viable, true);
+  assert.equal(probePostFx({ ...desktop, floatRT: false }).tier, 'bloom', 'half-float alone suffices for bloom');
+  assert.equal(probePostFx({ ...desktop, floatRT: false, halfFloatRT: false }).tier, 'smaa-only', 'LDR-only caps bloom out');
+  assert.equal(probePostFx({ ...desktop, mobile: true, dpr: 3 }).tier, 'smaa-only', 'mobile high-dpr excludes bloom');
+  assert.equal(probePostFx({ ...desktop, mobile: true, dpr: 1.5 }).tier, 'bloom', 'mobile at low dpr may bloom');
+  assert.equal(probePostFx({ ...desktop, maxTextureSize: 1024 }).tier, 'none', 'tiny maxTex cannot host targets');
+  assert.equal(probePostFx({ ...desktop, maxTextureSize: 2048 }).tier, 'bloom', 'boundary 2048 passes');
+  assert.equal(probePostFx({ webgl2: false }).tier, 'none');
+  assert.equal(probePostFx({ webgl2: false }).viable, false);
+  // reasons always explain the decision
+  for (const caps of [desktop, { ...desktop, floatRT: false, halfFloatRT: false }, {}, null]) {
+    const r = probePostFx(caps);
+    assert.ok(Array.isArray(r.reasons) && r.reasons.length >= 1 && r.reasons.every(s => typeof s === 'string' && s.length > 0));
+  }
+});
+test('postfx probe: garbage caps degrade safely, summary formats', async () => {
+  const { probePostFx, summarizeCaps } = await import('../src/postfxProbe.js');
+  for (const junk of [null, undefined, 42, 'caps', [], { webgl2: 'yes', maxTextureSize: 'big', dpr: NaN }]) {
+    const r = probePostFx(junk);
+    assert.ok(['none', 'smaa-only', 'bloom'].includes(r.tier), `tier for ${String(junk)}`);
+    assert.equal(typeof r.viable, 'boolean');
+  }
+  assert.equal(probePostFx(null).tier, 'none');
+  assert.equal(probePostFx({ webgl2: true, maxTextureSize: NaN }).tier, 'none', 'NaN maxTex treated as 0');
+  const s = summarizeCaps({ webgl2: true, floatRT: true, halfFloatRT: false, maxTextureSize: 8192, dpr: 1.5, mobile: true });
+  assert.ok(s.includes('webgl2 yes') && s.includes('floatRT yes') && s.includes('halfFloat no') && s.includes('8192') && s.includes('1.50') && s.includes('mobile'));
+  assert.ok(summarizeCaps(null).includes('webgl2 no'));
+});
+
+// ---------- sky environment reflections model (task 5.5.1.1) ----------
+test('skyEnv: gradient stops are ordered, in-range, and day beats night', async () => {
+  const { skyGradientStops, daylightFactor, duskFactor } = await import('../src/skyEnv.js');
+  const lum = (c) => c[0] + c[1] + c[2];
+  for (const h of [0, 4, 6.5, 9, 12.5, 16, 18.5, 21, 24, -3, NaN, undefined]) {
+    const stops = skyGradientStops(h);
+    assert.equal(stops.length, 4);
+    assert.equal(stops[0].at, 0);
+    assert.equal(stops[3].at, 1);
+    for (let i = 1; i < stops.length; i++) assert.ok(stops[i].at > stops[i - 1].at, `stops ordered at h=${h}`);
+    for (const s of stops) for (const c of s.color) assert.ok(Number.isFinite(c) && c >= 0 && c <= 1, `color in range at h=${h}`);
+  }
+  const noonHor = skyGradientStops(12.5)[2].color;
+  const nightHor = skyGradientStops(0.5)[2].color;
+  assert.ok(lum(noonHor) > lum(nightHor) * 2, `noon horizon brighter: ${noonHor} vs ${nightHor}`);
+  assert.ok(lum(skyGradientStops(12.5)[0].color) > lum(skyGradientStops(0.5)[0].color), 'noon zenith brighter');
+  assert.equal(daylightFactor(12.5), 1);
+  assert.equal(daylightFactor(0.5), 0);
+  assert.ok(daylightFactor(9) > 0.3 && daylightFactor(9) < 0.8);
+  assert.ok(duskFactor(18.5) > duskFactor(12.5), 'dusk peaks at sunset');
+  assert.ok(duskFactor(6.2) > 0.7);
+});
+test('skyEnv: dusk horizon is warm, sun glow tracks the day arc', async () => {
+  const { skyGradientStops, sunGlow } = await import('../src/skyEnv.js');
+  const dusk = skyGradientStops(18.4)[2].color;
+  assert.ok(dusk[0] > dusk[1] && dusk[1] > dusk[2], `dusk horizon warm r>g>b: ${dusk}`);
+  const noon = skyGradientStops(12.5)[2].color;
+  assert.ok(noon[2] >= noon[0], `noon horizon cool: ${noon}`);
+  assert.equal(sunGlow(12).intensity, 1);
+  assert.equal(sunGlow(0).intensity, 0);
+  assert.ok(sunGlow(9).u < sunGlow(15).u, 'sun travels east to west across the canvas');
+  assert.ok(sunGlow(7).u >= 0 && sunGlow(7).u <= 1);
+  for (const h of [NaN, -5, 99]) {
+    const g = sunGlow(h);
+    assert.ok(Number.isFinite(g.u) && Number.isFinite(g.v) && Number.isFinite(g.intensity), `garbage hour ${h} safe`);
+  }
+});
+
+// ---------- streaming budgets (task 10.1.1.2) ----------
+test('streamBudgets: under/over budget per tier with boundaries', async () => {
+  const { evaluateBudgets, STREAM_BUDGETS } = await import('../src/streamBudgets.js');
+  const under = evaluateBudgets({ triangles: 100_000, calls: 100, chunks: 10 }, 'high');
+  assert.equal(under.ok, true);
+  assert.deepEqual(under.warnings, []);
+  assert.ok(under.utilization.triangles < 0.1);
+  const over = evaluateBudgets({ triangles: 2_000_000, calls: 900, chunks: 60 }, 'high');
+  assert.equal(over.ok, false);
+  assert.equal(over.warnings.length, 3);
+  assert.ok(over.warnings.some(w => w.includes('triangles')));
+  // exactly at budget is ok (utilization 1.0, not > 1)
+  const hb = STREAM_BUDGETS.high;
+  assert.equal(evaluateBudgets({ triangles: hb.triangles, calls: hb.calls, chunks: hb.chunks }, 'high').ok, true);
+  // higher tier tolerates what lower tier rejects
+  assert.equal(evaluateBudgets({ triangles: 500_000, calls: 300, chunks: 25 }, 'low').ok, false);
+  assert.equal(evaluateBudgets({ triangles: 500_000, calls: 300, chunks: 25 }, 'medium').ok, true);
+  assert.equal(evaluateBudgets({ triangles: 500_000, calls: 300, chunks: 25 }, 'high').ok, true);
+});
+test('streamBudgets: unknown tier falls back, garbage safe', async () => {
+  const { evaluateBudgets, STREAM_BUDGETS } = await import('../src/streamBudgets.js');
+  assert.equal(evaluateBudgets({}, 'ultra').tier, 'medium');
+  assert.equal(evaluateBudgets({}, 'ultra').budget, STREAM_BUDGETS.medium);
+  assert.equal(evaluateBudgets(null, null).ok, true);
+  assert.deepEqual(evaluateBudgets(null, null).utilization, { triangles: 0, calls: 0, chunks: 0 });
+  const g = evaluateBudgets({ triangles: NaN, calls: -5, chunks: 'x' }, 'low');
+  assert.deepEqual(g.utilization, { triangles: 0, calls: 0, chunks: 0 });
+  assert.equal(g.ok, true);
+  assert.equal(evaluateBudgets(undefined, '__proto__').tier, 'medium', 'proto key not a tier');
+  const mid = evaluateBudgets({ triangles: 300_000 }, 'medium');
+  assert.equal(mid.utilization.triangles, 0.5);
+});
+
+// ---------- volumetric shafts evaluation (task 5.5.3.1) ----------
+test('volumetric probe: dusk fog shafts, noon/storm none, quality caps', async () => {
+  const { evaluateShafts } = await import('../src/volumetricProbe.js');
+  const duskFog = evaluateShafts({ hour: 18.4, weather: 'fog', quality: 'high' });
+  assert.equal(duskFog.tier, 'shafts');
+  assert.ok(duskFog.intensity >= 0.45);
+  assert.equal(evaluateShafts({ hour: 6.2, weather: 'fog', quality: 'medium' }).tier, 'shafts', 'dawn fog works too');
+  assert.equal(evaluateShafts({ hour: 12.5, weather: 'fog', quality: 'high' }).tier, 'none', 'noon sun too high');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'storm', quality: 'high' }).tier, 'none', 'storm suppresses');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'fog', quality: 'low' }).tier, 'ambient', 'low quality caps at ambient');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'clear', quality: 'high' }).tier, 'ambient', 'clear air: ambient only');
+  assert.equal(evaluateShafts({ hour: 0.5, weather: 'fog', quality: 'high' }).tier, 'none', 'midnight: no sun');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'fog', quality: 'high', sunOccluded: true }).tier, 'none', 'occluded sun');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'rain', quality: 'high' }).tier, 'shafts', 'dusk rain haze');
+  for (const r of [duskFog, evaluateShafts({})]) {
+    assert.ok(r.intensity >= 0 && r.intensity <= 1);
+    assert.ok(Array.isArray(r.reasons) && r.reasons.length >= 1);
+  }
+});
+test('volumetric probe: garbage input safe, unknown weather/quality sane', async () => {
+  const { evaluateShafts } = await import('../src/volumetricProbe.js');
+  for (const junk of [null, undefined, 7, 'x', {}, { hour: NaN, weather: 9, quality: 'ultra' }, { hour: -99, weather: '__proto__' }]) {
+    const r = evaluateShafts(junk);
+    assert.ok(['none', 'ambient', 'shafts'].includes(r.tier), `tier for ${JSON.stringify(junk)}`);
+    assert.ok(Number.isFinite(r.intensity) && r.intensity >= 0 && r.intensity <= 1);
+  }
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'snow', quality: 'high' }).tier, 'ambient', 'unknown weather treated as clear');
+  assert.equal(evaluateShafts({ hour: 18.4, weather: 'fog', quality: 'ultra' }).tier, 'shafts', 'unknown quality treated as medium');
 });
 
 test('traffic right-of-way: junction yield picks perpendicular competitor, never parallel flow', () => {

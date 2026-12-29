@@ -2,6 +2,16 @@
 
 _Reconciled 2026-12-28 against live Git/GitHub state._
 
+**PR #345 reconciliation (2026-12-29, v0.2.29):** the v0.2.11–v0.2.28 branch
+line merged main's post-incident tree. Duplicate key-remap implementations
+canonicalised to mainline's strict whitelist version (branch UI/tests
+adapted; both suites retained, 186/186). Catalogue = 7 entries (pickup +
+C8 `corvette-c8` distinct-id). Screenshot pipeline (CI Chromium captures in
+`README.md`/`screenshots/`) and cockpit-camera fixes (v0.2.25–27) landed on
+this branch. Post-merge unblocked leaves: police patrol/pursuit adoption,
+LOD call-site wiring, 5.1.3.1 intersection resolver live wiring (pure
+modules tested, shipped `main.js` calls only the traffic.js yield today).
+
 ## Exact next atomic task
 
 **#35 remainder — player-facing right-of-way indication (HUD).**
