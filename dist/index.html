@@ -7385,6 +7385,79 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       chunkPropInstances.delete(k);
     }
 
+    // Road markings: thin raised quads along road centerlines and lane
+    // boundaries, instanced like roads/props for a single draw per chunk.
+    const chunkRoadMarkings = new Map();
+    // Transform a flat unit segment (x: -0.5..0.5, z: 0..1) into world space
+    // oriented along (dx,dz), scaled, with a lateral offset and y raise.
+    function markingTransform(cx, cz, dx, dz, halfWidth, segLen, yOffset, lateral) {
+      const dlen = Math.hypot(dx, dz) || 1;
+      const ux = dx / dlen, uz = dz / dlen;       // forward
+      const rx = uz, rz = -ux;                      // right (perpendicular)
+      // shift center laterally by `lateral` along the right axis
+      const ox = cx + rx * lateral, oz = cz + rz * lateral;
+      const sx = halfWidth * 2, sz = segLen;
+      return [
+        rx * sx, 0, ux * sz, 0,
+        0, 1, 0, 0,
+        rz * sx, 0, uz * sz, 0,
+        ox, yOffset, oz, 1,
+      ];
+    }
+    function buildRoadMarkings(ch) {
+      const t = [], c = [];
+      for (let ri = 0; ri < ch.roads.length; ri++) {
+        const r = ch.roads[ri];
+        const pts = r.points;
+        const halfWidth = r.width / 2;
+        const numLanes = DA.lanes ? DA.lanes.lanesForSurface(r.surface && r.surface.type) : 1;
+        const laneWidth = r.width / Math.max(1, numLanes);
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const dx = b[0] - a[0], dz = b[2] - a[2];
+          const segLen = Math.hypot(dx, dz) || 1;
+          const cx = (a[0] + b[0]) / 2, cz = (a[2] + b[2]) / 2;
+          // center line (white)
+          const cm = markingTransform(cx, cz, dx, dz, 0.05, segLen, 0.03, 0);
+          for (let v = 0; v < 16; v++) t.push(cm[v]);
+          const cc = [0.85, 0.85, 0.85, 1];
+          for (let v = 0; v < 4; v++) c.push(cc[v]);
+          // lane boundary lines (yellow) on multi-lane roads
+          if (numLanes > 1) {
+            for (let k = 1; k < numLanes; k++) {
+              const lateral = k * laneWidth - halfWidth;
+              const lm = markingTransform(cx, cz, dx, dz, 0.04, segLen, 0.03, lateral);
+              for (let v = 0; v < 16; v++) t.push(lm[v]);
+              const lc = [1.0, 0.8, 0.2, 1];
+              for (let v = 0; v < 4; v++) c.push(lc[v]);
+            }
+          }
+        }
+      }
+      return { transforms: new Float32Array(t), colors: new Float32Array(c), count: t.length / 16 };
+    }
+    function ensureRoadMarkings(ch) {
+      const k = DA.chunks.chunkKey(ch.cx, ch.cz);
+      if (chunkRoadMarkings.has(k)) return chunkRoadMarkings.get(k);
+      const m = buildRoadMarkings(ch);
+      if (m.count === 0) return null;
+      const tbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, tbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, m.transforms, gl.STATIC_DRAW);
+      const cbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, cbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, m.colors, gl.STATIC_DRAW);
+      const entry = { tbuf: tbuf, cbuf: cbuf, count: m.count };
+      chunkRoadMarkings.set(k, entry);
+      return entry;
+    }
+    function dropRoadMarkings(cx, cz) {
+      const k = DA.chunks.chunkKey(cx, cz);
+      const entry = chunkRoadMarkings.get(k);
+      if (entry) { gl.deleteBuffer(entry.tbuf); gl.deleteBuffer(entry.cbuf); }
+      chunkRoadMarkings.delete(k);
+    }
+
     // Per-chunk roadside props cache (for collision + rendering).
     const chunkProps = new Map();
     function propsForChunk(ch) {
@@ -7594,10 +7667,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
               dropTerrainBuffer(Number(parts[0]), Number(parts[1]));
               dropRoadInstances(Number(parts[0]), Number(parts[1]));
               dropPropInstances(Number(parts[0]), Number(parts[1]));
+              dropRoadMarkings(Number(parts[0]), Number(parts[1]));
               dropChunkProps(Number(parts[0]), Number(parts[1]));
             }
           }
-          for (const ch of chunkManager.activeChunks()) { ensureChunkBuffer(ch); ensureTerrainBuffer(ch); ensureRoadInstances(ch); ensurePropInstances(ch); }
+          for (const ch of chunkManager.activeChunks()) { ensureChunkBuffer(ch); ensureTerrainBuffer(ch); ensureRoadInstances(ch); ensurePropInstances(ch); ensureRoadMarkings(ch); }
           // sample surface under the vehicle
           const s = terrain.sampleSurface(vehicle.state.x, vehicle.state.z);
           vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
@@ -7739,10 +7813,45 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
         gl.uniform1i(prog.loc.uInstanced, 0);
       }
 
+      // Draw a chunk's road markings (center/lane lines) with one instanced
+      // draw. Reuses the unit road-segment quad geometry.
+      function drawRoadMarkings(entry) {
+        gl.uniform1i(prog.loc.uInstanced, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, roadSegmentBuf.pos);
+        const lp = gl.getAttribLocation(prog.program, 'aPos');
+        gl.enableVertexAttribArray(lp);
+        gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, roadSegmentBuf.nrm);
+        const ln = gl.getAttribLocation(prog.program, 'aNormal');
+        gl.enableVertexAttribArray(ln);
+        gl.vertexAttribPointer(ln, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, entry.tbuf);
+        const li = gl.getAttribLocation(prog.program, 'aInstance');
+        gl.enableVertexAttribArray(li);
+        gl.vertexAttribPointer(li, 4, gl.FLOAT, false, 64, 0);
+        gl.vertexAttribDivisor(li, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, entry.cbuf);
+        const lc = gl.getAttribLocation(prog.program, 'aColor');
+        gl.enableVertexAttribArray(lc);
+        gl.vertexAttribPointer(lc, 4, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(lc, 1);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, roadSegmentBuf.idx);
+        gl.drawElementsInstanced(gl.TRIANGLES, roadSegmentBuf.count, gl.UNSIGNED_SHORT, 0, entry.count);
+        gl.vertexAttribDivisor(li, 0);
+        gl.vertexAttribDivisor(lc, 0);
+        gl.uniform1i(prog.loc.uInstanced, 0);
+      }
+
       // world meshes (mode 0): terrain (elevated) then roads on top
       for (const entry of chunkTerrainBufs.values()) drawMesh(entry.buf, 0x3b6b3b, 0);
       drawMesh(groundBuf, 0x3b6b3b, 0);
       for (const entry of chunkRoadInstances.values()) drawRoadInstances(entry);
+      // road markings (center/lane lines) drawn on top of the road surface
+      for (const ch of chunkManager.activeChunks()) {
+        const k = DA.chunks.chunkKey(ch.cx, ch.cz);
+        const entry = chunkRoadMarkings.get(k);
+        if (entry) drawRoadMarkings(entry);
+      }
       // roadside props (trees, signs, buildings, ...): one instanced draw per
       // loaded chunk instead of one draw per prop.
       for (const ch of chunkManager.activeChunks()) {
