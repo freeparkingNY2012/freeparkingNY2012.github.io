@@ -9,8 +9,9 @@ import { GameAudio } from './audio.js';
 import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } from './perf.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 import { roadStripIndices } from './roadGeometry.js';
+import { suspensionVisual } from './suspension.js';
 
-const BUILD = '0.1.17';
+const BUILD = '0.1.18';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -501,7 +502,7 @@ function buildCarMesh(spec, opts = {}) {
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(spec.wheelRadius * 0.68, spec.wheelRadius * 0.68, 0.035, 18), discMat);
       disc.rotation.z = Math.PI / 2; disc.position.x = sx * 0.135;
       defG.add(tyre, hub, disc); spin.add(defG); steerG.add(spin); g.add(steerG);
-      wheels.push({ steerG, spin, defG, discMat, front });
+      wheels.push({ steerG, spin, defG, discMat, front, side: sx });
     }
   }
   g.userData.wheels = wheels;
@@ -514,15 +515,23 @@ function buildCarMesh(spec, opts = {}) {
     const tailGlow = new THREE.PointLight(0xff3030, 0, 12); tailGlow.position.set(0, 0.8, -L * 0.5); g.add(tailGlow);
     g.userData.tailGlow = tailGlow;
   }
+  // Keep the shell separate from the wheel groups so suspension travel is
+  // visible as body movement relative to the contact patches.
+  const bodyGroup = new THREE.Group();
+  const wheelChildren = new Set(wheels.map((w) => w.steerG));
+  for (const child of [...g.children]) if (!wheelChildren.has(child)) bodyGroup.add(child);
+  g.add(bodyGroup);
+  g.userData.bodyGroup = bodyGroup;
   return g;
 }
 function syncCarMesh(mesh, spec, state, steerVis) {
   mesh.position.set(state.x, groundHeight(state.x, state.z) + 0.02, state.z);
   mesh.rotation.set(0, state.heading, 0);
-  // Body lean/pitch visuals (suspension proxy)
-  const pitch = clamp(-state.throttle * 0.012 + state.brake * 0.02 + ((state.axleLoadR ?? 0.5) - (state.axleLoadF ?? 0.5)) * 0.05, -0.05, 0.07);
-  mesh.rotation.x = pitch;
-  mesh.rotation.z = clamp((state.yawRate || 0) * -state.speed * 0.0016, -0.05, 0.05);
+  // Four-corner suspension travel drives body height, pitch and roll.
+  const suspension = suspensionVisual(state);
+  mesh.rotation.x = suspension.pitch;
+  mesh.rotation.z = suspension.roll;
+  if (mesh.userData.bodyGroup) mesh.userData.bodyGroup.position.y = suspension.height;
   // Dirt + damage visuals (tasks 3.2.2.2/3.2.2.3), driven by physics state.
   const dirt = clamp(state.dirtLevel || 0, 0, 1);
   const dmgBody = clamp(state.damageBody || 0, 0, 1);
@@ -544,6 +553,8 @@ function syncCarMesh(mesh, spec, state, steerVis) {
   for (const w of mesh.userData.wheels || []) {
     w.spin.rotation.x = state.wheelSpin || 0;
     if (w.front) w.steerG.rotation.y = (steerVis || 0) * 0.5;
+    const cornerKey = `${w.front ? 'f' : 'r'}${w.side < 0 ? 'l' : 'r'}`;
+    if (w.defG) w.defG.position.y = (suspension.corners[cornerKey] || 0) * 0.35;
     // Tyre deformation: squash under load/slip/damage, bulge fore-aft.
     if (w.defG) {
       const axleLoad = w.front ? (state.axleLoadF ?? 0.5) : (state.axleLoadR ?? 0.5);

@@ -2,6 +2,7 @@
 // fully unit-testable. Angles in radians, speeds m/s, forces/impluse in SI.
 // This is a coherent arcade-sim model (SPEC §10): same model across depth
 // profiles; profiles change assists (ABS/TCS), steering smoothing and damage.
+import { createSuspensionState, ensureSuspensionState, stepSuspension } from './suspension.js';
 
 export const SURFACES = {
   asphalt: { mu: 1.0, rolling: 0.012, label: 'Asphalt' },
@@ -18,6 +19,7 @@ const finiteOr = (v, d) => (Number.isFinite(v) ? v : d);
 // Lazily initialise condition fields so states created by older code/tests
 // (or plain-object fakes in the renderer) remain safe to step.
 export function ensureConditionState(state) {
+  ensureSuspensionState(state);
   if (state.tyreTempF === undefined) state.tyreTempF = AMBIENT_TEMP_C;
   if (state.tyreTempR === undefined) state.tyreTempR = AMBIENT_TEMP_C;
   if (state.tyreWearF === undefined) state.tyreWearF = 0;
@@ -148,6 +150,7 @@ export function createVehicleState(spec) {
     axleLoadF: 0.5, axleLoadR: 0.5, // dynamic axle load fractions (sum 1)
     distance: 0,
     topSpeedSeen: 0,
+    suspension: createSuspensionState(),
   };
 }
 
@@ -279,6 +282,9 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}) {
   state.distance += Math.abs(state.speed) * dt;
   state.topSpeedSeen = Math.max(state.topSpeedSeen, Math.abs(state.speed));
   state.wheelSpin += (state.speed / spec.wheelRadius) * dt;
+
+  // Four-corner spring/damper travel follows the current axle/lateral loads.
+  stepSuspension(state, spec, dt, surface);
 
   // Brake cooling/heating proxy.
   const heatIn = state.brake * Math.min(1, speedAbsPre / 30) * dt * 0.12;

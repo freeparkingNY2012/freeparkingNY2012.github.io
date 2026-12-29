@@ -1,6 +1,6 @@
 {
   "name": "drive-america",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "private": true,
   "type": "module",
   "description": "Drive America — procedural American open-world driving simulator (standalone HTML, no WASM)",

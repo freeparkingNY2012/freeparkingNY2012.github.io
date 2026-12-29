@@ -41,7 +41,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | VEH-002 | Exterior models | Implemented | buildCarMesh → 3.2.1.1 | visual pass owed |
 | VEH-003 | Interior/cockpit/dashboard | Deferred | hood cam interim → 3.2.2.x | limitation |
 | VEH-004 | Functional lights | Implemented | emissive + spot headlight → 3.2.1.2 | night pass owed |
-| VEH-005 | Animated mech./suspension visuals | Implemented (lean proxy) | syncCarMesh → 3.2.1.3 | visual pass owed |
+| VEH-005 | Animated mech./suspension visuals | Implemented (four-corner travel + body/roll) | suspension.js + syncCarMesh bodyGroup/wheel travel → 3.2.1.3/4.2.2.1 (v0.1.18) | suspension unit tests ✓; visual pass owed |
 | VEH-006 | Wheel rotation/steer | Implemented | wheel groups → 3.2.1.4 | visual pass owed |
 | VEH-007 | Brake-disc glow/tyre deformation | Implemented | emissive brake discs (brakeTemp) + defG tyre squash (slip/load/damage) in syncCarMesh → 3.2.2.2 (v0.1.8) | physics condition tests ✓; visual pass owed #1 |
 | VEH-008 | Paint finishes/reflections | Implemented (standard material metalness) | paint mat → 3.2.1.5 | visual pass owed |
@@ -49,7 +49,7 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 
 ## Physics (SPEC §6) — pure core, unit-validated
 | PHY-001 | Mass/chassis/weight | Implemented | mass in stepVehicle → 4.1.1.1 | tests ✓ |
-| PHY-002 | Suspension | Implemented (load transfer + visual) | axleLoadF/R from prevAccel, drivenFactor grip, load pitch, suspension-damage grip loss → 4.2.2.1 (#10) | load-transfer + damage tests ✓; limitation: no travel/damping model yet |
+| PHY-002 | Suspension | Implemented (load transfer + four-corner spring/damper) | axleLoadF/R + suspension.js bounded travel/damping + driven-axle grip + body/wheel visuals → 4.2.2.1 (#10, v0.1.18) | load-transfer, travel, damping and integration tests ✓ |
 | PHY-003 | Steering (speed-sensitive lock) | Implemented | bicycle yaw → 4.3.1.1 | steering test ✓ |
 | PHY-004 | Tyres/grip/slip | Implemented | slip vs gripLimit × per-axle tyre temp/wear/pressure grip factors → 4.4.1.1 + 4.9.2.1 (v0.1.8) | wet/dry + thermal/tyre tests ✓ |
 | PHY-005 | Engine torque curve | Implemented | torqueFactor → 4.5.1.1 | bounded test ✓ |

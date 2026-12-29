@@ -55,7 +55,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 
 ## 4 Dynamics
 - 4.1 Mass — 4.1.1.1 ✅ spec.mass drives all forces [PHY-001]
-- 4.2 Suspension — 4.2.1.1 🔄 visual lean only + load-based pitch [PHY-002]; 4.2.2.1 🔄 longitudinal load transfer + driven-axle grip (#10, tested); travel/damping model still ⬜
+- 4.2 Suspension — 4.2.1.1 ✅ load-based pitch + four-corner body/roll visuals [PHY-002]; 4.2.2.1 ✅ longitudinal load transfer + driven-axle grip + bounded spring/damper travel (#10, tested, v0.1.18)
 - 4.3 Steering — 4.3.1.1 ✅ bicycle yaw + speed-sensitive lock [PHY-003] (tests)
 - 4.4 Tyres/surfaces — 4.4.1.1 ✅ grip limit + wheelspin loss [PHY-004];
   4.4.1.2 ✅ asphalt/wet/gravel/grass/sand table [PHY-010] (tests)

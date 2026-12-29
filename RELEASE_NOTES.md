@@ -1,5 +1,19 @@
 # Drive America — Release Notes
 
+## v0.1.18 — Four-corner suspension travel and damping
+- Added pure `src/suspension.js`: bounded four-corner spring/damper state,
+  load-dependent equilibrium travel, lateral load transfer, rough-surface
+  excitation, hard bump/droop stops, and renderer-friendly height/pitch/roll.
+- `src/physics.js` now steps suspension at every vehicle substep and lazily
+  initialises it for older/plain-object states.
+- `src/main.js` separates the vehicle shell from wheel groups; body height,
+  pitch, roll and wheel travel now come from the physics model instead of only
+  a cosmetic lean proxy.
+- Verified: **103/103 tests**, including acceleration/braking load transfer,
+  cornering load, damping settling, bounds and vehicle integration. Build +
+  standalone gate pass; browser visual confirmation is captured by the gallery
+  workflow.
+
 ## v0.1.17 — Browser-verified road rendering + reproducible effects
 - Fixed vertical road-ribbon triangle winding in `src/main.js` using pure,
   unit-tested `src/roadGeometry.js`; vertical roads were previously back-face
