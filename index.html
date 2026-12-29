@@ -6065,6 +6065,7 @@ DA.renderScene3D = (function () {
     wheelDetail: 10,
     chunkRadius: 4,
     chunkSize: 256,
+    precipStreaks: 520,
   };
 
   const G = () => DA.renderGeo3D;
@@ -6152,6 +6153,60 @@ DA.renderScene3D = (function () {
         needle: buf.upload(gl, buf.pack(geo.box(0.008, 0.05, 0.006, [0.95, 0.25, 0.2]))),
       };
       return cockpitMeshes;
+    }
+
+    // --- precipitation -----------------------------------------------------
+    // Rain and snow are drawn as a box of thin emissive slivers that is
+    // re-centred on the camera every frame, so the effect costs one mesh and
+    // one draw call regardless of how far the player has driven. Slivers are
+    // opaque rather than blended: no sorting, no double-blend seams, and the
+    // far side of the box fades naturally with the scene fog.
+    let precipMeshes = null;
+    function ensurePrecipitation() {
+      if (precipMeshes) return precipMeshes;
+      const rand = DA.rng && DA.rng.stream ? DA.rng.stream(0x9e37, "curtain") : null;
+      const next = rand ? () => rand.nextFloat() : (() => Math.random());
+      const box = { x: 26, y: 16, z: 46 };      // metres around the camera
+      const rain = buf.emptyGeo("rain");
+      const snow = buf.emptyGeo("snow");
+      const streaks = Math.max(60, Math.round(o.precipStreaks || 520));
+      for (let i = 0; i < streaks; i++) {
+        const x = (next() - 0.5) * box.x * 2;
+        const y = next() * box.y;
+        const z = (next() - 0.5) * box.z * 2 - 6;
+        const len = 0.5 + next() * 0.9;
+        const w = 0.014 + next() * 0.02;
+        // rain: long thin sliver falling; snow: short wide flake
+        geo.append(rain, geo.box(w, len, w, [0.78, 0.85, 0.95]), { x, y, z });
+        if (i % 2 === 0) geo.append(snow, geo.box(0.11, 0.11, 0.11, [0.92, 0.94, 0.98]), { x, y, z });
+      }
+      precipMeshes = {
+        rain: buf.upload(gl, buf.pack(rain)),
+        snow: buf.upload(gl, buf.pack(snow)),
+      };
+      return precipMeshes;
+    }
+
+    function drawPrecipitation(view, cam) {
+      const state = view.weather;
+      if (state !== "rain" && state !== "snow") return;
+      const meshes = ensurePrecipitation();
+      gl.useProgram(surfaceP.program);
+      uSurface.mat4("uViewProj", view.viewProj);
+      uSurface.f("uGrain", 0);
+      const fall = state === "rain" ? 26 : 2.4;
+      const spin = (view.time || 0) * (state === "rain" ? 0 : 0.7);
+      // Wrap the box vertically so the curtain is continuous as it falls.
+      for (let pass = 0; pass < 2; pass++) {
+        const off = -((view.time || 0) * fall) % 16;
+        let m = DA.math.M4.identity();
+        const drift = state === "snow" ? Math.sin((view.time || 0) * 0.6) * 2.5 : 0;
+        m = DA.math.M4.translate(m, [cam.position[0] + drift, cam.position[1] + off + pass * 16 - 8, cam.position[2] - 8]);
+        if (state === "snow") m = DA.math.M4.rotateY(m, spin);
+        uSurface.mat4("uModel", new Float32Array(m));
+        setSurfaceUniforms(view, 0.95, state === "rain" ? [0.72, 0.8, 0.9] : [0.95, 0.96, 1], 0);
+        (state === "rain" ? meshes.rain : meshes.snow).draw(view.stats);
+      }
     }
 
     // Environment uniforms shared by the surface and prop programs.
@@ -6375,6 +6430,7 @@ DA.renderScene3D = (function () {
       };
 
       gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+      view.time = frame.time || 0;
       view.wetness = frame.wetness === undefined ? o.wetness : frame.wetness;
       const fc = frame.fog.color;
       gl.clearColor(fc[0], fc[1], fc[2], 1);
@@ -6434,6 +6490,7 @@ DA.renderScene3D = (function () {
 
       }
       if (frame.cockpit && frame.cameraMode === "hood") drawCockpit(view, frame.cockpit);
+      drawPrecipitation(view, cam);
       void uProp;
 
       stats.frameMs = ((typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now()) - t0;

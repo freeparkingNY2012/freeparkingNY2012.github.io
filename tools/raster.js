@@ -557,26 +557,49 @@ function main() {
   const win = h.win;
   if (!DA.boot) throw new Error("DA.boot missing");
 
-  // Frames before capture: world build + streaming priming.
+  // Frames before capture: world build + streaming priming. boot() is deferred
+  // to a rAF tick, so DA.game.session does not exist until frames have pumped;
+  // forcing weather/camera earlier silently did nothing while still logging
+  // success, which made every --weather/--camera frame identical.
   const before = recorder.state.draws;
-  if (WEATHER) {
-    const wx = h.DA.game && h.DA.game.session && h.DA.game.session.world.weather;
-    if (wx) wx.setWeather(WEATHER, WEATHER === "clear" ? 0 : 0.85);
-    if (wx) wx._wet = WEATHER === "clear" ? 0 : 0.9;
-    console.log("weather forced: " + WEATHER);
-  }
-  if (TOD) {
-    const wx = h.DA.game && h.DA.game.session && h.DA.game.session.world.weather;
-    if (wx) wx.time = { dawn: 6.2 * 3600, morning: 9 * 3600, noon: 13 * 3600, dusk: 18.6 * 3600, night: 22.5 * 3600 }[TOD] || wx.time;
-    console.log("time of day forced: " + TOD);
-  }
   harness.pumpFrames(h, AFTER, 16.7);
   const setupDraws = recorder.state.draws - before;
+
+  const game0 = DA.game || {};
+  const session0 = game0.session;
+  const forced = { weather: null, wetness: null, camera: null, hour: null };
+  if (WEATHER || CAM || TOD) {
+    if (!session0) throw new Error("cannot force weather/camera: DA.game.session is missing after " + AFTER + " frames (mode=" + game0.mode + ")");
+  }
+  if (WEATHER && session0) {
+    const wx = session0.world.weather;
+    wx.setWeather(WEATHER, WEATHER === "clear" ? 0 : 1);
+    wx._wet = WEATHER === "clear" ? 0 : 1;
+    wx._nextChange = 1e9;          // hold the state for the whole capture
+    forced.weather = wx.state;
+    forced.wetness = +wx.surfaceWetness().toFixed(2);
+    if (forced.weather !== WEATHER) throw new Error("weather force failed: state is " + forced.weather + ", asked " + WEATHER);
+    console.log("weather forced: " + forced.weather + " (wetness " + forced.wetness + ")");
+  }
+  if (TOD && session0) {
+    // session.time is the clock the sky and lighting actually read.
+    const HOURS = { dawn: 6.2, morning: 9.4, noon: 12.5, dusk: 17.9, night: 22.5 };
+    if (HOURS[TOD] === undefined) throw new Error("unknown --tod " + TOD + " (want " + Object.keys(HOURS).join("/") + ")");
+    session0.time = HOURS[TOD] * 3600;
+    forced.hour = HOURS[TOD];
+    console.log("time of day forced: " + TOD + " (" + HOURS[TOD] + "h)");
+  }
+  if (CAM && session0) {
+    if (session0.setCamera) session0.setCamera(CAM);
+    else session0.cameraMode = CAM;
+    forced.camera = session0.cameraMode;
+    if (forced.camera !== CAM) throw new Error("camera force failed: mode is " + forced.camera + ", asked " + CAM);
+    console.log("camera forced: " + forced.camera);
+  }
 
   // Then drive: hold the throttle so the camera flies through the world.
   const segBefore = recorder.state.segments.length;
   win.dispatch("keydown", { code: "ArrowUp", key: "ArrowUp" });
-  if (CAM && h.DA.game && h.DA.game.session) h.DA.game.session.setCamera(CAM);
   harness.pumpFrames(h, DRIVE, 16.7);
   win.dispatch("keyup", { code: "ArrowUp", key: "ArrowUp" });
   const segments = recorder.finish();
@@ -600,8 +623,10 @@ function main() {
     draws: {},
     errors: [],
     speed: game.session ? Math.round(game.session.sim.state.speed * 3.6) : null,
+    camera: game.session ? game.session.cameraMode : null,
     position: game.session ? game.session.sim.state.position.map((v) => Math.round(v)) : null,
-    distance: game.distance ? Math.round(game.distance) : null,
+    distance: game.session ? Math.round(game.session.distance) : null,
+    forced,
     chunks: game.scene ? game.scene.resident : null,
     images: [],
   };
