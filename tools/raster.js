@@ -338,7 +338,9 @@ function drawRecord(t, rec, report) {
           const lam = Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]);
           const hemi = 0.5 + 0.5 * ny;
           for (let c = 0; c < 3; c++) {
-            const amb = grAmb[c] + (skyAmb[c] - grAmb[c]) * hemi;
+            let amb = grAmb[c] + (skyAmb[c] - grAmb[c]) * hemi;
+            const fl = 0.30 + (0.045 - 0.30) * night;   // mirrors ambFloor in shaders3d.js
+            if (amb < fl) amb = fl;
             col[c] = col[c] * (amb + sunColor[c] * lam);
           }
           const g = 1 + (hash(vi * 0.013 + inst * 3.1) - 0.5) * grain;
@@ -348,8 +350,21 @@ function drawRecord(t, rec, report) {
         if (night > 0.25 && rec.uniforms.uNight !== undefined && sem.instanced) {
           const kind = aScl ? (readAttr(aScl, inst, tmp), tmp[3]) : 0;
           if (kind === 1 && ny < 0.6) {
-            const cell = hash(Math.floor(wx * 0.6 + wz * 0.35) * 3.7 + Math.floor(wy * 0.5) * 11.3 + inst * 0.017);
-            if (cell > 0.52) { col[0] += 0.55 * night; col[1] += 0.42 * night; col[2] += 0.2 * night; }
+            const uu = wx * 0.6 + wz * 0.35, vv = wy * 0.5;
+            const cell = hash(Math.floor(uu) * 3.7 + Math.floor(vv) * 11.3 + inst * 0.017);
+            // The GPU lights only the pane rectangle inside each window cell
+            // (fract bands 0.18..0.84 / 0.22..0.78), i.e. about half of a facade.
+            // This rasteriser shades per vertex and a facade is a handful of big
+            // quads, so a per-vertex pane test is meaningless -- it lit whole
+            // walls gold at midnight. Use the analytic coverage instead: the
+            // pane area fraction (0.66 * 0.56 = 0.37) times the share of cells
+            // that are lit (hash > 0.52 of a uniform field = 0.48).
+            const PANE_COVER = 0.37 * 0.48;
+            if (cell > 0.52) {
+              col[0] += 0.55 * night * PANE_COVER * 2.2;
+              col[1] += 0.42 * night * PANE_COVER * 2.2;
+              col[2] += 0.2 * night * PANE_COVER * 2.2;
+            }
           }
         }
         // Headlight pool at night.

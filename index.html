@@ -5293,7 +5293,11 @@ void main() {
 
   float ndl = max(dot(n, normalize(uSunDir)), 0.0);
   float hemi = 0.5 + 0.5 * n.y;
-  vec3 ambient = max(mix(uGroundAmbient, uSkyAmbient, hemi), vec3(0.30));
+  // The floor keeps daytime geometry off the soot-black end of the palette,
+  // but it has to fade out at night or it overrides lightingFromSky()'s
+  // moonFloor entirely and every building stays sunlit at midnight.
+  vec3 ambFloor = mix(vec3(0.30), vec3(0.045), uNight);
+  vec3 ambient = max(mix(uGroundAmbient, uSkyAmbient, hemi), ambFloor);
   vec3 lit = base * (ambient + uSunColor * ndl);
 
   // Specular sheen; wet surfaces get a broad glossy sun reflection.
@@ -5470,7 +5474,11 @@ void main() {
 
   float ndl = max(dot(n, normalize(uSunDir)), 0.0);
   float hemi = 0.5 + 0.5 * n.y;
-  vec3 ambient = max(mix(uGroundAmbient, uSkyAmbient, hemi), vec3(0.30));
+  // The floor keeps daytime geometry off the soot-black end of the palette,
+  // but it has to fade out at night or it overrides lightingFromSky()'s
+  // moonFloor entirely and every building stays sunlit at midnight.
+  vec3 ambFloor = mix(vec3(0.30), vec3(0.045), uNight);
+  vec3 ambient = max(mix(uGroundAmbient, uSkyAmbient, hemi), ambFloor);
   vec3 lit = base * (ambient + uSunColor * ndl);
   vec3 v = normalize(uCamPos - vWorld);
   vec3 h = normalize(v + normalize(uSunDir));
@@ -5544,12 +5552,18 @@ void main() {
     const cloud = weatherState === "cloudy" ? 0.55 : weatherState === "rain" ? 0.78 : weatherState === "fog" ? 0.85 : weatherState === "snow" ? 0.72 : 0.1;
     const dim = 1 - cloud * 0.5;
     const ambientScale = 0.42 + 0.5 * sunUp;
+    // The sun must stop lighting the scene once it is below the horizon. sunDir
+    // keeps a horizontal component after sunset, and a vertical building facade
+    // has n.y = 0, so dot(n, sunDir) stays strongly positive: without this gate
+    // the far skyline was lit gold at midnight by a sun that had already set.
+    const dayGate = Math.max(0, Math.min(1, (skyParams.sunDir[1] + 0.04) / 0.16));
+    const sunScale = dim * dayGate;
     return {
       sunDir: skyParams.sunDir,
       sunColor: [
-        skyParams.sunColor[0] * (0.5 + 0.6 * sunUp) * dim,
-        skyParams.sunColor[1] * (0.47 + 0.61 * sunUp) * dim,
-        skyParams.sunColor[2] * (0.44 + 0.62 * sunUp) * dim,
+        skyParams.sunColor[0] * (0.5 + 0.6 * sunUp) * sunScale,
+        skyParams.sunColor[1] * (0.47 + 0.61 * sunUp) * sunScale,
+        skyParams.sunColor[2] * (0.44 + 0.62 * sunUp) * sunScale,
       ],
       skyAmbient: [
         skyParams.zenith[0] * ambientScale + moonFloor * 0.9,
