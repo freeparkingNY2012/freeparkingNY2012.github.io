@@ -1528,12 +1528,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
         ? DA.lanes.lanesForSurface(startRoadObj.surface && startRoadObj.surface.type)
         : 1;
       const lane = numLanes > 1 ? Math.floor(prng.next() * numLanes) : 0;
+      // lane follower for overtaking/lane-change decisions; laneVisual is
+      // eased toward the target lane so changes look smooth, not instant.
+      const follower = (typeof DA !== 'undefined' && DA.lanes) ? DA.lanes.createLaneFollower() : null;
+      if (follower) follower.setLane(lane, numLanes);
       const v = {
         id: nextId++,
         route: route,
         roadIndex: 0,
         t: t,
         lane: lane,
+        laneVisual: lane,
+        follower: follower,
         position: { x: pos.x, z: pos.z },
         speed: speed,
         surface: startRoadObj.surface,
@@ -1566,6 +1572,38 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
         v.lifetime += dt;
         if (v.lifetime > cfg.maxLifetime) { vehicles.splice(i, 1); continue; }
 
+        // Lane-change decisions: find vehicles on the same road ahead/behind,
+        // ask the follower whether a lane change is safe, and ease the
+        // visual lane toward the target so the move is smooth.
+        if (v.follower) {
+          const road = roadById.get(v.route[v.roadIndex]);
+          if (road) {
+            const numLanes = DA.lanes.lanesForSurface(road.surface && road.surface.type);
+            const myDist = v.t * roadLength(road.points);
+            const neighbors = [];
+            for (let j = 0; j < vehicles.length; j++) {
+              const other = vehicles[j];
+              if (other === v || other.roadIndex !== v.roadIndex) continue;
+              const or = roadById.get(other.route[other.roadIndex]);
+              if (!or || or.id !== road.id) continue;
+              const od = other.t * roadLength(or.points);
+              if (Math.abs(od - myDist) < 50) {
+                neighbors.push({ distance: od, lane: other.lane, speed: other.speed });
+              }
+            }
+            const dec = v.follower.decide({
+              currentLane: v.lane, lanes: numLanes,
+              myDistance: myDist, mySpeed: v.speed, neighbors: neighbors,
+            });
+            if (dec.change) v.lane = dec.toLane;
+          }
+        }
+        // ease the visual lane toward the target lane
+        if (v.laneVisual !== v.lane) {
+          v.laneVisual += (v.lane - v.laneVisual) * Math.min(1, dt * 2.0);
+          if (Math.abs(v.laneVisual - v.lane) < 0.02) v.laneVisual = v.lane;
+        }
+
         let remaining = v.speed * dt;
         let guard = 0;
         let despawn = false;
@@ -1596,7 +1634,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
         if (v.roadIndex < v.route.length) {
           const road = roadById.get(v.route[v.roadIndex]);
           if (road) {
-            const pos = lanePosition(road, v.t, v.lane);
+            const pos = lanePosition(road, v.t, v.laneVisual);
             v.position.x = pos.x; v.position.z = pos.z;
             v.surface = road.surface;
             v.yaw = roadYawAt(road.points, v.t);
