@@ -7,12 +7,12 @@ import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress, 
 import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeyBindings, REMAPPABLE_KEY_CODES, KEY_BINDING_ACTIONS, DEFAULT_KEY_BINDINGS } from './input.js';
 import { GameAudio } from './audio.js';
 import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } from './perf.js';
-import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
+import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt, shouldChangeLane, LANE_CHANGE_GAP_M } from './traffic.js';
 import { roadStripIndices } from './roadGeometry.js';
 import { suspensionVisual } from './suspension.js';
 import { buildCockpitMesh, syncCockpitMesh } from './cockpitMesh.js';
 
-const BUILD = '0.1.19';
+const BUILD = '0.1.20';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -649,6 +649,7 @@ function makeTrafficCar(i) {
     rng: mulberry32(999 + i * 77), spawnSerial: 0, cooldown: 0,
     route: [], routeNodes: [], waypointIndex: 0,
     active: false, heading: 0, wheelSpin: 0,
+    lane: 0, laneTarget: 0, laneOffset: 0, laneChangeTimer: 0,
   };
   traffic.push(t); return t;
 }
@@ -659,6 +660,7 @@ function seededTrafficRng(t) {
   return t.rng;
 }
 function respawnTraffic(t, px, pz, initial) {
+  t.lane = 0; t.laneTarget = 0; t.laneOffset = 0; t.laneChangeTimer = 0;
   const rng = seededTrafficRng(t);
   let startNode;
   if (initial) {
@@ -707,7 +709,36 @@ function stepTraffic(t, dt, px, pz) {
   const obstacleSlow = Math.hypot(player.x - t.x, player.z - t.z) < 16;
   const signalDistrict = districtAt(t.x, t.z, settings.seed);
   const signalsEnabled = signalDistrict === 'city' || signalDistrict === 'suburban' || signalDistrict === 'smalltown';
-  if (advanceRouteFollower(t, dt, { obstacleSlow, signalsEnabled, signalSeed: settings.seed, signalTimeSec: simTimeSec }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
+
+  // Lane changes are restricted to wide highway lines. A nearby vehicle ahead
+  // triggers an overtake only when the target lane has a conservative gap;
+  // intersections always inhibit the manoeuvre.
+  const routeTarget = t.route[t.waypointIndex];
+  const nearIntersection = !!routeTarget && Math.hypot(routeTarget.x - t.x, routeTarget.z - t.z) < 24;
+  const forwardX = Math.sin(t.heading), forwardZ = Math.cos(t.heading);
+  const rightX = -Math.cos(t.heading), rightZ = Math.sin(t.heading);
+  const blockedBy = (other) => {
+    const dx = other.x - t.x, dz = other.z - t.z;
+    const forward = dx * forwardX + dz * forwardZ;
+    const side = Math.abs(dx * rightX + dz * rightZ);
+    return forward > 2 && forward < 20 && side < 2.4;
+  };
+  const aheadBlocked = blockedBy(player) || traffic.some((other) => other !== t && other.active && blockedBy(other));
+  const targetLaneClear = Math.hypot(player.x - t.x, player.z - t.z) >= LANE_CHANGE_GAP_M &&
+    traffic.every((other) => other === t || !other.active || Math.hypot(other.x - t.x, other.z - t.z) >= LANE_CHANGE_GAP_M);
+  const rx = Math.round(t.x / ROAD_SPACING) * ROAD_SPACING;
+  const rz = Math.round(t.z / ROAD_SPACING) * ROAD_SPACING;
+  const roadLine = Math.abs(t.x - rx) < Math.abs(t.z - rz) ? rx : rz;
+  const laneChangesEnabled = isHighwayLine(roadLine);
+  t.laneChangeTimer = Math.max(0, (t.laneChangeTimer || 0) - dt);
+  if (!laneChangesEnabled && (t.lane || t.laneTarget)) { t.lane = 0; t.laneTarget = 0; }
+  if (laneChangesEnabled && t.laneChangeTimer <= 0) {
+    const nextLane = shouldChangeLane({ currentLane: t.lane || 0, speed: t.speed, aheadBlocked, targetLaneClear, nearIntersection });
+    if (nextLane !== (t.lane || 0)) {
+      t.lane = nextLane; t.laneTarget = nextLane; t.laneChangeTimer = 3;
+    }
+  }
+  if (advanceRouteFollower(t, dt, { obstacleSlow, signalsEnabled, laneChanges: true, signalSeed: settings.seed, signalTimeSec: simTimeSec }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
 
   t.wheelSpin += (t.speed / t.spec.wheelRadius) * dt;
   const st = { x: t.x, z: t.z, heading: t.heading, wheelSpin: t.wheelSpin, speed: t.speed, throttle: 0.3, brake: 0, yawRate: 0 };

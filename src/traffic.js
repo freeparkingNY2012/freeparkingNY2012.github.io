@@ -252,6 +252,21 @@ export function advanceRouteFollower(agent, dt, options = {}) {
   }
   if (agent.waypointIndex >= agent.route.length - 1 && dist < accept) return 'complete';
 
+  // Optional multi-lane motion. Route waypoints remain the deterministic
+  // centre of the cruising lane; a signed lateral offset moves the follower
+  // toward the passing lane without changing route planning or signal logic.
+  if (options.laneChanges && Number.isFinite(agent.laneTarget)) {
+    agent.laneOffset = stepLaneOffset(agent.laneOffset || 0, agent.laneTarget, stepDt);
+  }
+  if (Number.isFinite(agent.laneOffset) && Math.abs(agent.laneOffset) > 0.0001) {
+    const previous = agent.route[Math.max(0, agent.waypointIndex - 1)];
+    const baseTarget = agent.route[agent.waypointIndex];
+    const segmentHeading = headingBetween(previous, baseTarget);
+    const rightX = -Math.cos(segmentHeading), rightZ = Math.sin(segmentHeading);
+    target = { x: target.x + rightX * agent.laneOffset, z: target.z + rightZ * agent.laneOffset };
+    dx = target.x - agent.x; dz = target.z - agent.z; dist = Math.hypot(dx, dz);
+  }
+
   const desired = headingBetween(agent, target);
   let diff = desired - agent.heading;
   while (diff > Math.PI) diff -= 2 * Math.PI;
@@ -308,7 +323,7 @@ export function districtTrafficWeightAt(x, z, seed) {
 // ---------- lane changes (task 6.1.2.2 remainder, WRL-011) ----------
 // Pure helpers for multi-lane overtaking / return-to-lane decisions.
 // laneIndex 0 = inner/right cruising lane, 1 = outer/left passing lane.
-export const LANE_CHANGE_OFFSET_M = 3.2;
+export const LANE_CHANGE_OFFSET_M = 1.5;
 export const LANE_CHANGE_MIN_SPEED = 4.0; // m/s
 export const LANE_CHANGE_GAP_M = 14.0;    // clear gap required in target lane
 
@@ -321,9 +336,15 @@ export function shouldChangeLane({ currentLane = 0, speed = 0, aheadBlocked = fa
   return currentLane;
 }
 
+export function laneOffsetForLane(lane) {
+  // Cruising lane is the existing right-hand route. The passing lane moves
+  // toward the road centre by 1.5 m, staying on the same side of the road.
+  return lane === 1 ? -LANE_CHANGE_OFFSET_M : 0;
+}
+
 export function stepLaneOffset(currentOffset, targetLane, dt, rate = 1.8) {
   const cur = Number.isFinite(currentOffset) ? currentOffset : 0;
-  const target = targetLane === 1 ? LANE_CHANGE_OFFSET_M : 0;
+  const target = laneOffsetForLane(targetLane);
   const stepDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.25) : 0;
   const maxStep = Math.max(0.1, rate) * stepDt;
   const delta = target - cur;

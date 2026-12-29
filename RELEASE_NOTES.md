@@ -1,5 +1,15 @@
 # Drive America — Release Notes
 
+## v0.1.20 — Runtime highway lane changes
+- Connected the lane-change helpers to `advanceRouteFollower`: agents now steer
+  toward a signed passing-lane offset and smoothly return to the cruising lane.
+- Runtime decisions use nearby player/traffic obstruction, a conservative clear
+  gap, speed, and intersection inhibition. Manœuvres are restricted to wide
+  highway lines; leaving one smoothly returns the agent to the cruising lane.
+- Added follower integration coverage alongside decision and bounded-offset
+  tests. Full intersection priority negotiation remains a separate backlog item.
+- Verified: **105/105 tests**, build + standalone gate pass.
+
 ## v0.1.19 — Procedural cockpit and live dashboard
 - Added `src/cockpitMesh.js`: a vehicle-local interior shell, seats, windshield
   pillars, steering wheel, analogue speed/RPM gauges, gear display and brake
