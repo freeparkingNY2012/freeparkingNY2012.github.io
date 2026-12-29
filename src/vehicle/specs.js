@@ -51,6 +51,27 @@
       brakeForce: 30000,
       wheelInertia: 10,
     },
+    {
+      id: 'musclecar',
+      name: 'Muscle Coupe',
+      verified: false, // estimated
+      mass: 1700,
+      wheelbase: 2.7,
+      track: 1.65,
+      cgHeight: 0.58,
+      enginePower: 260000,
+      engineTorque: 420,
+      dragCoef: 0.34,
+      frontArea: 2.3,
+      tireGrip: 1.1,
+      suspensionTravel: 0.16,
+      springRate: 24000,
+      damperRate: 2200,
+      steerMax: 0.62,
+      steerRatio: 15,
+      brakeForce: 32000,
+      wheelInertia: 14,
+    },
   ];
 
   function get(id) { return VEHICLES.find(function (v) { return v.id === id; }); }
