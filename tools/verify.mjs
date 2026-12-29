@@ -1,5 +1,7 @@
-// One-command local verification mirroring CI. The build is allowed to refresh the
-// artifacts, but a stale before/after artifact is a failure, not a silent rewrite.
+// One-command local verification mirroring CI. Only `index.html` (the tracked,
+// Pages-served file) is compared before/after the build: `dist/` is git-ignored
+// build output, and the build no longer writes `index.html` — it is the
+// hand-authored DA engine (see CURRENT_STATE.md / DECISIONS.md).
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -56,16 +58,27 @@ function run(label, command, args) {
 run('Unit tests', 'npm', ['test']);
 run('Build standalone artifact', 'npm', ['run', 'build']);
 built = snapshot();
-run('Standalone / no-WASM / no-network gate', 'npm', ['run', 'check']);
+run('Standalone / no-WASM / no-network gates (build + committed index.html)', 'npm', ['run', 'check']);
+run('Inline-script syntax gate — committed index.html', 'node', ['tools/check-inline-scripts.mjs', 'index.html']);
 
 const stale = artifactPaths.filter((_, index) => !sameFile(before[index], built[index]));
-if (stale.length) {
-  fail(`artifact changed during fresh build (stale before verification): ${stale.join(', ')}. Review the diff and commit the regenerated artifact.`);
+run('Standalone gate — 3d.html (built artifact, Pages path)', 'node', ['tools/check-standalone.mjs', '3d.html']);
+
+// 3d.html is a committed copy of the built artifact so Pages can serve the
+// three.js game at a stable path. It MUST equal a fresh build; if this fails,
+// re-copy: cp dist/drive-america.html 3d.html
+{
+  const builtFile = absolute('dist/drive-america.html');
+  const committed = absolute('3d.html');
+  if (!existsSync(committed) || !readFileSync(builtFile).equals(readFileSync(committed))) {
+    fail('3d.html differs from a fresh build; run: cp dist/drive-america.html 3d.html and commit it');
+  }
+  console.log('\n==> 3d.html matches fresh build');
 }
 
-console.log('\n==> Committed artifact match');
-const diff = spawnSync('git', ['diff', '--exit-code', '--', ...artifactPaths], { cwd: root, stdio: 'inherit' });
-if (diff.error) fail(`git diff could not run: ${diff.error.message}`);
-if (diff.status !== 0) fail('committed artifact differs from the fresh build; regenerate and commit index.html');
+if (stale.length) {
+  fail(`index.html changed during the build (it must not be build output): ${stale.join(', ')}`);
+}
 
-console.log('\nVERIFY PASSED: tests, build, standalone gate, and artifact match.');
+console.log('\nVERIFY PASSED: tests, build, standalone gates, inline-script syntax gate.');
+console.log('Note: index.html is the hand-authored game; the gates prove self-containment and parseability, NOT gameplay.');

@@ -1,8 +1,11 @@
 # Drive America
 
 A realistic procedural American open-world driving simulator in **one
-self-contained HTML file** — no WASM, no downloads, no network. Open
-`index.html` in any WebGL2 browser (or visit the GitHub Pages site).
+self-contained HTML file per build** — no WASM, no downloads, no network. Open
+either build in any WebGL2 browser (or visit the GitHub Pages site):
+
+- **`/` — DA engine** (hand-authored single-file WebGL2 game; what Pages serves by default)
+- **`/3d.html` — three.js build** (built from `src/`; tested, deterministic)
 
 ## Play
 - **W/A/S/D** or arrows drive · **Space** handbrake · **C** camera ·
@@ -21,7 +24,8 @@ Vehicle figures are labelled stylised archetypes, not verified factory data.
 ```bash
 npm install
 npm test          # pure-core unit tests (physics, determinism, saves)
-npm run build     # -> index.html + dist/drive-america.html (single file)
+npm run build     # -> dist/drive-america.html (three.js build; index.html is NOT generated)
+cp dist/drive-america.html 3d.html   # keep the Pages copy in sync (CI enforces)
 npm run check     # standalone gate: no WASM / no external refs
 npm run dev       # build + serve on 0.0.0.0:8080
 ```
