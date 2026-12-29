@@ -56,7 +56,7 @@
       const r = s / peak;
       if (r <= 1) return 2 * r - r * r;          // rising to peak (value 1 at peak)
       const excess = (s - peak) / (sat - peak);  // 0..1+ beyond peak
-      return Math.max(0, 1 - 0.7 * Math.min(excess, 1.5)); // progressive loss
+      return Math.max(0, 1 - 0.35 * Math.min(excess, 1.5)); // progressive loss (lockup keeps ~60% of peak)
     }
 
     // Update the tire with current conditions. Returns {Fx, Fy}.

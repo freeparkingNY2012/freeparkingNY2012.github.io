@@ -95,10 +95,15 @@
     // --- Vehicle ---
     const spec = DA.specs.get('citycar') || DA.specs.VEHICLES[0];
     const vehicle = DA.physics.createVehicle(spec);
-    // place on a road centerline (restored from a saved save-state if present)
-    const startRoad = network.roads[0];
-    const sp = startRoad.points[Math.floor(startRoad.points.length / 2)];
-    vehicle.reset(sp[0], sp[2], 0);
+    // Place the car at the grid intersection nearest the origin, on a grid road.
+    // Grid roads are generated identically by network.generate and roadsInRegion
+    // (chunks), so the car is on-road for both rendering and surface sampling
+    // (avoids the off-road grip penalty from inconsistent road layouts).
+    const half = network.half, spacing = network.spacing;
+    const kk = Math.round(half / spacing);
+    const gx = -half + kk * spacing;
+    const gz = -half + kk * spacing;
+    vehicle.reset(gx, gz, 0); // face +z along the vertical grid road
     // restore persisted progress, then stream chunks around the start
     DA.save.load().then(function (saved) {
       if (saved && saved.vehicleId) {
@@ -110,7 +115,7 @@
         }
       }
     });
-    chunkManager.update(sp[0], sp[2]);
+    chunkManager.update(gx, gz);
     // auto-save progress periodically during play
     let saveTimer = 0;
     // telemetry: collect + validate each simulation step

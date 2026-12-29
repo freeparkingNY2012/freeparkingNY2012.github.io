@@ -89,65 +89,55 @@
       const vLong = vel.vLong, vLat = vel.vLat;
       const speed = Math.hypot(st.vx, st.vz);
 
-      // --- Drivetrain: transmission distributes engine torque to driven wheels ---
+      // --- Drivetrain: axle torque at the driven wheels (uses current wheel speeds) ---
       const engineTorque = s.engineTorque * st.throttle;
       const brakeTorque = s.brakeForce * st.brake * WHEEL_RADIUS;
-      const wheelInertia = (s.mass * 0.25) * WHEEL_RADIUS * WHEEL_RADIUS;
-      // Automatic gear selection based on engine RPM.
+      // Wheel rotational inertia (kg·m²). A realistic per-wheel value lets the
+      // wheel spin up to the grip-limited slip quickly; using a fraction of the
+      // vehicle mass per wheel would over-inert the wheel and starve traction.
+      const wheelInertia = s.wheelInertia || 1.5;
       if (transmission.state.auto) transmission.autoShift(Math.max(st.wheelAngVelL, st.wheelAngVelR));
       state.gear = transmission.state.gear;
       state.rpm = transmission.state.rpm;
-      // Distribute torque through the differential to left/right driven wheels.
       const axle = transmission.apply({
         engineTorque: engineTorque,
         wheelAngularVels: [st.wheelAngVelL, st.wheelAngVelR],
         dt: dt,
       });
-      // Apply per-side torque (drive torque minus brake), integrate angular velocity.
-      st.wheelAngVelL += (axle.left - brakeTorque) / wheelInertia * dt;
-      st.wheelAngVelR += (axle.right - brakeTorque) / wheelInertia * dt;
-      st.wheelAngVelL = Math.max(0, st.wheelAngVelL);
-      st.wheelAngVelR = Math.max(0, st.wheelAngVelR);
-      st.wheelAngularVel = (st.wheelAngVelL + st.wheelAngVelR) / 2;
 
-      // --- Slip ratio: driven wheel surface speed vs ground speed ---
-      // When starting from rest, allow slip to generate launch force (no zero guard).
-      const wheelSpeed = st.wheelAngularVel * WHEEL_RADIUS;
-      const denom = Math.max(Math.abs(vLong), 0.5);
-      let slipRatio = (wheelSpeed - vLong) / denom;
-      st.slipRatio = clamp(slipRatio, -1, 1);
-
-      // --- Slip angle: lateral velocity vs wheel heading (front wheels steer) ---
-      // Front wheels steer; rear wheels are aligned with heading.
-      const baseSlipAngle = -Math.atan2(vLat, Math.max(Math.abs(vLong), 0.1));
-      const frontSlip = baseSlipAngle + st.steer;
-      const rearSlip = baseSlipAngle;
-      st.slipAngle = frontSlip;
-
-      // --- Suspension: compute per-corner normal loads ---
-      // load transfer from longitudinal accel (estimated pre-tire for normal load)
+      // --- Suspension: per-corner normal loads (independent of wheel spin) ---
       const prevLongAccel = st.longAccel;
       const loadTransfer = (prevLongAccel * s.cgHeight / s.wheelbase) / GRAVITY; // dimensionless fraction
       const frontLoad = 0.5 + loadTransfer;
       const rearLoad = 0.5 - loadTransfer;
       const cornerLoads = [frontLoad, frontLoad, rearLoad, rearLoad]; // FL,FR,RL,RR
-      const cornerSusp = [0, 1, 2, 3];
       for (let i = 0; i < 4; i++) {
         const gravityForce = s.mass * GRAVITY * cornerLoads[i] * 0.25;
-        const target = gravityForce / s.springRate;
         const k = s.springRate, c = s.damperRate;
         const f = -k * st.susp[i] - c * st.suspVel[i] + gravityForce;
         st.suspVel[i] += f / (s.mass * 0.25) * dt;
         st.susp[i] += st.suspVel[i] * dt;
         if (st.susp[i] < 0) { st.susp[i] = 0; st.suspVel[i] = 0; }
         if (st.susp[i] > s.suspensionTravel) { st.susp[i] = s.suspensionTravel; st.suspVel[i] = 0; }
-        // set normal load for this tire (spring force at this corner)
-        tires[cornerSusp[i]].state.normalLoad = Math.max(0, k * st.susp[i] + gravityForce * 0.5);
+        tires[i].state.normalLoad = Math.max(0, k * st.susp[i] + gravityForce * 0.5);
       }
       st.rideHeight = s.cgHeight - (st.susp[0] + st.susp[1] + st.susp[2] + st.susp[3]) * 0.25;
 
+      // --- Slip ratio & angle from the CURRENT wheel speed & velocity ---
+      // When starting from rest, allow slip to generate launch force (no zero guard).
+      const wheelSpeed = st.wheelAngularVel * WHEEL_RADIUS;
+      const denom = Math.max(Math.abs(vLong), 0.5);
+      let slipRatio = (wheelSpeed - vLong) / denom;
+      st.slipRatio = clamp(slipRatio, -1, 1);
+      // Slip angle: lateral velocity vs wheel heading (front wheels steer).
+      const baseSlipAngle = -Math.atan2(vLat, Math.max(Math.abs(vLong), 0.1));
+      const frontSlip = baseSlipAngle + st.steer;
+      const rearSlip = baseSlipAngle;
+      st.slipAngle = frontSlip;
+
       // --- Tire forces (per corner) ---
       let totalFx = 0, totalFy = 0;
+      const cornerFx = [0, 0, 0, 0];
       const slipAngles = [frontSlip, frontSlip, rearSlip, rearSlip];
       for (let i = 0; i < 4; i++) {
         const tireInput = {
@@ -156,15 +146,29 @@
           normalLoad: tires[i].state.normalLoad,
         };
         const f = tires[i].update(dt, tireInput);
+        cornerFx[i] = f.Fx;
         totalFx += f.Fx;
         totalFy += f.Fy;
       }
       st.tireFx = totalFx; st.tireFy = totalFy;
 
+      // --- Update wheel angular velocity WITH the tire reaction torque ---
+      // The tire's longitudinal force acts at the contact patch, producing a
+      // reaction torque (Fx * radius) on the driven wheel that opposes the
+      // drive torque. Without this the wheels spin up unboundedly (wheelspin)
+      // while the car creeps, because the tire force never feeds back to the
+      // wheel. Subtracting it couples wheel spin to traction and limits slip.
+      const reactionL = cornerFx[0] * WHEEL_RADIUS;
+      const reactionR = cornerFx[1] * WHEEL_RADIUS;
+      st.wheelAngVelL += (axle.left - brakeTorque - reactionL) / wheelInertia * dt;
+      st.wheelAngVelR += (axle.right - brakeTorque - reactionR) / wheelInertia * dt;
+      st.wheelAngVelL = Math.max(0, st.wheelAngVelL);
+      st.wheelAngVelR = Math.max(0, st.wheelAngVelR);
+      st.wheelAngularVel = (st.wheelAngVelL + st.wheelAngVelR) / 2;
+
       // --- Rolling + aerodynamic drag (opposes motion), applied along velocity ---
       const drag = 0.5 * s.dragCoef * s.frontArea * speed * speed;
       const rollRes = s.mass * GRAVITY * 0.012 * (st.onRoad ? 1 : 1.8);
-      // drag/roll oppose the direction of motion
       let dragFx = 0, dragFz = 0;
       if (speed > 0.001) {
         const ux = st.vx / speed, uz = st.vz / speed;

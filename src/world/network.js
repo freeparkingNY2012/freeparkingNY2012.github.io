@@ -183,19 +183,23 @@
       return roads[roads.length - 1];
     }
 
-    // Interior grid roads: vertical lines at x = i*spacing, horizontal at z = j*spacing.
-    const iLo = Math.ceil(minX / spacing), iHi = Math.floor(maxX / spacing);
-    const jLo = Math.ceil(minZ / spacing), jHi = Math.floor(maxZ / spacing);
-    // Determine perimeter lines (highway) vs interior (arterial).
+    // Interior grid roads. Grid lines are at -half + k*spacing (k = 0..2*hi),
+    // matching network.generate so chunk roads and the full network share the
+    // same centerlines (seam-consistent; otherwise a car placed on a generate
+    // road would be off-road relative to the chunk roads used for sampling).
     const hi = Math.round(half / spacing);
-    for (let i = iLo; i <= iHi; i++) {
-      const x = i * spacing;
-      const isPerimeter = (i === -hi || i === hi);
+    const kLo = Math.max(0, Math.ceil((minX + half) / spacing));
+    const kHi = Math.min(2 * hi, Math.floor((maxX + half) / spacing));
+    for (let k = kLo; k <= kHi; k++) {
+      const x = -half + k * spacing;
+      const isPerimeter = (k === 0 || k === 2 * hi);
       addRoad(x, minZ, x, maxZ, isPerimeter ? SURFACE.HIGHWAY : SURFACE.ARTERIAL);
     }
-    for (let j = jLo; j <= jHi; j++) {
-      const z = j * spacing;
-      const isPerimeter = (j === -hi || j === hi);
+    const mLo = Math.max(0, Math.ceil((minZ + half) / spacing));
+    const mHi = Math.min(2 * hi, Math.floor((maxZ + half) / spacing));
+    for (let m = mLo; m <= mHi; m++) {
+      const z = -half + m * spacing;
+      const isPerimeter = (m === 0 || m === 2 * hi);
       addRoad(minX, z, maxX, z, isPerimeter ? SURFACE.HIGHWAY : SURFACE.ARTERIAL);
     }
 

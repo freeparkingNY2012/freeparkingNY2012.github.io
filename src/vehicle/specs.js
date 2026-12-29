@@ -28,6 +28,7 @@
       steerMax: 0.6,         // rad, steering lock
       steerRatio: 14,
       brakeForce: 26000,
+      wheelInertia: 12,
     },
     {
       id: 'sportscar',
@@ -48,6 +49,7 @@
       steerMax: 0.7,
       steerRatio: 13,
       brakeForce: 30000,
+      wheelInertia: 10,
     },
   ];
 

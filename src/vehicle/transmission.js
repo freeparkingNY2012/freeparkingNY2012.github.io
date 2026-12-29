@@ -16,8 +16,8 @@
   };
 
   const DEFAULTS = {
-    gears: [3.5, 2.4, 1.6, 1.1, 0.85, 0.68],  // gear ratios (descending)
-    finalDrive: 3.9,                          // final drive ratio
+    gears: [3.0, 2.0, 1.5, 1.1, 0.85, 0.7],  // gear ratios (descending)
+    finalDrive: 2.1,                          // final drive ratio
     shiftUpRpm: 6200,                          // automatic upshift RPM
     shiftDownRpm: 3200,                        // automatic downshift RPM
     diffType: DIFF.OPEN,
