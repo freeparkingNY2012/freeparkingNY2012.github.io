@@ -14,13 +14,17 @@
     el.innerHTML =
       '<div class="hud-speed"><span id="hudSpeed">0</span><small>mph</small></div>' +
       '<div class="hud-limit" id="hudLimit"></div>' +
-      '<div class="hud-bars"><div class="bar throttle" id="hudThr"></div><div class="bar brake" id="hudBrk"></div></div>' +
+      '<div class="hud-bars"><div class="bar throttle" id="hudThr"></div><div class="bar brake" id="hudBrk"></div>' +
+      '<div class="bar rpm" id="hudRpm"></div></div>' +
+      '<div class="hud-gear" id="hudGear">P</div>' +
       '<div class="hud-hint">W/S throttle & brake · A/D steer · Esc pause</div>';
 
     const speedEl = el.querySelector('#hudSpeed');
     const limitEl = el.querySelector('#hudLimit');
     const thrEl = el.querySelector('#hudThr');
     const brkEl = el.querySelector('#hudBrk');
+    const rpmEl = el.querySelector('#hudRpm');
+    const gearEl = el.querySelector('#hudGear');
 
     const mpsToMph = 2.23694;
     function update(veh) {
@@ -29,6 +33,12 @@
       limitEl.textContent = st.speedLimit != null ? (st.speedLimit + ' mph limit') : '';
       thrEl.style.width = Math.round(st.throttle * 100) + '%';
       brkEl.style.width = Math.round(st.brake * 100) + '%';
+      // RPM bar (redline at the transmission's shift-up RPM)
+      const maxRpm = (veh.transmission && veh.transmission.params && veh.transmission.params.shiftUpRpm) ? veh.transmission.params.shiftUpRpm : 7000;
+      const rpm = st.rpm || 0;
+      rpmEl.style.width = Math.max(0, Math.min(100, (rpm / maxRpm) * 100)) + '%';
+      // gear: D when stopped/idling low, otherwise G + gear number
+      gearEl.textContent = st.speed < 0.5 && st.throttle <= 0 ? 'P' : ('G' + (st.gear || 1));
     }
 
     return {

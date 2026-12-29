@@ -105,10 +105,21 @@
     const trafficSpec = DA.specs.get('citycar') || DA.specs.VEHICLES[0];
     const TRAFFIC_SCALE = trafficSpec.wheelbase * 1.4;
 
-    // --- Vehicle ---
-    const spec = DA.specs.get('citycar') || DA.specs.VEHICLES[0];
-    const vehicle = DA.physics.createVehicle(spec);
-    // Place the car at the grid intersection nearest the origin, on a grid road.
+    // --- Audio ---\n    // Engine + environment synthesis. Audio starts muted until the player\n    // takes a gesture (pressing Drive), per browser autoplay policy.
+    const audioCore = DA.audio.createAudioCore({ storage: (typeof localStorage !== 'undefined' ? localStorage : null) });
+    audioCore.load();
+    const engineSound = DA.engine.createEngineSound(audioCore, null);
+    const envSound = DA.environment.createEnvironmentSound(audioCore, null);
+    function startAudio() {
+      if (!audioCore.available()) return;
+      audioCore.start();
+      audioCore.resume();
+      engineSound.start();
+      envSound.start();
+    }
+    function stopAudio() { engineSound.stop(); envSound.stop(); }
+
+    // --- Vehicle ---\n    // Start position: the grid intersection nearest the origin, on a grid road.
     // Grid roads are generated identically by network.generate and roadsInRegion
     // (chunks), so the car is on-road for both rendering and surface sampling
     // (avoids the off-road grip penalty from inconsistent road layouts).
@@ -116,24 +127,51 @@
     const kk = Math.round(half / spacing);
     const gx = -half + kk * spacing;
     const gz = -half + kk * spacing;
-    vehicle.reset(gx, gz, 0); // face +z along the vertical grid road
+
+    // Vehicle + its rendered meshes. `spec`/`vehicle`/buffers are swappable so
+    // the garage can pick a different vehicle at any time; every closure below
+    // (sim loop, render) reads the current bindings.
+    let spec = DA.specs.get('citycar') || DA.specs.VEHICLES[0];
+    let vehicle = DA.physics.createVehicle(spec);
+    let carBodyBuf = null, carGlassBuf = null, carWheelsBuf = null;
+
+    function loadVehicle(id) {
+      const newSpec = DA.specs.get(id) || DA.specs.VEHICLES[0];
+      spec = newSpec;
+      vehicle = DA.physics.createVehicle(spec);
+      vehicle.reset(gx, gz, 0); // face +z along the vertical grid road
+      const meshes = DA.vehiclemesh.buildVehicleMeshes(spec);
+      // free the old buffers (WebGL GL objects) before re-uploading
+      if (carBodyBuf) gl.deleteBuffer(carBodyBuf.pos);
+      if (carGlassBuf) gl.deleteBuffer(carGlassBuf.pos);
+      if (carWheelsBuf) gl.deleteBuffer(carWheelsBuf.pos);
+      carBodyBuf = DA.meshes.upload(gl, meshes.body);
+      carGlassBuf = DA.meshes.upload(gl, meshes.glass);
+      carWheelsBuf = DA.meshes.upload(gl, meshes.wheels);
+      lastValidState = null;
+      return vehicle;
+    }
     // restore persisted progress, then stream chunks around the start
     DA.save.load().then(function (saved) {
       if (saved && saved.vehicleId) {
         const savedSpec = DA.specs.get(saved.vehicleId);
-        if (savedSpec && savedSpec.id !== spec.id) {
-          // a different vehicle was saved; just restore position, keep current spec
+        if (savedSpec) {
+          // resume in the saved vehicle, restoring its position
+          loadVehicle(savedSpec.id);
           DA.save.applyTo(vehicle, saved);
           chunkManager.update(vehicle.state.x, vehicle.state.z);
         }
       }
     });
+    // (initial vehicle loaded just below, after telemetry state is declared)
     chunkManager.update(gx, gz);
     // auto-save progress periodically during play
     let saveTimer = 0;
     // telemetry: collect + validate each simulation step
     const telemetry = DA.telemetry.createTelemetry();
     let lastValidState = null;
+    // build the initial vehicle + meshes now that all closure bindings exist
+    loadVehicle(spec.id);
 
     // --- Renderer state ---
     const prog = DA.gl.createProgram(gl, VS, FS);
@@ -176,11 +214,7 @@
       if (!positions.length) return null;
       return { positions: positions, normals: normals, indices: indices, color: 0x3a3f47 };
     }
-    // Vehicle body/wheels/glass meshes (vehicle-local space, scaled by car transform).
-    const vehicleMeshes = DA.vehiclemesh.buildVehicleMeshes(spec);
-    const carBodyBuf = DA.meshes.upload(gl, vehicleMeshes.body);
-    const carGlassBuf = DA.meshes.upload(gl, vehicleMeshes.glass);
-    const carWheelsBuf = DA.meshes.upload(gl, vehicleMeshes.wheels);
+    // Vehicle body/wheels/glass meshes are created by loadVehicle() above.
 
     // Per-chunk terrain mesh buffers: key -> {buf}. Built from the chunk heightfield
     // with distance-based LOD. Rebuilt when chunks load/unload.
@@ -283,7 +317,7 @@
       const b = document.createElement('button');
       b.className = 'btn vehicle-btn';
       b.textContent = v.name + (v.verified ? '' : ' (estimated)');
-      b.addEventListener('click', function () { flow.show('drive'); });
+      b.addEventListener('click', function () { loadVehicle(v.id); flow.show('drive'); });
       vlist.appendChild(b);
     });
     flow.settingsListEl().innerHTML = '<p>Performance tiers and input calibration arrive in later phases.</p>';
@@ -347,6 +381,10 @@
           acc -= DT; steps++;
         }
         hud.update(vehicle);
+        // audio: engine follows RPM/throttle, environment follows speed/surface
+        const st = vehicle.state;
+        engineSound.update(st.rpm || 0, input.state.throttle || 0);
+        envSound.update({ speed: st.speed, surface: st.surfaceType || 'arterial', weather: 'clear' });
         // auto-save every ~10s of play time
         saveTimer += DT;
         if (saveTimer >= 10) {
@@ -456,8 +494,8 @@
     const origShow = flow.show.bind(flow);
     flow.show = function (name) {
       origShow(name);
-      if (name === 'drive') { hud.show(); running = true; paused = false; last = performance.now(); traffic.spawn(); }
-      else { hud.hide(); running = (name === 'pause'); }
+      if (name === 'drive') { hud.show(); running = true; paused = false; last = performance.now(); traffic.spawn(); startAudio(); }
+      else { hud.hide(); stopAudio(); running = (name === 'pause'); }
     };
 
     // pause on Escape during drive
@@ -469,7 +507,7 @@
     flow.show('boot');
     running = false;
     requestAnimationFrame(frame);
-    return { flow: flow, vehicle: vehicle, terrain: terrain, network: network, traffic: traffic };
+    return { flow: flow, get vehicle() { return vehicle; }, get spec() { return spec; }, terrain: terrain, network: network, traffic: traffic, loadVehicle: loadVehicle };
   }
 
   return { start: start };
