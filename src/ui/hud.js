@@ -15,6 +15,7 @@
       '<div class="hud-speed"><span id="hudSpeed">0</span><small>mph</small></div>' +
       '<div class="hud-limit" id="hudLimit"></div>' +
       '<div class="hud-speeding" id="hudSpeeding"></div>' +
+      '<div class="hud-offroad" id="hudOffroad"></div>' +
       '<div class="hud-bars"><div class="bar throttle" id="hudThr"></div><div class="bar brake" id="hudBrk"></div>' +
       '<div class="bar rpm" id="hudRpm"></div></div>' +
       '<div class="hud-gear" id="hudGear">P</div>' +
@@ -24,6 +25,7 @@
     const speedEl = el.querySelector('#hudSpeed');
     const limitEl = el.querySelector('#hudLimit');
     const speedingEl = el.querySelector('#hudSpeeding');
+    const offroadEl = el.querySelector('#hudOffroad');
     const thrEl = el.querySelector('#hudThr');
     const brkEl = el.querySelector('#hudBrk');
     const rpmEl = el.querySelector('#hudRpm');
@@ -45,6 +47,16 @@
         speedingEl.textContent = '';
         if (speedingEl.classList) speedingEl.classList.remove('active');
         else speedingEl.className = (speedingEl.className || '').replace(' active', '');
+      }
+      // off-road warning: grip and speed are reduced off the pavement
+      if (!st.onRoad) {
+        offroadEl.textContent = 'OFF-ROAD';
+        if (offroadEl.classList) offroadEl.classList.add('active');
+        else offroadEl.className = (offroadEl.className || '') + ' active';
+      } else {
+        offroadEl.textContent = '';
+        if (offroadEl.classList) offroadEl.classList.remove('active');
+        else offroadEl.className = (offroadEl.className || '').replace(' active', '');
       }
       thrEl.style.width = Math.round(st.throttle * 100) + '%';
       brkEl.style.width = Math.round(st.brake * 100) + '%';
