@@ -139,7 +139,10 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   WIRED: ambient patrol cruisers spawn on the road graph, route and drive
   like traffic, obey signals/yield/LOD, collide gently with the player;
   pool of 2 in driving + menu backdrop [WRL-0046/0047] — issue #295
-  5.2.2.1 🔄 pursuit interaction — src/traffic/pursuit.js (state machine + termination, tests; wiring post-#345) [WRL-0048/0049] — issue #296 stays open for wiring
+  5.2.2.1 ✅ pursuit interaction — src/traffic/pursuit.js (state machine +
+  termination) WIRED: inline speeding/bust block replaced by the policy
+  machine; engage on alert, bust/escape transitions drive HUD + interceptor
+  [WRL-0048/0049] — issue #296
   8.2.3.1 ✅ known-limitations registry — LIMITATIONS.md; traceability files reference it [SYS-0008]
   8.1.2.1 ✅ Pages deployment check — DEPLOYMENT.md + live markup fetch 2026-12-28
   (served; browser pass owed #1) [SYS-0004]

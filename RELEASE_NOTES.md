@@ -1,6 +1,18 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/a89f3142) — Pursuit policy adoption (5.2.2.1, #296)
+
+- The inline speeding/bust block in `src/main.js` is replaced by the
+  DOM-free pursuit state machine from `src/traffic/pursuit.js`:
+  sustained speeding (2.2 s) alerts and engages the interceptor,
+  close + nearly-stationary for 1.6 s busts, police >250 m behind for
+  8 s escapes, and 6 s cooldown resets. `handlePursuitTransitions`
+  maps stage changes onto HUD/toasts; `stepPolice` is now pure
+  movement + rendering. Browser probe: sustained city speeding engages
+  the pursuit HUD with zero page errors.
+- Verification: `npm test` 159/159, build + standalone gate pass.
+
 ## Unreleased (branch arena/a89f3142) — Police patrol wiring (5.2.1.1, #295)
 
 - `src/traffic/police.js` policy wired into the game: a pool of 2 ambient
