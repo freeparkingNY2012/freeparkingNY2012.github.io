@@ -1383,7 +1383,8 @@ const camPos = new THREE.Vector3(30, 16, 40);
 
 function animate() {
   requestAnimationFrame(animate);
-  const rawDt = Math.min(0.1, clock.getDelta());
+  // Frames up to 0.25 s are fully simulated so the car keeps real-time speed on slow machines.
+  const rawDt = Math.min(0.25, clock.getDelta());
   simTimeSec += rawDt; // world clock for signal phases (also runs in menus)
   signalTimer += rawDt;
   if (signalTimer > 0.25) { signalTimer = 0; updateSignalHeads(); }
@@ -1428,7 +1429,8 @@ function animate() {
     const wheelGround = [[wbP / 2, -trP], [wbP / 2, trP], [-wbP / 2, -trP], [-wbP / 2, trP]].map(([ax, lat]) =>
       groundHeight(player.x + fxP * ax + rxP * lat, player.z + fzP * ax + rzP * lat) - gCentre);
     // stability assist: damp yawRate influence by trimming steering at speed
-    const sub = 4;
+    // At least 4 substeps per frame; more when frames are long so each substep stays <= 1/240 s.
+    const sub = Math.max(4, Math.ceil(rawDt * 240 - 1e-9));
     for (let i = 0; i < sub; i++) {
       // PHY-RDS: grade of the road under the car along its heading
       const gr = (groundHeight(player.x + Math.sin(player.heading) * 2.5, player.z + Math.cos(player.heading) * 2.5)

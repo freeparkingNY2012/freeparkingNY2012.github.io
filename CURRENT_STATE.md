@@ -1,5 +1,12 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Session note (branch arena/aa48883f): slow-frame driving and browser smoke test
+- Three.js build (`src/main.js`): the frame cap was 0.1 s with a fixed 4 substeps, so the car ran in slow motion below ~10 fps. Frames now simulate up to 0.25 s, and substeps rise to keep each at or below 1/240 s. At normal frame rates the substep count stays at 4.
+- `tools/smoke/browser_smoke.cjs` (not in `npm test`; needs a Chromium binary via `CHROME_PATH`): loads the artifact, clicks Enter then Free Drive, holds W for 6 s, and checks the HUD speed (`#speedNum`) is above 15. Last run: 16 mph, no console errors.
+- Not yet measured: a before/after comparison of the frame-cap change on the 3D build, and performance at normal frame rates.
+- The 2D canvas prototype was superseded by main's 3D line and is no longer changed on this branch.
+
+
 ## Incident 2026-12-28 — main force-pushed to the 2D build; recovery on this branch
 - `main` was force-pushed to `bd212d7` ("restore playable top-down driving
   build (2D canvas, works without WebGL)", v0.1.4-era tree) and release
