@@ -18,7 +18,7 @@ import { skyGradientStops, sunGlow } from './skyEnv.js';
 import { evaluateBudgets } from './streamBudgets.js';
 import { evaluateShafts } from './volumetricProbe.js';
 
-const BUILD = '0.2.24';
+const BUILD = '0.2.25';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -697,7 +697,7 @@ function buildCockpit(spec) {
   const column = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 8), dashMat);
   column.rotation.x = 1.15; column.position.set(-W * 0.17, 0.87, L * 0.215); group.add(column);
   // A-pillars + rear-view mirror
-  for (const sx of [-1, 1]) add(GEO.box, dashMat, 0.05, 0.8, 0.05, sx * W * 0.43, 1.15, L * 0.10, 0.35);
+  for (const sx of [-1, 1]) add(GEO.box, dashMat, 0.05, 0.8, 0.05, sx * W * 0.35, 1.18, L * 0.16, 0.35);
   add(GEO.box, MAT.hub, 0.26, 0.09, 0.03, 0, 1.3, L * 0.12, 0.2);
   group.visible = false;
   return { group, speedNeedle, rpmNeedle, wheelSpin, warnRed, warnAmber };
@@ -931,7 +931,7 @@ const rainGeo = new THREE.BufferGeometry();
   for (let i = 0; i < RAIN_N; i++) { arr[i * 3] = (Math.random() - 0.5) * 90; arr[i * 3 + 1] = Math.random() * 45; arr[i * 3 + 2] = (Math.random() - 0.5) * 90; }
   rainGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
 }
-const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaac4dd, size: 0.55, transparent: true, opacity: 0.55 }));
+const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaac4dd, size: 0.15, transparent: true, opacity: 0.5 }));
 rain.visible = false; rain.frustumCulled = false;
 scene.add(rain);
 
@@ -1622,8 +1622,13 @@ function animate() {
   if (mode === 'driving' || mode === 'paused') {
     if (playerMesh.userData.cockpit) playerMesh.userData.cockpit.group.visible = settings.camera === 'hood';
     if (settings.camera === 'hood') {
+      // Driver eye point: just inside the cab, behind the dash. (The old
+      // offset sat over the hood itself, whose sky-reflecting top face
+      // filled the frame — caught by the CI screenshot pipeline.)
       const fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
-      camera.position.copy(playerMesh.position).add(fwd.clone().multiplyScalar(playerSpec.length * 0.18)).add(new THREE.Vector3(0, 1.12, 0));
+      const eyeY = Math.max(1.18, Math.min(1.45, playerSpec.height * 0.88));
+      camera.position.copy(playerMesh.position).addScaledVector(fwd, playerSpec.length * 0.02);
+      camera.position.y = playerMesh.position.y + eyeY;
       camera.lookAt(camera.position.clone().add(fwd.multiplyScalar(10)));
       camera.fov = lerp(camera.fov, 66 + Math.abs(player.speed) * 0.12, 0.05); camera.updateProjectionMatrix();
       syncCockpit(playerSpec, player, player.steering);

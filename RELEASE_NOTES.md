@@ -551,3 +551,13 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - README gains a Screenshots gallery fed from `screenshots/` (frames
   committed from CI captures; re-run the workflow any time to refresh).
 - No game behaviour change. Verification: `npm test` + build/check/verify.
+
+## v0.2.25 — Hood-camera fix (found by the screenshot pipeline)
+- The hood/driver camera sat over the hood itself (z=+0.18L, y=1.12):
+  the paint's sky-reflecting top face filled the frame and the cockpit
+  (dash/gauges/wheel, authored around a driver eye point) was unusable.
+  Eye point is now inside the cab (z=+0.02L, y≈0.88×height clamped
+  1.18–1.45), A-pillars moved into the frustum edges. Verified via
+  re-captured CI frame 04-cockpit.
+- Rain points 0.55 → 0.15 size (near-camera flakes were huge squares).
+- Verification: `npm test` + build/check/verify; cockpit frame re-captured.
