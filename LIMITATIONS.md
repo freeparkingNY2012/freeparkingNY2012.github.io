@@ -84,14 +84,18 @@ Statuses: **DEFERRED** (scheduled later, issue exists) ·
 - **PLATFORM (Pages)** — GitHub Pages serves the artifact; no server means
   no authoritative leaderboard, accounts, or cross-device save sync. Saves
   are local only (ADR-006).
-- **DA ENGINE (2026-12-29, retired)** — A hand-authored single-file WebGL2
-  game ("DA engine") was deployed live to Pages for roughly two hours on
-  2026-12-29 (`main` history 56551c8..dadfb04) with no in-repo sources, no
-  tests, and no browser gameplay pass; CI was red throughout that window.
-  PR #368 (84d745a) retired it and restored the built three.js artifact
-  (verify + CI green; headless-Chromium gameplay reported, not repeated
-  here). Treat any cached copies of those deploys as unverified builds; no
-  release was ever cut from them.
+- **DA ENGINE (2026-12-29, live at / side-by-side)** — A hand-authored
+  single-file WebGL2 game ("DA engine") was deployed live to Pages on
+  2026-12-29 via direct `deploy: publish …` commits with no in-repo sources,
+  no tests, and no browser gameplay pass; CI was red throughout those windows
+  (56551c8..dadfb04, 560c1ef, 26cb053). PR #368 (84d745a) briefly restored
+  the built three.js artifact (verify + CI green; headless-Chromium gameplay
+  reported, not repeated here), but the deploy loop re-published the DA
+  engine each time. Side-by-side resolution: `/` = DA engine (hand-maintained,
+  gated on self-containment + parse only), `/3d.html` = the built three.js
+  artifact (`cmp`-enforced against a fresh build). The maintainer is
+  playtesting both; the product decision is tracked in #369. Treat all DA
+  engine builds as unverified; no release was ever cut from them.
 
 ## Rejected (considered and not adopted — with rationale)
 

@@ -12,15 +12,21 @@ Runs, in order (any non-zero exit aborts the gate):
 1. **Unit tests** — `npm test` (node:test over `tests/*.test.js`,
    `tests/*.mjs`, `tests/unit/traffic/*.test.js`; currently 145 tests).
 2. **Build** — `npm run build` (esbuild → `dist/drive-america.html` +
-   root `index.html`; one self-contained, non-WASM file).
+   `dist/drive-america.html`; one self-contained, non-WASM file. Root
+   `index.html` is NOT generated (it is the hand-authored DA engine).
 3. **Standalone gate** — `npm run check` (`tools/check-standalone.mjs`):
    fails on any WebAssembly, any external runtime reference
    (scripts/styles/images/fonts/fetch/XHR/WebSocket/import()), and on a
    missing artifact. SYS-0002/0003.
-4. **Artifact match** — committed `index.html` / `dist/drive-america.html`
-   must equal the fresh build byte-for-byte. A stale artifact is a
-   failure, not a silent rewrite (the build may refresh artifacts, but
-   verify then fails so the human reviews and commits).
+4. **Artifact match (3d.html)** — committed `3d.html` must equal the fresh
+   build byte-for-byte (`cmp`). A stale artifact is a failure; re-copy
+   `dist/drive-america.html` → `3d.html` and commit.
+5. **Standalone gate — committed `index.html`** — same no-WASM/no-network
+   check (`tools/check-standalone.mjs index.html`).
+6. **Inline-script syntax gate — `index.html`** — compile-only parse of the
+   inline `<script>` block (`tools/check-inline-scripts.mjs`, `vm.Script`);
+   body never executes. Gates 5–6 prove self-containment/parseability, not
+   gameplay.
 
 CI mirrors the same four steps on every push and pull request
 (`.github/workflows/ci.yml`, job `verify`); PRs are merged only with the

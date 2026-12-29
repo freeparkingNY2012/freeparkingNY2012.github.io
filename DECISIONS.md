@@ -75,6 +75,37 @@ work, tracked in TASKS.md (parallel backlog section).
   (where WebGPU is available behind/without flags) and Safari; record adapter
   limits, one-triangle success, and a measured instancing/shadow sanity
   benchmark before considering any renderer work.
+## ADR-010 — Pages serves the deterministic built artifact; DA-engine episode recorded (2026-12-29)
+- Context: after PRs #365/#366, `main` accumulated the direct
+  `deploy: publish Drive America build …` series (56551c8 → dadfb04), which
+  incrementally replaced the built three.js `index.html` with a hand-authored
+  single-file WebGL2 game ("DA engine", ~51 inline-module sections; author
+  "Drive America <drive-america@localhost>", co-author arena-ai-coding-agent).
+  Its module sources were never in this repository. CI was red on `main` from
+  8a50a27 through dadfb04: the "committed artifact == fresh build" gate cannot
+  pass for a hand-authored file. Reverting those deploys unilaterally was
+  avoided; the artifact contract was, however, considered for splitting
+  (build → dist/ only; hand-authored index.html gated on self-containment +
+  parse) on branch arena/64186e6a — but PR #368 landed first and restored the
+  original contract instead: `index.html` regenerated from the three.js
+  sources (deterministic esbuild), dead `src/ui/app.js` removed, CI green
+  (run 52430689443), headless-Chromium gameplay reported in the PR body
+  (25/21 mph after 6 s throttle; not independently observed here).
+- Decision: KEEP the original built-artifact contract. Pages' `index.html` is
+  the deterministic output of `npm run build` and must equal a fresh build
+  (CI + `npm run verify` enforce this, byte-for-byte). The DA engine is
+  retired, not adopted: its sources do not exist in-repo, it had no tests,
+  and its gameplay was never verified here. It remains recoverable from
+  `main` history (56551c8..dadfb04). The split-contract design is NOT adopted.
+- Non-goals / still owed (tracked in #369): policy on direct `deploy: publish`
+  commits vs mandatory PR review; where feature work lands from here.
+- Status: Superseded in shape, same honesty goal (2026-12-29 side-by-side):
+  Pages serves `/` as the hand-authored DA engine (gated on self-containment +
+  parse, not byte-equality — the split blocked by #368 in the morning) AND
+  `/3d.html` as the built artifact (enforced byte-for-byte). The maintainer is
+  playtesting both to pick which stays. The original "built artifact at /"
+  decision was unmaintainable against the deploy loop; see CURRENT_STATE 2026-12-29 (b).
+
 ## ADR-011 — Garage collection is informational; no unlock locks (2026-12-28)
 _(Renumbered from ADR-010 at the v0.2.30 merge: mainline ADR-010 is the built-artifact contract / DA-engine episode record.)_
 - SPEC/MASTER_PROMPT define lifetime progress (distance/top-speed/drives,
