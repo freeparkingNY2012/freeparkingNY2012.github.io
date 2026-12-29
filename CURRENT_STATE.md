@@ -3,7 +3,7 @@
 ## Verified in this Node sandbox (no browser available here)
 - Baseline restored with `npm ci`; `npm run build` ✅ (~805 KiB single file)
 - `npm run check` ✅ standalone gate (no WASM, no external runtime refs)
-- `npm test` ✅ **97/97 pass** combined suites (incl. cockpit helper, fixed-step chunking soak from PRs #336/#159, thermal/tyre/damage + cloud placement suites added v0.1.8, spatial/interior audio suite added v0.1.9, wheel-adapter suite added v0.1.10, benchmark-profile suite added v0.1.11, key-remap tests added v0.1.12, settings-preset suite added v0.1.13)
+- `npm test` ✅ **99/99 pass** combined suites (incl. cockpit helper, fixed-step chunking soak from PRs #336/#159, thermal/tyre/damage + cloud placement suites added v0.1.8, spatial/interior audio suite added v0.1.9, wheel-adapter suite added v0.1.10, benchmark-profile suite added v0.1.11, key-remap tests added v0.1.12, settings-preset suite added v0.1.13)
   (determinism, physics, load transfer, saves/progress, and traffic routing:
   adjacent-node shortest paths, right-hand lane offsets, sampled on-road
   routes, seeded goals, multi-turn follower completion, signal phases +
@@ -13,7 +13,7 @@
   (https://freeparkingny2012.github.io/) — deployment configuration only,
   **not** in-browser playability.
 
-## Shipped through v0.1.16 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
+## Shipped through v0.1.17 (real behaviour; see REQUIREMENT_TRACEABILITY.md)
 Procedural chunk-streamed world (seeded terrain, grid+interstate roads,
 7 district types), 5 driveable archetype vehicles, pure-model physics with
 surfaces/ABS/TCS/manual+auto gears and longitudinal load transfer, **graph-
@@ -34,7 +34,7 @@ generated 1,669-row `REQUIREMENT_TRACEABILITY_FULL.md`, and CI workflow
 three.js line in `src/*.js`; consolidating the two pure cores is future work.
 
 ## NOT yet verified (owed, Phase 9 — never claim otherwise)
-- Real-browser/device play pass (#1–#6, #14): visuals, console errors,
+- Software-WebGL browser smoke (#1 partial): boot, menu, free drive, visible road surfaces, zero console errors (v0.1.17). Full real-browser/device play pass (#1–#6, #14): visuals, console errors,
   gamepad, touch, chunk-crossing feel, low-end performance.
 - In-browser boot/drive confirmation on the live Pages URL (#7 remainder).
 

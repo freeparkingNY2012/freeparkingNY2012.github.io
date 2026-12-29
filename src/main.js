@@ -8,8 +8,9 @@ import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeyBindings,
 import { GameAudio } from './audio.js';
 import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } from './perf.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
+import { roadStripIndices } from './roadGeometry.js';
 
-const BUILD = '0.1.16';
+const BUILD = '0.1.17';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -55,6 +56,7 @@ sun.shadow.camera.far = 900; sun.shadow.bias = -0.0004;
 scene.add(sun); scene.add(sun.target);
 
 // ---------- procedural textures (canvas, no assets) ----------
+const textureRng = mulberry32((settings.seed ^ 0x7a11c0de) >>> 0);
 function canvasTex(size, draw, rx = 1, ry = 1) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   draw(c.getContext('2d'), size);
@@ -65,9 +67,9 @@ function canvasTex(size, draw, rx = 1, ry = 1) {
 }
 function speckle(ctx, s, n, colors, aMax = 0.25) {
   for (let i = 0; i < n; i++) {
-    ctx.fillStyle = colors[(Math.random() * colors.length) | 0];
-    ctx.globalAlpha = Math.random() * aMax;
-    ctx.fillRect(Math.random() * s, Math.random() * s, 1 + Math.random() * 3, 1 + Math.random() * 3);
+    ctx.fillStyle = colors[(textureRng() * colors.length) | 0];
+    ctx.globalAlpha = textureRng() * aMax;
+    ctx.fillRect(textureRng() * s, textureRng() * s, 1 + textureRng() * 3, 1 + textureRng() * 3);
   }
   ctx.globalAlpha = 1;
 }
@@ -90,7 +92,7 @@ const buildingTex = canvasTex(256, (ctx, s) => {
   ctx.fillStyle = '#8d9299'; ctx.fillRect(0, 0, s, s);
   speckle(ctx, s, 900, ['#7c828a', '#9aa0a6'], 0.3);
   for (let y = 10; y < s - 14; y += 26) for (let x = 8; x < s - 12; x += 24) {
-    ctx.fillStyle = Math.random() < 0.22 ? '#bfe0f2' : '#39424d';
+    ctx.fillStyle = textureRng() < 0.22 ? '#bfe0f2' : '#39424d';
     ctx.fillRect(x, y, 14, 16);
   }
 }, 1, 1);
@@ -196,7 +198,7 @@ function mat4(x, y, z, ry, sx, sy, sz, rx = 0, rz = 0) {
 
 function buildRoadStrip(group, vertical, line, from, to) {
   const step = 15, hw = isHighwayLine(line) ? 10.5 : 5.6;
-  const verts = [], uvs = [], idx = [];
+  const verts = [], uvs = [];
   let vi = 0;
   for (let d = from; d <= to + step; d += step) {
     const c = Math.min(d, to);
@@ -205,14 +207,13 @@ function buildRoadStrip(group, vertical, line, from, to) {
     if (vertical) { verts.push(cx - hw, groundHeight(cx - hw, cz) + 0.07, cz, cx + hw, groundHeight(cx + hw, cz) + 0.07, cz); }
     else { verts.push(cx, groundHeight(cx, cz - hw) + 0.07, cz - hw, cx, groundHeight(cx, cz + hw) + 0.07, cz + hw); }
     uvs.push(0, c / 14, 1, c / 14);
-    if (vi > 0) { const a = vi * 2 - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     vi++;
     if (c >= to) break;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  g.setIndex(idx); g.computeVertexNormals();
+  g.setIndex(roadStripIndices(vertical, vi)); g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, MAT.road);
   mesh.receiveShadow = true;
   group.add(mesh);
@@ -312,7 +313,13 @@ function buildChunk(cx, cz) {
       const x = lx + 8.2, z = oz + d;
       poles.push(mat4(x, groundHeight(x, z) + 3.2, z, 0, 1, 1, 1));
       lamps.push(mat4(x - 1.1, groundHeight(x, z) + 6.2, z, 0, 0.55, 0.4, 0.9));
-      if (isHighwayLine(lx)) barriers.push(mat4(lx, groundHeight(lx, z) + 0.55, z, 0, 0.5, 1.0, 6));
+      if (isHighwayLine(lx)) {
+        const hw = 10.5 + 0.8;
+        for (const side of [-1, 1]) {
+          const bx = lx + side * hw;
+          barriers.push(mat4(bx, groundHeight(bx, z) + 0.55, z, 0, 0.5, 1.0, 6));
+        }
+      }
       const z2 = oz + d, x2 = ox + d;
       poles.push(mat4(x2, groundHeight(x2, lz2(z2)) + 3.2, lz2(z2) + 8.2, 0, 1, 1, 1));
     }
@@ -730,7 +737,8 @@ const RAIN_N = 1600;
 const rainGeo = new THREE.BufferGeometry();
 {
   const arr = new Float32Array(RAIN_N * 3);
-  for (let i = 0; i < RAIN_N; i++) { arr[i * 3] = (Math.random() - 0.5) * 90; arr[i * 3 + 1] = Math.random() * 45; arr[i * 3 + 2] = (Math.random() - 0.5) * 90; }
+  const rainRng = mulberry32((settings.seed ^ 0x1a1f2e3d) >>> 0);
+  for (let i = 0; i < RAIN_N; i++) { arr[i * 3] = (rainRng() - 0.5) * 90; arr[i * 3 + 1] = rainRng() * 45; arr[i * 3 + 2] = (rainRng() - 0.5) * 90; }
   rainGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
 }
 const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaac4dd, size: 0.55, transparent: true, opacity: 0.55 }));

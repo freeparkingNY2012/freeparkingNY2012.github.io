@@ -1,5 +1,20 @@
 # Drive America — Release Notes
 
+## v0.1.17 — Browser-verified road rendering + reproducible effects
+- Fixed vertical road-ribbon triangle winding in `src/main.js` using pure,
+  unit-tested `src/roadGeometry.js`; vertical roads were previously back-face
+  culled and invisible from the chase camera. Highway barriers now sit at the
+  road edges instead of the centreline.
+- Procedural texture speckle/window randomness and rain initialisation now use
+  seed-derived mulberry32 streams instead of `Math.random`, making a given world
+  seed reproducible across loads and screenshot runs.
+- Added real Chromium/SwiftShader smoke capture: boot → menu → free drive with
+  zero console/page errors. This is a software-WebGL smoke result, not a claim
+  that the full hardware/device validation matrix is complete.
+- Test discovery now includes every `tests/*.test.js` and `tests/*.test.mjs` file
+  instead of a manually maintained list.
+- Verified: **99/99 tests**, build + standalone gate, and real browser smoke.
+
 ## v0.1.12 — Remappable driving keys (task 7.3.2.1, INP-006 remainder)
 - `src/input.js`: `REMAPPABLE_KEY_CODES`, `DEFAULT_KEY_BINDINGS`,
   `KEY_BINDING_ACTIONS`, `sanitizeKeyBindings` (allow-list check,

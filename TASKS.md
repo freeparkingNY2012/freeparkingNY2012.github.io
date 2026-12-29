@@ -27,7 +27,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 2.1.2.1 ✅ Value-noise terrain, origin-flat, road-centreline flattening [WRL-004] (tests)
 - 2.2 Roads
   - 2.2.1.1 ✅ 180 m grid + 720 m interstate lines, terrain-following strips [WRL-002]
-  - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]
+  - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]; v0.1.17 fixed vertical-strip upward winding + highway barrier placement, verified in software WebGL
   - 2.2.2.1 ⬜ Interchange ramps (prototype, measure) [WRL-003]
   - 2.2.2.2 ⬜ Bridges/tunnels placement rules [WRL-003]
 - 2.3 Districts
@@ -108,7 +108,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   8.3.2.1 ✅ saved benchmark profiles (v0.1.11, tested) [PERF-002]
 
 ## 9 Validation & release hardening (NEXT — browser pass owed)
-- 9.1.1.1 ⬜ Browser pass: boot→drive 2 min, zero console errors (TEST_PLAN §Manual 1–2)
+- 9.1.1.1 🔄 Browser smoke boot→drive passed with zero console errors (v0.1.17, software WebGL); full 2-minute/hardware pass still ⬜ (TEST_PLAN §Manual 1–2)
 - 9.1.1.2 ⬜ Chunk-crossing ×4 districts, no holes/non-finite HUD (Manual 3)
 - 9.1.1.3 ⬜ Garage/settings/weather/night feature sweep (Manual 4)
 - 9.1.1.4 ⬜ Police loop: speeding→pursuit→busted→R restart (Manual 5)
