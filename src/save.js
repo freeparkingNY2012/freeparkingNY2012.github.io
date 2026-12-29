@@ -95,7 +95,7 @@ export function sanitizeProgress(p) {
     distanceMi: num(src.distanceMi),
     topSpeedMph: num(src.topSpeedMph),
     drives: Math.floor(num(src.drives)),
-    // Garage collection (ADR-010): ids actually driven. Informational
+    // Garage collection (ADR-011): ids actually driven. Informational
     // only — no vehicle is ever locked behind it.
     vehiclesDriven: sanitizeVehicleIds(src.vehiclesDriven),
   };

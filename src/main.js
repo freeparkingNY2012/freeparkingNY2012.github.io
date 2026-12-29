@@ -18,7 +18,7 @@ import { skyGradientStops, sunGlow } from './skyEnv.js';
 import { evaluateBudgets } from './streamBudgets.js';
 import { evaluateShafts } from './volumetricProbe.js';
 
-const BUILD = '0.2.29';
+const BUILD = '0.2.30';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -952,7 +952,7 @@ function toast(msg, ms = 4200) {
 }
 function setMode(m) {
   mode = m; show(m === 'driving' ? null : 'scr-' + m);
-  // Garage collection (ADR-010): entering drive mode records the vehicle.
+  // Garage collection (ADR-011): entering drive mode records the vehicle.
   if (m === 'driving') {
     const before = (settings.progress?.vehiclesDriven || []).length;
     settings.progress = progressWithVehicle(settings.progress, settings.vehicleId);

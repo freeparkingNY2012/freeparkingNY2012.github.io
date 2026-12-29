@@ -75,7 +75,8 @@ work, tracked in TASKS.md (parallel backlog section).
   (where WebGPU is available behind/without flags) and Safari; record adapter
   limits, one-triangle success, and a measured instancing/shadow sanity
   benchmark before considering any renderer work.
-## ADR-010 — Garage collection is informational; no unlock locks (2026-12-28)
+## ADR-011 — Garage collection is informational; no unlock locks (2026-12-28)
+_(Renumbered from ADR-010 at the v0.2.30 merge: mainline ADR-010 is the built-artifact contract / DA-engine episode record.)_
 - SPEC/MASTER_PROMPT define lifetime progress (distance/top-speed/drives,
   task 8.2.2.1) but NO vehicle unlock rules or economy.
 - Decision: track "collection" as the set of vehicles actually driven

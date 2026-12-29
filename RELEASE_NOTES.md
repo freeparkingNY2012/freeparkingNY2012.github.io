@@ -554,11 +554,11 @@ browser/device pass still owed. See CURRENT_STATE.md.
   rumble only, as before.
 - Verification: `npm test` 113/113, build + standalone + verify pass.
 
-## v0.2.15 — Garage collection tracking (task 8.2.2.1 remainder, ADR-010)
+## v0.2.15 — Garage collection tracking (task 8.2.2.1 remainder, ADR-011)
 - `progress.vehiclesDriven` persisted in the save (sanitized id
   list, deduped, capped): entering drive mode records the current
   vehicle; the garage shows a "★ In your collection" badge.
-- ADR-010 records the design decision: collection is informational
+- ADR-011 records the design decision: collection is informational
   only. SPEC defines no unlock rules, so no vehicle is locked —
   inventing gating would fabricate game rules.
 - Pure helpers (tested): sanitizeProgress field, progressWithVehicle
@@ -667,7 +667,7 @@ browser/device pass still owed. See CURRENT_STATE.md.
   brand-token ban now scopes to archetypes only (a sourced entry
   names the real vehicle by design); catalogue/provenance tests
   updated to the 5+1 composition. My garage-collection ADR renumbered
-  ADR-009 → ADR-010 (main's WebGPU ADR-009 landed first).
+  ADR-009 → ADR-010 (main's WebGPU ADR-009 landed first), then ADR-010 → ADR-011 at v0.2.30 (mainline ADR-010 = built-artifact contract).
 - Version: package.json/BUILD 0.2.23 (supersedes 0.2.22 and main's
   0.2.11-rc.1 for this combined line).
 - Verification: `npm test` 141/141, build + standalone + verify pass.
@@ -745,3 +745,14 @@ browser/device pass still owed. See CURRENT_STATE.md.
   into `main.js` is follow-up (unblocked now).
 - CURRENT_STATE/NEXT_TASK/TASKS/traceability reconciled to merged
   truth (186/186). Verification: npm test 186/186, build/check/verify.
+
+## v0.2.30 — Reconcile with post-incident main contract (DA-engine episode closed)
+- Merges main's remediation of the direct-to-main "deploy publish" series:
+  the hand-authored DA-engine index.html window (56551c8..dadfb04) was
+  rolled back; root `index.html` is again the deterministic three.js build
+  output (CI green on main). Episode recorded in DECISIONS ADR-010 +
+  LIMITATIONS; `fallback-2d.html` retained.
+- This branch's garage-collection ADR renumbered ADR-010 → ADR-011
+  (mainline ADR-010 = built-artifact contract). All references updated.
+- Version 0.2.30 (package/BUILD). Verification: npm test 186/186,
+  build/check/verify PASS; CI screenshot captures refresh on push.

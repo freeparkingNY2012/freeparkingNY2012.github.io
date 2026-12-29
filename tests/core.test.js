@@ -1283,7 +1283,7 @@ test('pollGamepad: wheel-like pad feeds snapshot; standard pad path unchanged', 
   }
 });
 
-// ---------- garage collection tracking (task 8.2.2.1 remainder, ADR-010) ----------
+// ---------- garage collection tracking (task 8.2.2.1 remainder, ADR-011) ----------
 test('collection: sanitizeProgress filters/dedupes/caps vehiclesDriven', async () => {
   const { sanitizeProgress } = await import('../src/save.js');
   assert.deepEqual(sanitizeProgress(null).vehiclesDriven, []);
