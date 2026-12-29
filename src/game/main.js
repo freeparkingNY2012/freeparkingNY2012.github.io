@@ -70,6 +70,15 @@
     frag = vec4(c, 1.0);
   }`;
 
+  // Blend two 0xRRGGBB colors by t in [0,1].
+  function blendColor(c1, c2, t) {
+    t = Math.max(0, Math.min(1, t));
+    const r = Math.round((((c1 >> 16) & 255) * (1 - t) + ((c2 >> 16) & 255) * t));
+    const g = Math.round((((c1 >> 8) & 255) * (1 - t) + ((c2 >> 8) & 255) * t));
+    const b = Math.round(((c1 & 255) * (1 - t) + (c2 & 255) * t));
+    return (r << 16) | (g << 8) | b;
+  }
+
   function start(canvas, container) {
     const ctx = DA.gl.createContext(canvas);
     if (!ctx.ok) {
@@ -486,10 +495,13 @@
       for (const entry of chunkTerrainBufs.values()) drawMesh(entry.buf, 0x3b6b3b, 0);
       drawMesh(groundBuf, 0x3b6b3b, 0);
       for (const entry of chunkRoadInstances.values()) drawRoadInstances(entry);
-      // vehicle (mode 1), scaled box
+      // vehicle (mode 1), scaled box — body tints toward dark/damaged as damage rises
       const carScale = spec.wheelbase * 1.4;
-      drawMesh(carBodyBuf, 0xcc3333, 1, st.yaw, carScale);
-      drawMesh(carGlassBuf, 0x88aacc, 1, st.yaw, carScale);
+      const dmg = Math.max(0, Math.min(1, vehicle.damage || 0));
+      const bodyColor = blendColor(0xcc3333, 0x2e0a0a, dmg * 0.75);
+      const glassColor = blendColor(0x88aacc, 0x3a3a44, dmg * 0.5);
+      drawMesh(carBodyBuf, bodyColor, 1, st.yaw, carScale);
+      drawMesh(carGlassBuf, glassColor, 1, st.yaw, carScale);
       drawMesh(carWheelsBuf, 0x222222, 1, st.yaw, carScale);
 
       // traffic: simple oriented boxes on the road, culled to a ring around
