@@ -540,3 +540,14 @@ browser/device pass still owed. See CURRENT_STATE.md.
   0.2.11-rc.1 for this combined line).
 - Verification: `npm test` 141/141, build + standalone + verify pass.
   Browser/device evidence still owed (#1/#4/#8) — unchanged.
+
+## v0.2.24 — Automated screenshot pipeline (README gallery + browser smoke)
+- `tools/screenshots.mjs`: Playwright-driven captures of the built
+  single-file game (menu, garage, day drive, cockpit cam, night, rain)
+  with a seeded deterministic save; fails the run on any page/console
+  error — doubles as the first real-browser boot evidence (#1 smoke).
+- `.github/workflows/screenshots.yml`: runs on push (same branches as
+  CI) + manual dispatch; uploads frames as the `screenshots` artifact.
+- README gains a Screenshots gallery fed from `screenshots/` (frames
+  committed from CI captures; re-run the workflow any time to refresh).
+- No game behaviour change. Verification: `npm test` + build/check/verify.

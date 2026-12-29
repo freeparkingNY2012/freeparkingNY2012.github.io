@@ -1,0 +1,38 @@
+name: Screenshots — README gallery captures
+
+# Automated gameplay screenshots (tools/screenshots.mjs) + zero-console-error
+# smoke evidence. Runs on every push alongside CI; download the `screenshots`
+# artifact from a run and commit chosen frames into screenshots/ for README.md.
+# Manual re-run: Actions tab -> "Screenshots — README gallery captures" -> Run workflow.
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  workflow_dispatch:
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dev dependencies (build-time only; never shipped)
+        run: npm install
+      - name: Install Playwright + Chromium (CI-only tooling)
+        run: |
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+      - name: Build single-file artifact
+        run: npm run build
+      - name: Capture scenes (fails on any page/console error)
+        run: node tools/screenshots.mjs
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/*.jpg
+          retention-days: 30
