@@ -44,16 +44,22 @@
     };
     cam.update = function (veh) {
       const st = veh.state;
+      // Speed-aware framing: look further ahead and pull in slightly as
+      // speed rises so the road reads clearly at high speed without the
+      // camera lagging too far behind.
+      const sp = st.speed || 0;
+      const la = cam.lookAhead + sp * 0.3;
+      const dist = cam.dist - Math.min(sp * 0.012, 1.8);
       const back = -Math.sin(st.yaw), fwd = -Math.cos(st.yaw);
       const desiredEye = [
-        st.x + back * cam.dist,
+        st.x + back * dist,
         st.y + cam.height,
-        st.z + fwd * cam.dist,
+        st.z + fwd * dist,
       ];
       const desiredTarget = [
-        st.x + Math.sin(st.yaw) * cam.lookAhead,
+        st.x + Math.sin(st.yaw) * la,
         st.y + 1.2,
-        st.z + Math.cos(st.yaw) * cam.lookAhead,
+        st.z + Math.cos(st.yaw) * la,
       ];
       // Snap to the vehicle on the first update so the world is on-screen
       // immediately (the camera otherwise starts at the origin and slowly

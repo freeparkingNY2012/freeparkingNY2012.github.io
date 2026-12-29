@@ -251,7 +251,10 @@
       const len = roadLength(startRoadObj.points) || 1;
       const t = prng.range(0.05, 0.95);
       const pos = pointAt(startRoadObj.points, t);
-      const speed = Math.max(1, (startRoadObj.speedLimit || 30) * cfg.speedLimitScale * MPH_TO_MS);
+      // per-vehicle speed factor (75..125% of the road limit) so traffic
+      // doesn't move in lockstep and faster/slower cars create passing.
+      const speedFactor = 0.75 + prng.range(0, 0.5);
+      const speed = Math.max(1, (startRoadObj.speedLimit || 30) * cfg.speedLimitScale * speedFactor * MPH_TO_MS);
       // pick a lane for this road's surface class so vehicles spread across
       // the road instead of all driving on the centerline.
       const numLanes = (typeof DA !== 'undefined' && DA.lanes)
