@@ -278,6 +278,50 @@
       chunkRoadInstances.delete(k);
     }
 
+    // Instanced prop rendering: each prop is one instance (axis-aligned box
+    // transform + color). Built per chunk on load so the whole chunk's props
+    // draw in a single instanced call instead of one draw per prop.
+    const chunkPropInstances = new Map();
+    function propInstanceTransform(x, y, z, scale) {
+      // axis-aligned scale + translate (mat4, row-major)
+      return [
+        scale, 0, 0, 0,
+        0, scale, 0, 0,
+        0, 0, scale, 0,
+        x, y, z, 1,
+      ];
+    }
+    function ensurePropInstances(ch) {
+      const k = DA.chunks.chunkKey(ch.cx, ch.cz);
+      if (chunkPropInstances.has(k)) return chunkPropInstances.get(k);
+      const props = propsForChunk(ch);
+      const t = [], c = [];
+      for (let i = 0; i < props.length; i++) {
+        const p = props[i];
+        const py = terrain.terrainHeight(p.x, p.z) + (p.scale || 2) * 0.5;
+        const m = propInstanceTransform(p.x, py, p.z, p.scale || 2);
+        for (let v = 0; v < 16; v++) t.push(m[v]);
+        const col = [((p.color >> 16) & 255) / 255, ((p.color >> 8) & 255) / 255, (p.color & 255) / 255, 1];
+        for (let v = 0; v < 4; v++) c.push(col[v]);
+      }
+      if (!t.length) return null;
+      const tbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, tbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(t), gl.STATIC_DRAW);
+      const cbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, cbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(c), gl.STATIC_DRAW);
+      const entry = { tbuf: tbuf, cbuf: cbuf, count: t.length / 16 };
+      chunkPropInstances.set(k, entry);
+      return entry;
+    }
+    function dropPropInstances(cx, cz) {
+      const k = DA.chunks.chunkKey(cx, cz);
+      const entry = chunkPropInstances.get(k);
+      if (entry) { gl.deleteBuffer(entry.tbuf); gl.deleteBuffer(entry.cbuf); }
+      chunkPropInstances.delete(k);
+    }
+
     // Per-chunk roadside props cache (for collision + rendering).
     const chunkProps = new Map();
     function propsForChunk(ch) {
@@ -486,10 +530,11 @@
               dropChunkBuffer(Number(parts[0]), Number(parts[1]));
               dropTerrainBuffer(Number(parts[0]), Number(parts[1]));
               dropRoadInstances(Number(parts[0]), Number(parts[1]));
+              dropPropInstances(Number(parts[0]), Number(parts[1]));
               dropChunkProps(Number(parts[0]), Number(parts[1]));
             }
           }
-          for (const ch of chunkManager.activeChunks()) { ensureChunkBuffer(ch); ensureTerrainBuffer(ch); ensureRoadInstances(ch); }
+          for (const ch of chunkManager.activeChunks()) { ensureChunkBuffer(ch); ensureTerrainBuffer(ch); ensureRoadInstances(ch); ensurePropInstances(ch); }
           // sample surface under the vehicle
           const s = terrain.sampleSurface(vehicle.state.x, vehicle.state.z);
           vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
@@ -602,22 +647,45 @@
         gl.uniform1i(prog.loc.uInstanced, 0);
       }
 
+      // Draw a chunk's props with a single instanced draw (one instance per
+      // prop: transform matrix + color). Uses the shared unit-box geometry.
+      function drawPropInstances(entry) {
+        gl.uniform1i(prog.loc.uInstanced, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, propBoxBuf.pos);
+        const lp = gl.getAttribLocation(prog.program, 'aPos');
+        gl.enableVertexAttribArray(lp);
+        gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, propBoxBuf.nrm);
+        const ln = gl.getAttribLocation(prog.program, 'aNormal');
+        gl.enableVertexAttribArray(ln);
+        gl.vertexAttribPointer(ln, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, entry.tbuf);
+        const li = gl.getAttribLocation(prog.program, 'aInstance');
+        gl.enableVertexAttribArray(li);
+        gl.vertexAttribPointer(li, 4, gl.FLOAT, false, 64, 0);
+        gl.vertexAttribDivisor(li, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, entry.cbuf);
+        const lc = gl.getAttribLocation(prog.program, 'aColor');
+        gl.enableVertexAttribArray(lc);
+        gl.vertexAttribPointer(lc, 4, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(lc, 1);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, propBoxBuf.idx);
+        gl.drawElementsInstanced(gl.TRIANGLES, propBoxBuf.count, gl.UNSIGNED_SHORT, 0, entry.count);
+        gl.vertexAttribDivisor(li, 0);
+        gl.vertexAttribDivisor(lc, 0);
+        gl.uniform1i(prog.loc.uInstanced, 0);
+      }
+
       // world meshes (mode 0): terrain (elevated) then roads on top
       for (const entry of chunkTerrainBufs.values()) drawMesh(entry.buf, 0x3b6b3b, 0);
       drawMesh(groundBuf, 0x3b6b3b, 0);
       for (const entry of chunkRoadInstances.values()) drawRoadInstances(entry);
-      // roadside props (trees, signs, buildings, ...): simple oriented boxes
-      // at their world positions, culled to a ring around the player.
+      // roadside props (trees, signs, buildings, ...): one instanced draw per
+      // loaded chunk instead of one draw per prop.
       for (const ch of chunkManager.activeChunks()) {
-        const props = propsForChunk(ch);
-        for (let i = 0; i < props.length; i++) {
-          const p = props[i];
-          const dx = p.x - st.x, dz = p.z - st.z;
-          if (dx * dx + dz * dz > 350 * 350) continue;
-          const py = terrain.terrainHeight(p.x, p.z) + (p.scale || 2) * 0.5;
-          gl.uniform3f(prog.loc.uCarPos, p.x, py, p.z);
-          drawMesh(propBoxBuf, p.color || 0x888888, 1, 0, p.scale || 2);
-        }
+        const k = DA.chunks.chunkKey(ch.cx, ch.cz);
+        const entry = chunkPropInstances.get(k);
+        if (entry) drawPropInstances(entry);
       }
       // reset uCarPos to the vehicle (props/traffic set it per-object above)
       gl.uniform3f(prog.loc.uCarPos, st.x, st.y, st.z);
