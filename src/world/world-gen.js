@@ -86,6 +86,39 @@ export class WorldGenerator {
     return lerp(roadY, roadY + noise * hillAmp, blend);
   }
 
+  /** Finite-difference gradient of the same distance field used by surfaces. */
+  getRoadDistanceGradient(x, z) {
+    const epsilon = 0.05;
+    const dx = (this.getDistanceToRoad(x + epsilon, z) - this.getDistanceToRoad(x - epsilon, z)) / (2 * epsilon);
+    const dz = (this.getDistanceToRoad(x, z + epsilon) - this.getDistanceToRoad(x, z - epsilon)) / (2 * epsilon);
+    const length = Math.hypot(dx, dz);
+    return length > 1e-6 ? [dx / length, dz / length] : [1, 0];
+  }
+
+  getRoadsideClearance(type) {
+    if (type === 'pole') return 6;
+    if (type === 'sign') return 4;
+    if (type === 'building') return 8;
+    if (type === 'tree' || type === 'cactus') return 3;
+    return 2;
+  }
+
+  /** Move a prop out along the distance-field gradient, not a segment normal. */
+  ensureRoadsideClearance(prop) {
+    const shoulderEdge = this.roadType.width * 0.5 + this.roadType.shoulderWidth;
+    const required = shoulderEdge + this.getRoadsideClearance(prop.type);
+    for (let iteration = 0; iteration < 12; iteration++) {
+      const distance = this.getDistanceToRoad(prop.x, prop.z);
+      if (distance >= required - 1e-6) break;
+      const [gx, gz] = this.getRoadDistanceGradient(prop.x, prop.z);
+      const step = Math.max(0.05, required - distance + 0.05);
+      prop.x += gx * step;
+      prop.z += gz * step;
+    }
+    prop.y = this.getTerrainHeight(prop.x, prop.z);
+    return prop;
+  }
+
   getRoadsidePropsForSegment(segIndex, segLength = 24) {
     const zStart = segIndex * segLength;
     const rng = mulberry32(this.seed ^ Math.imul(segIndex, 2654435761));
@@ -99,13 +132,13 @@ export class WorldGenerator {
       const z = zStart + segLength * 0.5;
       const cx = this.getRoadCenterX(z);
       const x = cx + side * (halfRoad + 1.8);
-      props.push({
+      props.push(this.ensureRoadsideClearance({
         type: 'pole',
         x,
         y: this.getTerrainHeight(x, z),
         z,
         scale: 1,
-      });
+      }));
     }
 
     // Trees, cacti, boulders, or distant buildings
@@ -126,14 +159,14 @@ export class WorldGenerator {
       } else if (roll < 0.14) {
         type = 'rock';
       }
-      props.push({
+      props.push(this.ensureRoadsideClearance({
         type,
         x,
         y,
         z,
         scale: 0.75 + rng() * 0.9,
         yaw: rng() * Math.PI * 2,
-      });
+      }));
     }
 
     // Occasional highway sign
@@ -141,7 +174,7 @@ export class WorldGenerator {
       const z = zStart + segLength * 0.5;
       const cx = this.getRoadCenterX(z);
       const x = cx + (halfRoad + 2.6);
-      props.push({ type: 'sign', x, y: this.getTerrainHeight(x, z), z, scale: 1 });
+      props.push(this.ensureRoadsideClearance({ type: 'sign', x, y: this.getTerrainHeight(x, z), z, scale: 1 }));
     }
 
     return props;

@@ -101,6 +101,14 @@ test('alpha blending is source-over, including a transparent destination', () =>
   assert.equal(blended[2], 0);
 });
 
+test('polygon alpha callback supports soft-edged decals', () => {
+  const fb = new Framebuffer(5, 5);
+  fb.rect(0, 0, 5, 5, [255, 255, 255]);
+  fb.polygon([[0, 0], [5, 0], [5, 5], [0, 5]], [0, 0, 0], 255, (x) => x < 2.5 ? 255 : 0);
+  assert.deepEqual(pixel(fb, 1, 2), [0, 0, 0, 255]);
+  assert.deepEqual(pixel(fb, 3, 2), [255, 255, 255, 255]);
+});
+
 test('framebuffer rejects invalid dimensions instead of emitting malformed PNGs', () => {
   assert.throws(() => new Framebuffer(0, 10), /width/i);
   assert.throws(() => new Framebuffer(10, -1), /height/i);

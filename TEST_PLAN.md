@@ -21,6 +21,8 @@
 
 - `npm run test:unit`: Runs the explicit unit-test globs, including fixed-timestep, framebuffer/PNG, and deterministic software-scene tests.
 - `npm run screenshots:check`: Re-renders all four documentation previews and compares the PNG bytes with the committed files.
+- Roadside clearance tests verify distance-field clearance for every generated prop, including six metres beyond the shoulder for light poles, and deterministic regeneration.
+- Software-scene tests cover per-pixel decal alpha, deterministic fog, and guards against screen-filling white or black slabs.
 
 ## Manual Validation
 

@@ -173,10 +173,36 @@ function projectFace(face, camera) {
   };
 }
 
-function drawFaces(fb, faces, camera) {
+function drawFaces(fb, faces, camera, weather) {
   const projected = faces.map((face) => projectFace(face, camera)).filter(Boolean);
   projected.sort((a, b) => b.depth - a.depth);
-  for (const face of projected) fb.polygon(face.points, face.color, face.alpha);
+  const skyTop = rgb(weather.skyTop);
+  const skyBot = rgb(weather.skyBot);
+  const fogColor = skyBot.map((value, index) => value * 0.82 + skyTop[index] * 0.18);
+  for (const face of projected) {
+    if (face.shadow) {
+      // The projected ellipse is clipped by the polygon scanlines. Alpha is
+      // zero at r=1 and strongest at the contact centre, with no fog/lighting.
+      const xs = face.points.map((point) => point[0]);
+      const ys = face.points.map((point) => point[1]);
+      const cx = (Math.min(...xs) + Math.max(...xs)) * 0.5;
+      const cy = (Math.min(...ys) + Math.max(...ys)) * 0.5;
+      const rx = Math.max(1, (Math.max(...xs) - Math.min(...xs)) * 0.5);
+      const ry = Math.max(1, (Math.max(...ys) - Math.min(...ys)) * 0.5);
+      fb.polygon(face.points, face.color, face.alpha, (x, y) => {
+        const radius = Math.hypot((x - cx) / rx, (y - cy) / ry);
+        return radius >= 1 ? 0 : face.alpha * (1 - radius) * (1 - radius);
+      });
+      continue;
+    }
+
+    let color = face.color;
+    if (weather.fogDensity > 0 && face.depth > 0) {
+      const fog = clamp(1 - Math.exp(-Math.pow(face.depth * weather.fogDensity, 1.38)), 0, 0.92);
+      color = face.color.map((value, index) => value + (fogColor[index] - value) * fog);
+    }
+    fb.polygon(face.points, color, face.alpha);
+  }
 }
 
 function quad(points, color, alpha = 255) {
@@ -226,9 +252,13 @@ function addShadow(markings, vehicle, width, length) {
   const hw = width * 0.58;
   const hl = length * 0.56;
   const point = (forwardAmount, rightAmount) => add(center, add(mul(forward, forwardAmount), mul(right, rightAmount)));
-  markings.push(quad([
-    point(-hl, -hw), point(-hl, hw), point(hl, hw), point(hl, -hw),
-  ], [5, 8, 12], 95));
+  const points = [];
+  const segments = 24;
+  for (let i = 0; i < segments; i++) {
+    const angle = (i / segments) * Math.PI * 2;
+    points.push(point(Math.cos(angle) * hl, Math.sin(angle) * hw));
+  }
+  markings.push({ points, color: [5, 8, 12], alpha: 140, shadow: true });
 }
 
 function addVehicle(objects, markings, vehicle, spec, isPlayer, cameraMode) {
@@ -574,9 +604,9 @@ export function renderSoftwareScene(state, { width = 960, height = 540 } = {}) {
   const camera = createCamera(state, width, height);
   drawSky(fb, state);
   const { ground, markings, objects } = buildWorldFaces(state);
-  drawFaces(fb, ground, camera);
-  drawFaces(fb, markings, camera);
-  drawFaces(fb, objects, camera);
+  drawFaces(fb, ground, camera, state.weather);
+  drawFaces(fb, markings, camera, state.weather);
+  drawFaces(fb, objects, camera, state.weather);
   drawWeather(fb, state);
   drawHud(fb, state);
   return fb;

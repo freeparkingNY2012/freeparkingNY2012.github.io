@@ -128,8 +128,12 @@ export class Framebuffer {
     }
   }
 
-  /** Fill a polygon using scanline intersections (convex polygons are ideal). */
-  polygon(points, color, a = 255) {
+  /**
+   * Fill a polygon using scanline intersections (convex polygons are ideal).
+   * An optional alphaAt(x, y) callback supports soft decals without changing
+   * the uniform-alpha polygon path used by the rest of the renderer.
+   */
+  polygon(points, color, a = 255, alphaAt = null) {
     if (!Array.isArray(points) || points.length < 3) return;
     const minY = Math.max(0, Math.floor(Math.min(...points.map((p) => p[1]))));
     const maxY = Math.min(this.height - 1, Math.ceil(Math.max(...points.map((p) => p[1]))));
@@ -148,7 +152,16 @@ export class Framebuffer {
       for (let i = 0; i + 1 < intersections.length; i += 2) {
         const x0 = Math.max(0, Math.ceil(intersections[i] - 0.5));
         const x1 = Math.min(this.width - 1, Math.floor(intersections[i + 1] - 0.5));
-        if (x1 >= x0) this.rect(x0, y, x1 - x0 + 1, 1, color, a);
+        if (x1 >= x0) {
+          if (alphaAt) {
+            for (let x = x0; x <= x1; x++) {
+              const alpha = alphaAt(x + 0.5, y + 0.5);
+              if (alpha > 0) this.px(x, y, color[0], color[1], color[2], alpha);
+            }
+          } else {
+            this.rect(x0, y, x1 - x0 + 1, 1, color, a);
+          }
+        }
       }
     }
   }

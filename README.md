@@ -31,7 +31,7 @@ The garage contains five stylized vehicle archetypes. Their catalog values are r
 
 ## Deterministic software previews
 
-Each preview starts with seed **1776**, constructs the real `WorldGenerator`, `TrafficManager`, and `VehicleDynamics` state, and advances it with fixed **120 Hz** simulation steps before drawing. The renderer uses only Node built-ins and the repository's framebuffer/PNG code; it does not need a browser, GPU, image library, or external asset.
+Each preview starts with seed **1776**, constructs the real `WorldGenerator`, `TrafficManager`, and `VehicleDynamics` state, and advances it with fixed **120 Hz** simulation steps before drawing. The renderer uses only Node built-ins and the repository's framebuffer/PNG code; it does not need a browser, GPU, image library, or external asset. Previews include soft radial contact shadows, weather-distance fog, and roadside props kept clear of the shoulder.
 
 ### Clear weather — chase camera
 
@@ -73,7 +73,7 @@ npm run screenshots:check # deterministic preview regression check
 
 The standalone-artifact tests check for WebAssembly references, external script/link references, and external runtime URLs. The unit suite covers deterministic world generation, vehicle dynamics and simulation helpers, fixed-timestep accumulation, input calibration, audio fallback, save/replay, capability fallback, and the software PNG pipeline.
 
-**Latest verified run:** `npm run test:all` passed the build, **8/8 integration checks**, and **70/70 unit tests**. `npm run screenshots:check` passed **4/4 byte-for-byte preview comparisons**.
+**Latest verified run:** `npm run test:all` passed the build, **8/8 integration checks**, and **76/76 unit tests**. `npm run screenshots:check` passed **4/4 byte-for-byte preview comparisons**.
 
 ### Current validation boundary
 
