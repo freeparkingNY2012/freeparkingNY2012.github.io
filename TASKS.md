@@ -76,9 +76,13 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 5.3 Environment — 5.3.1.1 ✅ sun cycle/day-night [VIS-003];
   5.3.2.1 ✅ fog tiers by weather [VIS-004]; 5.3.2.2 ✅ rain points [VIS-005]
 - 5.4 Cameras — 5.4.1.1 ✅ chase/hood/cinematic [UX-001]
-- 5.1.4.1 ✅ traffic LOD policy — LOD module (src/traffic/lod.js, tiered
-  budgets/update stagger, population cap) [WRL-0048, PERF-0016]; DOM-free; policy
-  only, call-site wiring (spawn/step distance scaling) is follow-up; issue #294
+- 5.1.4.1 ✅ traffic LOD policy + call-site wiring — LOD module
+  (src/traffic/lod.js, tiered budgets/update stagger, population cap)
+  [WRL-0048, PERF-0016]; DOM-free; wired into the traffic step: culled
+  agents skip simulation, reduced-fidelity agents skip lane-change /
+  junction-yield work and update on their slot, spawns beyond the tier
+  far cutoff are rejected; real-browser frame-time measurement recorded
+  (tools/measure-frames.mjs); issue #294
 - 5.5 Advanced — 5.5.1.1 ⬜ reflections/probes prototype [VIS-007];
   5.5.2.1 ⬜ post chain prototype (bloom/SMAA) measured [VIS-008];
   5.5.3.1 ⬜ volumetrics evaluation [VIS-007]

@@ -69,7 +69,13 @@ export const SUSP_REST = 0.07;   // m, static deflection at nominal load
 export const SUSP_MAX = 0.24;    // m, bump-stop limit
 export function suspensionTargets(state, spec, ground = null) {
   const staticF = spec.weightFront ?? (spec.drivetrain === 'FWD' ? 0.58 : spec.drivetrain === 'RWD' ? 0.50 : 0.54);
-  const loadFrac = [state.axleLoadF / 2, state.axleLoadF / 2, state.axleLoadR / 2, state.axleLoadR / 2];
+  // Per-corner loads when available (task 4.2.6.1): lateral load transfer
+  // under steering makes the loaded-side corners compress, which is what
+  // produces body roll. Falls back to axle loads otherwise.
+  const w = state.wheelLoads;
+  const loadFrac = w
+    ? [w.fl, w.fr, w.rl, w.rr]
+    : [state.axleLoadF / 2, state.axleLoadF / 2, state.axleLoadR / 2, state.axleLoadR / 2];
   const nominal = [staticF / 2, staticF / 2, (1 - staticF) / 2, (1 - staticF) / 2];
   return loadFrac.map((f, i) => {
     const bump = ground && Number.isFinite(ground[i]) ? ground[i] : 0;
@@ -227,9 +233,8 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
   state.suspVelR += accR * dt;
   state.suspTravelF = Math.max(-maxTravel, Math.min(maxTravel, state.suspTravelF + state.suspVelF * dt));
   state.suspTravelR = Math.max(-maxTravel, Math.min(maxTravel, state.suspTravelR + state.suspVelR * dt));
-  const latAccel = state.yawRate * state.speed;
-  const targetRoll = Math.max(-0.09, Math.min(0.09, latAccel * 0.0055));
-  state.suspRoll += (targetRoll - state.suspRoll) * Math.min(1, dt * 8.0);
+  // Body roll/pitch are owned by the per-corner model above (state.suspRoll /
+  // state.suspPitch); the per-axle travel here feeds heave and the renderer.
 
   // Drivetrain force
   let driveForce = 0;

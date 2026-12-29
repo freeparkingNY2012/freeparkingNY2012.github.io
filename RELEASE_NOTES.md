@@ -1,6 +1,29 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/a89f3142) — Traffic LOD call-site wiring (5.1.4.1, #294)
+
+- `lodPlan` wired into the traffic step in `src/main.js`: one plan per
+  frame, keyed by agent id. Culled agents (beyond the tier's far
+  cutoff / over the population budget) skip simulation and hide;
+  reduced-fidelity agents update on their deterministic slot and skip
+  lane-change and junction-yield work; spawn acceptance rejects
+  candidates beyond the tier's far cutoff.
+- `src/traffic.js`: `advanceRouteFollower` accepts `lodDetail` — when
+  set, the overtake and unsignalized-yield blocks are skipped (signal
+  compliance stays enforced).
+- `src/physics.js`: `suspensionTargets` now consumes the per-corner
+  `wheelLoads` (task 4.2.6.1) so lateral load transfer under steering
+  produces real body roll; body roll/pitch are owned by the per-corner
+  model (the per-axle travel block no longer overwrites `suspRoll`).
+- Real-browser measurement (`tools/measure-frames.mjs`, headless
+  Chromium + software WebGL, 960×540, max traffic density, 10 s per
+  tier): LOD high 501.7 ms avg / 1133 ms p95 per frame vs LOD low
+  296.2 ms avg / 567 ms p95 — ~41% avg and ~62% p95 frame-time
+  reduction. Software-renderer relative numbers, not absolute GPU
+  figures.
+- Verification: `npm test` 159/159, build + standalone gate pass.
+
 ## Unreleased (branch arena/4c62d6b1) — Pursuit interaction policy (5.2.2.1, #296)
 
 - New `src/traffic/pursuit.js` (DOM-free state machine, no radio/UI):

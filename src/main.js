@@ -7,6 +7,7 @@ import { InputState, bindTouchButtons, sanitizeCalibration, KEYMAP_ACTIONS, sani
 import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
+import { lodPlan, tierBudget } from './traffic/lod.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 import { thermalVisualState } from './thermalVisuals.js';
@@ -783,7 +784,10 @@ function respawnTraffic(t, px, pz, initial) {
   const district = districtAt(startWorld.x, startWorld.z, settings.seed);
   const densityWeight = districtTrafficWeightAt(startWorld.x, startWorld.z, settings.seed);
   const acceptP = clamp(densityWeight * (0.25 + settings.trafficDensity * 0.95), 0.02, 1);
-  if (rng() > acceptP) {
+  // LOD (task 5.1.4.1): skip spawn acceptance beyond the tier's far cutoff —
+  // the plan would cull the agent immediately anyway.
+  const farCutoff = tierBudget(lodTier()).farDistance;
+  if (rng() > acceptP || Math.hypot(startWorld.x - px, startWorld.z - pz) > farCutoff) {
     t.active = false; t.mesh.visible = false; t.route = []; t.routeNodes = []; t.waypointIndex = 0;
     t.cooldown = 1.5 + rng() * 3;
     return false;
@@ -801,13 +805,21 @@ function respawnTraffic(t, px, pz, initial) {
   t.active = true; t.mesh.visible = true;
   return true;
 }
-function stepTraffic(t, dt, px, pz) {
+function stepTraffic(t, dt, px, pz, dec) {
   if (!t.active) {
     if (t.mesh.visible) t.mesh.visible = false;
     t.cooldown = Math.max(0, (t.cooldown || 0) - dt);
     if (t.cooldown <= 0) respawnTraffic(t, px, pz, false);
     return;
   }
+  // LOD (task 5.1.4.1): culled agents are not simulated; reduced-fidelity
+  // agents skip lane-change/per-corner work and update on their slot only.
+  if (dec && dec.detail === 2) {
+    if (t.mesh.visible) t.mesh.visible = false;
+    if (Math.hypot(t.x - px, t.z - pz) > 620) respawnTraffic(t, px, pz, false);
+    return;
+  }
+  if (dec && dec.detail === 1 && !dec.shouldUpdate) return; // wait for this agent's update slot
   if (!t.route?.length || t.waypointIndex >= t.route.length) { respawnTraffic(t, px, pz, false); return; }
 
   // Slow for a player vehicle immediately nearby; full collision response is
@@ -815,7 +827,7 @@ function stepTraffic(t, dt, px, pz) {
   const obstacleSlow = Math.hypot(player.x - t.x, player.z - t.z) < 16;
   const signalDistrict = districtAt(t.x, t.z, settings.seed);
   const signalsEnabled = signalDistrict === 'city' || signalDistrict === 'suburban' || signalDistrict === 'smalltown';
-  if (advanceRouteFollower(t, dt, { obstacleSlow, signalsEnabled, signalSeed: settings.seed, signalTimeSec: simTimeSec, agents: traffic, yieldUnsignalized: true }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
+  if (advanceRouteFollower(t, dt, { obstacleSlow, signalsEnabled, signalSeed: settings.seed, signalTimeSec: simTimeSec, agents: traffic, yieldUnsignalized: true, lodDetail: dec ? dec.detail : 0 }) !== 'driving') { respawnTraffic(t, px, pz, false); return; }
 
   t.wheelSpin += (t.speed / t.spec.wheelRadius) * dt;
   const st = { x: t.x, z: t.z, heading: t.heading, wheelSpin: t.wheelSpin, speed: t.speed, throttle: 0.3, brake: 0, yawRate: 0 };
@@ -894,6 +906,11 @@ const QUALITY = {
   low: { pr: 1, shadow: 0, far: 430, veg: 0.35, bld: 0.5 },
 };
 let appliedQuality = 'high';
+// LOD tier for traffic (task 5.1.4.1): map the render quality preset to the
+// traffic LOD budget. 'auto' resolves through appliedQuality at runtime.
+const LOD_TIER_FOR_QUALITY = { low: 'low', medium: 'medium', high: 'high' };
+function lodTier() { return LOD_TIER_FOR_QUALITY[appliedQuality] || 'high'; }
+let lodFrame = 0;
 function applyQuality(q) {
   appliedQuality = q;
   const c = QUALITY[q];
@@ -1465,7 +1482,9 @@ function animate() {
     }
     syncCarMesh(playerMesh, playerSpec, player, inp.steer);
     // traffic + police
-    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
+    const lod = lodPlan(traffic, player.x, player.z, lodTier(), lodFrame++);
+    const lodById = new Map(lod.decisions.map((d) => [d.vehicle.id, d]));
+    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z, lodById.get(t.id));
     // speeding enforcement
     const district = districtAt(player.x, player.z, settings.seed);
     const limit = (district === 'city' || district === 'suburban' || district === 'smalltown') ? 13.5 : 29;
@@ -1484,7 +1503,9 @@ function animate() {
     ensureChunks(player.x, player.z);
   } else {
     // idle world life for menu background
-    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z);
+    const lodIdle = lodPlan(traffic, player.x, player.z, lodTier(), lodFrame++);
+    const lodIdleById = new Map(lodIdle.decisions.map((d) => [d.vehicle.id, d]));
+    for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z, lodIdleById.get(t.id));
     syncCarMesh(playerMesh, playerSpec, player, 0);
     if (audio.engineGain && mode !== 'driving') audio.engineGain.gain.value = mode === 'paused' ? 0 : (audio.engineGain.gain.value || 0);
   }

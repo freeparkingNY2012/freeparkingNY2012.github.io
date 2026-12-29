@@ -426,8 +426,10 @@ export function advanceRouteFollower(agent, dt, options = {}) {
   // Lane change / overtake (task 6.1.2.2.3): only when the caller supplies
   // the agent list. Decides the next lane state, eases lateral toward its
   // goal, and shifts the effective waypoint toward the opposing lane.
+  // LOD (task 5.1.4.1): reduced-fidelity agents (lodDetail >= 1) skip
+  // lane-change and per-corner work; signals stay enforced.
   let effTarget = target;
-  if (Array.isArray(options.agents)) {
+  if (Array.isArray(options.agents) && !options.lodDetail) {
     const lane = ensureLaneState(agent);
     lane.state = decideLaneChange(agent, options.agents, {
       headingError: Math.abs(diff),
@@ -476,8 +478,9 @@ export function advanceRouteFollower(agent, dt, options = {}) {
   // perpendicular competitor holds priority, brake to the stop line and
   // hold (same profile as a red). signalState stays null to signal this is
   // not a phase stop; yieldingTo records the competitor for debugging.
+  // Skipped for reduced-fidelity LOD agents (task 5.1.4.1).
   agent.yieldingTo = null;
-  if (options.yieldUnsignalized && !agent.signalState) {
+  if (options.yieldUnsignalized && !agent.signalState && !options.lodDetail) {
     const yieldTo = junctionYieldAgent(agent, options.agents, target);
     if (yieldTo) {
       agent.yieldingTo = yieldTo.id ?? null;
