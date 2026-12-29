@@ -1,5 +1,70 @@
 # DRIVE AMERICA — Release Notes
 
+## v0.2.0 — 3D chase-camera driving game (with 2D fallback)
+
+**Date:** 2026-12-28
+**Tag:** `v0.2.0`
+**Artifact:** `dist/drive-america.html` (single self-contained HTML file,
+~425 KB, no WASM, no remote dependencies) — deployed as `index.html` on
+GitHub Pages.
+
+### Summary
+
+The game is now a **3D chase-camera driving experience** over the
+procedural American road network. The 3D scene is composed from the
+project's render modules: a WebGL2 sky dome with sun and atmosphere,
+streamed terrain chunks with distance LOD, instanced road quads snapped to
+the terrain, and a parametric vehicle (body, cabin, spinning wheels) under
+a smoothed chase camera, with distance fog and Lambert sun lighting.
+
+**Guaranteed fallback:** if WebGL2 is unavailable or the 3D path fails at
+init or runtime, the game switches to the Canvas 2D top-down view — the
+site always shows a working game. This also resolves the grey-screen
+failure mode: the module shader sources use GLSL ES 2 syntax that cannot
+compile under WebGL2, so the scene defines its own ES 3.00 shaders and the
+2D view covers any remaining failure.
+
+### What's included
+
+- All Phase 1–8 work (see v0.1.4 notes): core systems, procedural world,
+  vehicle physics, UI, audio modules, performance/tier system, build
+  pipeline, deployment, regression gate, and the limitations registry.
+- `src/render/scene.js`: the composed 3D scene; `src/main.js`: 3D-first
+  boot with 2D fallback; shared HUD overlay.
+
+### Task IDs
+
+The 100 leaf tasks (Phases 1–8) are complete per `TASKS.md` and
+`REQUIREMENT_TRACEABILITY.md`. The 3D scene integration is post-Phase-8
+polish on top of the completed task set.
+
+### Test evidence
+
+- `npm run gate` → exit 0:
+  - `npm test`: **801/801 passing** (includes 6 new `scene` tests)
+  - `npm run build`: 77 modules bundled
+  - `npm run validate`: `Artifact OK` — self-contained, no WASM, no remote
+    dependencies
+- Mock-WebGL2 jsdom end-to-end: 3D boot, draws (sky/terrain/instanced
+  roads/vehicle), runtime-failure fallback to 2D, and no-WebGL2 fallback —
+  zero runtime errors.
+- GitHub Pages status: `built`; served `index.html` blob verified identical
+  to the built artifact.
+
+### Known limitations
+
+See `LIMITATIONS.md`: advanced 3D effects (shadows, post-FX, clouds,
+material blending), SYS-0008 runtime tier switching, audio integration,
+and traffic AI wiring are deferred; release binary asset upload is
+platform-limited in the build environment.
+
+### Artifact
+
+`dist/drive-america.html` is committed in the repository and deployed live
+at `https://freeparkingny2012.github.io/` (identical to `index.html`).
+
+---
+
 ## v0.1.4 — Playable release (Phases 1–8 complete, artifact shipped)
 
 **Date:** 2026-12-28
