@@ -7,7 +7,7 @@ import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeymap, rebi
 import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
-import { createPursuitState, shouldEngagePursuit, stepPursuit } from './traffic/pursuit.js';
+import { createPursuitState, stepPursuit } from './traffic/pursuit.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 import { thermalVisualState } from './thermalVisuals.js';
@@ -1611,9 +1611,11 @@ function animate() {
     // termination (>250 m for 8 s) and a 6 s post-incident cooldown.
     const district = districtAt(player.x, player.z, settings.seed);
     const policeDist = policeMesh.visible ? Math.hypot(player.x - policeState.x, player.z - policeState.z) : NaN;
-    if (shouldEngagePursuit(pursuit) && !policeMesh.visible) activatePolice();
     const prevStage = pursuit.stage;
     stepPursuit(pursuit, { playerSpeed: player.speed, district, policeDistance: policeDist }, rawDt);
+    // Module contract: spawning on the alerted transition IS the
+    // engagement; the next tick advances alerted -> pursuit.
+    if (pursuit.stage === 'alerted' && !policeMesh.visible) activatePolice();
     if (pursuit.stage === 'busted' && prevStage !== 'busted' && !busted) {
       busted = true; policeActive = false;
       $('hudBusted').style.display = ''; toast('Busted! Press R or resume → restart drive.'); audio.thud(0.6);

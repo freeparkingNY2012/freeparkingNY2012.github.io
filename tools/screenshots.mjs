@@ -114,12 +114,13 @@ try {
   await chase.page.click('#btn-drive');
   await chase.page.waitForTimeout(2500);
   await chase.page.keyboard.down('w');
-  await chase.page.waitForTimeout(16000); // city limit 13.5 m/s, sustain 2.2 s -> interceptor spawns behind
+  await chase.page.waitForTimeout(9000); // city limit 13.5 m/s, 2.2 s sustain -> interceptor spawns behind
+  await chase.page.keyboard.up('w'); // coast: interceptor cap 38 m/s closes on the player
+  await chase.page.waitForTimeout(2500);
   await chase.page.keyboard.press('c'); // hood
-  await chase.page.keyboard.press('c'); // cinematic orbit (interceptor comes into view)
-  await chase.page.waitForTimeout(3000);
+  await chase.page.keyboard.press('c'); // cinematic orbit (interceptor comes into view behind)
+  await chase.page.waitForTimeout(4500);
   await shot(chase.page, '08-pursuit.jpg');
-  await chase.page.keyboard.up('w');
   await chase.ctx.close();
 } finally {
   await browser.close();

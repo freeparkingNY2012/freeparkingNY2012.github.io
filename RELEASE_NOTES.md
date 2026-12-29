@@ -763,7 +763,8 @@ browser/device pass still owed. See CURRENT_STATE.md.
   constants as the old ad-hoc code: 13.5/29 m/s limits, rural exempt,
   2.2 s sustain, 8 m/1.6 s bust hold) plus explicit escape termination
   (>250 m for 8 s) which the old code lacked. Interceptor spawning and
-  driving physics unchanged; `resetPlayer` resets the machine.
+  driving physics unchanged; spawn fires on the alerted transition
+  (the module's engage contract); `resetPlayer` resets the machine.
 - Screenshot harness gains scene 08-pursuit (sustained city speeding →
   interceptor engaged, cinematic orbit capture).
 - Verification: npm test + build/check/verify; CI capture run on push.

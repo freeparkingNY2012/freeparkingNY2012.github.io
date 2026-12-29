@@ -36,6 +36,8 @@ gallery updates itself.
 *Night — lit windows and headlights*
 
 ![Rain drive](screenshots/07-rain.jpg)
+
+![Pursuit — interceptor engaged](screenshots/08-pursuit.jpg)
 *Rain — wet-asphalt grip drop*
 
 ## What's inside
