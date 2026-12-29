@@ -6,6 +6,7 @@ import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress }
 import { InputState, bindTouchButtons, sanitizeCalibration } from './input.js';
 import { GameAudio } from './audio.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
+import { createCockpitGroup } from './cockpitMesh.js';
 
 const BUILD = '0.1.7';
 const $ = (id) => document.getElementById(id);
@@ -508,6 +509,10 @@ function syncCarMesh(mesh, spec, state, steerVis) {
 let playerSpec = getVehicle(settings.vehicleId);
 let player = createVehicleState(playerSpec);
 let playerMesh = buildCarMesh(playerSpec, { player: true });
+let cockpit = createCockpitGroup();
+cockpit.group.rotation.y = Math.PI; // face forward (+Z in playerMesh space)
+cockpit.group.visible = false;
+playerMesh.add(cockpit.group);
 scene.add(playerMesh);
 const SPAWN = { x: 3.1, z: 30 };
 // Lifetime progress banking (task 8.2.2.1): fold session metres into the
@@ -537,6 +542,10 @@ function setVehicle(id) {
   scene.remove(playerMesh);
   playerMesh.traverse(o => { if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); });
   playerMesh = buildCarMesh(playerSpec, { player: true });
+  cockpit = createCockpitGroup();
+  cockpit.group.rotation.y = Math.PI;
+  cockpit.group.visible = false;
+  playerMesh.add(cockpit.group);
   scene.add(playerMesh);
   const keep = { x: player.x, z: player.z, heading: player.heading, speed: 0 };
   player = createVehicleState(playerSpec);
@@ -1096,17 +1105,27 @@ function animate() {
   // Camera
   if (mode === 'driving' || mode === 'paused') {
     if (settings.camera === 'hood') {
+      cockpit.group.visible = true;
+      cockpit.update({
+        speedMps: player.speed,
+        rpm: player.rpm,
+        gear: player.gear,
+        redlineRpm: playerSpec.redlineRpm,
+        brake: player.brake,
+      });
       const fwd = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
       camera.position.copy(playerMesh.position).add(fwd.clone().multiplyScalar(playerSpec.length * 0.18)).add(new THREE.Vector3(0, 1.12, 0));
       camera.lookAt(camera.position.clone().add(fwd.multiplyScalar(10)));
       camera.fov = lerp(camera.fov, 66 + Math.abs(player.speed) * 0.12, 0.05); camera.updateProjectionMatrix();
     } else if (settings.camera === 'cinematic') {
+      cockpit.group.visible = false;
       menuOrbit += rawDt * 0.25;
       const t = menuOrbit;
       camera.position.set(player.x + Math.sin(t) * 14, groundHeight(player.x, player.z) + 4.5, player.z + Math.cos(t) * 14);
       camera.lookAt(player.x, groundHeight(player.x, player.z) + 1, player.z);
       camera.fov = lerp(camera.fov, 55, 0.05); camera.updateProjectionMatrix();
     } else {
+      cockpit.group.visible = false;
       const back = 8.5 + Math.abs(player.speed) * 0.05;
       const desired = new THREE.Vector3(
         player.x - Math.sin(player.heading) * back,
