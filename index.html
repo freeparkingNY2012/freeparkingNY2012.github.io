@@ -58,6 +58,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 #hudThr, #hudBrk, #hudRpm { display: block; height: 100%; width: 0%; }
 .hud-gear { position: absolute; right: 28px; bottom: 150px; font-size: 22px; font-weight: 700; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
 .hud-damage { position: absolute; left: 30px; bottom: 132px; font-size: 16px; font-weight: 700; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,0.7); }
+.hud-speeding { position: absolute; left: 30px; bottom: 158px; font-size: 20px; font-weight: 800; color: transparent; text-shadow: 0 1px 8px rgba(0,0,0,0.7); letter-spacing: 0.05em; }
+.hud-speeding.active { color: #ff4040; animation: da-pulse 0.7s ease-in-out infinite; }
+@keyframes da-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .hud-hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); font-size: 12px; color: #7e90b0; }
 .touch-controls { position: absolute; inset: 0; pointer-events: none; }
 .touch-cluster { position: absolute; bottom: 24px; display: flex; gap: 12px; pointer-events: none; }
@@ -4906,6 +4909,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     el.innerHTML =
       '<div class="hud-speed"><span id="hudSpeed">0</span><small>mph</small></div>' +
       '<div class="hud-limit" id="hudLimit"></div>' +
+      '<div class="hud-speeding" id="hudSpeeding"></div>' +
       '<div class="hud-bars"><div class="bar throttle" id="hudThr"></div><div class="bar brake" id="hudBrk"></div>' +
       '<div class="bar rpm" id="hudRpm"></div></div>' +
       '<div class="hud-gear" id="hudGear">P</div>' +
@@ -4914,6 +4918,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 
     const speedEl = el.querySelector('#hudSpeed');
     const limitEl = el.querySelector('#hudLimit');
+    const speedingEl = el.querySelector('#hudSpeeding');
     const thrEl = el.querySelector('#hudThr');
     const brkEl = el.querySelector('#hudBrk');
     const rpmEl = el.querySelector('#hudRpm');
@@ -4923,8 +4928,19 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     const mpsToMph = 2.23694;
     function update(veh) {
       const st = veh.state;
-      speedEl.textContent = Math.round(st.speed * mpsToMph);
+      const mph = st.speed * mpsToMph;
+      speedEl.textContent = Math.round(mph);
       limitEl.textContent = st.speedLimit != null ? (st.speedLimit + ' mph limit') : '';
+      // speeding warning when over the posted limit
+      if (st.speedLimit != null && mph > st.speedLimit) {
+        speedingEl.textContent = 'SPEEDING';
+        if (speedingEl.classList) speedingEl.classList.add('active');
+        else speedingEl.className = (speedingEl.className || '') + ' active';
+      } else {
+        speedingEl.textContent = '';
+        if (speedingEl.classList) speedingEl.classList.remove('active');
+        else speedingEl.className = (speedingEl.className || '').replace(' active', '');
+      }
       thrEl.style.width = Math.round(st.throttle * 100) + '%';
       brkEl.style.width = Math.round(st.brake * 100) + '%';
       // damage warning: warn once past 30% damage
