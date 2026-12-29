@@ -99,12 +99,12 @@ work, tracked in TASKS.md (parallel backlog section).
   `main` history (56551c8..dadfb04). The split-contract design is NOT adopted.
 - Non-goals / still owed (tracked in #369): policy on direct `deploy: publish`
   commits vs mandatory PR review; where feature work lands from here.
-- Status: Superseded in shape, same honesty goal (2026-12-29 side-by-side):
-  Pages serves `/` as the hand-authored DA engine (gated on self-containment +
-  parse, not byte-equality — the split blocked by #368 in the morning) AND
-  `/3d.html` as the built artifact (enforced byte-for-byte). The maintainer is
-  playtesting both to pick which stays. The original "built artifact at /"
-  decision was unmaintainable against the deploy loop; see CURRENT_STATE 2026-12-29 (b).
+ - Status: Superseded by 2026-12-29 (c) side-by-side + chooser: `/` is a static
+   chooser menu (keys 1/2), `/da-engine.html` the hand-authored DA engine,
+   `/3d.html` the built artifact (`cmp`-enforced). The maintainer playtests and
+   picks; the loser gets pruned and this record finalized. The original
+   built-artifact-at-/ decision was unmaintainable against the deploy loop;
+   see CURRENT_STATE 2026-12-29 (b) and (c).
 
 ## ADR-011 — Garage collection is informational; no unlock locks (2026-12-28)
 _(Renumbered from ADR-010 at the v0.2.30 merge: mainline ADR-010 is the built-artifact contract / DA-engine episode record.)_
@@ -119,13 +119,13 @@ _(Renumbered from ADR-010 at the v0.2.30 merge: mainline ADR-010 is the built-ar
 
 ## ADR-012 — Side-by-side deployment split adopted on PR #345 line (2026-12-29)
 Supersedes the root-artifact clause of ADR-010. GitHub Pages serves two
-builds from one repo: `/` = the hand-authored DA engine (`index.html`,
-maintained as source, never build output) and `/3d.html` = the
-deterministic three.js build. The build writes `dist/drive-america.html`
+builds from one repo: `/` = static chooser menu (`index.html`, #376),
+`/da-engine.html` = the hand-authored DA engine (maintained as source,
+never build output) and `/3d.html` = the deterministic three.js build. The build writes `dist/drive-america.html`
 only; `3d.html` is a committed byte-copy of that artifact, refreshed with
 `cp dist/drive-america.html 3d.html` and enforced equal by `tools/verify.mjs`
 and CI (`cmp`). Gates on the DA engine are self-containment/parse only —
-no byte-equality claim (see CURRENT_STATE "Session 2026-12-29 (b)").
+no byte-equality claim (see CURRENT_STATE "Session 2026-12-29 (b)/(c)").
 Converged on this branch at v0.2.33 so PR #345 merges without clobbering
-the live `/` deployment; the screenshot harness captures the fresh
+the live chooser/DA deployments; the screenshot harness captures the fresh
 `dist/` build. Revisit only via #369's decision on which build owns `/`.

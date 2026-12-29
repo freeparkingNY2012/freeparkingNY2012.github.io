@@ -2,9 +2,10 @@
 
 A realistic procedural American open-world driving simulator in **one
 self-contained HTML file per build** — no WASM, no downloads, no network. Open
-either build in any WebGL2 browser (or visit the GitHub Pages site):
+any of them in a WebGL2 browser (GitHub Pages site):
 
-- **`/` — DA engine** (hand-authored single-file WebGL2 game; what Pages serves by default)
+- **`/` — build menu** (pick one; keys `1`/`2` work)
+- **`/da-engine.html` — DA engine** (hand-authored single-file WebGL2 game; the deploy-loop preview)
 - **`/3d.html` — three.js build** (built from `src/`; tested, deterministic)
 
 ## Play

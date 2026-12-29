@@ -1,12 +1,54 @@
 # Drive America — Current State (verified, no fabrications)
 
-## Session 2026-12-29 (c): PR #345 converges to the split contract; pursuit + LOD live in /3d.html (v0.2.33)
-- Branch merged main #375 and adopted ADR-012: build writes `dist/` only;
+## Session 2026-12-29 (d): PR #345 converges to the split contract; pursuit + LOD live in /3d.html (v0.2.33)
+- Branch merged main #375/#376 and adopted ADR-012: build writes `dist/` only;
   `3d.html` refreshed by copy and gated byte-equal (verify + CI `cmp`);
-  root `index.html` (DA engine) untouched by the build. Screenshot harness
-  captures fresh `dist/`; CI keeps committing frames to `screenshots/`.
+  root `index.html` is the chooser menu (#376), DA engine at `/da-engine.html`;
+  neither is build output. Screenshot harness captures fresh `dist/`; CI keeps
+  committing frames to `screenshots/`.
 - v0.2.31 pursuit-policy adoption and v0.2.32 traffic-LOD adoption now ship
   in the served three.js build. PR #345 mergeable again after convergence.
+
+## Session 2026-12-29 (c): choose-a-build page at / (side-by-side playtest for the maintainer)
+- `/` is now a static chooser menu linking `/da-engine.html` (DA engine) and
+  `/3d.html` (three.js build); keys `1`/`2` switch builds. The old hand-
+  authored game file was `git mv`'d to `da-engine.html`; bytes unchanged.
+  Cross-links added on both builds' menus (built game → /da-engine.html via
+  `index.template.html`; DA engine → /3d.html).
+- CI/verify gates updated to match: build → `dist/` only; standalone gates on
+  dist, chooser (1 KB floor), da-engine.html, 3d.html; inline-script parse
+  gates on `index.html` and `da-engine.html`; `3d.html` == fresh build (`cmp`).
+- Verified on branch: `npm test` 158/158; `npm run verify` PASSED (tests,
+  build, standalone ×4, syntax ×2, `3d.html == dist`).
+- NOT verified: gameplay of either build; chooser keys `1`/`2` behavior in a
+  browser (static page; 4-line script).
+- CAVEAT: the `deploy: publish …` automation pushes its own `index.html` and
+  can overwrite the menu (restore from git); it cannot touch
+  `/da-engine.html` or `/3d.html`.
+- Decision still pending (#369): which build stays at `/` after playtest.
+
+## Session 2026-12-29 (b): side-by-side deploy — both builds live; CI contract split
+- Both builds are live for the maintainer's comparison decision (#369):
+  `/` = DA engine (hand-authored, maintained as source; boot panel now links
+  `/3d.html`); `/3d.html` = deterministic three.js build from `src/`
+  (committed copy; `npm run verify` + CI enforce `3d.html` == fresh
+  `dist/drive-america.html` byte-for-byte). Cross-links in both.
+- CI/verify contract split (supersedes pre-side-by-side state): the build
+  writes `dist/` only and never touches `index.html`; `ci.yml`/`verify` gate
+  the hand-authored `index.html` on self-containment (`check-standalone`)
+  and compile-only inline-script parse (`check-inline-scripts`), NOT
+  byte-equality with a build. The red-CI deploy fight is resolved without
+  reverting what is live.
+- Verified on branch this session: `npm test` 158/158; `npm run verify`
+  PASSED (tests + build + standalone ×3 + inline-script parse + 3d.html══dist);
+  `index.html` and `3d.html` both self-contained; `3d.html` byte-identical
+  to a fresh build.
+- NOT verified here: gameplay of either build in a real browser. The
+  /3d.html gameplay claim remains #368's headless-Chromium report
+  (25 mph after 6 s throttle), not independently observed. Live fetch after
+  merge is required to confirm pages serve (see below).
+- Decision pending (#369): which build stays at `/`.
+
 
 ## Session 2026-12-29 (b): side-by-side deploy — both builds live; CI contract split
 - Both builds are live for the maintainer's comparison decision (#369):
