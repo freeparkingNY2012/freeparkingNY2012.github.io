@@ -95,7 +95,7 @@ void main() {
 
   float ndl = max(dot(n, normalize(uSunDir)), 0.0);
   float hemi = 0.5 + 0.5 * n.y;
-  vec3 ambient = mix(uGroundAmbient, uSkyAmbient, hemi);
+  vec3 ambient = max(mix(uGroundAmbient, uSkyAmbient, hemi), vec3(0.30));
   vec3 lit = base * (ambient + uSunColor * ndl);
 
   // Specular sheen; wet surfaces get a broad glossy sun reflection.
@@ -272,7 +272,7 @@ void main() {
 
   float ndl = max(dot(n, normalize(uSunDir)), 0.0);
   float hemi = 0.5 + 0.5 * n.y;
-  vec3 ambient = mix(uGroundAmbient, uSkyAmbient, hemi);
+  vec3 ambient = max(mix(uGroundAmbient, uSkyAmbient, hemi), vec3(0.30));
   vec3 lit = base * (ambient + uSunColor * ndl);
   vec3 v = normalize(uCamPos - vWorld);
   vec3 h = normalize(v + normalize(uSunDir));
@@ -315,7 +315,7 @@ void main() {
   vec2 d = vUv * 2.0 - 1.0;
   float r = length(d);
   if (r > 1.0) discard;
-  float a = (1.0 - r) * (1.0 - r) * 0.55 * uAlpha;
+  float a = (1.0 - r) * (1.0 - r) * 0.30 * uAlpha;
   fragColor = vec4(0.0, 0.0, 0.0, a);
 }`;
 

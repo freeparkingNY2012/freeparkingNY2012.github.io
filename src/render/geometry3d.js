@@ -10,11 +10,11 @@ DA.renderGeo3D = (function () {
 
   // ---------- materials (vertex colours, linear-ish 0..1) ------------------
   const COLORS = {
-    asphalt: [0.115, 0.122, 0.138],
-    asphaltWet: [0.075, 0.082, 0.098],
-    shoulder: [0.22, 0.21, 0.19],
-    paintWhite: [0.86, 0.87, 0.83],
-    paintYellow: [0.85, 0.70, 0.16],
+    asphalt: [0.185, 0.19, 0.205],
+    asphaltWet: [0.085, 0.09, 0.108],
+    shoulder: [0.3, 0.285, 0.255],
+    paintWhite: [0.94, 0.95, 0.92],
+    paintYellow: [0.96, 0.79, 0.2],
     grass: [0.185, 0.30, 0.145],
     grassDry: [0.4, 0.37, 0.2],
     forest: [0.09, 0.20, 0.10],
@@ -384,14 +384,20 @@ DA.renderGeo3D = (function () {
     const hw = width / 2;
     const stepLen = dash + gap;
     const elevAt = o.elevAt;
+    // o.inset trims both ends so edge lines and dashes stop short of the
+    // intersection instead of scribbling across the crossing road.
+    const d0 = Math.min(len * 0.45, Math.max(0, o.inset || 0));
+    const usable = Math.max(0.5, len - 2 * d0);
     // Solid lines (gap 0) still get segmented when a height function is given,
     // otherwise an edge line across a hill is one flat plank.
-    const count = gap > 0 ? Math.max(1, Math.floor(len / stepLen))
-      : (elevAt ? Math.max(1, Math.round(len / 20)) : 1);
-    const pieceLen = gap > 0 ? stepLen : len / count;
+    const count = gap > 0 ? Math.max(1, Math.floor(usable / stepLen))
+      : (elevAt ? Math.max(1, Math.round(usable / 20)) : 1);
+    const pieceLen = gap > 0 ? stepLen : usable / count;
     for (let i = 0; i < count; i++) {
-      const t0 = gap > 0 ? (i * stepLen) / len : (i * pieceLen) / len;
-      const t1 = gap > 0 ? Math.min(len, i * stepLen + dash) / len : Math.min(len, (i + 1) * pieceLen) / len;
+      const u0 = gap > 0 ? (i * stepLen) / usable : (i * pieceLen) / usable;
+      const u1 = gap > 0 ? Math.min(usable, i * stepLen + dash) / usable : Math.min(usable, (i + 1) * pieceLen) / usable;
+      const t0 = (d0 + u0 * usable) / len;
+      const t1 = (d0 + u1 * usable) / len;
       const ax = px + (qx - px) * t0, az = pz + (qz - pz) * t0;
       const bx = px + (qx - px) * t1, bz = pz + (qz - pz) * t1;
       const base = geo.vertices.length / 11;

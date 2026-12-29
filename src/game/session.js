@@ -432,15 +432,22 @@ DA.gameSession = (function () {
       const fwd = [-Math.sin(s.heading), 0, -Math.cos(s.heading)];
       const groundY = s.position[1] || 0;
       switch (session.cameraMode) {
-        case "hood":
+        case "hood": {
+          // Driver's seat, not the bonnet: the eye has to sit BEHIND the dash
+          // and the steering wheel, which the cockpit geometry places at the
+          // car centre. Forward is -Z for the vehicle meshes, so "back" is +fwd.
+          const back = session.spec.length * 0.12;
+          const right = [-fwd[2], 0, fwd[0]];
+          const seat = session.spec.width * 0.2;
           cam.position = [
-            s.position[0] + fwd[0] * (session.spec.length * 0.16),
-            groundY + session.spec.height * 0.86,
-            s.position[2] + fwd[2] * (session.spec.length * 0.16),
+            s.position[0] + fwd[0] * back + right[0] * seat,
+            groundY + session.spec.height * 0.92,
+            s.position[2] + fwd[2] * back + right[2] * seat,
           ];
-          cam.target = [cam.position[0] + fwd[0] * 20, cam.position[1] - 1.4 + speed * 0.02, cam.position[2] + fwd[2] * 20];
+          cam.target = [cam.position[0] - fwd[0] * 20, cam.position[1] - 1.1 + speed * 0.02, cam.position[2] - fwd[2] * 20];
           cam.fov = (66 + speed * 0.16) * Math.PI / 180;
           break;
+        }
         case "close":
           cam.chase.distance = 8.4; cam.chase.height = 3.05; cam.chase.lookAhead = 7;
           cam.updateChase({ position: s.position, heading: s.heading }, dt);

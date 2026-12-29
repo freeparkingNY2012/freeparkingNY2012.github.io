@@ -265,7 +265,7 @@ function drawRecord(t, rec, report) {
   const grain = num(U.uGrain, 0, 0.18);
   let alpha = clamp01(num(U.uAlpha, 0, 1) * 0.6);
   const isShadow = !!sem.shadow;
-  if (isShadow) alpha = clamp01(num(U.uAlpha, 0, 1) * 0.55);
+  if (isShadow) alpha = clamp01(num(U.uAlpha, 0, 1) * 0.30);
   const aUv = isShadow ? attrReader(rec, sem, sem.uv) : null;
   const wave = num(U.uWave, 0, 0) > 0.5;
 
@@ -538,6 +538,7 @@ function main() {
   const DRIVE = +get("drive", 150);
   const ONLY = get("layer", null);
   const PICK = get("pick", null);
+  const WEATHER = get("weather", null);
   const CAM = get("camera", null);
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
@@ -556,6 +557,12 @@ function main() {
 
   // Frames before capture: world build + streaming priming.
   const before = recorder.state.draws;
+  if (WEATHER) {
+    const wx = h.DA.game && h.DA.game.session && h.DA.game.session.world.weather;
+    if (wx) wx.setWeather(WEATHER, WEATHER === "clear" ? 0 : 0.85);
+    if (wx) wx._wet = WEATHER === "clear" ? 0 : 0.9;
+    console.log("weather forced: " + WEATHER);
+  }
   harness.pumpFrames(h, AFTER, 16.7);
   const setupDraws = recorder.state.draws - before;
 

@@ -88,10 +88,12 @@ DA.renderScene3D = (function () {
     let cockpitMeshes = null;
     function ensureCockpit() {
       if (cockpitMeshes) return cockpitMeshes;
-      const dash = geo.emptyGeo("dash");
+      const dash = buf.emptyGeo("dash");
       const c = geo.COLORS;
-      geo.append(dash, geo.box(1.55, 0.2, 0.5, [0.09, 0.1, 0.12]), { y: 0.0, z: 0.0 });
-      geo.append(dash, geo.box(1.62, 0.06, 0.56, [0.16, 0.17, 0.2]), { y: 0.13, z: -0.02 });
+      // Depth of 0.55 m and 0.275 m of body above its centre: the dash top
+      // lands just under the seated eye line instead of filling the frame.
+      geo.append(dash, geo.box(1.55, 0.55, 0.5, [0.09, 0.1, 0.12]), { y: 0.0, z: 0.0 });
+      geo.append(dash, geo.box(1.62, 0.06, 0.56, [0.16, 0.17, 0.2]), { y: 0.28, z: -0.02 });
       // gauge binnacle
       geo.append(dash, geo.box(0.62, 0.16, 0.1, [0.05, 0.06, 0.08]), { y: 0.06, z: -0.26 });
       // steering wheel rim
@@ -149,7 +151,8 @@ DA.renderScene3D = (function () {
     // --- vehicle draw ---
     // v: { position, heading (sim convention), speed, steerAngle, pitch, roll,
     //      gear, brake, throttle, spec, color, police, sirenPhase }
-    function drawVehicle(v, view, isPlayer, statsOut) {
+    function drawVehicle(v, view, isPlayer, statsOut, opts) {
+      const o = opts || {};
       const parts = carParts(v.spec || { width: 1.85, length: 4.6, height: 1.42 });
       const s = parts.spec;
       const yaw = v.renderYaw === undefined ? v.heading : v.renderYaw;
@@ -165,11 +168,15 @@ DA.renderScene3D = (function () {
       setSurfaceUniforms(view, 0, paint, 0);
       parts.body.draw(statsOut);
 
-      // cabin/glass keeps its own baked colours: tint it white.
-      setSurfaceUniforms(view, 0, [1, 1, 1], 0);
-      const cabinM = new Float32Array(DA.math.M4.translate(m4, [0, s.cabinY, 0]));
-      uSurface.mat4("uModel", cabinM);
-      parts.cabin.draw(statsOut);
+      // cabin/glass keeps its own baked colours: tint it white. Skipped for the
+      // player under the hood camera, whose eye sits inside this box - drawing
+      // it fills the frame with the dark interior of the windshield.
+      if (!o.skipCabin) {
+        setSurfaceUniforms(view, 0, [1, 1, 1], 0);
+        const cabinM = new Float32Array(DA.math.M4.translate(m4, [0, s.cabinY, 0]));
+        uSurface.mat4("uModel", cabinM);
+        parts.cabin.draw(statsOut);
+      }
 
       // wheels: steered front axle, spinning with road speed
       const spin = (v.wheelAngle || 0);
@@ -245,7 +252,7 @@ DA.renderScene3D = (function () {
       m = DA.math.M4.rotateY(m, yaw || 0);
       // The disc mesh has unit radius, so the scale IS the shadow's half-size:
       // a footprint that tracks the car's real width and length.
-      m = DA.math.M4.scale(m, [s.width * 0.78, 1, s.length * 0.72]);
+      m = DA.math.M4.scale(m, [s.width * 0.58, 1, s.length * 0.5]);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
@@ -273,18 +280,18 @@ DA.renderScene3D = (function () {
       uSurface.mat4("uViewProj", view.viewProj);
       uSurface.f("uGrain", 0.06);
       setSurfaceUniforms(view, 0, [0.16, 0.17, 0.2], 0);
-      uSurface.mat4("uModel", new Float32Array(DA.math.M4.translate(m, [0, (v.spec.height || 1.42) * 0.62, -(v.spec.length || 4.6) * 0.06])));
+      uSurface.mat4("uModel", new Float32Array(DA.math.M4.translate(m, [0, (v.spec.height || 1.42) * 0.50, -(v.spec.length || 4.6) * 0.14])));
       meshes.shell.draw(view.stats);
       // needles driven by live instrument state
       if (cockpitState) {
         const inst = cockpitState;
         for (let i = 0; i < 2; i++) {
           const gx = i === 0 ? -0.15 : 0.15;
-          let fm = DA.math.M4.translate(m, [gx, (v.spec.height || 1.42) * 0.68, -(v.spec.length || 4.6) * 0.06 - 0.31]);
+          let fm = DA.math.M4.translate(m, [gx, (v.spec.height || 1.42) * 0.78, -(v.spec.length || 4.6) * 0.14 - 0.30]);
           uSurface.mat4("uModel", new Float32Array(fm));
           setSurfaceUniforms(view, 0.5, [0.05, 0.06, 0.09], 0);
           meshes.face.draw(view.stats);
-          let nm = DA.math.M4.translate(m, [gx, (v.spec.height || 1.42) * 0.68, -(v.spec.length || 4.6) * 0.06 - 0.315]);
+          let nm = DA.math.M4.translate(m, [gx, (v.spec.height || 1.42) * 0.78, -(v.spec.length || 4.6) * 0.14 - 0.31]);
           nm = geo.rotZ(nm, (i === 0 ? inst.speedNeedleRad : inst.rpmNeedleRad));
           uSurface.mat4("uModel", new Float32Array(nm));
           setSurfaceUniforms(view, 0.9, inst.redline && i === 1 ? [1, 0.25, 0.2] : [0.95, 0.55, 0.15], 0);
@@ -366,7 +373,9 @@ DA.renderScene3D = (function () {
       for (const car of cars) {
         const dx = car.position[0] - cam.position[0], dz = car.position[2] - cam.position[2];
         if (dx * dx + dz * dz > (o.viewDistance * o.viewDistance)) { stats.culled++; continue; }
-        drawVehicle(car, view, car === frame.player, stats);
+        const hoodSelf = car === frame.player && frame.cameraMode === "hood";
+        drawVehicle(car, view, car === frame.player, stats, hoodSelf ? { skipCabin: true } : null);
+
       }
       if (frame.cockpit && frame.cameraMode === "hood") drawCockpit(view, frame.cockpit);
       void uProp;

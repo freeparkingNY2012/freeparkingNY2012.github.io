@@ -99,7 +99,8 @@ DA.renderWorld3D = (function () {
       if (roadbed && roadbed.ready) {
         const d = roadbed.distanceAt(x, z);
         const hw = isFinite(d) ? roadbed.halfWidthAt(x, z) : 0;
-        if (isFinite(d) && d <= hw + 1.5) return c.asphalt; // paved band on the terrain mesh
+        if (isFinite(d) && d <= hw) return c.asphalt; // paved core on the terrain mesh
+        if (isFinite(d) && d <= hw + 2.6) return c.shoulder; // verges
       }
       const slope = normal ? 1 - DA.math.util.clamp(normal[1], 0, 1) : 0;
       const h = y;
@@ -163,17 +164,20 @@ DA.renderWorld3D = (function () {
         const midX = (s.from.x + s.to.x) / 2, midZ = (s.from.y + s.to.y) / 2;
         const halfW = (roadbed && roadbed.ready ? roadbed.halfWidthAt(midX, midZ) : (s.width || 8) / 2);
         geo.append(roadGeo, geo.roadRibbon(s.from, s.to, halfW, 0, 0, asphalt, {
-          crown: 0.14, taper: 1.6, shoulderColor: c.shoulder, elevAt: elev,
+          crown: 0.14, taper: 0.9, shoulderColor: c.shoulder, elevAt: elev,
         }), null);
         // Lane markings: dashed centre line(s) on multi-lane roads, solid edges.
+        // Junction mouths stay clear: 14 m of inset on through roads, less on
+        // the small streets that actually terminate at the node.
+        const inset = Math.min(14, Math.max(4, halfW * 1.6));
         if (s.lanes > 1) {
-          geo.append(markGeo, geo.markingStrip(s.from, s.to, 0, 0.22, 0, c.paintYellow, 3.2, 4.2,
-            { elevAt: (x, z) => elev(x, z) + 0.06 }), null);
+          geo.append(markGeo, geo.markingStrip(s.from, s.to, 0, 0.3, 0, c.paintYellow, 3.4, 4.0,
+            { elevAt: (x, z) => elev(x, z) + 0.06, inset: inset }), null);
         }
-        geo.append(markGeo, geo.markingStrip(s.from, s.to, -halfW * 0.86, 0.16, 0, c.paintWhite, 1e6, 0,
-          { elevAt: (x, z) => elev(x, z) + 0.05 }), null);
-        geo.append(markGeo, geo.markingStrip(s.from, s.to, halfW * 0.86, 0.16, 0, c.paintWhite, 1e6, 0,
-          { elevAt: (x, z) => elev(x, z) + 0.05 }), null);
+        geo.append(markGeo, geo.markingStrip(s.from, s.to, -halfW * 0.86, 0.22, 0, c.paintWhite, 1e6, 0,
+          { elevAt: (x, z) => elev(x, z) + 0.05, inset: inset * 0.7 }), null);
+        geo.append(markGeo, geo.markingStrip(s.from, s.to, halfW * 0.86, 0.22, 0, c.paintWhite, 1e6, 0,
+          { elevAt: (x, z) => elev(x, z) + 0.05, inset: inset * 0.7 }), null);
       }
 
       // --- props: instanced buildings, foliage and roadside furniture -------
