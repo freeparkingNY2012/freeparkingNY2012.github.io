@@ -180,7 +180,9 @@ ${js}
 
   fs.mkdirSync(DIST, { recursive: true });
   fs.writeFileSync(OUT, html, "utf8");
-  console.log(`Build OK: ${path.relative(ROOT, OUT)} (${(html.length / 1024).toFixed(1)} KB)`);
+  // GitHub Pages serves the root index.html, so it must always equal the artifact.
+  fs.writeFileSync(path.join(ROOT, "index.html"), html, "utf8");
+  console.log(`Build OK: ${path.relative(ROOT, OUT)} + index.html (${(html.length / 1024).toFixed(1)} KB)`);
   console.log(`Modules bundled: ${MODULE_ORDER.length}`);
 }
 

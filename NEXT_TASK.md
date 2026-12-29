@@ -1,30 +1,11 @@
-# DRIVE AMERICA — NEXT TASK
+# Next Task
 
-**Exact next actionable task (as of 2026-12-28):**
+**Goal:** make the existing driving prototype dependable before adding features.
 
-## Task 1.3.1.1 — Standalone build pipeline (Issue per tools/issue_map.json)
+Ordered next steps:
+1. **Browser coverage of controls.** Extend `tools/smoke/browser_smoke.js` to check that steering (A/D) changes heading and that braking (S) reduces speed. Assert on the simulation state, not on pixels. Expose a read-only debug snapshot on `window` for the test, or read the HUD if that is simpler.
+2. **Reconcile requirement traceability.** Regenerate `REQUIREMENT_TRACEABILITY.md` from `SPEC.md` with the current tools, and map only features that have real tests or real behaviour.
+3. **Menu and flow check.** Confirm that the boot, menu, garage, and world-entry screens reach driving without a dead end. Add a browser test for it.
+4. **Then** pick the next SPEC feature from `ROADMAP.md`.
 
-- **Task ID:** 1.3.1.1
-- **Requirement IDs:** SYS-0001, SYS-0003, SYS-0004
-- **Objective:** Create the dependency-free build that bundles all sources
-  into one self-contained HTML file.
-- **Scope:** `tools/build.js` — concatenate `src/**/*.js` in dependency order,
-  inline CSS, emit `dist/drive-america.html` with a boot script. Skeleton
-  page only; no game content yet.
-- **Dependencies:** 1.1.3.1 (ARCHITECTURE.md) — complete.
-- **Acceptance criteria:** build runs with plain Node and no npm install;
-  output is one HTML file with all code inlined; build is reproducible from
-  a clean checkout.
-- **Validation:** `node tools/build.js`; inspect `dist/drive-america.html`
-  for inlined scripts.
-- **After this task:** 1.3.2.1 (test harness) → 1.3.3.1 (artifact
-  validator) → 1.3.4.1 (static server) → 1.4.1.1 (math library) →
-  1.4.2.1 (PRNG) → 1.4.3.1 (config) → 1.4.4.1 (save) → 1.4.5.1 (events) →
-  1.4.6.1 (clock) → Phase 2 world generation → Phase 3 rendering →
-  Phase 4 vehicle simulation → Phase 5 traffic/police → Phase 6 game
-  experience → Phase 7 performance → Phase 8 packaging and release.
-
-Claim procedure: set the Issue to `status:claimed`, implement on the session
-branch, validate, commit with the task ID in the message, then set the Issue
-to `status:done` and update `CURRENT_STATE.md`,
-`REQUIREMENT_TRACEABILITY.md`, and this file.
+Validation for every step: `npm test`, `npm run build`, `npm run validate`, and the browser smoke test with `CHROME_PATH` set.

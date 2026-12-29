@@ -1,64 +1,20 @@
-# DRIVE AMERICA — CURRENT STATE
+# Current State
 
-Verified project state. Reconciled against Git and GitHub on **2026-12-28**.
+Verified on branch `arena/aa48883f-freeparkingny2012-github-io` (base `bd212d7` of `main`).
 
-## Repository
+## What works (verified)
+- `npm test`: 795/795 pass.
+- `npm run build`: writes `dist/drive-america.html` and `index.html` (identical; GitHub Pages serves `index.html`). The build now always writes both, so they cannot drift.
+- `npm run validate`: artifact is self-contained, no WASM, no remote dependencies.
+- Browser smoke test (`tools/smoke/browser_smoke.js`, needs a Chromium binary): page loads with no console or page errors; holding W accelerates the car (verified at 67 km/h after 4 s).
 
-- **Branch (session):** `arena/eb5cc00c-freeparkingny2012-github.io`
-  (single-branch session model per DECISIONS.md ADR-0006; commits carry task IDs).
-- **Base:** `5a19739ced8e707eff18a6fafb08a80e93ef7e79` of `main`.
-- **Remote:** `origin` → `freeparkingNY2012/freeparkingNY2012.github.io`.
+## Fixed this round
+- **Slow-motion on slow machines.** The loop clipped each frame to 50 ms and allowed only 8 substeps, so the car moved at roughly a quarter of real speed when frames were slow (5.5 fps in the sandbox). Frames are now simulated up to 0.25 s, with 32 substeps. Stalls longer than that are still clipped.
+- **Stale committed page.** `index.html` could diverge from `dist/`. The build now writes both.
 
-## Completed work
-
-### Specification and documentation bootstrap (Phase 1.1) — DONE
-
-- `SPEC.md` preserved with **1,645 individually numbered requirements**
-  (PROD/SYS/WRL/VEH/VIS/PHY/OPT/INP/UX/PERF/AUD/TST) via
-  `tools/assign_requirement_ids.py`; assignment is idempotent.
-- `REQUIREMENT_TRACEABILITY.md` generated (all requirements at status
-  `Proposed`); updater tool `tools/update_traceability.py` in place.
-- `ARCHITECTURE.md` — layered module architecture (core/world/render/
-  vehicle/traffic/audio/ui), runtime data flow, build/test architecture.
-- `DECISIONS.md` — ADR-0001 Godot evaluated and **disqualified** (browser
-  export ships the engine as a WASM binary; verified against Godot export
-  documentation); ADR-0002 custom **WebGL2 renderer** selected; ADR-0003
-  dependency-free plain-script build; ADR-0004 deterministic seeded world;
-  ADR-0005 procedural Web Audio; ADR-0006 session-branch model.
-- `COMPATIBILITY_MATRIX.md`, `ASSET_MANIFEST.md`, `TASK_TEMPLATE.md`,
-  `ROADMAP.md`, `TEST_PLAN.md`, `QUALITY_GATES.md`, `RELEASE_NOTES.md`.
-- `TASKS.md` — **99-leaf** hierarchical task tree (4+ numeric levels),
-  generated from `tools/task_tree.py`.
-- GitHub backlog: **99 Issues** created (`tools/create_issues.py`), mapping
-  in `tools/issue_map.json`; protocol labels present.
-
-### Technology evaluation (Phase 1.2) — DONE (documentary)
-
-- Godot browser-export WASM requirement verified against official export
-  documentation (ADR-0001).
-- WebGL2 capability-probe prototype created (`probe/webgl2-probe.html`,
-  dev-only); renderer architecture selection recorded (ADR-0002).
-
-## In progress / next
-
-- Phase 1.3 tooling foundation is the current focus: build pipeline, test
-  harness, artifact validator, static server. See `NEXT_TASK.md`.
-
-## Test status
-
-- Documentation validation: SPEC ID uniqueness/idempotence, traceability
-  generation, task-tree generation — all pass.
-- Code test suite: not yet started (Phase 1.2 harness pending).
-
-## Known limitations
-
-- No code exists yet; no visual or physics claims are made.
-- The WebGL2 probe has been authored; in-browser measurement is performed
-  during smoke checks and recorded in DECISIONS.md as evidence becomes
-  available.
-- Session operates on one branch (ADR-0006); per-task isolation is by
-  commit, not by task branch.
-
-## Blockers
-
-None.
+## Known problems (not yet fixed)
+- The game is a 2D top-down canvas prototype. Most of SPEC.md (3D rendering, traffic and police behaviour, garage, input devices, persistence UX, benchmarking) is not implemented to the level the spec describes.
+- Status docs drifted before this round: `REQUIREMENT_TRACEABILITY.md` still lists all requirements as Proposed, and the requirement counts in older docs disagree.
+- No release is published for this branch.
+- The browser smoke test checks load and acceleration only. It does not check steering, braking, collisions, HUD values, or the menu flow.
+- `npm run verify` from earlier sessions no longer exists on this branch.

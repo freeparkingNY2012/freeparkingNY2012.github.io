@@ -11003,7 +11003,7 @@ DA.main = (function () {
 
     var sim = DA.vehicleSim.createSim({
       timestep: 1 / 120,
-      maxSubsteps: 8,
+      maxSubsteps: 32, // 32/120 s = MAX_FRAME_SEC of catch-up per frame
       // Arcade-drivable demo tuning: gentler full-lock steer and stronger
       // brakes than the physics defaults (which are validation-oriented).
       vehicleParams: { mass: 1500, maxSteerAngle: 0.3, brakePower: 6500 },
@@ -11335,9 +11335,13 @@ DA.main = (function () {
 
   // ---------- loop ----------
 
+  var MAX_FRAME_SEC = 0.25;
+
   function loop(g, now) {
     if (!g.running) return;
-    var dt = g.lastMs ? Math.min(0.05, (now - g.lastMs) / 1000) : 0;
+    // Frame gaps up to MAX_FRAME_SEC are fully simulated so the car keeps real-time
+    // speed on slow machines; only longer stalls (tab switch, debugger) are clipped.
+    var dt = g.lastMs ? Math.min(MAX_FRAME_SEC, (now - g.lastMs) / 1000) : 0;
     g.lastMs = now;
     update(g, dt);
     render(g);
