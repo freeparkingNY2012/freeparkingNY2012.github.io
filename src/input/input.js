@@ -55,9 +55,32 @@
       state.steerTarget = calibrateSteer(r - l, cfg);
     }
 
+    // Poll connected gamepads and map them to the normalized axes.
+    // Left stick: X = steer, Y = throttle (up) / brake (down). A connected
+    // pad takes over steering; throttle/brake combine with the keys.
+    function pollGamepads() {
+      if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+      let pads;
+      try { pads = navigator.getGamepads(); } catch (e) { return; }
+      for (let i = 0; i < pads.length; i++) {
+        const pad = pads[i];
+        if (!pad || !pad.connected) continue;
+        const ax = pad.axes || [0, 0, 0, 0];
+        const stickX = ax[0] || 0;
+        const stickY = ax[1] || 0;
+        const gpThrottle = Math.max(0, -stickY);
+        const gpBrake = Math.max(0, stickY);
+        state.throttle = Math.max(state.throttle, gpThrottle);
+        state.brake = Math.max(state.brake, gpBrake);
+        state.steerTarget = calibrateSteer(stickX, cfg);
+        break;
+      }
+    }
+
     // Ease the applied steering toward the target. Call once per sim step.
     function tick(dt) {
       dt = dt || 0;
+      pollGamepads();
       const k = Math.min(1, cfg.steerEase * dt);
       state.steer += (state.steerTarget - state.steer) * k;
     }
