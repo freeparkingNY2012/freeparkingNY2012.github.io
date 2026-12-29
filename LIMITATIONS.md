@@ -91,10 +91,11 @@ Statuses: **DEFERRED** (scheduled later, issue exists) ·
   (56551c8..dadfb04, 560c1ef, 26cb053). PR #368 (84d745a) briefly restored
   the built three.js artifact (verify + CI green; headless-Chromium gameplay
   reported, not repeated here), but the deploy loop re-published the DA
-  engine each time. Side-by-side resolution: `/` = DA engine (hand-maintained,
-  gated on self-containment + parse only), `/3d.html` = the built three.js
-  artifact (`cmp`-enforced against a fresh build). The maintainer is
-  playtesting both; the product decision is tracked in #369. Treat all DA
+  engine each time. Side-by-side resolution: `/` = a static chooser menu,
+  `/da-engine.html` = DA engine (hand-maintained, gated on self-containment
+  + parse only), `/3d.html` = the built three.js artifact (`cmp`-enforced
+  against a fresh build). The maintainer is playtesting both; the product
+  decision is tracked in #369. Treat all DA
   engine builds as unverified; no release was ever cut from them.
 
 ## Rejected (considered and not adopted — with rationale)

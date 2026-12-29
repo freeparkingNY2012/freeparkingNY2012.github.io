@@ -1,5 +1,23 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Session 2026-12-29 (c): choose-a-build page at / (side-by-side playtest for the maintainer)
+- `/` is now a static chooser menu linking `/da-engine.html` (DA engine) and
+  `/3d.html` (three.js build); keys `1`/`2` switch builds. The old hand-
+  authored game file was `git mv`'d to `da-engine.html`; bytes unchanged.
+  Cross-links added on both builds' menus (built game → /da-engine.html via
+  `index.template.html`; DA engine → /3d.html).
+- CI/verify gates updated to match: build → `dist/` only; standalone gates on
+  dist, chooser (1 KB floor), da-engine.html, 3d.html; inline-script parse
+  gates on `index.html` and `da-engine.html`; `3d.html` == fresh build (`cmp`).
+- Verified on branch: `npm test` 158/158; `npm run verify` PASSED (tests,
+  build, standalone ×4, syntax ×2, `3d.html == dist`).
+- NOT verified: gameplay of either build; chooser keys `1`/`2` behavior in a
+  browser (static page; 4-line script).
+- CAVEAT: the `deploy: publish …` automation pushes its own `index.html` and
+  can overwrite the menu (restore from git); it cannot touch
+  `/da-engine.html` or `/3d.html`.
+- Decision still pending (#369): which build stays at `/` after playtest.
+
 ## Session 2026-12-29 (b): side-by-side deploy — both builds live; CI contract split
 - Both builds are live for the maintainer's comparison decision (#369):
   `/` = DA engine (hand-authored, maintained as source; boot panel now links

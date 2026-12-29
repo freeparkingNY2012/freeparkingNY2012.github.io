@@ -101,9 +101,9 @@ work, tracked in TASKS.md (parallel backlog section).
   `main` history (56551c8..dadfb04). The split-contract design is NOT adopted.
 - Non-goals / still owed (tracked in #369): policy on direct `deploy: publish`
   commits vs mandatory PR review; where feature work lands from here.
-- Status: Superseded in shape, same honesty goal (2026-12-29 side-by-side):
-  Pages serves `/` as the hand-authored DA engine (gated on self-containment +
-  parse, not byte-equality — the split blocked by #368 in the morning) AND
-  `/3d.html` as the built artifact (enforced byte-for-byte). The maintainer is
-  playtesting both to pick which stays. The original "built artifact at /"
-  decision was unmaintainable against the deploy loop; see CURRENT_STATE 2026-12-29 (b).
+- Status: Superseded by 2026-12-29 (c) side-by-side + chooser: `/` is a static
+  chooser menu (keys 1/2), `/da-engine.html` the hand-authored DA engine,
+  `/3d.html` the built artifact (`cmp`-enforced). The maintainer playtests and
+  picks; the loser gets pruned and this record finalized. The original
+  built-artifact-at-/ decision was unmaintainable against the deploy loop;
+  see CURRENT_STATE 2026-12-29 (b) and (c).
