@@ -1,3 +1,7 @@
+> **Superseded 2026-12-29:** the owner discontinued the project
+> (DECISIONS.md ADR-010). This roadmap is retained for history only; no
+> phases will be executed.
+
 # Drive America — Roadmap (no time estimates, per MASTER_PROMPT §6)
 
 Phases are dependency-ordered; leaf tasks live in TASKS.md (≥4-level IDs).

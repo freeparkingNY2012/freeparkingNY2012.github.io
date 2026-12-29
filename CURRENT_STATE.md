@@ -1,5 +1,22 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Session 2026-12-29 (d): PROJECT DISCONTINUED BY OWNER DECISION — end state
+- The owner (freeparkingNY2012) declared the project over on 2026-12-29:
+  "this project is over and has been a failure, i commend your effort."
+- Honest end state: no browser play pass ever completed for either build.
+  The first real-user report (DA engine renders nothing) was diagnosed to a
+  dead boot-time rAF chain in `frame()` (`if (!running) return;` without
+  re-requesting rAF) and fixed in PR #377 (commit df58472; main 881b7cd);
+  main CI 52449126029 and Pages 52449124497 green. The fix was never
+  user-confirmed.
+- 112 open issues closed as not planned on 2026-12-29. #369 (which build
+  stays at `/`) closed moot; the chooser menu stays at `/` with a
+  discontinuation banner.
+- Site kept live for reference only. Releases v0.1.4 / v0.2.11-rc.1, repo
+  history, and tags untouched. Archiving the repo / taking the site down
+  are owner actions, not taken here.
+- NEXT_TASK.md now states there is no next task. No further releases.
+
 ## Session 2026-12-29 (c): choose-a-build page at / (side-by-side playtest for the maintainer)
 - `/` is now a static chooser menu linking `/da-engine.html` (DA engine) and
   `/3d.html` (three.js build); keys `1`/`2` switch builds. The old hand-

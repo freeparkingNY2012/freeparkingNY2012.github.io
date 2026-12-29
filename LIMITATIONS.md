@@ -1,3 +1,10 @@
+## Project status: DISCONTINUED (2026-12-29)
+Owner decision (DECISIONS.md ADR-010). Everything below is permanently
+verification-owed: no browser/device pass ever completed for either build.
+The DA engine render fix (PR #377) is unconfirmed. All open issues were
+closed as not planned. Nothing in this repository claims end-to-end
+playability.
+
 # LIMITATIONS.md — honest registry of deferred, platform-limited, and rejected items
 
 Task 8.2.3.1 · Requirements SYS-0008, TST-0001 · maintained per task.
