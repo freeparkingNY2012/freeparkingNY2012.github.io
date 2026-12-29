@@ -66,6 +66,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 .touch-btn { pointer-events: auto; width: 72px; height: 72px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); background: rgba(20,24,32,0.55); color: #fff; font-weight: 700; font-size: 18px; user-select: none; -webkit-user-select: none; touch-action: none; }
 .touch-btn:active { background: rgba(70,192,122,0.6); }
 .touch-btn.brake:active { background: rgba(192,70,70,0.6); }
+.setting-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 14px; color: #c8d2e0; }
+.setting-row label { min-width: 120px; }
+.setting-row input[type=range] { flex: 1; accent-color: #4a8aff; }
+.setting-val { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
+.setting-row input[type=checkbox] { width: 20px; height: 20px; accent-color: #4a8aff; }
+#settingsList h3 { margin: 18px 0 6px; font-size: 14px; color: #9fb2cc; text-transform: uppercase; letter-spacing: 0.05em; }
 
 </style>
 </head>
@@ -1652,12 +1658,21 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 
     function clear() { vehicles.length = 0; }
     function setSeed(s) { prng = (typeof DA !== 'undefined' && DA.prng) ? DA.prng.createPRNG(s || 'traffic') : prng; }
+    // Update density / maxVehicles / speedLimitScale at runtime (used by the
+    // settings screen); the next spawn() call rebalances the vehicle count.
+    function setConfig(opts) {
+      opts = opts || {};
+      if (opts.density != null) cfg.density = Math.max(0, Math.min(1, Number(opts.density) || 0));
+      if (opts.maxVehicles != null) cfg.maxVehicles = Math.max(0, Math.floor(Number(opts.maxVehicles) || 0));
+      if (opts.speedLimitScale != null) cfg.speedLimitScale = Number(opts.speedLimitScale) || 1.0;
+    }
 
     return {
       spawn: spawn,
       update: update,
       clear: clear,
       setSeed: setSeed,
+      setConfig: setConfig,
       get vehicles() { return vehicles; },
       get count() { return vehicles.length; },
       get targetCount() { return targetCount(); },
@@ -4550,6 +4565,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       state: state,
       tick: tick,
       calibrateSteer: function (raw) { return calibrateSteer(raw, cfg); },
+      setCalibration: function (opts) {
+        Object.assign(cfg, opts || {});
+        state.steerTarget = calibrateSteer(state.steerTarget, cfg);
+      },
+      getCalibration: function () {
+        return {
+          steerSensitivity: cfg.steerSensitivity, steerDeadzone: cfg.steerDeadzone,
+          throttleDeadzone: cfg.throttleDeadzone, invertSteer: cfg.invertSteer,
+        };
+      },
       dispose: function () { target.removeEventListener('keydown', kd); target.removeEventListener('keyup', ku); },
     };
   }
@@ -7223,7 +7248,62 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       b.addEventListener('click', function () { loadVehicle(v.id); flow.show('drive'); });
       vlist.appendChild(b);
     });
-    flow.settingsListEl().innerHTML = '<p>Performance tiers and input calibration arrive in later phases.</p>';
+    // settings panel: live input calibration + traffic density controls
+    (function buildSettings() {
+      const el = flow.settingsListEl();
+      const cfg = config;
+      function persist() { DA.config.save(cfg, (typeof localStorage !== 'undefined' ? localStorage : null)); }
+
+      function slider(label, section, key, min, max, step, fmt) {
+        const row = document.createElement('div');
+        row.className = 'setting-row';
+        const lab = document.createElement('label');
+        lab.textContent = label;
+        const inp = document.createElement('input');
+        inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = cfg[section][key];
+        const val = document.createElement('span');
+        val.className = 'setting-val';
+        val.textContent = (fmt ? fmt(cfg[section][key]) : cfg[section][key]);
+        inp.addEventListener('input', function () {
+          cfg[section][key] = Number(inp.value);
+          val.textContent = (fmt ? fmt(cfg[section][key]) : inp.value);
+          applySetting(section, key);
+          persist();
+        });
+        row.appendChild(lab); row.appendChild(inp); row.appendChild(val);
+        el.appendChild(row);
+      }
+      function applySetting(section, key) {
+        if (section === 'input') {
+          input.setCalibration({ [key]: cfg.input[key] });
+        } else if (section === 'traffic') {
+          traffic.setConfig({ [key]: cfg.traffic[key] });
+          // rebalance immediately: clear + respawn if the target dropped
+          if (traffic.count > traffic.targetCount) { traffic.clear(); }
+          traffic.spawn();
+        }
+      }
+
+      const h = document.createElement('h3'); h.textContent = 'Steering'; el.appendChild(h);
+      slider('Sensitivity', 'input', 'steerSensitivity', 0.2, 2.0, 0.1, function (v) { return v.toFixed(1); });
+      slider('Dead-zone', 'input', 'steerDeadzone', 0, 0.5, 0.05, function (v) { return v.toFixed(2); });
+      const invRow = document.createElement('label');
+      invRow.className = 'setting-row';
+      invRow.innerHTML = '<span>Invert steering</span>';
+      const inv = document.createElement('input');
+      inv.type = 'checkbox'; inv.checked = cfg.input.invertSteer;
+      inv.addEventListener('change', function () {
+        cfg.input.invertSteer = inv.checked;
+        input.setCalibration({ invertSteer: inv.checked });
+        persist();
+      });
+      invRow.appendChild(inv);
+      el.appendChild(invRow);
+
+      const h2 = document.createElement('h3'); h2.textContent = 'Traffic'; el.appendChild(h2);
+      slider('Density', 'traffic', 'density', 0, 1, 0.1, function (v) { return Math.round(v * 100) + '%'; });
+      slider('Max vehicles', 'traffic', 'maxVehicles', 0, 200, 10, function (v) { return String(v | 0); });
+    })();
 
     // --- Loop state ---
     const DT = DA.physics.DT;
