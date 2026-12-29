@@ -1,7 +1,7 @@
 {
-  "buildVersion": "0.1.23",
-  "artifactSha256": "684199050bd1a4f9691b8f04a6f73e35e7bc230850baf88c968774ab99b157b1",
-  "capturedAt": "2026-12-29T00:26:58.218Z",
+  "buildVersion": "0.1.24",
+  "artifactSha256": "bb0bd8aecc2d2651b2d23bcad24d444ad103e5ef55d305ff7730e96f30aac4cd",
+  "capturedAt": "2026-12-29T04:09:29.990Z",
   "browser": "Renderer: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) · 1280×720",
   "scope": "Automated Chromium/SwiftShader smoke tests; not physical gamepad/touch/hardware validation.",
   "consoleErrors": [],
@@ -22,6 +22,48 @@
       "passed": true,
       "pixelRatio": 1,
       "shadowCastingLights": 0
+    },
+    {
+      "name": "road surfaces and roadside furniture share the distance field",
+      "passed": true,
+      "surfaceChecks": [
+        {
+          "x": 185.5,
+          "z": 30,
+          "label": "Asphalt"
+        },
+        {
+          "x": 185.7,
+          "z": 30,
+          "label": "Gravel shoulder"
+        },
+        {
+          "x": 188.6,
+          "z": 30,
+          "label": "Gravel shoulder"
+        },
+        {
+          "x": 188.7,
+          "z": 30,
+          "label": "Grass"
+        },
+        {
+          "x": 10.4,
+          "z": 30,
+          "label": "Asphalt"
+        },
+        {
+          "x": 10.6,
+          "z": 30,
+          "label": "Gravel shoulder"
+        }
+      ],
+      "roadsideRecords": 456,
+      "byKind": {
+        "light": 288,
+        "signal": 144,
+        "barrier": 24
+      }
     },
     {
       "name": "four district chunk streams remain finite",

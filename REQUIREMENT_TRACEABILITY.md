@@ -27,12 +27,12 @@ by unit tests. SPEC.md itself is preserved verbatim; this file maps it.
 | WRL-003 | Interchanges/bridges/tunnels | Deferred | — → 2.2.2.x | documented limitation |
 | WRL-004 | Terrain/elevation/grade | Implemented | value-noise + road flattening → 2.1.2.1 | tests (origin flat) ✓ |
 | WRL-005 | City/town/district variation | Implemented | districtAt rings → 2.3.1.1 | tests ✓; visual pass owed |
-| WRL-006 | Roadside objects/vegetation placement | Implemented | instanced per chunk → 2.4.x | visual pass owed |
+| WRL-006 | Roadside objects/vegetation placement | Implemented | instanced per chunk + gridRoadField gradient clearance → 2.4.x (v0.1.24) | roadfield/signal tests ✓; Chromium clearance ✓; natural visual pass owed |
 | WRL-007 | Procedural markings/signs | Implemented (markings; signs=poles/lamps) | road canvas tex + upward road-strip topology → 2.2.1.2 | software-WebGL smoke ✓ (v0.1.17); full visual pass owed |
 | WRL-008 | Chunk generation/streaming + predictive(3×3) | Implemented | ensureChunks → 2.5.1.1 | drive test owed |
-| WRL-009 | Consistent render/collision/surface data | Implemented | groundHeight/surfaceAt/colliders share fns → 2.5.1.2 | physics tests ✓ |
+| WRL-009 | Consistent render/collision/surface data | Implemented | gridRoadField/gridRoadHalfWidth + surfaceAt + per-chunk placements → 2.5.1.2 (v0.1.24) | roadfield tests ✓; browser surface/clearance ✓; natural drive owed |
 | WRL-010 | Civilian traffic lane following | Implemented | advanceRouteFollower + stepTraffic → 6.1.1.1/6.1.2.1 | follower simulation test ✓; manual pass owed |
-| WRL-011 | Lane changes/intersections/lights/routing | Implemented in part (routing + signals + highway lane changes) | planGridRoute/buildLaneRoute/chooseRouteGoal → 6.1.2.1; signalStateAt/upcomingSignal + follower stop cap → 6.1.2.2.1/.2; runtime gap-checked lane offset/return → 6.1.2.2 (v0.1.20) | sampled-route/follower/lane-offset tests ✓; phase determinism + stop-on-red/proceed-on-green tests ✓; visual signal heads Implemented | full priority negotiation and manual traffic observation owed #1/#14 |
+| WRL-011 | Lane changes/intersections/lights/routing | Implemented in part (routing + signals + highway lane changes) | planGridRoute/buildLaneRoute/chooseRouteGoal → 6.1.2.1; signalStateAt/upcomingSignal + signalCornerOffset + follower stop cap → 6.1.2.2.1/.2; runtime gap-checked lane offset/return → 6.1.2.2 (v0.1.20) | sampled-route/follower/lane-offset tests ✓; phase determinism + stop-on-red/proceed-on-green tests ✓; 324 heads/972 lamps clearance tests ✓; visual signal heads Implemented | full priority negotiation and manual traffic observation owed #1/#14 |
 | WRL-012 | Police + pursuit + interaction | Implemented | stepPolice/busted → 6.2.1.1 | manual pass owed |
 | WRL-013 | Traffic spawning/despawn/LOD | Implemented (radius recycle + district density gate) | respawnTraffic + districtTrafficWeightAt → 6.1.1.2/6.1.2.1 | weights test ✓; manual density pass owed |
 

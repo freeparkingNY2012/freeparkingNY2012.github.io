@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import chromium, { inflate, setupLambdaEnvironment } from '@sparticuz/chromium';
 import { chromium as playwright } from 'playwright-core';
 import { districtAt } from '../src/rng.js';
+import { gridRoadField } from '../src/roadField.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artifact = resolve(root, 'index.html');
@@ -88,6 +89,34 @@ try {
     assert.equal(result.pixelRatio, 1);
     assert.equal(result.shadowCastingLights, 0);
     return result;
+  });
+
+  await scenario('road surfaces and roadside furniture share the distance field', async () => {
+    const result = await page.evaluate(() => {
+      const d = window.__driveAmerica;
+      const points = [[185.5, 30], [185.7, 30], [188.6, 30], [188.7, 30], [10.4, 30], [10.6, 30]];
+      const records = [...d.chunks.values()].flatMap((chunk) => chunk.roadside || []);
+      return {
+        surfaces: points.map(([x, z]) => ({ x, z, label: d.surfaceAt(x, z) })),
+        records,
+      };
+    });
+    assert.deepEqual(result.surfaces.map((item) => item.label), [
+      'Asphalt', 'Gravel shoulder', 'Gravel shoulder', 'Grass', 'Asphalt', 'Gravel shoulder',
+    ]);
+    assert.ok(result.records.length > 0, 'expected emitted roadside records');
+    const failures = result.records.filter((record) => {
+      if (!Number.isFinite(record.clearance)) return true;
+      const offsets = record.kind === 'barrier' ? [-record.halfLength, 0, record.halfLength] : [0];
+      return offsets.some((offset) =>
+        gridRoadField(record.x, record.z + offset).edgeDistance + 1e-7 < record.clearance);
+    });
+    assert.deepEqual(failures, [], 'roadside record below its required pavement clearance');
+    const byKind = result.records.reduce((out, record) => {
+      out[record.kind] = (out[record.kind] || 0) + 1;
+      return out;
+    }, {});
+    return { surfaceChecks: result.surfaces, roadsideRecords: result.records.length, byKind };
   });
 
   const seed = await page.evaluate(() => window.__driveAmerica.settings.seed);

@@ -10,6 +10,7 @@ zero runtime dependencies (enforced by `tools/check-standalone.mjs`).
 | Module | Responsibility | Depends on |
 |---|---|---|
 | `src/rng.js` | Seeded RNG, value-noise terrain, district classification, chunk math | nothing (pure) |
+| `src/roadField.js` | Shared grid road widths, signed pavement distance, gradient clearance | `rng.js` (pure) |
 | `src/vehicles.js` | Vehicle archetype catalogue (labelled, unverified gameplay data) | nothing |
 | `src/physics.js` | Pure vehicle dynamics: torque curve, gearbox, brakes/ABS, aero+rolling drag, bicycle yaw, surface grip, slip/TCS, brake fade | vehicle spec only |
 | `src/save.js` | Versioned settings persistence + migration, sim-depth profiles | localStorage adapter (injected) |
@@ -25,7 +26,10 @@ PNG-free: every texture is a canvas texture generated at runtime
   "interstate" (SPEC §3.1–3.2, simplified v1). Terrain from seeded value noise,
   flattened toward road centrelines so road strips, ground, physics surface
   classification and collisions all derive from the same functions
-  (`groundHeight`, `districtAt`, `roadHalfWidthAt` in `src/main.js`/`rng.js`).
+  (`groundHeight`/`surfaceAt` in `src/main.js`; shared widths and signed
+  pavement distance in `src/roadField.js`). Roadside lights keep a 3 m shoulder
+  plus a 6 m verge; signal heads widen only at wide junctions to keep their
+  poles and lamps off pavement.
 - Chunk streaming: 360 m chunks in a 3×3 window around the player are built,
   disposed and rebuilt on crossing. Per-chunk: ground mesh, road strips with
   following terrain, `InstancedMesh` for buildings/houses/trees/poles/lamps/

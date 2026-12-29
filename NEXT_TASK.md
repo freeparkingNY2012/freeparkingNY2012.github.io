@@ -1,7 +1,7 @@
-# Drive America — Next Task (current after v0.1.23)
+# Drive America — Next Task (current after v0.1.24)
 
-Base: `arena/dffabef2-freeparkingny2012-github-io`, v0.1.23. Verified gates:
-107/107 Node tests, standalone build/check, real gallery captures, and the six
+Base: `arena/dffabef2-freeparkingny2012-github-io`, v0.1.24. Verified gates:
+113/113 Node tests, standalone build/check, real gallery captures, and the seven
 scenario automated Chromium smoke report in `docs/validation/browser.json`.
 
 ## Ready feature backlog

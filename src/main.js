@@ -9,10 +9,11 @@ import { GameAudio } from './audio.js';
 import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } from './perf.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt, shouldChangeLane, LANE_CHANGE_GAP_M } from './traffic.js';
 import { roadStripIndices } from './roadGeometry.js';
+import { gridRoadField, gridRoadHalfWidth, isHighwayLine, clearOfRoad, ROAD_FIELD_DEFAULTS, ROADSIDE_CLEARANCE } from './roadField.js';
 import { suspensionVisual } from './suspension.js';
 import { buildCockpitMesh, syncCockpitMesh } from './cockpitMesh.js';
 
-const BUILD = '0.1.23';
+const BUILD = '0.1.24';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -148,33 +149,23 @@ function groundHeight(x, z) {
   }
   return base;
 }
-function isHighwayLine(v) { return Math.abs(((v % 720) + 720) % 720) < 1; }
-function roadHalfWidthAt(x, z) {
-  const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
-  const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
-  const hw = x - rx, hz = z - rz;
-  const onV = Math.abs(hw) < 9 && Math.abs(hw) <= Math.abs(hz);
-  const onH = Math.abs(hz) < 9 && Math.abs(hz) < Math.abs(hw);
-  if (!onV && !onH) return 0;
-  const line = onV ? rx : rz;
-  return isHighwayLine(line) ? 10.5 : 5.6;
-}
+const ROAD_FIELD_OPTIONS = { ...ROAD_FIELD_DEFAULTS, spacing: ROAD_SPACING };
+function roadFieldAt(x, z) { return gridRoadField(x, z, ROAD_FIELD_OPTIONS); }
 function surfaceAt(x, z) {
   const wet = settings.weather === 'rain' || settings.weather === 'storm';
-  const hw = roadHalfWidthAt(x, z);
-  if (hw > 0) return wet ? SURFACES.wet : SURFACES.asphalt;
-  const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
-  const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
-  if (Math.min(Math.abs(x - rx), Math.abs(z - rz)) < hw + 3) return SURFACES.gravel;
+  const field = roadFieldAt(x, z);
+  // The rendered strips use gridRoadHalfWidth: local roads are 11.2 m wide
+  // and highways 21 m wide. Do not substitute the old 9 m centreline test;
+  // it put the outer pavement on the wrong surface and missed highway edges.
+  if (field.onRoad) return wet ? SURFACES.wet : SURFACES.asphalt;
+  if (field.shoulder) return SURFACES.gravel;
   const d = districtAt(x, z, settings.seed);
   if (d === 'desert') return SURFACES.desert;
   return SURFACES.grass;
 }
-function distToRoad(x, z) {
-  const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
-  const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
-  return Math.min(Math.abs(x - rx), Math.abs(z - rz));
-}
+// Scatter placement historically used centreline distance. Keep that meaning
+// here; roadside furniture uses edgeDistance/ clearOfRoad below instead.
+function distToRoad(x, z) { return roadFieldAt(x, z).distance; }
 
 // ---------- chunk streaming ----------
 const chunks = new Map(); // key -> {group, colliders, disposables, signals?}
@@ -199,7 +190,7 @@ function mat4(x, y, z, ry, sx, sy, sz, rx = 0, rz = 0) {
 }
 
 function buildRoadStrip(group, vertical, line, from, to) {
-  const step = 15, hw = isHighwayLine(line) ? 10.5 : 5.6;
+  const step = 15, hw = gridRoadHalfWidth(line, ROAD_FIELD_OPTIONS);
   const verts = [], uvs = [];
   let vi = 0;
   for (let d = from; d <= to + step; d += step) {
@@ -309,24 +300,44 @@ function buildChunk(cx, cz) {
     for (let i = 0; i < Math.round(12 * qualityFactor.veg); i++) { const [x, z] = scatterPos(8); pines.push(mat4(x, groundHeight(x, z), z, rng() * 6.3, 1, 1 + rng() * 0.6, 1)); colliders.push({ x, z, r: 0.8 }); }
   }
 
-  // Roadside poles + lamps + highway barriers
+  // Roadside poles + lamps + highway barriers. A prop's own road segment is
+  // not enough at a junction: clear against the union distance field instead.
+  const roadside = [];
+  const insideChunk = (p) => p.x >= ox && p.x <= ox + CHUNK_SIZE && p.z >= oz && p.z <= oz + CHUNK_SIZE;
+  const clearRoadside = (x, z, kind) => {
+    const p = clearOfRoad({ x, z }, ROADSIDE_CLEARANCE[kind], ROAD_FIELD_OPTIONS);
+    return p && insideChunk(p) ? p : null;
+  };
+  const addLight = (x, z) => {
+    const p = clearRoadside(x, z, 'light');
+    if (!p) return;
+    const gy = groundHeight(p.x, p.z);
+    poles.push(mat4(p.x, gy + 3.2, p.z, 0, 1, 1, 1));
+    lamps.push(mat4(p.x, gy + 6.2, p.z, 0, 0.55, 0.4, 0.9));
+    roadside.push({ kind: 'light', x: p.x, z: p.z, clearance: ROADSIDE_CLEARANCE.light });
+  };
+  const lightOffset = (line) => gridRoadHalfWidth(line, ROAD_FIELD_OPTIONS) + ROAD_FIELD_OPTIONS.shoulderWidth + 6;
   for (let d = 30; d < CHUNK_SIZE; d += 45) {
     for (const lx of [ox, ox + ROAD_SPACING]) {
-      const x = lx + 8.2, z = oz + d;
-      poles.push(mat4(x, groundHeight(x, z) + 3.2, z, 0, 1, 1, 1));
-      lamps.push(mat4(x - 1.1, groundHeight(x, z) + 6.2, z, 0, 0.55, 0.4, 0.9));
+      const side = lx === ox || ((d - 30) / 45) % 2 === 0 ? 1 : -1;
+      addLight(lx + side * lightOffset(lx), oz + d);
       if (isHighwayLine(lx)) {
-        const hw = 10.5 + 0.8;
-        for (const side of [-1, 1]) {
-          const bx = lx + side * hw;
-          barriers.push(mat4(bx, groundHeight(bx, z) + 0.55, z, 0, 0.5, 1.0, 6));
+        const hw = gridRoadHalfWidth(lx, ROAD_FIELD_OPTIONS) + ROADSIDE_CLEARANCE.barrier;
+        for (const barrierSide of [-1, 1]) {
+          const p = clearRoadside(lx + barrierSide * hw, oz + d, 'barrier');
+          // Check the rail endpoints as well as its centre; a centre-only test
+          // can still leave a six-metre barrier across a cross street.
+          if (!p || ![p.z - 3, p.z, p.z + 3].every((z) => roadFieldAt(p.x, z).edgeDistance >= ROADSIDE_CLEARANCE.barrier)) continue;
+          barriers.push(mat4(p.x, groundHeight(p.x, p.z) + 0.55, p.z, 0, 0.5, 1.0, 6));
+          roadside.push({ kind: 'barrier', x: p.x, z: p.z, clearance: ROADSIDE_CLEARANCE.barrier, halfLength: 3 });
         }
       }
-      const z2 = oz + d, x2 = ox + d;
-      poles.push(mat4(x2, groundHeight(x2, lz2(z2)) + 3.2, lz2(z2) + 8.2, 0, 1, 1, 1));
+    }
+    for (const lz of [oz, oz + ROAD_SPACING]) {
+      const side = lz === oz || ((d - 30) / 45) % 2 === 0 ? 1 : -1;
+      addLight(ox + d, lz + side * lightOffset(lz));
     }
   }
-  function lz2(v) { return oz + Math.round((v - oz) / ROAD_SPACING) * ROAD_SPACING; }
 
   // Traffic-signal heads in urban districts (task 6.1.2.2.3). Intersection
   // ownership: the 2x2 nodes with world coords in [ox,ox+CHUNK) x [oz,oz+CHUNK)
@@ -343,6 +354,7 @@ function buildChunk(cx, cz) {
         const yaw = Math.atan2(head.faceX, head.faceZ);
         poles.push(mat4(head.x, gy + 3.2, head.z, 0, 1, 1, 1));
         signalHeadMats.push(mat4(head.x, gy + 4.7, head.z, yaw, 0.55, 1.5, 0.3));
+        roadside.push({ kind: 'signal', x: head.x, z: head.z, clearance: ROADSIDE_CLEARANCE.signal });
       }
       for (const lamp of signalLampPlacements(node)) {
         const gy = groundHeight(lamp.x, lamp.z);
@@ -382,7 +394,7 @@ function buildChunk(cx, cz) {
   }
 
   scene.add(group);
-  return { group, colliders, disposables, signals };
+  return { group, colliders, disposables, signals, roadside };
 }
 
 function disposeChunk(key) {
@@ -1456,6 +1468,7 @@ async function boot() {
   window.__driveAmerica = {
     version: BUILD, THREE, renderer, scene,
     get settings() { return settings; },
+    surfaceAt: (x, z) => surfaceAt(x, z).label,
     get player() { return player; },
     get traffic() { return traffic; },
     get police() { return { active: policeActive, visible: policeMesh.visible, busted, state: policeState }; },

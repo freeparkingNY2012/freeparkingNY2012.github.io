@@ -1,5 +1,20 @@
 # Drive America — Release Notes
 
+## v0.1.24 — Road-field surface and roadside clearance
+- Added `src/roadField.js`: the renderer and physics now share the actual 11.2 m
+  local and 21 m highway pavement widths, with signed pavement-edge distance at
+  junctions instead of the old hard-coded 9 m centreline test.
+- Roadside lights use gradient eviction and retain a 3 m shoulder plus a 6 m
+  verge (9 m beyond pavement). Barriers check both ends as well as their centre.
+  Signal heads keep the established 7.6 m local corner offset and widen only at
+  wide junctions to leave a 1 m pavement margin; their lamps remain aligned.
+- Added pure road-field and signal-clearance regressions, plus a seventh
+  Chromium scenario for surface transitions and emitted prop clearance.
+- Verified: **113/113 tests**, **849 KiB** standalone build, standalone gate,
+  three same-artifact gallery captures, and **7/7 browser scenarios** with zero
+  console errors. The captures were visually inspected; natural driving,
+  physical-device checks, and live Pages playability remain unverified.
+
 ## v0.1.23 — Automated browser validation and reset hardening
 - Added `npm run validate:browser` and `docs/validation/browser.json`: real
   Chromium/SwiftShader scenarios for pause/resume, standalone save reload,

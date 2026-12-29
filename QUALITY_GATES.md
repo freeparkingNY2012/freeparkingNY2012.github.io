@@ -10,7 +10,7 @@ recorded, never invented (MASTER_PROMPT §§7,18–19).
 
 ## Behaviour gates
 - [x] `npm test` green (pure core: determinism, physics, saves, catalogue).
-- [ ] Full manual/hardware browser pass (TEST_PLAN.md) — automated Chromium smoke passed in v0.1.23, but natural driving and physical devices remain owed before claiming full Validated status.
+- [ ] Full manual/hardware browser pass (TEST_PLAN.md) — automated Chromium smoke passed in v0.1.24, but natural driving and physical devices remain owed before claiming full Validated status.
 - [x] No fabricated claims: benchmark/FPS measured; vehicle data labelled; FFB
   described as rumble-only; limitations listed in CURRENT_STATE.md.
 

@@ -3,6 +3,7 @@
 // converted to right-hand-lane waypoints the renderer-side follower can steer
 // toward. Roads run along x = i*ROAD_SPACING and z = j*ROAD_SPACING.
 import { ROAD_SPACING, districtAt, hash2 } from './rng.js';
+import { gridRoadHalfWidth, ROADSIDE_CLEARANCE } from './roadField.js';
 
 export const LANE_OFFSET = 3.1; // metres from road centreline to travel lane
 export const SIGNAL_CYCLE_SEC = 28;
@@ -197,12 +198,20 @@ export function upcomingSignal(agent, target, seed = 1, timeSec = 0) {
 // traffic they control; lamps are offset toward that facing direction.
 export const SIGNAL_CORNER_OFFSET = 7.6;
 export const SIGNAL_LAMP_HEIGHTS = { red: 5.25, amber: 4.7, green: 4.15 };
+// Keep the established local-road corner position, but widen it at highway
+// junctions. One metre beyond the widest pavement clears the pole and the
+// 0.55 m signal-head footprint; lamps are only 0.18 m proud of that head.
+export function signalCornerOffset(node) {
+  const { x: nx, z: nz } = nodeToWorld(node);
+  const required = Math.max(gridRoadHalfWidth(nx), gridRoadHalfWidth(nz)) + ROADSIDE_CLEARANCE.signal;
+  return Math.max(SIGNAL_CORNER_OFFSET, required);
+}
 export function signalLampStates(state) {
   return { red: state === 'red', amber: state === 'amber', green: state === 'green' };
 }
 export function signalHeadPlacements(node) {
   const { x: nx, z: nz } = nodeToWorld(node);
-  const o = SIGNAL_CORNER_OFFSET;
+  const o = signalCornerOffset(node);
   const at = (axis, dir, x, z, faceX, faceZ) => ({ node: { i: node.i, j: node.j }, axis, dir, x, z, faceX, faceZ });
   return [
     at('z', 1, nx - o, nz + o, 0, -1),  // travel +Z: far side, right is -X, face -Z

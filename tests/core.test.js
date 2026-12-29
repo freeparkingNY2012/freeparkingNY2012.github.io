@@ -5,7 +5,7 @@ import { VEHICLES, getVehicle } from '../src/vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed, applyImpactDamage, engineOutputFactor, tyreGripFactor, tyreTemperatureGripFactor, conditionSummary, ensureConditionState } from '../src/physics.js';
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
 import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION } from '../src/input.js';
-import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
+import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalCornerOffset, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
   const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
@@ -190,8 +190,9 @@ test('traffic signals: lamp mapping lights exactly one lamp per state', () => {
 test('traffic signals: head placements face each approach from its far-right corner', () => {
   const heads = signalHeadPlacements({ i: 0, j: 0 });
   assert.equal(heads.length, 4);
+  assert.equal(signalCornerOffset({ i: 1, j: 2 }), SIGNAL_CORNER_OFFSET, 'local junction keeps the established offset');
   const byKey = new Map(heads.map(h => [`${h.axis}:${h.dir}`, h]));
-  const o = SIGNAL_CORNER_OFFSET;
+  const o = signalCornerOffset({ i: 0, j: 0 });
   // +Z travel: head beyond intersection on right (-X), facing back (-Z).
   assert.deepEqual([byKey.get('z:1').x, byKey.get('z:1').z, byKey.get('z:1').faceX, byKey.get('z:1').faceZ], [-o, o, 0, -1]);
   // -Z travel: head at (+X, -Z) facing +Z.
@@ -202,6 +203,7 @@ test('traffic signals: head placements face each approach from its far-right cor
   assert.deepEqual([byKey.get('x:-1').x, byKey.get('x:-1').z, byKey.get('x:-1').faceX, byKey.get('x:-1').faceZ], [-o, -o, 1, 0]);
 
   const lamps = signalLampPlacements({ i: 1, j: 2 });
+  const lampO = signalCornerOffset({ i: 1, j: 2 });
   assert.equal(lamps.length, 12); // 4 heads x RGB
   for (const color of ['red', 'amber', 'green']) {
     assert.equal(lamps.filter(l => l.color === color).length, 4);
@@ -209,7 +211,7 @@ test('traffic signals: head placements face each approach from its far-right cor
   }
   // Lamps sit just proud of their head face and stay near the intersection.
   for (const l of lamps) {
-    assert.ok(Math.abs(l.x - 180) <= o + 0.2 && Math.abs(l.z - 360) <= o + 0.2, `lamp near node: ${l.x},${l.z}`);
+    assert.ok(Math.abs(l.x - 180) <= lampO + 0.2 && Math.abs(l.z - 360) <= lampO + 0.2, `lamp near node: ${l.x},${l.z}`);
     assert.ok(Math.hypot(l.faceX, l.faceZ) === 1);
   }
   // Deterministic: same node -> identical placements.
