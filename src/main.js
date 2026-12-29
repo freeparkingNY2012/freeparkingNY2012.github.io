@@ -8,6 +8,7 @@ import { GameAudio, interiorForCamera } from './audio.js';
 import { mapCockpitInstruments } from './cockpit.js';
 import { nodeAtWorld, nodeToWorld, planGridRoute, buildLaneRoute, chooseRouteGoal, headingBetween, districtTrafficWeightAt, advanceRouteFollower, signalHeadPlacements, signalLampPlacements, signalLampStates, signalStateAt } from './traffic.js';
 import { lodPlan, tierBudget } from './traffic/lod.js';
+import { createPatrolCar, stepPatrol, patrolSpawnOk } from './traffic/police.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
 import { thermalVisualState } from './thermalVisuals.js';
@@ -835,7 +836,85 @@ function stepTraffic(t, dt, px, pz, dec) {
   if (Math.hypot(t.x - px, t.z - pz) > 620) respawnTraffic(t, px, pz, false);
 }
 
-// ---------- police ----------
+// ---------- police patrols (task 5.2.1.1, WRL-0046/0047) ----------
+// Ambient law-enforcement cruisers that route on the road graph and drive
+// like ordinary traffic (policy in src/traffic/police.js). The pursuit
+// car below (task 5.2.2.1) is a separate, single activated unit.
+const PATROL_MAX = 2;
+const patrols = [];
+function makePatrolCar(i) {
+  const mesh = buildCarMesh(policeSpec, { police: true });
+  mesh.visible = false; scene.add(mesh);
+  const p = {
+    id: 100000 + i, // distinct id space from traffic (LOD decision map key)
+    kind: 'police', spec: policeSpec, mesh, x: 0, z: 0, speed: 10, targetSpeed: 12,
+    rng: mulberry32(4242 + i * 131), spawnSerial: 0, cooldown: 0,
+    route: [], routeNodes: [], waypointIndex: 0,
+    active: false, heading: 0, wheelSpin: 0,
+  };
+  patrols.push(p); return p;
+}
+function respawnPatrol(p, px, pz, initial) {
+  p.spawnSerial++;
+  const seed = (settings.seed ^ Math.imul(p.id + 1, 0x9e3779b9) ^ Math.imul(p.spawnSerial, 0x85ebca6b)) >>> 0;
+  const rng = mulberry32(seed);
+  let startNode;
+  if (initial) {
+    startNode = {
+      i: Math.round(px / ROAD_SPACING) + Math.round((rng() - 0.5) * 4),
+      j: Math.round(pz / ROAD_SPACING) + Math.round((rng() - 0.5) * 4),
+    };
+  } else {
+    const angle = rng() * Math.PI * 2;
+    const radius = 280 + rng() * 160;
+    startNode = nodeAtWorld(px + Math.cos(angle) * radius, pz + Math.sin(angle) * radius);
+  }
+  const startWorld = nodeToWorld(startNode);
+  const densityWeight = districtTrafficWeightAt(startWorld.x, startWorld.z, settings.seed);
+  const acceptP = clamp(densityWeight * (0.25 + settings.trafficDensity * 0.95), 0.02, 1);
+  const farCutoff = tierBudget(lodTier()).farDistance;
+  if (!patrolSpawnOk(rng, acceptP) || Math.hypot(startWorld.x - px, startWorld.z - pz) > farCutoff) {
+    p.active = false; p.mesh.visible = false; p.route = []; p.routeNodes = []; p.waypointIndex = 0;
+    p.cooldown = 3 + rng() * 4;
+    return false;
+  }
+  const goal = chooseRouteGoal(startNode, rng);
+  const car = createPatrolCar(p.id, rng, startNode, goal, { targetSpeed: 10 + rng() * 5 });
+  p.route = car.route; p.routeNodes = car.routeNodes; p.waypointIndex = car.waypointIndex;
+  p.x = car.x; p.z = car.z; p.heading = car.heading;
+  p.speed = car.speed; p.targetSpeed = car.targetSpeed;
+  p.active = true; p.mesh.visible = true;
+  return true;
+}
+function stepPatrolCar(p, dt, px, pz, dec) {
+  if (!p.active) {
+    if (p.mesh.visible) p.mesh.visible = false;
+    p.cooldown = Math.max(0, (p.cooldown || 0) - dt);
+    if (p.cooldown <= 0) respawnPatrol(p, px, pz, false);
+    return;
+  }
+  // LOD (task 5.1.4.1): culled patrols are not simulated; reduced patrols
+  // update on their slot only.
+  if (dec && dec.detail === 2) {
+    if (p.mesh.visible) p.mesh.visible = false;
+    if (Math.hypot(p.x - px, p.z - pz) > 620) respawnPatrol(p, px, pz, false);
+    return;
+  }
+  if (dec && dec.detail === 1 && !dec.shouldUpdate) return;
+  if (!p.route?.length || p.waypointIndex >= p.route.length) { respawnPatrol(p, px, pz, false); return; }
+
+  const obstacleSlow = Math.hypot(player.x - p.x, player.z - p.z) < 16;
+  const signalDistrict = districtAt(p.x, p.z, settings.seed);
+  const signalsEnabled = signalDistrict === 'city' || signalDistrict === 'suburban' || signalDistrict === 'smalltown';
+  if (stepPatrol(p, dt, { obstacleSlow, signalsEnabled, signalSeed: settings.seed, signalTimeSec: simTimeSec, agents: traffic, yieldUnsignalized: true, lodDetail: dec ? dec.detail : 0 }) !== 'driving') { respawnPatrol(p, px, pz, false); return; }
+
+  p.wheelSpin += (p.speed / p.spec.wheelRadius) * dt;
+  const st = { x: p.x, z: p.z, heading: p.heading, wheelSpin: p.wheelSpin, speed: p.speed, throttle: 0.3, brake: 0, yawRate: 0 };
+  syncCarMesh(p.mesh, p.spec, st, 0);
+  if (Math.hypot(p.x - px, p.z - pz) > 620) respawnPatrol(p, px, pz, false);
+}
+
+// ---------- police (pursuit, task 5.2.2.1) ----------
 let policeActive = false, speeding = 0, bustTimer = 0, busted = false;
 const policeSpec = getVehicle('patrol-suv');
 const policeState = createVehicleState(policeSpec);
@@ -1156,6 +1235,9 @@ function startDrive() {
   const want = Math.round(4 + settings.trafficDensity * 16);
   while (traffic.length < want) makeTrafficCar(traffic.length);
   traffic.forEach((t, i) => { if (i < want && !t.active) respawnTraffic(t, player.x, player.z, true); if (i >= want) { t.active = false; t.mesh.visible = false; } });
+  // Police patrol pool (task 5.2.1.1): a couple of ambient cruisers.
+  while (patrols.length < PATROL_MAX) makePatrolCar(patrols.length);
+  patrols.forEach((p) => { if (!p.active) respawnPatrol(p, player.x, player.z, true); });
   setMode('driving');
   toast('Free drive — follow the road, watch your speed in town 🚔');
 }
@@ -1468,8 +1550,8 @@ function animate() {
         player.speed *= 0.35;
       }
     }
-    // Traffic collision (gentle)
-    for (const t of traffic) {
+    // Traffic collision (gentle) — ordinary traffic and police cruisers
+    for (const t of [...traffic, ...patrols]) {
       if (!t.active) continue;
       const dx = player.x - t.x, dz = player.z - t.z, d2 = dx * dx + dz * dz;
       if (d2 < 20 && d2 > 0.01) {
@@ -1481,10 +1563,12 @@ function animate() {
       }
     }
     syncCarMesh(playerMesh, playerSpec, player, inp.steer);
-    // traffic + police
-    const lod = lodPlan(traffic, player.x, player.z, lodTier(), lodFrame++);
+    // traffic + police patrols (LOD plan covers both pools; patrol ids live
+    // in a distinct id space so the per-vehicle decision map stays unambiguous)
+    const lod = lodPlan([...traffic, ...patrols], player.x, player.z, lodTier(), lodFrame++);
     const lodById = new Map(lod.decisions.map((d) => [d.vehicle.id, d]));
     for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z, lodById.get(t.id));
+    for (const p of patrols) stepPatrolCar(p, rawDt, player.x, player.z, lodById.get(p.id));
     // speeding enforcement
     const district = districtAt(player.x, player.z, settings.seed);
     const limit = (district === 'city' || district === 'suburban' || district === 'smalltown') ? 13.5 : 29;
@@ -1503,9 +1587,10 @@ function animate() {
     ensureChunks(player.x, player.z);
   } else {
     // idle world life for menu background
-    const lodIdle = lodPlan(traffic, player.x, player.z, lodTier(), lodFrame++);
+    const lodIdle = lodPlan([...traffic, ...patrols], player.x, player.z, lodTier(), lodFrame++);
     const lodIdleById = new Map(lodIdle.decisions.map((d) => [d.vehicle.id, d]));
     for (const t of traffic) stepTraffic(t, rawDt, player.x, player.z, lodIdleById.get(t.id));
+    for (const p of patrols) stepPatrolCar(p, rawDt, player.x, player.z, lodIdleById.get(p.id));
     syncCarMesh(playerMesh, playerSpec, player, 0);
     if (audio.engineGain && mode !== 'driving') audio.engineGain.gain.value = mode === 'paused' ? 0 : (audio.engineGain.gain.value || 0);
   }
@@ -1592,6 +1677,9 @@ async function boot() {
   const want = Math.round(4 + settings.trafficDensity * 16);
   while (traffic.length < want) makeTrafficCar(traffic.length);
   traffic.forEach(t => respawnTraffic(t, player.x, player.z, true));
+  // Ambient police cruisers for the menu backdrop (task 5.2.1.1)
+  while (patrols.length < PATROL_MAX) makePatrolCar(patrols.length);
+  patrols.forEach(p => respawnPatrol(p, player.x, player.z, true));
   log('Ready. Procedural world live — highways, city, desert & forest streaming around you.');
   $('btn-enter').disabled = false;
   syncSettingsUI(); renderGarage(); applyHud();

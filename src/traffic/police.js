@@ -65,6 +65,7 @@ export function stepPatrol(patrol, dt, options = {}) {
     obstacleSlow: options.obstacleSlow,
     agents: options.agents,
     yieldUnsignalized: options.yieldUnsignalized,
+    lodDetail: options.lodDetail,
   });
   if (Number.isFinite(patrol.targetSpeed) && patrol.speed > patrol.targetSpeed) {
     patrol.speed = patrol.targetSpeed;

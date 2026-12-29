@@ -135,7 +135,10 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 9.1.1.8 ⬜ Low-tier + auto-step-down sanity (Manual 9)
 - 9.2.1.1 ⬜ GitHub Pages URL verification (root index.html live)
   8.2.1.1 ✅ full regression gate — `npm run verify` (+ CI); failure semantics verified; QUALITY_GATES.md [TST-0001, SYS-0001..3]
-  5.2.1.1 🔄 police patrol behavior — src/traffic/police.js (policy + tests; wiring post-#345) [WRL-0046/0047] — issue #295 stays open for wiring
+  5.2.1.1 ✅ police patrol behavior — src/traffic/police.js (policy + tests)
+  WIRED: ambient patrol cruisers spawn on the road graph, route and drive
+  like traffic, obey signals/yield/LOD, collide gently with the player;
+  pool of 2 in driving + menu backdrop [WRL-0046/0047] — issue #295
   5.2.2.1 🔄 pursuit interaction — src/traffic/pursuit.js (state machine + termination, tests; wiring post-#345) [WRL-0048/0049] — issue #296 stays open for wiring
   8.2.3.1 ✅ known-limitations registry — LIMITATIONS.md; traceability files reference it [SYS-0008]
   8.1.2.1 ✅ Pages deployment check — DEPLOYMENT.md + live markup fetch 2026-12-28

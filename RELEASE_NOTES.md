@@ -1,6 +1,20 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/a89f3142) — Police patrol wiring (5.2.1.1, #295)
+
+- `src/traffic/police.js` policy wired into the game: a pool of 2 ambient
+  patrol cruisers spawns on the road graph (density-weighted acceptance,
+  LOD far-cutoff), routes and drives like ordinary traffic via
+  `stepPatrol`, obeys signals/yield/LOD (the follower skips lane-change
+  and yield work at reduced fidelity), and collides gently with the
+  player. Spawned in free drive and the menu backdrop; patrol ids live in
+  a distinct id space so they share the per-frame LOD decision map.
+  `stepPatrol` forwards `lodDetail` to the route follower.
+- Drive soak (60 s with patrols active): zero page/console errors, finite
+  player and HUD.
+- Verification: `npm test` 159/159, build + standalone gate pass.
+
 ## Unreleased (branch arena/a89f3142) — Traffic LOD call-site wiring (5.1.4.1, #294)
 
 - `lodPlan` wired into the traffic step in `src/main.js`: one plan per
