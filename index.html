@@ -42,20 +42,22 @@ h1 .us { color:var(--acc2); }
 .foot { color:var(--dim); font-size:12px; margin-top:22px; }
 .foot a { color:var(--acc); text-decoration:none; }
 .foot a:hover { text-decoration:underline; }
+.discontinued { max-width:1060px; margin:0 auto 16px; padding:12px 18px; border-radius:12px; border:1px solid rgba(255,210,122,.5); background:rgba(255,210,122,.09); color:var(--acc2); font-size:13px; line-height:1.5; text-align:center; }
 </style>
 </head>
 <body>
 <main class="wrap">
   <h1>Drive <span class="us">America</span></h1>
   <p class="sub">One game, two builds. Pick one to play — the choice stays yours.</p>
+  <div class="discontinued"><strong>Discontinued (2026-12-29).</strong> The owner has ended Drive America. Neither build has a verified in-browser play pass on file — the DA engine’s render fix (PR #377) was never user-confirmed. Kept online for reference only.</div>
   <div class="cards">
     <a class="card" href="/da-engine.html" aria-label="Play the DA engine build">
       <h2>DA Engine <span class="tag tag-live">LIVE PREVIEW</span></h2>
       <p>Hand-authored single-file WebGL2 game — the one the deploy loop has been publishing all day (touch controls, live settings panel, Muscle Coupe, car-following traffic).</p>
       <ul>
-        <li>Newest features; in daily playtest by the maintainer</li>
-        <li>Unverified: no tests, no CI on its logic, no browser pass on file</li>
-        <li>Maintained as source in this repo; changed only by the deploy loop</li>
+        <li>Development ended 2026-12-29 (owner decision)</li>
+        <li>2026-12-29: fatal boot render bug found &amp; fixed (PR #377) — fix never user-confirmed</li>
+        <li>No tests and no CI on its logic; no browser pass on file</li>
       </ul>
       <span class="btn btn-primary">Play DA Engine<small>PRESS 1</small></span>
     </a>
@@ -71,7 +73,7 @@ h1 .us { color:var(--acc2); }
     </a>
   </div>
   <p class="foot">Both builds are self-contained: no WASM, no network, no backend, saves stay in your browser.
-    No WebGL2? <a href="/fallback-2d.html">Play the 2D drive</a>. Which build stays at <code>/</code> is your call after you try both.</p>
+    No WebGL2? <a href="/fallback-2d.html">Play the 2D drive</a>. The owner ended this project on 2026-12-29; this site is kept live for reference only.</p>
 </main>
 <script>
 // Keyboard shortcuts: 1 = DA engine, 2 = three.js build.

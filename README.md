@@ -1,5 +1,11 @@
 # Drive America
 
+> **Status: DISCONTINUED (2026-12-29).** The owner has ended Drive America.
+> Neither build has a completed browser play pass; the DA engine's fatal
+> render bug (PR #377) was fixed but never user-confirmed. The site stays
+> live for reference only. No further releases, tags, or feature work.
+> See DECISIONS.md ADR-010 and CURRENT_STATE.md.
+
 A realistic procedural American open-world driving simulator in **one
 self-contained HTML file per build** — no WASM, no downloads, no network. Open
 any of them in a WebGL2 browser (GitHub Pages site):

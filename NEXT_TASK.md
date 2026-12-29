@@ -1,50 +1,13 @@
-# Drive America — Next Task (exact, claimable cold)
+# Drive America — Next Task
 
-_Reconciled 2026-12-28 against live Git/GitHub state._
+**None. The project was discontinued by the owner on 2026-12-29**
+(DECISIONS.md ADR-010). This file is kept as a signpost, not a queue.
 
-## Exact next atomic task
-
-**#35 remainder — player-facing right-of-way indication (HUD).**
-- Goal: surface the unsignalized-junction yield state to the player (e.g. a
-  "YIELD" pill when an agent is yielding / when the player approaches an
-  unsignalized junction with a committed cross-approach) — reuse the
-  signal-HUD widget path; gate on sim depth; label it as v1 HUD guidance,
-  not a driving rule.
-- Files: `src/main.js` (HUD emit) + HUD preset config; NO changes to
-  `src/traffic.js` needed (state already tracked: `agent.yieldingTo`).
-- Validation: `npm test && npm run build && npm run check && npm run verify`
-  + browser pass owed under #1 (label it, never claim it).
-- **Blocker:** PR #345 modifies `src/main.js` heavily (12 increments).
-  Confirm its merge/close outcome before starting; until then do NOT start
-  this leaf.
-- Preceding dependency: reconcile VERSION LINE when #345 resolves (bump
-  package.json to the settled version; move Unreleased entries; rebuild;
-  commit artifact; DEPLOYMENT.md caveat retire).
-
-## If and only after that lands (or is declined)
-
-1. **LOD call-site wiring (5.1.4.1)** — use `lodPlan` inside
-   `stepTraffic`: skip spawn acceptance beyond `farDistance`; for
-   detail-1 agents skip lane-change/per-corner work; measure frame time
-   in a real browser before claiming any numbers (#8 owes measurement).
-2. **Police patrol wiring (5.2.1.1, #295)** — stepPatrol/patrolSpawnOk are merged as policy; wiring `createPatrolCar` into the traffic spawn/step loop follows the same post-#345 sequencing as the resolver.
-3. **Pursuit policy adoption (5.2.2.1, #296)** — pursuit.js encodes the shipped v1 constants + explicit termination; adopting it in src/main.js (replace the inline speeding/bustTimer block) follows the post-#345 sequencing.
-4. **Intersection resolver wiring (5.1.3.1, WRL-0039)** — feed
-   `approachId`/`turn` derived from route nodes into
-   `src/traffic/intersections.js`; supplant (or reconcile with) the
-   `junctionYieldAgent` v1 in `src/traffic.js`; keep the scenario test
-   green in both forms until one is retired.
-
-## Standing owed verification (never claim otherwise)
-
-- #1 full real-browser boot + drive pass (live Pages URL included).
-- #4 gamepad + Rebind capture hardware pass; touch pass on mobile.
-- #8 measured frame-time/FPS per tier + auto-quality adaptation in browser.
-- #14 mobile HUD layout check.
-
-## Not to be touched without the maintainer
-
-- PR #345 (another session's open branch: v0.2.11–v0.2.23).
-- `src/js/*` retained library (consolidation is future work; ADR-005).
-- Release binary assets (uploads host blocked from the sandbox; see
-  LIMITATIONS.md "Platform-limited").
+- Do not pick up tasks from TASKS.md / SPEC.md / REQUIREMENT_TRACEABILITY.md —
+  they describe work that will not be executed.
+- All implementation issues were closed as not planned on 2026-12-29.
+- The last engineering change was PR #377 (DA engine boot render fix); it was
+  never user-confirmed. No further work is scheduled or wanted.
+- The only pending items are owner-controlled: archiving the repository,
+  taking the Pages site down, or deleting releases/tags. None were done
+  unilaterally.

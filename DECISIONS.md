@@ -1,5 +1,24 @@
 # Drive America — Decision Records
 
+## ADR-010 — Project discontinued by owner decision (2026-12-29)
+- Context: the owner reported the DA engine rendered nothing (first real
+  user gameplay evidence); the three.js build never had an independent
+  browser play pass either; all sandbox verification was build/tests and
+  simulation harnesses only.
+- Decision (owner, 2026-12-29): the project is over. The DA engine render
+  bug was diagnosed (dead boot-time rAF chain, `frame()` returned without
+  re-requesting rAF) and fixed in PR #377 (main `881b7cd`); main CI and
+  Pages deploy went green (52449126029 / 52449124497). The fix was never
+  user-confirmed.
+- Consequences: no further features, releases, tags, or retags; all open
+  implementation issues (112) closed as not planned; the live site remains
+  up for reference with a discontinuation banner on the chooser; repository
+  history and the `v0.1.4` / `v0.2.11-rc.1` releases are untouched. Which
+  build stays at `/` (#369) is moot; the menu stays.
+- Supersedes the pending "which build wins" decision record; ADR numbering
+  continues with this discontinuation entry.
+- Status: Accepted (owner decision).
+
 ## ADR-001 — Godot evaluated first, rejected for the shipped game
 - **Constraints (SPEC §2):** one self-contained HTML, *no WASM*, no remote deps.
 - Godot's browser export is a WASM build (Godot 3 HTML5/4 web export both ship
