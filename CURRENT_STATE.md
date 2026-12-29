@@ -1,5 +1,34 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Session 2026-12-29 (record): direct-to-main "deploy: publish…" series; DA engine live briefly, retired via #368
+- What happened: after PRs #365 (three.js restore) and #366 (slow-frame fix)
+  merged, `main` accumulated ~17 direct `deploy: publish Drive America build …`
+  commits (56551c8 → dadfb04; author "Drive America <drive-america@localhost>",
+  co-author arena-ai-coding-agent[bot]). They replaced the built three.js
+  `index.html` with a hand-authored single-file WebGL2 game ("DA engine"; inline
+  module banners `// ===== src/perf/detect.js =====`, ~51 sections) whose module
+  sources were never in this repository. Touch controls, live settings panel,
+  traffic lane changes, gamepad support, rain weather — all shipped this way.
+- Cost: CI was red on `main` from 8a50a27 through dadfb04 (runs 52419767636,
+  52419992003, 52429848645, 52430473270 — failure: the "committed artifact ==
+  fresh build" gate cannot pass for a hand-authored file). The DA engine had no
+  tests and never had an in-repo gameplay verification; no browser binary was
+  available to this build environment.
+- Resolution: PR #368 ("Fix stale GitHub Pages build; remove dead touch UI
+  module", merged 84d745a 2026-12-29) regenerated `index.html` from the three.js
+  sources, removed dead `src/ui/app.js`. CI green on `main` (run 52430689443);
+  Pages rebuilt; verify PASS reported (158 tests; deterministic build; headless
+  Chromium reported 25 mph after 6 s throttle, 21 mph via on-screen GAS).
+  The DA engine is no longer served; it survives only in `main` history
+  (56551c8..dadfb04). No release was ever cut from those builds.
+- The remediation branch for the red CI (arena/64186e6a, PR #370) was rewritten
+  onto current `main` and now carries only this record + ADR-010 + the
+  LIMITATIONS note. It does NOT change tooling, gates, or index.html.
+- INCIDENT DEBT / decisions (tracked in #369): DA engine had no sources in-repo
+  and no tests — retired, not extracted (extraction would require re-authoring
+  ~51 modules). Open: policy for direct `deploy: publish` commits vs PR review;
+  whether future feature work lands via PR against the three.js sources.
+
 ## Session note (branch arena/aa48883f): slow-frame driving and browser smoke test
 - Three.js build (`src/main.js`): the frame cap was 0.1 s with a fixed 4 substeps, so the car ran in slow motion below ~10 fps. Frames now simulate up to 0.25 s, and substeps rise to keep each at or below 1/240 s. At normal frame rates the substep count stays at 4.
 - `tools/smoke/browser_smoke.cjs` (not in `npm test`; needs a Chromium binary via `CHROME_PATH`): loads the artifact, clicks Enter then Free Drive, holds W for 6 s, and checks the HUD speed (`#speedNum`) is above 15. Last run: 16 mph, no console errors.
