@@ -378,12 +378,21 @@
 
     function clear() { vehicles.length = 0; }
     function setSeed(s) { prng = (typeof DA !== 'undefined' && DA.prng) ? DA.prng.createPRNG(s || 'traffic') : prng; }
+    // Update density / maxVehicles / speedLimitScale at runtime (used by the
+    // settings screen); the next spawn() call rebalances the vehicle count.
+    function setConfig(opts) {
+      opts = opts || {};
+      if (opts.density != null) cfg.density = Math.max(0, Math.min(1, Number(opts.density) || 0));
+      if (opts.maxVehicles != null) cfg.maxVehicles = Math.max(0, Math.floor(Number(opts.maxVehicles) || 0));
+      if (opts.speedLimitScale != null) cfg.speedLimitScale = Number(opts.speedLimitScale) || 1.0;
+    }
 
     return {
       spawn: spawn,
       update: update,
       clear: clear,
       setSeed: setSeed,
+      setConfig: setConfig,
       get vehicles() { return vehicles; },
       get count() { return vehicles.length; },
       get targetCount() { return targetCount(); },

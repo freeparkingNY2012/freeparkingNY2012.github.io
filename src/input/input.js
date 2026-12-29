@@ -94,6 +94,16 @@
       state: state,
       tick: tick,
       calibrateSteer: function (raw) { return calibrateSteer(raw, cfg); },
+      setCalibration: function (opts) {
+        Object.assign(cfg, opts || {});
+        state.steerTarget = calibrateSteer(state.steerTarget, cfg);
+      },
+      getCalibration: function () {
+        return {
+          steerSensitivity: cfg.steerSensitivity, steerDeadzone: cfg.steerDeadzone,
+          throttleDeadzone: cfg.throttleDeadzone, invertSteer: cfg.invertSteer,
+        };
+      },
       dispose: function () { target.removeEventListener('keydown', kd); target.removeEventListener('keyup', ku); },
     };
   }

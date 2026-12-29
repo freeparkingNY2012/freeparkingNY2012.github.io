@@ -370,7 +370,62 @@
       b.addEventListener('click', function () { loadVehicle(v.id); flow.show('drive'); });
       vlist.appendChild(b);
     });
-    flow.settingsListEl().innerHTML = '<p>Performance tiers and input calibration arrive in later phases.</p>';
+    // settings panel: live input calibration + traffic density controls
+    (function buildSettings() {
+      const el = flow.settingsListEl();
+      const cfg = config;
+      function persist() { DA.config.save(cfg, (typeof localStorage !== 'undefined' ? localStorage : null)); }
+
+      function slider(label, section, key, min, max, step, fmt) {
+        const row = document.createElement('div');
+        row.className = 'setting-row';
+        const lab = document.createElement('label');
+        lab.textContent = label;
+        const inp = document.createElement('input');
+        inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = cfg[section][key];
+        const val = document.createElement('span');
+        val.className = 'setting-val';
+        val.textContent = (fmt ? fmt(cfg[section][key]) : cfg[section][key]);
+        inp.addEventListener('input', function () {
+          cfg[section][key] = Number(inp.value);
+          val.textContent = (fmt ? fmt(cfg[section][key]) : inp.value);
+          applySetting(section, key);
+          persist();
+        });
+        row.appendChild(lab); row.appendChild(inp); row.appendChild(val);
+        el.appendChild(row);
+      }
+      function applySetting(section, key) {
+        if (section === 'input') {
+          input.setCalibration({ [key]: cfg.input[key] });
+        } else if (section === 'traffic') {
+          traffic.setConfig({ [key]: cfg.traffic[key] });
+          // rebalance immediately: clear + respawn if the target dropped
+          if (traffic.count > traffic.targetCount) { traffic.clear(); }
+          traffic.spawn();
+        }
+      }
+
+      const h = document.createElement('h3'); h.textContent = 'Steering'; el.appendChild(h);
+      slider('Sensitivity', 'input', 'steerSensitivity', 0.2, 2.0, 0.1, function (v) { return v.toFixed(1); });
+      slider('Dead-zone', 'input', 'steerDeadzone', 0, 0.5, 0.05, function (v) { return v.toFixed(2); });
+      const invRow = document.createElement('label');
+      invRow.className = 'setting-row';
+      invRow.innerHTML = '<span>Invert steering</span>';
+      const inv = document.createElement('input');
+      inv.type = 'checkbox'; inv.checked = cfg.input.invertSteer;
+      inv.addEventListener('change', function () {
+        cfg.input.invertSteer = inv.checked;
+        input.setCalibration({ invertSteer: inv.checked });
+        persist();
+      });
+      invRow.appendChild(inv);
+      el.appendChild(invRow);
+
+      const h2 = document.createElement('h3'); h2.textContent = 'Traffic'; el.appendChild(h2);
+      slider('Density', 'traffic', 'density', 0, 1, 0.1, function (v) { return Math.round(v * 100) + '%'; });
+      slider('Max vehicles', 'traffic', 'maxVehicles', 0, 200, 10, function (v) { return String(v | 0); });
+    })();
 
     // --- Loop state ---
     const DT = DA.physics.DT;

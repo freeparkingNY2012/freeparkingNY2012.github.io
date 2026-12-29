@@ -59,3 +59,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 .touch-btn { pointer-events: auto; width: 72px; height: 72px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); background: rgba(20,24,32,0.55); color: #fff; font-weight: 700; font-size: 18px; user-select: none; -webkit-user-select: none; touch-action: none; }
 .touch-btn:active { background: rgba(70,192,122,0.6); }
 .touch-btn.brake:active { background: rgba(192,70,70,0.6); }
+.setting-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 14px; color: #c8d2e0; }
+.setting-row label { min-width: 120px; }
+.setting-row input[type=range] { flex: 1; accent-color: #4a8aff; }
+.setting-val { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
+.setting-row input[type=checkbox] { width: 20px; height: 20px; accent-color: #4a8aff; }
+#settingsList h3 { margin: 18px 0 6px; font-size: 14px; color: #9fb2cc; text-transform: uppercase; letter-spacing: 0.05em; }
