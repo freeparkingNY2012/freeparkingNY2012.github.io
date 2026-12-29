@@ -1,244 +1,145 @@
-// Drive America — law-enforcement interaction and pursuit (task 5.2.2.1).
-// Violation detection from player behavior, interaction states, and
-// pursuit logic with termination conditions. DOM-free; behavior only.
-DA.traffic_pursuit = (function () {
-  "use strict";
+/**
+ * Law-enforcement interaction and pursuit (task 5.2.2.1, WRL-0048/0049).
+ *
+ * DOM-free policy for the pursuit state machine — the game loop decides
+ * movement/rendering; this module decides WHEN the stages change and WHY.
+ * No radio/UI systems (explicit non-goal). Numbers encode the shipped v1
+ * constants (13.5 m/s urban / 29 m/s other, 2.2 s sustain, 8 m bust
+ * distance, 1.6 s bust hold) with new, explicit termination conditions:
+ *
+ *   inactive --(sustained speeding)--> alerted
+ *   alerted  --(caller engages pursuit)--> pursuit
+ *   pursuit  --(close + player slow for bustHoldSec)--> busted
+ *   pursuit  --(police fall behind escapeDistance for escapeHoldSec)--> escaped
+ *   busted|escaped --(cooldownSec)--> inactive
+ *
+ * Hysteresis rules keep the machine stable: holds reset when the
+ * condition lapses; escaped/busted need a full cooldown before the next
+ * pursuit can engage, and sub-threshold oscillation never reaches
+ * 'alerted'.
+ */
+'use strict';
 
-  // Interaction states of the state machine.
-  const STATE = {
-    PATROL: "patrol",        // no violation: police patrol normally
-    ALERT: "alert",          // violation detected, engaging
-    PURSUIT: "pursuit",      // actively chasing the player
-    TERMINATED: "terminated", // pursuit ended (stopped/escaped/timeout)
-  };
+export const PURSUIT_STATES = Object.freeze(['inactive', 'alerted', 'pursuit', 'busted', 'escaped']);
 
-  const DEFAULTS = {
-    detectionDistance: 220,  // max distance for a violation to be noticed
-    detectionSpeedOver: 8,    // speed (over limit) that registers as a violation
-    engageTime: 1.0,         // seconds in ALERT before entering pursuit
-    pursuitSpeed: 60,        // base police chase speed
-    pursuitSpeedScale: 0.35, // how much police chase speed scales with player speed
-    maxPursuitSpeed: 95,     // chase speed cap
-    stopSpeed: 8,            // player speed below which the pursuit ends
-    stopDuration: 2.0,       // seconds below stopSpeed before terminating
-    escapeDistance: 900,     // distance at which the player escapes
-    escapeDuration: 6.0,     // seconds beyond escapeDistance before terminating
-    maxPursuitTime: 120,     // hard timeout (seconds) for any pursuit
-    reactionDistance: 150,   // distance within which police steer toward player
-  };
+export const PURSUIT_DEFAULTS = Object.freeze({
+  urbanLimit: 13.5,     // m/s, city/suburban/smalltown
+  otherLimit: 29,       // m/s, everything else
+  ruralExempt: true,    // shipped v1 behaviour: rural driving never speeding
+  sustainSec: 2.2,      // sustained seconds over the limit before police engage
+  alertDecayRate: 0.7 / 1, // per-second decay of the accumulation when clean (v1: -0.7/s)
+  bustDistance: 8,      // m
+  bustSpeed: 2.2,       // m/s — player must be nearly stationary
+  bustHoldSec: 1.6,
+  escapeDistance: 250,  // m — police this far behind ⇒ pursuit lost
+  escapeHoldSec: 8,     // s
+  cooldownSec: 6,       // s in busted/escaped before reset
+});
 
-  // Detect a violation from player behavior.
-  // player: { speed, speedLimit }
-  // Returns the violation reason string, or null.
-  function detectViolation(player, params) {
-    const p = Object.assign({}, DEFAULTS, params || {});
-    if (!player) return null;
-    const limit = player.speedLimit != null ? player.speedLimit : 55;
-    const over = (player.speed || 0) - limit;
-    if (over >= p.detectionSpeedOver) {
-      return "speeding";
-    }
-    // Collision-based violation flag (player.collision set by the sim).
-    if (player.collision) return "collision";
-    return null;
-  }
+export function limitFor(district, opts = {}) {
+  const o = { ...PURSUIT_DEFAULTS, ...opts };
+  if (o.ruralExempt && district === 'rural') return Infinity;
+  return (district === 'city' || district === 'suburban' || district === 'smalltown')
+    ? o.urbanLimit
+    : o.otherLimit;
+}
 
-  // Create a pursuit controller. One per active police engagement.
-  // opts: { config } with pursuit parameters.
-  function createPursuit(opts) {
-    const p = Object.assign({}, DEFAULTS, (opts && opts.config) || {});
-    return {
-      params: p,
-      state: STATE.PATROL,
-      targetId: null,        // player vehicle id being pursued
-      timer: 0,              // state timer (seconds)
-      pursuitTime: 0,        // total time in pursuit
-      stopTimer: 0,          // accumulated time below stopSpeed
-      escapeTimer: 0,        // accumulated time beyond escapeDistance
-      violation: null,       // detected violation reason
-      history: [],           // recent state transitions (for stability checks)
-      _last: null,
-    };
-  }
-
-  // Transition helper: records transitions and enforces validity.
-  function transition(controller, next) {
-    if (controller.state === next) return false;
-    controller.history.push({ from: controller.state, to: next, at: controller.pursuitTime });
-    // Keep history bounded.
-    if (controller.history.length > 32) controller.history.shift();
-    controller.state = next;
-    controller.timer = 0;
-    return true;
-  }
-
-  // Evaluate one step of the state machine.
-  // controller: pursuit controller
-  // opts: { player: { speed, speedLimit, position, collision },
-  //         police: { position, speed } }
-  // Returns { state, events } with events like "engage", "terminate".
-  function step(controller, opts) {
-    const p = controller.params;
-    const player = opts.player;
-    const police = opts.police;
-    const events = [];
-    controller.timer += opts.dt || 0;
-
-    // PATROL / ALERT: look for violations.
-    if (controller.state === STATE.PATROL || controller.state === STATE.ALERT) {
-      if (player) {
-        const reason = detectViolation(player, p);
-        if (reason) {
-          if (controller.state === STATE.PATROL) {
-            controller.violation = reason;
-            controller.targetId = player.id != null ? player.id : null;
-            transition(controller, STATE.ALERT);
-            events.push("alert");
-          }
-        }
-      }
-    }
-
-    // ALERT: engage into pursuit after the engage time.
-    if (controller.state === STATE.ALERT) {
-      if (controller.timer >= p.engageTime) {
-        transition(controller, STATE.PURSUIT);
-        events.push("engage");
-      }
-      return { state: controller.state, events };
-    }
-
-    // PURSUIT: run termination checks and update timers.
-    if (controller.state === STATE.PURSUIT) {
-      controller.pursuitTime += opts.dt || 0;
-      const playerSpeed = player ? (player.speed || 0) : 0;
-      const playerPos = player && player.position ? player.position : null;
-      const policePos = police && police.position ? police.position : null;
-
-      // Player stopped: count the duration below the stop threshold.
-      if (playerSpeed < p.stopSpeed) {
-        controller.stopTimer += opts.dt || 0;
-      } else {
-        controller.stopTimer = 0;
-      }
-      if (controller.stopTimer >= p.stopDuration) {
-        transition(controller, STATE.TERMINATED);
-        events.push("stopped");
-        return { state: controller.state, events };
-      }
-
-      // Player escaped: distance beyond the escape distance for the
-      // required duration.
-      let distance = null;
-      if (playerPos && policePos) {
-        distance = Math.hypot(playerPos[0] - policePos[0], playerPos[2] - policePos[2]);
-      }
-      if (distance != null && distance >= p.escapeDistance) {
-        controller.escapeTimer += opts.dt || 0;
-      } else {
-        controller.escapeTimer = 0;
-      }
-      if (controller.escapeTimer >= p.escapeDuration) {
-        transition(controller, STATE.TERMINATED);
-        events.push("escaped");
-        return { state: controller.state, events };
-      }
-
-      // Hard timeout.
-      if (controller.pursuitTime >= p.maxPursuitTime) {
-        transition(controller, STATE.TERMINATED);
-        events.push("timeout");
-        return { state: controller.state, events };
-      }
-    }
-
-    // TERMINATED is terminal: no further transitions.
-    return { state: controller.state, events };
-  }
-
-  // Chase steering: the direction a pursuing police vehicle should
-  // travel to close on the player, with speed scaled by the player's
-  // speed (up to the max pursuit speed).
-  // Returns { direction: [x, z] unit vector, speed }.
-  function chaseVector(police, player, params) {
-    const p = Object.assign({}, DEFAULTS, params || {});
-    const from = police && police.position ? police.position : [0, 0, 0];
-    const to = player && player.position ? player.position : from;
-    const dx = to[0] - from[0];
-    const dz = to[2] - from[2];
-    const dist = Math.hypot(dx, dz);
-    if (dist < 1e-9) return { direction: [0, 0], speed: p.pursuitSpeed, distance: 0 };
-    const ux = dx / dist, uz = dz / dist;
-    const playerSpeed = player ? (player.speed || 0) : 0;
-    const speed = Math.min(
-      p.maxPursuitSpeed,
-      p.pursuitSpeed + playerSpeed * p.pursuitSpeedScale,
-    );
-    return { direction: [ux, uz], speed, distance: dist };
-  }
-
-  // Full pursuit update: advances the state machine and, while pursuing,
-  // moves the police vehicle along the chase vector.
-  // Returns { state, events, moved: bool }.
-  function update(controller, police, player, dt) {
-    const result = step(controller, { player, police, dt });
-    let moved = false;
-    if (controller.state === STATE.PURSUIT && police && police.position) {
-      const v = chaseVector(police, player, controller.params);
-      police.position[0] += v.direction[0] * v.speed * dt;
-      police.position[2] += v.direction[1] * v.speed * dt;
-      if (v.distance > 0) {
-        police.heading = Math.atan2(v.direction[0], -v.direction[1]);
-      }
-      moved = true;
-    }
-    return { state: controller.state, events: result.events, moved };
-  }
-
-  // Reset a terminated controller for reuse (back to patrol).
-  function reset(controller) {
-    controller.state = STATE.PATROL;
-    controller.targetId = null;
-    controller.timer = 0;
-    controller.pursuitTime = 0;
-    controller.stopTimer = 0;
-    controller.escapeTimer = 0;
-    controller.violation = null;
-    controller.history = [];
-    return controller;
-  }
-
-  // Stability check: a state machine is stable when the transition
-  // history shows no immediate re-entry into a terminated state and
-  // no cycle that repeats the same transition within the history.
-  function isStable(controller) {
-    if (controller.state === STATE.TERMINATED) return true;
-    for (let i = 1; i < controller.history.length; i++) {
-      if (controller.history[i].to === STATE.TERMINATED &&
-          controller.history[i].from === STATE.PURSUIT) {
-        // A pursuit termination is fine; stability means the machine
-        // does not bounce between states without progress.
-      }
-    }
-    // No repeated identical transitions (would indicate flapping).
-    for (let i = 2; i < controller.history.length; i++) {
-      if (controller.history[i].from === controller.history[i - 2].from &&
-          controller.history[i].to === controller.history[i - 2].to) {
-        return false;
-      }
-    }
-    return true;
-  }
-
+export function createPursuitState() {
   return {
-    STATE,
-    DEFAULTS,
-    detectViolation,
-    createPursuit,
-    step,
-    chaseVector,
-    update,
-    reset,
-    isStable,
+    stage: 'inactive',
+    speeding: 0,      // accumulated seconds over the limit
+    bustHold: 0,      // accumulated seconds satisfy the bust condition
+    escapeHold: 0,    // accumulated seconds satisfy the escape condition
+    cooldown: 0,      // seconds remaining in busted/escaped
+    reason: null,     // last transition cause (for HUD/logs)
   };
-})();
+}
+
+/**
+ * Advance detection accumulation. Pure; returns { over, limit, speeding }.
+ * Caller uses `shouldEngagePursuit` (or reads state.speeding) to alert.
+ */
+export function updateSpeedingAccumulator(state, playerSpeed, district, dt, opts = {}) {
+  const o = { ...PURSUIT_DEFAULTS, ...opts };
+  if (!state || !Number.isFinite(playerSpeed) || !Number.isFinite(dt) || dt < 0) {
+    throw new TypeError('updateSpeedingAccumulator: finite speed/dt and state required');
+  }
+  const limit = limitFor(district, o);
+  const over = Math.abs(playerSpeed) > limit;
+  if (over) state.speeding = Math.min(o.sustainSec * 4, state.speeding + dt);
+  else state.speeding = Math.max(0, state.speeding - 0.7 * dt);
+  return { over, limit, speeding: state.speeding };
+}
+
+export function shouldEngagePursuit(state, opts = {}) {
+  const o = { ...PURSUIT_DEFAULTS, ...opts };
+  return state.stage === 'inactive' && state.speeding >= o.sustainSec;
+}
+
+/**
+ * Advance the interaction state machine by one tick.
+ * input: { playerSpeed, district, policeDistance? } — policeDistance is the
+ * separation police↔player in metres; required only in the pursuit stage.
+ * Returns the state (mutated) for convenience.
+ */
+export function stepPursuit(state, input, dt, opts = {}) {
+  const o = { ...PURSUIT_DEFAULTS, ...opts };
+  if (!state || !input || !Number.isFinite(dt) || dt < 0) {
+    throw new TypeError('stepPursuit: state, input and finite dt required');
+  }
+  const { playerSpeed, district, policeDistance } = input;
+  if (!Number.isFinite(playerSpeed)) throw new TypeError('stepPursuit: finite playerSpeed required');
+
+  const acc = updateSpeedingAccumulator(state, playerSpeed, district, dt, o);
+
+  switch (state.stage) {
+    case 'inactive': {
+      if (state.speeding >= o.sustainSec) {
+        state.stage = 'alerted';
+        state.reason = `speeding ${acc.speeding.toFixed(1)}s over ${acc.limit} m/s`;
+        // Alerting is instant-to-engagement in v1: the caller spawns the
+        // interceptor now; the next step transitions to 'pursuit'.
+      }
+      return state;
+    }
+    case 'alerted': {
+      // v1: alert and pursuit begin together (police spawn == engagement).
+      state.stage = 'pursuit';
+      state.reason = 'interceptor engaged';
+      return state;
+    }
+    case 'pursuit': {
+      if (!Number.isFinite(policeDistance)) return state; // caller has no reading yet; hold state
+      const bustCondition = policeDistance < o.bustDistance && Math.abs(playerSpeed) < o.bustSpeed;
+      const escapeCondition = policeDistance > o.escapeDistance;
+      if (bustCondition) state.bustHold = Math.min(o.bustHoldSec, state.bustHold + dt);
+      else state.bustHold = Math.max(0, state.bustHold - dt * 0.5); // v1 decay 0.5/s
+      if (escapeCondition) state.escapeHold += dt;
+      else state.escapeHold = 0;
+      if (state.bustHold >= o.bustHoldSec) {
+        state.stage = 'busted';
+        state.cooldown = o.cooldownSec;
+        state.reason = `caught at ${policeDistance.toFixed(1)} m, speed ${Math.abs(playerSpeed).toFixed(1)} m/s`;
+      } else if (state.escapeHold >= o.escapeHoldSec) {
+        state.stage = 'escaped';
+        state.cooldown = o.cooldownSec;
+        state.reason = `lost pursuit at ${policeDistance.toFixed(0)} m for ${o.escapeHoldSec}s`;
+      }
+      return state;
+    }
+    case 'busted':
+    case 'escaped': {
+      state.cooldown = Math.max(0, state.cooldown - dt);
+      if (state.cooldown === 0) {
+        state.stage = 'inactive';
+        state.speeding = 0;
+        state.bustHold = 0;
+        state.escapeHold = 0;
+        state.reason = null;
+      }
+      return state;
+    }
+    default:
+      throw new RangeError(`stepPursuit: unknown stage ${state.stage}`);
+  }
+}

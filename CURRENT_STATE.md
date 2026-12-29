@@ -1,20 +1,105 @@
-# Current State
+# Drive America — Current State (verified, no fabrications)
 
-Verified on branch `arena/aa48883f-freeparkingny2012-github-io` (base `bd212d7` of `main`).
+## Incident 2026-12-28 — main force-pushed to the 2D build; recovery on this branch
+- `main` was force-pushed to `bd212d7` ("restore playable top-down driving
+  build (2D canvas, works without WebGL)", v0.1.4-era tree) and release
+  `v0.1.4 — Playable release (artifact shipped)` (no assets) was published
+  and marked Latest. Every merged PR through #364 was displaced from the
+  main branch tip.
+- Recovery here: the three.js tree was restored from
+  `origin/arena/4c62d6b1-freeparkingny2012-github-io` (c13ae02 == content of
+  pre-incident main); this branch re-lands it as a merge (no history
+  rewrite). `index.html` rebuilt with a fallback link; `fallback-2d.html`
+  preserves the legacy 2D build verbatim for no-WebGL browsers.
+- Live Pages serves whatever `main` points at — the restore returns the
+  3D game. The v0.1.4 release/tag remains (Latest, no assets): NOT
+  modified here — needs a maintainer decision (retag / edit / prerelease).
+- Open PRs against the pre-incident main (e.g. #345) are unaffected in
+  content but their base comparison will shift after this merge.
 
-## What works (verified)
-- `npm test`: 795/795 pass.
-- `npm run build`: writes `dist/drive-america.html` and `index.html` (identical; GitHub Pages serves `index.html`). The build now always writes both, so they cannot drift.
-- `npm run validate`: artifact is self-contained, no WASM, no remote dependencies.
-- Browser smoke test (`tools/smoke/browser_smoke.js`, needs a Chromium binary): page loads with no console or page errors; holding W accelerates the car (verified at 67 km/h after 4 s).
+# Drive America — Current State (verified, no fabrications)
 
-## Fixed this round
-- **Slow-motion on slow machines.** The loop clipped each frame to 50 ms and allowed only 8 substeps, so the car moved at roughly a quarter of real speed when frames were slow (5.5 fps in the sandbox). Frames are now simulated up to 0.25 s, with 32 substeps. Stalls longer than that are still clipped.
-- **Stale committed page.** `index.html` could diverge from `dist/`. The build now writes both.
+_Reconciled 2026-12-28 against live Git/GitHub/Pages. Supersedes the
+branch-note collage this file held (kept only as a pointer: history is
+authoritative in `git log`)._
 
-## Known problems (not yet fixed)
-- The game is a 2D top-down canvas prototype. Most of SPEC.md (3D rendering, traffic and police behaviour, garage, input devices, persistence UX, benchmarking) is not implemented to the level the spec describes.
-- Status docs drifted before this round: `REQUIREMENT_TRACEABILITY.md` still lists all requirements as Proposed, and the requirement counts in older docs disagree.
-- No release is published for this branch.
-- The browser smoke test checks load and acceleration only. It does not check steering, braking, collisions, HUD values, or the menu flow.
-- `npm run verify` from earlier sessions no longer exists on this branch.
+## Verified in this sandbox (Node only — no browser here)
+
+- `npm ci` · `npm run build` ✅ (~841 KiB single file, no WASM, no external refs)
+- `npm run check` ✅ standalone gate (no WASM/network refs)
+- `npm test` ✅ **145/145** combined suites (Node) —
+  determinism, physics, load transfer, saves/progress, traffic routing,
+  signals (phase machine, stop-on-red, lamp/head mapping), lane changes,
+  **junction yield (5.1.3.1 resolver in `src/traffic/intersections.js` +
+  unsignalized competitor yield in `src/traffic.js`)**, **keymap v1**,
+  **LOD policy (`src/traffic/lod.js`)**, save migration, cockpit mapping,
+  vehicles/ADR-005 schema, cockpit/soak suites.
+- `npm run verify` ✅ artifact match on every merged PR since rc.1.
+- CI (`.github/workflows/ci.yml`, job `verify`) green on every merged PR
+  this period: #342, #343, #344, #354, #355, #356, #357, #358, #359, #360.
+
+## Shipped content (all on `main`, all labelled honestly)
+
+Procedural chunk-streamed world (7 district types), shipped garage roster
+6 entries incl. manufacturer-sourced 2020 C8 (0.9) + American half-ton
+pickup (0.35); ADR-005 backlog roster `src/js` at 9 (C8-era muscle/Supra/
+Model 3 + Ranger/Charger-1969/Outback wagon) — retained for the future
+consolidation, NOT wired into the shipped garage. Graph-routed traffic
+with district density gating, urban signal compliance + synced signal
+heads, lane changes (overtake v1), unsignalized junction right-of-way
+(agent-side), police pursuit/bust, cockpit with live instruments (v0.1.8),
+six HUD presets (v0.1.9), day-night/weather, 3 cameras, keyboard/gamepad
+(rumble, calibrated)/touch input, key remapping v1 (Rebind capture UI +
+save migration), procedural WebAudio, versioned localStorage save with
+lifetime progress, quality tiers + measured-FPS auto mode + benchmark.
+
+## GitHub.io (Pages) — deployment verified read-only 2026-12-28
+
+- https://freeparkingny2012.github.io/ serves root `index.html` from
+  `main`; fetched markup shows the ANGLE/OpenGL ES 3.2 renderer line and
+  post-rc.1 content (garage: half-ton pickup, C8 0.9; Settings: "Primary
+  key bindings / Rebind" section). Deploy path + smoke recipe:
+  `DEPLOYMENT.md`.
+- **Build stamp reads `0.2.11-rc.1` while serving post-rc.1 content** —
+  deliberate (version not bumped pending the open v0.2.24 line in PR #345);
+  documented caveat in DEPLOYMENT.md and LIMITATIONS.md.
+- **NOT verified by driving** — boot/play/visual/FPS on the live URL
+  remains owed under #1/#7 and is never claimed.
+
+## Release
+
+- `v0.2.11-rc.1` pre-release published 2026-12-28 (target `main`,
+  `6ea2b85`). **No binary assets** (uploads.github.com unreachable from
+  the build sandbox): the body states the standalone is the committed
+  `index.html` at the tag, with the rebuild recipe (`npm ci && npm run
+  build`, `npm run check`). Pages serves the same file.
+- `RELEASE_NOTES.md` carries the v0.2.11-rc.1 entry + Unreleased sections
+  for post-rc.1 increments (keymap, right-of-way, roster, LOD, deployment
+  check, limitations registry, gate doc).
+
+## Open items (honest)
+
+- **PR #345** (v0.2.11–v0.2.23, another session's branch) — duplicates the
+  key-remap work merged in #344 and likely conflicts heavily on merge;
+  deliberately left untouched; flagged in LIMITATIONS.md and to the
+  maintainer. Version-line collision awaits its resolution.
+- **Verification-owed** #1/#4/#7/#8/#14 — no browser/device in sandbox.
+- **#35** stays open for the player-facing HUD right-of-way indication;
+  **#36** police outcome depth; **#12/#42** post-fx probe awaits measured
+  go/no-go; **OPT-007** streaming budgets unmeasured (#8).
+- **#345 dependency:** LOD call-site wiring, police patrol + pursuit adoption, and wiring the
+  5.1.3.1 intersection resolver into the live traffic loop should wait
+  until #345's blast radius is known; `src/traffic.js` itself is untouched
+  by #345.
+
+## Reconciliation (what changed on 2026-12-28)
+
+Merged: #342 (traceability + issues), #343 (v0.2.11-rc.1), #344 (key remap
+v1), #354 (intersections resolver, another session), #355 (junction
+yield + roster expansion), #356 (LOD policy), #357 (DEPLOYMENT.md),
+#358 (full-traceability sync), #359 (LIMITATIONS.md),
+#360 (QUALITY_GATES.md), #361 (state docs), #362 (police patrol policy),
+#363 (pursuit policy). Issues closed this period: #330, #332, #335,
+#294, #291, #292 (plus earlier #25/#38/#69/#102/#103 under #342).
+#295/#296 stay open for game-loop wiring (blocked on #345's src/main.js). Duplicate parallel
+work is tracked in LIMITATIONS.md ("debt").

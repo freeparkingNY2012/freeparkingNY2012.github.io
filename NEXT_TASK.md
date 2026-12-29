@@ -1,11 +1,50 @@
-# Next Task
+# Drive America — Next Task (exact, claimable cold)
 
-**Goal:** make the existing driving prototype dependable before adding features.
+_Reconciled 2026-12-28 against live Git/GitHub state._
 
-Ordered next steps:
-1. **Browser coverage of controls.** Extend `tools/smoke/browser_smoke.js` to check that steering (A/D) changes heading and that braking (S) reduces speed. Assert on the simulation state, not on pixels. Expose a read-only debug snapshot on `window` for the test, or read the HUD if that is simpler.
-2. **Reconcile requirement traceability.** Regenerate `REQUIREMENT_TRACEABILITY.md` from `SPEC.md` with the current tools, and map only features that have real tests or real behaviour.
-3. **Menu and flow check.** Confirm that the boot, menu, garage, and world-entry screens reach driving without a dead end. Add a browser test for it.
-4. **Then** pick the next SPEC feature from `ROADMAP.md`.
+## Exact next atomic task
 
-Validation for every step: `npm test`, `npm run build`, `npm run validate`, and the browser smoke test with `CHROME_PATH` set.
+**#35 remainder — player-facing right-of-way indication (HUD).**
+- Goal: surface the unsignalized-junction yield state to the player (e.g. a
+  "YIELD" pill when an agent is yielding / when the player approaches an
+  unsignalized junction with a committed cross-approach) — reuse the
+  signal-HUD widget path; gate on sim depth; label it as v1 HUD guidance,
+  not a driving rule.
+- Files: `src/main.js` (HUD emit) + HUD preset config; NO changes to
+  `src/traffic.js` needed (state already tracked: `agent.yieldingTo`).
+- Validation: `npm test && npm run build && npm run check && npm run verify`
+  + browser pass owed under #1 (label it, never claim it).
+- **Blocker:** PR #345 modifies `src/main.js` heavily (12 increments).
+  Confirm its merge/close outcome before starting; until then do NOT start
+  this leaf.
+- Preceding dependency: reconcile VERSION LINE when #345 resolves (bump
+  package.json to the settled version; move Unreleased entries; rebuild;
+  commit artifact; DEPLOYMENT.md caveat retire).
+
+## If and only after that lands (or is declined)
+
+1. **LOD call-site wiring (5.1.4.1)** — use `lodPlan` inside
+   `stepTraffic`: skip spawn acceptance beyond `farDistance`; for
+   detail-1 agents skip lane-change/per-corner work; measure frame time
+   in a real browser before claiming any numbers (#8 owes measurement).
+2. **Police patrol wiring (5.2.1.1, #295)** — stepPatrol/patrolSpawnOk are merged as policy; wiring `createPatrolCar` into the traffic spawn/step loop follows the same post-#345 sequencing as the resolver.
+3. **Pursuit policy adoption (5.2.2.1, #296)** — pursuit.js encodes the shipped v1 constants + explicit termination; adopting it in src/main.js (replace the inline speeding/bustTimer block) follows the post-#345 sequencing.
+4. **Intersection resolver wiring (5.1.3.1, WRL-0039)** — feed
+   `approachId`/`turn` derived from route nodes into
+   `src/traffic/intersections.js`; supplant (or reconcile with) the
+   `junctionYieldAgent` v1 in `src/traffic.js`; keep the scenario test
+   green in both forms until one is retired.
+
+## Standing owed verification (never claim otherwise)
+
+- #1 full real-browser boot + drive pass (live Pages URL included).
+- #4 gamepad + Rebind capture hardware pass; touch pass on mobile.
+- #8 measured frame-time/FPS per tier + auto-quality adaptation in browser.
+- #14 mobile HUD layout check.
+
+## Not to be touched without the maintainer
+
+- PR #345 (another session's open branch: v0.2.11–v0.2.23).
+- `src/js/*` retained library (consolidation is future work; ADR-005).
+- Release binary assets (uploads host blocked from the sandbox; see
+  LIMITATIONS.md "Platform-limited").

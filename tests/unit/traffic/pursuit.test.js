@@ -1,274 +1,122 @@
-"use strict";
-const test = require("node:test");
-const assert = require("node:assert");
-const vm = require("node:vm");
-const fs = require("node:fs");
-const path = require("node:path");
+// Tests for src/traffic/pursuit.js (task 5.2.2.1). Requirements: WRL-0048, WRL-0049.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createPursuitState, stepPursuit, updateSpeedingAccumulator, shouldEngagePursuit,
+  limitFor, PURSUIT_DEFAULTS, PURSUIT_STATES,
+} from '../../../src/traffic/pursuit.js';
 
-function loadPursuit() {
-  const DA = {};
-  const sandbox = { DA, Math, console };
-  vm.createContext(sandbox);
-  for (const f of ["math.js", "rng.js", "pursuit.js"]) {
-    const dir = f === "math.js" || f === "rng.js" ? "core" : "traffic";
-    const code = fs.readFileSync(path.join(__dirname, "..", "..", "..", "src", dir, f), "utf8");
-    vm.runInContext(code, sandbox, { filename: f });
+const dt = 1 / 60;
+const run = (state, input, seconds) => {
+  for (let t = 0; t < seconds; t += dt) stepPursuit(state, input, dt);
+};
+
+test('shipped v1 constants are encoded and districts resolve limits', () => {
+  assert.equal(PURSUIT_DEFAULTS.urbanLimit, 13.5);
+  assert.equal(PURSUIT_DEFAULTS.otherLimit, 29);
+  assert.equal(limitFor('city'), 13.5);
+  assert.equal(limitFor('suburban'), 13.5);
+  assert.equal(limitFor('smalltown'), 13.5);
+  assert.equal(limitFor('desert'), 29);
+  assert.equal(limitFor('rural'), Infinity); // exempted in v1
+  assert.deepEqual(PURSUIT_STATES, ['inactive', 'alerted', 'pursuit', 'busted', 'escaped']);
+});
+
+test('acceptance 1: violations detected from player behaviour (speeding accumulates, clean driving decays)', () => {
+  const s = createPursuitState();
+  const acc1 = updateSpeedingAccumulator(s, 20, 'city', dt);
+  assert.equal(acc1.over, true);
+  assert.ok(acc1.speeding > 0);
+  for (let i = 0; i < 300; i++) updateSpeedingAccumulator(s, 5, 'city', dt); // clean driving
+  assert.equal(s.speeding, 0, 'clean driving resets the accumulator');
+  assert.equal(shouldEngagePursuit(s), false);
+});
+
+test('sustained over-limit driving engages the alert path; rural never does', () => {
+  const s = createPursuitState();
+  run(s, { playerSpeed: 20, district: 'desert', policeDistance: 999 }, 1.0); // 1s over 13.5? no — desert limit 29
+  assert.equal(s.stage, 'inactive');
+  const s2 = createPursuitState();
+  run(s2, { playerSpeed: 20, district: 'city', policeDistance: 999 }, 2.3); // city limit 13.5 → engaged
+  assert.equal(s2.stage, 'pursuit');
+  assert.equal(s2.reason, 'interceptor engaged');
+  const s3 = createPursuitState();
+  run(s3, { playerSpeed: 200, district: 'rural' }, 10);
+  assert.equal(s3.stage, 'inactive');
+});
+
+test('acceptance 2: pursuit follows and terminates on defined conditions (bust and escape)', () => {
+  // Bust: caught close while slow.
+  const bust = createPursuitState();
+  bust.stage = 'pursuit';
+  for (let t = 0; t < 2.0; t += dt) stepPursuit(bust, { playerSpeed: 1.0, district: 'city', policeDistance: 5 }, dt);
+  assert.equal(bust.stage, 'busted');
+  assert.match(bust.reason, /caught/);
+  // Cooldown latched at 6s on the frame of the bust and decays in 'busted'.
+  assert.ok(bust.cooldown > 0 && bust.cooldown <= PURSUIT_DEFAULTS.cooldownSec);
+  // Bust hold decays if the condition lapses.
+  const partial = createPursuitState();
+  partial.stage = 'pursuit';
+  for (let t = 0; t < 0.8; t += dt) stepPursuit(partial, { playerSpeed: 1.0, district: 'city', policeDistance: 5 }, dt);
+  for (let t = 0; t < 1.0; t += dt) stepPursuit(partial, { playerSpeed: 20, district: 'city', policeDistance: 40 }, dt);
+  assert.equal(partial.stage, 'pursuit', 'lapsed bust condition decays instead of latching');
+  // Escape: police fall far behind long enough.
+  const esc = createPursuitState();
+  esc.stage = 'pursuit';
+  for (let t = 0; t < 8.2; t += dt) stepPursuit(esc, { playerSpeed: 30, district: 'desert', policeDistance: 300 }, dt);
+  assert.equal(esc.stage, 'escaped');
+  assert.match(esc.reason, /lost pursuit/);
+  // Escape requires the full hold — a single dip does not terminate.
+  const dip = createPursuitState();
+  dip.stage = 'pursuit';
+  for (let t = 0; t < 7.5; t += dt) stepPursuit(dip, { playerSpeed: 30, district: 'desert', policeDistance: 300 }, dt);
+  stepPursuit(dip, { playerSpeed: 30, district: 'desert', policeDistance: 10 }, dt); // one-frame dip resets
+  for (let t = 0; t < 3; t += dt) stepPursuit(dip, { playerSpeed: 30, district: 'desert', policeDistance: 300 }, dt);
+  assert.equal(dip.stage, 'pursuit');
+});
+
+test('acceptance 3: state machine is stable — busted/escaped reset after cooldown, no oscillation', () => {
+  const s = createPursuitState();
+  s.stage = 'busted';
+  s.cooldown = 0.05;
+  stepPursuit(s, { playerSpeed: 0, district: 'city', policeDistance: 4 }, 0.1);
+  assert.equal(s.stage, 'inactive');
+  assert.equal(s.speeding, 0);
+  // Oscillating around the limit without sustained speeding never alerts.
+  const wobble = createPursuitState();
+  for (let i = 0; i < 60 * 30; i++) {
+    const speed = i % 120 < 40 ? 14.0 : 13.0; // 0.7s over, 1.3s under — never 2.2s sustained
+    stepPursuit(wobble, { playerSpeed: speed, district: 'city', policeDistance: 999 }, dt);
   }
-  return DA;
-}
-
-const STATE = () => loadPursuit().traffic_pursuit.STATE;
-
-test("pursuit: createPursuit starts in patrol with clean state", () => {
-  const DA = loadPursuit();
-  const c = DA.traffic_pursuit.createPursuit({});
-  assert.strictEqual(c.state, STATE().PATROL);
-  assert.strictEqual(c.targetId, null);
-  assert.strictEqual(c.violation, null);
-  assert.strictEqual(c.pursuitTime, 0);
-  assert.strictEqual(c.stopTimer, 0);
-  assert.strictEqual(c.escapeTimer, 0);
+  assert.equal(wobble.stage, 'inactive');
+  // Unknown stage throws rather than silently corrupting.
+  assert.throws(() => stepPursuit({ stage: 'bogus', speeding: 0 }, { playerSpeed: 0, district: 'city' }, dt), RangeError);
+  // Missing reading in pursuit holds state (no spurious transition).
+  const hold = createPursuitState();
+  hold.stage = 'pursuit';
+  const before = hold.bustHold;
+  stepPursuit(hold, { playerSpeed: 1.0, district: 'city' }, dt);
+  assert.equal(hold.stage, 'pursuit');
+  assert.equal(hold.bustHold, before);
 });
 
-test("pursuit: detectViolation flags speeding above the threshold", () => {
-  const DA = loadPursuit();
-  const { detectViolation } = DA.traffic_pursuit;
-  assert.strictEqual(detectViolation({ speed: 80, speedLimit: 55 }), "speeding");
-  assert.strictEqual(detectViolation({ speed: 63, speedLimit: 55 }), "speeding"); // exactly +8
-  assert.strictEqual(detectViolation({ speed: 62, speedLimit: 55 }), null);
-  assert.strictEqual(detectViolation({ speed: 40, speedLimit: 55 }), null);
+test('full lifecycle: clean drive → speeding → pursuit → bust → cooldown → inactive', () => {
+  const s = createPursuitState();
+  run(s, { playerSpeed: 5, district: 'city', policeDistance: 500 }, 1);
+  assert.equal(s.stage, 'inactive');
+  run(s, { playerSpeed: 20, district: 'city', policeDistance: 500 }, 2.3);
+  assert.equal(s.stage, 'pursuit');
+  run(s, { playerSpeed: 11, district: 'city', policeDistance: 200 }, 2);
+  assert.equal(s.stage, 'pursuit'); // not close + not slow enough
+  run(s, { playerSpeed: 1.0, district: 'city', policeDistance: 6 }, 1.7);
+  assert.equal(s.stage, 'busted');
+  run(s, { playerSpeed: 5, district: 'city', policeDistance: 50 }, PURSUIT_DEFAULTS.cooldownSec + 0.1);
+  assert.equal(s.stage, 'inactive');
 });
 
-test("pursuit: detectViolation flags collisions", () => {
-  const DA = loadPursuit();
-  const { detectViolation } = DA.traffic_pursuit;
-  assert.strictEqual(detectViolation({ speed: 30, speedLimit: 55, collision: true }), "collision");
-  assert.strictEqual(detectViolation({ speed: 30, speedLimit: 55, collision: false }), null);
-  assert.strictEqual(detectViolation(null), null);
-});
-
-test("pursuit: patrol detects a violation and enters alert", () => {
-  const DA = loadPursuit();
-  const c = DA.traffic_pursuit.createPursuit({});
-  const r = DA.traffic_pursuit.step(c, {
-    dt: 1 / 60,
-    player: { id: "p1", speed: 90, speedLimit: 55, position: [0, 0, 0] },
-    police: { position: [0, 0, 0] },
-  });
-  assert.strictEqual(r.state, STATE().ALERT);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(r.events)), ["alert"]);
-  assert.strictEqual(c.violation, "speeding");
-  assert.strictEqual(c.targetId, "p1");
-});
-
-test("pursuit: alert engages into pursuit after engage time", () => {
-  const DA = loadPursuit();
-  const c = DA.traffic_pursuit.createPursuit({ config: { engageTime: 1.0 } });
-  // Violation -> alert.
-  DA.traffic_pursuit.step(c, {
-    dt: 1 / 60,
-    player: { id: "p1", speed: 90, speedLimit: 55, position: [0, 0, 0] },
-    police: { position: [0, 0, 0] },
-  });
-  // Run alert timer up to engage time.
-  let r = null;
-  for (let i = 0; i < 70; i++) {
-    r = DA.traffic_pursuit.step(c, {
-      dt: 1 / 60,
-      player: { id: "p1", speed: 90, speedLimit: 55, position: [0, 0, 0] },
-      police: { position: [0, 0, 0] },
-    });
-    if (r.state === STATE().PURSUIT) break;
-  }
-  assert.strictEqual(r.state, STATE().PURSUIT);
-  assert.ok(r.events.includes("engage"));
-});
-
-test("pursuit: terminated by player stopping", () => {
-  const DA = loadPursuit();
-  const c = DA.traffic_pursuit.createPursuit({ config: { stopDuration: 2.0 } });
-  // Engage quickly.
-  DA.traffic_pursuit.step(c, {
-    dt: 0.1,
-    player: { id: "p1", speed: 90, speedLimit: 55, position: [0, 0, 0] },
-    police: { position: [0, 0, 0] },
-  });
-  for (let i = 0; i < 12; i++) {
-    DA.traffic_pursuit.step(c, {
-      dt: 0.1,
-      player: { id: "p1", speed: 90, speedLimit: 55, position: [0, 0, 0] },
-      police: { position: [0, 0, 0] },
-    });
-  }
-  assert.strictEqual(c.state, STATE().PURSUIT);
-  // Player stops; accumulate stop duration.
-  let r = null;
-  for (let i = 0; i < 30; i++) {
-    r = DA.traffic_pursuit.step(c, {
-      dt: 0.1,
-      player: { id: "p1", speed: 5, speedLimit: 55, position: [0, 0, 0] },
-      police: { position: [0, 0, 0] },
-    });
-    if (r.state === STATE().TERMINATED) break;
-  }
-  assert.strictEqual(r.state, STATE().TERMINATED);
-  assert.ok(r.events.includes("stopped"));
-});
-
-test("pursuit: terminated by escape distance", () => {
-  const DA = loadPursuit();
-  const c = DA.traffic_pursuit.createPursuit({ config: { escapeDistance: 500, escapeDuration: 1.0 } });
-  DA.traffic_pursuit.step(c, {
-    dt: 0.1,
-    player: { id: "p1", speed: 90, speedLimit: 55, position: [0, 0, 0] },
-    police: { position: [0, 0, 0] },
-  });
-  for (let i = 0; i < 12; i++) {
-    DA.traffic_pursuit.step(c, {
-      dt: 0.1,
-      player: { id: "p1", speed: 90, speedLimit: 55, position: [0, 0, 0] },
-      police: { position: [0, 0, 0] },
-    });
-  }
-  assert.strictEqual(c.state, STATE().PURSUIT);
-  // Player far away for the escape duration.
-  let r = null;
-  for (let i = 0; i < 20; i++) {
-    r = DA.traffic_pursuit.step(c, {
-      dt: 0.1,
-      player: { id: "p1", speed: 90, speedLimit: 55, position: [600, 0, 0] },
-      police: { position: [0, 0, 0] },
-    });
-    if (r.state === STATE().TERMINATED) break;
-  }
-  assert.strictEqual(r.state, STATE().TERMINATED);
-  assert.ok(r.events.includes("escaped"));
-});
-
-test("pursuit: terminated by hard timeout", () => {
-  const DA = loadPursuit();
-  const c = DA.traffic_pursuit.createPursuit({ config: { maxPursuitTime: 5.0 } });
-  DA.traffic_pursuit.step(c, {
-    dt: 0.1,
-    player: { id: "p1", speed: 90, speedLimit: 55, position: [0, 0, 0] },
-    police: { position: [0, 0, 0] },
-  });
-  for (let i = 0; i < 12; i++) {
-    DA.traffic_pursuit.step(c, {
-      dt: 0.1,
-      player: { id: "p1", speed: 90, speedLimit: 55, position: [0, 0, 0] },
-      police: { position: [0, 0, 0] },
-    });
-  }
-  let r = null;
-  for (let i = 0; i < 70; i++) {
-    r = DA.traffic_pursuit.step(c, {
-      dt: 0.1,
-      player: { id: "p1", speed: 60, speedLimit: 55, position: [100, 0, 0] },
-      police: { position: [0, 0, 0] },
-    });
-    if (r.state === STATE().TERMINATED) break;
-  }
-  assert.strictEqual(r.state, STATE().TERMINATED);
-  assert.ok(r.events.includes("timeout"));
-});
-
-test("pursuit: terminated state is terminal", () => {
-  const DA = loadPursuit();
-  const c = DA.traffic_pursuit.createPursuit({});
-  // Force into terminated via timeout.
-  c.state = STATE().PURSUIT;
-  c.pursuitTime = 1000;
-  const r = DA.traffic_pursuit.step(c, {
-    dt: 0.1,
-    player: { id: "p1", speed: 90, speedLimit: 55, position: [0, 0, 0] },
-    police: { position: [0, 0, 0] },
-  });
-  assert.strictEqual(r.state, STATE().TERMINATED);
-  // Further steps stay terminated even with continued violations.
-  const r2 = DA.traffic_pursuit.step(c, {
-    dt: 0.1,
-    player: { id: "p1", speed: 120, speedLimit: 55, position: [0, 0, 0] },
-    police: { position: [0, 0, 0] },
-  });
-  assert.strictEqual(r2.state, STATE().TERMINATED);
-});
-
-test("pursuit: update moves the police vehicle toward the player", () => {
-  const DA = loadPursuit();
-  const c = DA.traffic_pursuit.createPursuit({ config: { engageTime: 0.1 } });
-  const police = { position: [0, 0, 0], heading: 0, speed: 0 };
-  const player = { id: "p1", speed: 90, speedLimit: 55, position: [100, 0, 0] };
-  // Engage: alert then pursuit in one update call sequence.
-  for (let i = 0; i < 20; i++) {
-    const r = DA.traffic_pursuit.update(c, police, player, 1 / 60);
-    if (r.state === STATE().PURSUIT) break;
-  }
-  assert.strictEqual(c.state, STATE().PURSUIT);
-  const before = police.position.slice();
-  const r = DA.traffic_pursuit.update(c, police, player, 1 / 60);
-  assert.ok(r.moved, "police moved during pursuit");
-  const moved = Math.hypot(police.position[0] - before[0], police.position[2] - before[2]);
-  assert.ok(moved > 0, "position advanced: " + moved);
-  assert.ok(police.position[0] > before[0], "closing on player");
-});
-
-test("pursuit: chase vector scales speed with the player", () => {
-  const DA = loadPursuit();
-  const { chaseVector } = DA.traffic_pursuit;
-  const slow = chaseVector({ position: [0, 0, 0] }, { position: [100, 0, 0], speed: 20 }, {});
-  const fast = chaseVector({ position: [0, 0, 0] }, { position: [100, 0, 0], speed: 100 }, {});
-  assert.ok(fast.speed > slow.speed, "faster player -> faster chase");
-  assert.ok(fast.speed <= 95 + 1e-9, "speed cap respected");
-  assert.ok(Math.abs(slow.direction[0] - 1) < 1e-9, "unit direction");
-  // Zero distance returns a safe fallback.
-  const same = chaseVector({ position: [5, 0, 5] }, { position: [5, 0, 5] }, {});
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(same.direction)), [0, 0]);
-});
-
-test("pursuit: reset returns the controller to patrol", () => {
-  const DA = loadPursuit();
-  const c = DA.traffic_pursuit.createPursuit({});
-  c.state = STATE().TERMINATED;
-  c.pursuitTime = 100;
-  DA.traffic_pursuit.reset(c);
-  assert.strictEqual(c.state, STATE().PATROL);
-  assert.strictEqual(c.pursuitTime, 0);
-  assert.strictEqual(c.violation, null);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(c.history)), []);
-});
-
-test("pursuit: state machine is stable across a full lifecycle", () => {
-  const DA = loadPursuit();
-  const c = DA.traffic_pursuit.createPursuit({ config: { maxPursuitTime: 10 } });
-  const police = { position: [0, 0, 0], heading: 0 };
-  // Violation -> alert -> pursuit -> termination.
-  for (let i = 0; i < 1000; i++) {
-    const player = i < 500
-      ? { id: "p1", speed: 80, speedLimit: 55, position: [100, 0, 0] }
-      : { id: "p1", speed: 2, speedLimit: 55, position: [100, 0, 0] };
-    DA.traffic_pursuit.update(c, police, player, 1 / 30);
-    if (c.state === STATE().TERMINATED) break;
-  }
-  assert.strictEqual(c.state, STATE().TERMINATED);
-  assert.ok(DA.traffic_pursuit.isStable(c), "no flapping transitions");
-  // Transition sequence is monotonic: patrol -> alert -> pursuit -> terminated.
-  const order = { patrol: 0, alert: 1, pursuit: 2, terminated: 3 };
-  for (let i = 1; i < c.history.length; i++) {
-    assert.ok(order[c.history[i].to] >= order[c.history[i].from], "monotonic: " + c.history[i].to);
-  }
-});
-
-test("pursuit: no violation means the patrol stays in patrol", () => {
-  const DA = loadPursuit();
-  const c = DA.traffic_pursuit.createPursuit({});
-  for (let i = 0; i < 100; i++) {
-    const r = DA.traffic_pursuit.step(c, {
-      dt: 1 / 60,
-      player: { id: "p1", speed: 45, speedLimit: 55, position: [0, 0, 0] },
-      police: { position: [0, 0, 0] },
-    });
-    assert.strictEqual(r.state, STATE().PATROL);
-  }
-  assert.strictEqual(c.pursuitTime, 0);
+test('input validation', () => {
+  assert.throws(() => stepPursuit(null, { playerSpeed: 1, district: 'city' }, dt), TypeError);
+  assert.throws(() => stepPursuit(createPursuitState(), { district: 'city' }, dt), TypeError);
+  assert.throws(() => stepPursuit(createPursuitState(), { playerSpeed: 1, district: 'city' }, -1), TypeError);
+  assert.throws(() => updateSpeedingAccumulator(createPursuitState(), 1, 'city', NaN), TypeError);
 });
