@@ -1,6 +1,6 @@
 # DRIVE AMERICA — NEXT TASK
 
-- **Task ID:** `2.3.1.1`
-- **Title:** Add multi-lane highway intersections/on-ramps, procedural asphalt/terrain canvas textures, and automated browser smoke test.
-- **Status:** `status:ready`
-- **Exact Next Action:** Extend `src/world/world-gen.js` with intersecting arterial roads and add procedural normal/roughness detail textures in `src/render/`.
+- **Task ID:** `7.5.1.1`
+- **Title:** Browser/WebGL2 smoke test and real visual/performance validation
+- **Status:** `status:blocked` in this sandbox; deterministic software previews and Node.js checks are complete.
+- **Exact Next Action:** Run `index.html` in a real WebGL2-capable browser, exercise menu/driving/camera/pause flows, capture actual browser screenshots, and measure frame times. Record the environment and results separately; do not substitute the CPU previews in `docs/images/`.

@@ -118,6 +118,9 @@ test('Standalone HTML artifact has zero WASM and zero external runtime deps', ()
   assert.equal(/<script[^>]+src=/i.test(html), false, 'Must not use external <script src>');
   assert.equal(/<link[^>]+href=/i.test(html), false, 'Must not use external <link href>');
   assert.equal(/https?:\/\//i.test(html), false, 'Must not contain external http(s) runtime URLs');
+  const inlineScript = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(inlineScript, 'Artifact should contain an inline script');
+  assert.doesNotThrow(() => new Function(inlineScript[1]), 'Inline bundle should be syntactically valid JavaScript');
 });
 
 console.log(`\nAll ${passed} tests passed.`);

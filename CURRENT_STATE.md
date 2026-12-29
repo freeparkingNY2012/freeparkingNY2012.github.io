@@ -1,11 +1,17 @@
 # DRIVE AMERICA — CURRENT STATE
 
 - **Branch:** `arena/7c75159e-freeparkingny2012-github-io`
-- **Status:** Verified `v0.1.0-alpha` standalone non-WASM vertical slice complete
+- **Status:** Verified Node.js build, simulation, and deterministic software-preview increment; real browser/WebGL2 validation remains pending.
 - **Completed:**
-  - Evaluated Godot HTML5 export against non-WASM constraint and recorded `DECISIONS.md` ADR-0001 and ADR-0002.
-  - Created required project documentation (`ARCHITECTURE.md`, `DECISIONS.md`, `ROADMAP.md`, `TASKS.md`, `TASK_TEMPLATE.md`, `COMPATIBILITY_MATRIX.md`, `ASSET_MANIFEST.md`, `TEST_PLAN.md`, `QUALITY_GATES.md`, `RELEASE_NOTES.md`, `REQUIREMENT_TRACEABILITY.md`, `CURRENT_STATE.md`, `NEXT_TASK.md`).
-  - Implemented modular ES-module codebase in `src/` (PRNG/math/config, deterministic procedural world & traffic, vehicle catalog & fixed-timestep dynamics, pure WebGL2 renderer & GLSL ES 3.00 shaders, keyboard/gamepad/touch input manager, procedural Web Audio engine synth, game-first UI with 6 HUD presets).
-  - Built standalone non-WASM single-file HTML artifact (`dist/drive-america.html` and `index.html`, `68.3 KB`).
-  - Verified with `npm test` — **7/7 tests passed** (PRNG determinism, world/terrain single source of truth, vehicle catalog provenance & bounds, static axle loads, load transfer under accel/brake, surface friction modifiers, standalone HTML zero-WASM/zero-external-deps compliance).
-- **Blockers:** None.
+  - Replaced the manual module concatenation build with esbuild bundling and `index.template.html`; writes synchronized `dist/drive-america.html` and `index.html` artifacts.
+  - Wired `FixedTimestepLoop` into `src/main.js` at 120 Hz with bounded slow-frame catch-up.
+  - Added and validated a dependency-free RGBA framebuffer/PNG encoder, including polygon rasterization and source-over alpha blending.
+  - Added deterministic software previews for clear, golden-hour, rain, and night scenes in `docs/images/`; embedded them in `README.md`.
+  - Added `npm run screenshots` and `npm run screenshots:check`.
+- **Verified:**
+  - `npm run test:all`: build succeeded; **8/8 integration checks and 70/70 unit tests passed**.
+  - `npm run screenshots:check`: **4/4 PNGs matched fresh renders byte-for-byte**.
+  - Latest standalone artifact size: **52.1 KB**; static checks found no WASM or external runtime URLs/references.
+- **Not validated:** No real browser/WebGL2 smoke test, browser screenshots, or browser performance measurements were run in this environment. The software previews are not substitutes for those checks.
+- **Scope note:** Recovered modules that are not reachable from `src/main.js` remain tested development modules, not claims of shipped playable features.
+- **Blockers:** A browser/WebGL2 runtime is unavailable in the current sandbox for the remaining browser validation.

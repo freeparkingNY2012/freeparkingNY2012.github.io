@@ -1,4 +1,5 @@
 import { loadSettings, saveSettings, SIM_PROFILES, WEATHER_MODES } from './core/config.js';
+import { FixedTimestepLoop } from './core/fixed-loop.js';
 import { WorldGenerator } from './world/world-gen.js';
 import { TrafficManager } from './world/traffic.js';
 import { getVehicleById } from './physics/vehicles.js';
@@ -33,7 +34,7 @@ function resetPlayerOnRoad() {
 resetPlayerOnRoad();
 
 let screen = 'menu';
-let accumulator = 0;
+const fixedLoop = new FixedTimestepLoop(FIXED_DT, { maxFrameDt: 0.25, maxSteps: 32 });
 let lastTime = performance.now();
 let fpsSmooth = 60;
 let frameMsSmooth = 16.6;
@@ -146,32 +147,32 @@ if (!renderer.supported) {
   ui.renderScreen(screen, settings, state);
 
   function frame(now) {
-    const rawDt = Math.min(0.05, Math.max(0.0001, (now - lastTime) / 1000));
+    const elapsedDt = Math.max(0.0001, (now - lastTime) / 1000);
+    const rawDt = Math.min(0.25, elapsedDt);
     lastTime = now;
 
-    const frameMs = rawDt * 1000;
+    const frameMs = elapsedDt * 1000;
     frameMsSmooth = frameMsSmooth * 0.9 + frameMs * 0.1;
-    fpsSmooth = fpsSmooth * 0.9 + (1 / rawDt) * 0.1;
+    fpsSmooth = fpsSmooth * 0.9 + (1 / elapsedDt) * 0.1;
 
     const weatherCfg = WEATHER_MODES[settings.weather] || WEATHER_MODES.clear;
     const simProfile = SIM_PROFILES[settings.simProfile] || SIM_PROFILES.assisted;
     const controls = screen === 'playing' ? input.poll(settings.deadzone) : { throttle: 0, brake: 0, steer: 0, handbrake: false };
 
     if (screen === 'playing') {
-      accumulator += rawDt;
-      while (accumulator >= FIXED_DT) {
+      fixedLoop.advance(rawDt, (dt) => {
         const prevX = player.x;
         const prevZ = player.z;
-        player.step(FIXED_DT, controls, world, settings, weatherCfg.grip, simProfile.gripMult);
+        player.step(dt, controls, world, settings, weatherCfg.grip, simProfile.gripMult);
         odometerMeters += Math.hypot(player.x - prevX, player.z - prevZ);
         const speedMph = Math.abs(player.vz) * 2.23694;
         if (speedMph > topSpeedMph) topSpeedMph = speedMph;
-        traffic.update(FIXED_DT, player.z, speedMph, player.x);
+        traffic.update(dt, player.z, speedMph, player.x);
         traffic.resolvePlayerCollisions(player);
-        accumulator -= FIXED_DT;
-      }
+      });
       audio.update(player.rpm, controls.throttle, settings.audioEnabled);
     } else {
+      fixedLoop.reset();
       // Gentle idle traffic cruise on background menu canvas
       traffic.update(rawDt * 0.6, player.z, 0, player.x);
       audio.update(player.rpm, 0, false);

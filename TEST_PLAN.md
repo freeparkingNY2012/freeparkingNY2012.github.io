@@ -17,7 +17,13 @@
    - No `WebAssembly` or `.wasm` references exist in the shipped HTML.
    - No external `<script src=...>`, `<link href=...>`, or remote asset URLs exist in the shipped HTML.
 
+## Additional Automated Checks
+
+- `npm run test:unit`: Runs the explicit unit-test globs, including fixed-timestep, framebuffer/PNG, and deterministic software-scene tests.
+- `npm run screenshots:check`: Re-renders all four documentation previews and compares the PNG bytes with the committed files.
+
 ## Manual Validation
 
 - Open `index.html` in a WebGL2 browser: verify Main Menu, Garage vehicle switcher, Driving mode, camera switch, Pause menu, Settings, and all 6 UI presets.
 - Confirm steering, throttle, brake, handbrake, automatic/manual shifting, traffic cars, roadside scenery, and procedural engine sound function smoothly.
+- Capture real browser/WebGL2 screenshots and record browser frame-time measurements when a browser runtime is available. The deterministic CPU previews in `docs/images/` are documentation aids, not evidence for either check.

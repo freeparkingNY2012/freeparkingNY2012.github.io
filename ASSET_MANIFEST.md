@@ -10,3 +10,4 @@ All assets in the shipped Drive America build are procedurally generated at runt
 | Roadside signs, trees, poles, buildings | Procedural WebGL2 geometry | Original code | Project-owned | None | World scenery |
 | Engine, wind & tire audio | Procedural Web Audio API | Original code | Project-owned | None | Runtime vehicle audio |
 | UI Typography | System UI font stack | OS-native | No redistribution | None | Zero external font requests |
+| README software previews (`docs/images/*.png`) | Original deterministic Node.js framebuffer renderer | Project-owned procedural output; no external images | Project-owned | Rasterized from seeded world/vehicle state | Documentation only; not runtime assets or WebGL captures |
