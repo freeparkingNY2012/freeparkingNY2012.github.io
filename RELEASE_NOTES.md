@@ -580,3 +580,14 @@ browser/device pass still owed. See CURRENT_STATE.md.
 - Mirror smaller (0.20x0.065), higher (T+0.48), darker glass material;
   cluster hood moved forward/up (z 0.26L, T+0.19) uncovering the
   gauge faces. Verification: frame re-captured in CI.
+
+## v0.2.28 — README screenshots gallery (live, CI-refreshed)
+- README.md gains a Screenshots section embedding the CI-captured frames
+  from screenshots/ (menu, garage, day drive, cockpit, night, rain),
+  refreshed automatically on every push by the Screenshots workflow.
+  (Also fixed stale "5-car garage" → 6 entries.)
+- The pipeline already earned its keep: three real cockpit-camera bugs
+  found and fixed via captured frames (v0.2.25–v0.2.27), plus the first
+  zero-console-error browser boot/drive evidence (#1 smoke, partial).
+- Verification: npm test + build/check/verify. Gallery frames refresh
+  on this push via CI.
