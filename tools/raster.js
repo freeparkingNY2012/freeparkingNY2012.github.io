@@ -186,7 +186,8 @@ function rasterTriangle(t, v0, v1, v2, opts) {
           const pv = w0 * v0.v + w1 * v1.v + w2 * v2.v;
           const rr = Math.hypot(pu * 2 - 1, pv * 2 - 1);
           if (rr > 1) continue;                 // discard, as the fragment shader does
-          a = Math.max(0, Math.min(0.85, opts.alpha * (1 - rr) * (1 - rr)));
+          const f = Math.max(0, Math.min(1, 1 - rr));
+          a = Math.max(0, Math.min(0.85, opts.alpha * f * f * (3 - 2 * f)));
         }
         const o = di * 3;
         r = t.rgb[o] / 255 * (1 - a) + r * a;
@@ -265,7 +266,7 @@ function drawRecord(t, rec, report) {
   const grain = num(U.uGrain, 0, 0.18);
   let alpha = clamp01(num(U.uAlpha, 0, 1) * 0.6);
   const isShadow = !!sem.shadow;
-  if (isShadow) alpha = clamp01(num(U.uAlpha, 0, 1) * 0.30);
+  if (isShadow) alpha = clamp01(num(U.uAlpha, 0, 1) * 0.42);
   const aUv = isShadow ? attrReader(rec, sem, sem.uv) : null;
   const wave = num(U.uWave, 0, 0) > 0.5;
 
@@ -539,6 +540,7 @@ function main() {
   const ONLY = get("layer", null);
   const PICK = get("pick", null);
   const WEATHER = get("weather", null);
+  const TOD = get("tod", null);
   const CAM = get("camera", null);
 
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
@@ -562,6 +564,11 @@ function main() {
     if (wx) wx.setWeather(WEATHER, WEATHER === "clear" ? 0 : 0.85);
     if (wx) wx._wet = WEATHER === "clear" ? 0 : 0.9;
     console.log("weather forced: " + WEATHER);
+  }
+  if (TOD) {
+    const wx = h.DA.game && h.DA.game.session && h.DA.game.session.world.weather;
+    if (wx) wx.time = { dawn: 6.2 * 3600, morning: 9 * 3600, noon: 13 * 3600, dusk: 18.6 * 3600, night: 22.5 * 3600 }[TOD] || wx.time;
+    console.log("time of day forced: " + TOD);
   }
   harness.pumpFrames(h, AFTER, 16.7);
   const setupDraws = recorder.state.draws - before;

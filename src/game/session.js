@@ -310,8 +310,17 @@ DA.gameSession = (function () {
     // Place the car on the nearest interstate/arterial node to the origin.
     const start = pickStartNode(world);
     const spawnDir = nodeExitDirection(world, start);
-    sim.state.position = [start.x, world.groundAt(start.x, start.y), start.y];
-    sim.state.heading = Math.atan2(-spawnDir[0], -spawnDir[1]);
+    // Same right-hand-lane offset as restart(): a car spawned on the centre
+    // line puts the chase camera directly above the centre markings, which is
+    // both unrealistic and visually noisy.
+    const sdl = Math.hypot(spawnDir[0], spawnDir[1]) || 1;
+    const sux = spawnDir[0] / sdl, suz = spawnDir[1] / sdl;
+    const rb0 = world.roadbed;
+    const shalf = rb0 && rb0.ready ? rb0.halfWidthAt(start.x, start.y) : 4;
+    const slane = Math.max(1.2, shalf * 0.45);
+    const spx = start.x + suz * slane, spz = start.y - sux * slane;
+    sim.state.position = [spx, world.groundAt(spx, spz), spz];
+    sim.state.heading = Math.atan2(-sux, -suz);
     sim.state.pitch = 0; sim.state.roll = 0;
 
     const solids = o.disableSolids ? null : buildSolidIndex(world);
@@ -377,8 +386,17 @@ DA.gameSession = (function () {
       const s = pickStartNode(world);
       const d = nodeExitDirection(world, s);
       DA.vehicleSim.reset(session.sim);
-      session.sim.state.position = [s.x, world.groundAt(s.x, s.y), s.y];
-      session.sim.state.heading = Math.atan2(-d[0], -d[1]);
+      // Start in the right-hand lane, not on the centre line: a car straddling
+      // the dividing line reads as a lane violation and puts the camera
+      // directly above the centre markings.
+      const dl = Math.hypot(d[0], d[1]) || 1;
+      const ux = d[0] / dl, uz = d[1] / dl;
+      const rb = session.world.roadbed;
+      const halfW = rb && rb.ready ? rb.halfWidthAt(s.x, s.y) : 4;
+      const lane = Math.max(1.2, halfW * 0.45);
+      const sx = s.x + uz * lane, sz = s.y - ux * lane;
+      session.sim.state.position = [sx, world.groundAt(sx, sz), sz];
+      session.sim.state.heading = Math.atan2(-ux, -uz);
       session.sim.state.pitch = 0; session.sim.state.roll = 0;
       session.distance = 0; session.maxSpeed = 0; session.crashes = 0; session.damage = 0;
       session.busted = false; session.wanted = 0; session.speedingTime = 0;

@@ -247,8 +247,17 @@ DA.renderScene3D = (function () {
 
     function drawShadow(v, view, s, strength) {
       const yaw = v.renderYaw === undefined ? v.heading : v.renderYaw;
+      // Offset the blob along the sun azimuth so it reads as a cast shadow
+      // rather than an ink stain welded to the car.
+      const L = view.light || {};
+      const sd = L.sunDir || [0.4, 0.8, 0.2];
+      const h = (s.height || 1.42);
+      const sunLen = Math.max(1e-3, Math.hypot(sd[0], sd[1], sd[2]));
+      const lift = Math.max(0.12, sd[1] / sunLen);
+      const cast = (h * 0.9) / lift * 0.55;
+      const offX = -(sd[0] / sunLen) * cast, offZ = -(sd[2] / sunLen) * cast;
       let m = DA.math.M4.identity();
-      m = DA.math.M4.translate(m, [v.position[0], (v.groundY === undefined ? (v.position[1] || 0) : v.groundY) + 0.03, v.position[2]]);
+      m = DA.math.M4.translate(m, [v.position[0] + offX, (v.groundY === undefined ? (v.position[1] || 0) : v.groundY) + 0.03, v.position[2] + offZ]);
       m = DA.math.M4.rotateY(m, yaw || 0);
       // The disc mesh has unit radius, so the scale IS the shadow's half-size:
       // a footprint that tracks the car's real width and length.

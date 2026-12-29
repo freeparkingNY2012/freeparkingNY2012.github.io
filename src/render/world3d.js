@@ -171,7 +171,7 @@ DA.renderWorld3D = (function () {
         // the small streets that actually terminate at the node.
         const inset = Math.min(14, Math.max(4, halfW * 1.6));
         if (s.lanes > 1) {
-          geo.append(markGeo, geo.markingStrip(s.from, s.to, 0, 0.3, 0, c.paintYellow, 3.4, 4.0,
+          geo.append(markGeo, geo.markingStrip(s.from, s.to, 0, 0.24, 0, c.paintYellow, 3.0, 4.4,
             { elevAt: (x, z) => elev(x, z) + 0.06, inset: inset }), null);
         }
         geo.append(markGeo, geo.markingStrip(s.from, s.to, -halfW * 0.86, 0.22, 0, c.paintWhite, 1e6, 0,

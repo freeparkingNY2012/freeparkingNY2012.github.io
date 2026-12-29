@@ -14,7 +14,7 @@ DA.renderGeo3D = (function () {
     asphaltWet: [0.085, 0.09, 0.108],
     shoulder: [0.3, 0.285, 0.255],
     paintWhite: [0.94, 0.95, 0.92],
-    paintYellow: [0.96, 0.79, 0.2],
+    paintYellow: [0.82, 0.67, 0.18],
     grass: [0.185, 0.30, 0.145],
     grassDry: [0.4, 0.37, 0.2],
     forest: [0.09, 0.20, 0.10],

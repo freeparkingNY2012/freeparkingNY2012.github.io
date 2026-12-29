@@ -315,7 +315,8 @@ void main() {
   vec2 d = vUv * 2.0 - 1.0;
   float r = length(d);
   if (r > 1.0) discard;
-  float a = (1.0 - r) * (1.0 - r) * 0.30 * uAlpha;
+  float f = clamp(1.0 - r, 0.0, 1.0);
+  float a = f * f * (3.0 - 2.0 * f) * 0.42 * uAlpha;
   fragColor = vec4(0.0, 0.0, 0.0, a);
 }`;
 
