@@ -7,6 +7,7 @@ import { ROAD_SPACING, districtAt, hash2 } from './rng.js';
 export const LANE_OFFSET = 3.1; // metres from road centreline to travel lane
 export const SIGNAL_CYCLE_SEC = 28;
 export const STOP_LINE_OFFSET = 7; // metres before intersection centreline
+export const JUNCTION_BOX_HALF = 6; // half-extent of the intersection box, metres (< STOP_LINE_OFFSET so a correctly held vehicle never occupies it)
 const MAX_ROUTE_NODES = 24;
 const MAX_GOAL_DELTA_NODES = 10;
 
@@ -169,7 +170,7 @@ export function signalStateAt(node, approachAxis, timeSec = 0, seed = 1) {
  * line sits STOP_LINE_OFFSET before the centreline; distances go negative
  * once inside the intersection box (committed, signal no longer applies).
  */
-export function upcomingSignal(agent, target, seed = 1, timeSec = 0) {
+export function nextJunctionAhead(agent, target) {
   if (!target) return null;
   const dx = target.x - agent.x;
   const dz = target.z - agent.z;
@@ -186,9 +187,53 @@ export function upcomingSignal(agent, target, seed = 1, timeSec = 0) {
     node = { i, j: Math.round(agent.z / ROAD_SPACING) };
     distanceToStopLine = (i * ROAD_SPACING - dir * STOP_LINE_OFFSET - agent.x) * dir;
   }
-  if (distanceToStopLine < -STOP_LINE_OFFSET) return null; // already crossed
-  const info = signalInfoAt(node, axis, timeSec, seed);
-  return { ...info, dir, distanceToStopLine };
+  return { axis, dir, node, distanceToStopLine, crossed: distanceToStopLine < -STOP_LINE_OFFSET };
+}
+export function upcomingSignal(agent, target, seed = 1, timeSec = 0) {
+  const junc = nextJunctionAhead(agent, target);
+  if (!junc || junc.crossed) return null; // already crossed
+  const info = signalInfoAt(junc.node, junc.axis, timeSec, seed);
+  return { ...info, dir: junc.dir, distanceToStopLine: junc.distanceToStopLine };
+}
+
+// ---------- unsignalized junction right-of-way (task 6.1.2.2, #35) ----------
+// Where no signal controls an intersection, an approach must not enter the
+// box while a perpendicular approach is using it (or is committed ahead of
+// it). Deterministic v1: perpendicular competitor wins on the nearer stop
+// line; exact-distance ties break on the lower agent id. Agents already
+// inside the box always block — parallel-flow and crossed competitors do
+// not, so the two rules cannot deadlock: a stopped agent never wins a
+// competitor contest (speed > 0.5 required), while a blocked-in agent
+// inside the box is evacuated first.
+// Heading-derived travel axis (x-comp is sin(h), z-comp is cos(h)) — robust
+// even when a route target sits behind the agent (e.g. inside the box).
+function travelAxisOf(a) {
+  if (!a || !Number.isFinite(a.heading)) return null;
+  return Math.abs(Math.cos(a.heading)) >= Math.abs(Math.sin(a.heading)) ? 'z' : 'x';
+}
+export function junctionYieldAgent(agent, agents, target) {
+  if (!Array.isArray(agents)) return null;
+  const junc = nextJunctionAhead(agent, target);
+  if (!junc || junc.crossed) return null;
+  const { node, axis } = junc;
+  const myAxis = travelAxisOf(agent) ?? axis;
+  const nx = node.i * ROAD_SPACING, nz = node.j * ROAD_SPACING;
+  for (const o of agents) {
+    if (!o || o === agent) continue;
+    const inside = Math.hypot(o.x - nx, o.z - nz) < JUNCTION_BOX_HALF;
+    const ot = o.route && o.route.length ? o.route[o.waypointIndex] : null;
+    const ojunc = ot ? nextJunctionAhead(o, ot) : null;
+    const oAxis = travelAxisOf(o) ?? (ojunc ? ojunc.axis : null);
+    if (oAxis && oAxis === myAxis) continue; // parallel flow never crosses — no conflict
+    if (inside) return o; // perpendicular (or unknown approach) and already in the box — stay out
+    if (!ojunc) continue;
+    if (ojunc.node.i !== node.i || ojunc.node.j !== node.j) continue; // other junction
+    if (ojunc.crossed) continue; // past this box, clearing
+    const delta = ojunc.distanceToStopLine - junc.distanceToStopLine;
+    const oWins = delta < -1e-6 || (Math.abs(delta) <= 1e-6 && o.id < agent.id);
+    if (oWins && o.speed > 0.5) return o;
+  }
+  return null;
 }
 
 // ---------- signal head visuals (task 6.1.2.2.3) ----------
@@ -226,6 +271,128 @@ export function signalLampPlacements(node) {
   }
   return lamps;
 }
+// ---------- lane changes / overtaking (task 6.1.2.2.3, v1) ----------
+// Roads are single-lane-per-direction (travel lane at LANE_OFFSET on the
+// left of heading; see lanePoint). A lane change here is therefore an
+// overtake move into the opposing lane: lateral 0 = own lane,
+// OVERTAKE_LATERAL = 2*LANE_OFFSET = opposing lane centre. The follower
+// shifts its effective waypoint sideways by its lateral value, so the
+// renderer needs no changes. Honest v1 limits: suppressed while turning
+// hard, at low speed, and near the route end; no multi-lane highways.
+export const OVERTAKE_LATERAL = 2 * LANE_OFFSET;
+export const LANE_CHANGE_RATE = 2.2; // m/s lateral ease
+
+export function ensureLaneState(agent) {
+  if (!agent.lane || typeof agent.lane !== 'object') agent.lane = { state: 'in', lateral: 0 };
+  if (!['in', 'out', 'passing', 'returning'].includes(agent.lane.state)) agent.lane.state = 'in';
+  if (!Number.isFinite(agent.lane.lateral)) agent.lane.lateral = 0;
+  agent.lane.lateral = Math.max(0, Math.min(OVERTAKE_LATERAL, agent.lane.lateral));
+  return agent.lane;
+}
+export function lateralOffsetFor(agent) {
+  return agent && agent.lane && Number.isFinite(agent.lane.lateral) ? agent.lane.lateral : 0;
+}
+
+function frameOf(agent) {
+  const fx = Math.sin(agent.heading), fz = Math.cos(agent.heading);
+  const rx = Math.cos(agent.heading), rz = -Math.sin(agent.heading); // toward opposing lane
+  return { fx, fz, rx, rz };
+}
+function relFrame(agent, other) {
+  const { fx, fz, rx, rz } = frameOf(agent);
+  const dx = other.x - agent.x, dz = other.z - agent.z;
+  return { fwd: dx * fx + dz * fz, side: dx * rx + dz * rz };
+}
+
+// Lateral coordinates are absolute: 0 = own-lane centre, OVERTAKE_LATERAL
+// = opposing-lane centre. sideAbs converts agent-relative side using the
+// agent's current lateral offset.
+// Nearest slower vehicle ahead in my corridor (own lane or my current
+// lateral line), or null.
+export function leaderAheadOf(agent, agents) {
+  if (!Array.isArray(agents)) return null;
+  const myLat = lateralOffsetFor(agent);
+  let best = null;
+  for (const o of agents) {
+    if (!o || o === agent) continue;
+    const { fwd, side } = relFrame(agent, o);
+    if (fwd <= 0 || fwd > 28) continue;
+    const sideAbs = side + myLat;
+    if (Math.abs(sideAbs) > 2.8 && Math.abs(sideAbs - myLat) > 2.8) continue;
+    if (!(o.speed < agent.targetSpeed * 0.92)) continue;
+    if (!best || fwd < best.fwd) best = { agent: o, fwd, side };
+  }
+  return best;
+}
+
+// Vehicle being passed (own-lane corridor, may be alongside/behind by up
+// to 8 m) — used to hold the 'passing' state until truly clear.
+export function vehicleBeingPassed(agent, agents) {
+  if (!Array.isArray(agents)) return null;
+  const myLat = lateralOffsetFor(agent);
+  let best = null;
+  for (const o of agents) {
+    if (!o || o === agent) continue;
+    const { fwd, side } = relFrame(agent, o);
+    if (fwd <= -8 || fwd > 28) continue;
+    const sideAbs = side + myLat;
+    if (Math.abs(sideAbs) > 2.8) continue;
+    if (!(o.speed < agent.targetSpeed * 0.92)) continue;
+    if (!best || Math.abs(fwd) < Math.abs(best.fwd)) best = { agent: o, fwd, side };
+  }
+  return best;
+}
+
+// Opposing-direction vehicle in the overtaking corridor within 75 m.
+export function oncomingTrafficAhead(agent, agents) {
+  if (!Array.isArray(agents)) return false;
+  for (const o of agents) {
+    if (!o || o === agent) continue;
+    let dh = o.heading - agent.heading;
+    while (dh > Math.PI) dh -= 2 * Math.PI;
+    while (dh < -Math.PI) dh += 2 * Math.PI;
+    if (Math.cos(dh) > -0.6) continue; // not opposing
+    const { fwd, side } = relFrame(agent, o);
+    if (fwd <= 0 || fwd > 75) continue;
+    const sideAbs = side + lateralOffsetFor(agent);
+    if (Math.abs(sideAbs - OVERTAKE_LATERAL) > 3.4) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Pure lane-change decision: given the agent's current lane state and the
+ * surrounding agents, returns the next state ('in'|'out'|'passing'|
+ * 'returning'). ctx: {headingError (rad), atRouteEnd (bool)} suppressions.
+ * Does not mutate the agent.
+ */
+export function decideLaneChange(agent, agents, ctx = {}) {
+  const lane = agent.lane && typeof agent.lane === 'object' ? agent.lane : { state: 'in', lateral: 0 };
+  const state = ['in', 'out', 'passing', 'returning'].includes(lane.state) ? lane.state : 'in';
+  const lateral = Number.isFinite(lane.lateral) ? lane.lateral : 0;
+  const leader = leaderAheadOf(agent, agents);
+  const oncoming = oncomingTrafficAhead(agent, agents);
+  const suppressed = Math.abs(ctx.headingError || 0) > 0.5 || ctx.atRouteEnd === true || (agent.speed || 0) < 3;
+  switch (state) {
+    case 'in':
+      if (leader && !oncoming && !suppressed && agent.speed > leader.agent.speed + 0.5) return 'out';
+      return 'in';
+    case 'out':
+      if (lateral >= OVERTAKE_LATERAL - 0.2) return 'passing';
+      if (oncoming && leader && leader.fwd > 4) return 'returning'; // abort, still well behind
+      return 'out';
+    case 'passing':
+      if (!vehicleBeingPassed(agent, agents)) return 'returning';
+      return 'passing';
+    case 'returning':
+      if (lateral <= 0.05) return 'in';
+      return 'returning';
+    default:
+      return 'in';
+  }
+}
+
 /**
  * Advance an agent along lane waypoints by one dt. Mutates
  * {x,z,heading,speed,targetSpeed,route,waypointIndex}. Returns:
@@ -252,8 +419,35 @@ export function advanceRouteFollower(agent, dt, options = {}) {
   }
   if (agent.waypointIndex >= agent.route.length - 1 && dist < accept) return 'complete';
 
-  const desired = headingBetween(agent, target);
-  let diff = desired - agent.heading;
+  let diff = headingBetween(agent, target) - agent.heading;
+  while (diff > Math.PI) diff -= 2 * Math.PI;
+  while (diff < -Math.PI) diff += 2 * Math.PI;
+
+  // Lane change / overtake (task 6.1.2.2.3): only when the caller supplies
+  // the agent list. Decides the next lane state, eases lateral toward its
+  // goal, and shifts the effective waypoint toward the opposing lane.
+  let effTarget = target;
+  if (Array.isArray(options.agents)) {
+    const lane = ensureLaneState(agent);
+    lane.state = decideLaneChange(agent, options.agents, {
+      headingError: Math.abs(diff),
+      atRouteEnd: agent.waypointIndex >= agent.route.length - 2,
+    });
+    const goal = (lane.state === 'out' || lane.state === 'passing') ? OVERTAKE_LATERAL : 0;
+    const maxStep = LANE_CHANGE_RATE * stepDt;
+    lane.lateral += Math.max(-maxStep, Math.min(maxStep, goal - lane.lateral));
+    if (lane.state === 'returning' && lane.lateral <= 0.05) { lane.lateral = 0; lane.state = 'in'; }
+    if (lane.lateral > 0) {
+      const { rx, rz } = frameOf(agent);
+      effTarget = { x: target.x + rx * lane.lateral, z: target.z + rz * lane.lateral };
+    }
+    diff = headingBetween(agent, effTarget) - agent.heading;
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+  }
+
+  const desired = headingBetween(agent, effTarget);
+  diff = desired - agent.heading;
   while (diff > Math.PI) diff -= 2 * Math.PI;
   while (diff < -Math.PI) diff += 2 * Math.PI;
   agent.heading += diff * Math.min(1, stepDt * 3.4);
@@ -276,6 +470,22 @@ export function advanceRouteFollower(agent, dt, options = {}) {
         desiredSpeed = Math.min(desiredSpeed, cap);
         if (cap === 0) agent.speed = 0; // held at the line until green
       }
+    }
+  }
+  // Unsignalized junction right-of-way (task 6.1.2.2, #35): when a
+  // perpendicular competitor holds priority, brake to the stop line and
+  // hold (same profile as a red). signalState stays null to signal this is
+  // not a phase stop; yieldingTo records the competitor for debugging.
+  agent.yieldingTo = null;
+  if (options.yieldUnsignalized && !agent.signalState) {
+    const yieldTo = junctionYieldAgent(agent, options.agents, target);
+    if (yieldTo) {
+      agent.yieldingTo = yieldTo.id ?? null;
+      const junc = nextJunctionAhead(agent, target);
+      const dist = junc ? junc.distanceToStopLine : Infinity;
+      const cap = dist <= 0.5 ? 0 : Math.sqrt(2 * 3.0 * Math.max(0, dist - 0.4));
+      desiredSpeed = Math.min(desiredSpeed, cap);
+      if (cap === 0) agent.speed = 0;
     }
   }
   const speedRate = desiredSpeed < agent.speed ? 5 : 0.8;
@@ -303,46 +513,4 @@ export function trafficDensityWeight(district) {
 }
 export function districtTrafficWeightAt(x, z, seed) {
   return trafficDensityWeight(districtAt(x, z, seed));
-}
-
-// ---------- lane-change safety & decision (task 6.1.2.2-remainder) ----------
-export const LANE_WIDTH = 3.6;
-export const SAFE_GAP_FRONT = 16; // meters
-export const SAFE_GAP_REAR = 12;  // meters
-
-/**
- * Check if moving into `targetLane` (-1 left, +1 right relative to agent)
- * has safe clearance from all other vehicles in that lane.
- */
-export function isLaneGapSafe(agent, targetLaneOffset, others = [], opts = {}) {
-  const gapFront = opts.gapFront ?? SAFE_GAP_FRONT;
-  const gapRear = opts.gapRear ?? SAFE_GAP_REAR;
-  const laneTol = opts.laneTol ?? LANE_WIDTH * 0.55;
-  const fwdX = Math.sin(agent.heading || 0);
-  const fwdZ = Math.cos(agent.heading || 0);
-  const rightX = Math.cos(agent.heading || 0);
-  const rightZ = -Math.sin(agent.heading || 0);
-
-  for (const o of others) {
-    if (o === agent) continue;
-    const dx = o.x - agent.x;
-    const dz = o.z - agent.z;
-    const lat = dx * rightX + dz * rightZ;
-    if (Math.abs(lat - targetLaneOffset) > laneTol) continue;
-    const lon = dx * fwdX + dz * fwdZ;
-    if (lon > -gapRear && lon < gapFront) return false;
-  }
-  return true;
-}
-
-/**
- * Decide whether a slower lead vehicle warrants a lane change.
- * Returns -1 (shift left), +1 (shift right), or 0 (hold lane).
- */
-export function decideLaneChange(agent, leadGapMeters, others = [], opts = {}) {
-  const triggerGap = opts.triggerGap ?? 22;
-  if (leadGapMeters > triggerGap) return 0;
-  if (isLaneGapSafe(agent, -LANE_WIDTH, others, opts)) return -1;
-  if (isLaneGapSafe(agent, LANE_WIDTH, others, opts)) return 1;
-  return 0;
 }
