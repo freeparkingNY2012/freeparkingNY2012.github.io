@@ -12,7 +12,7 @@ import { roadStripIndices } from './roadGeometry.js';
 import { suspensionVisual } from './suspension.js';
 import { buildCockpitMesh, syncCockpitMesh } from './cockpitMesh.js';
 
-const BUILD = '0.1.22';
+const BUILD = '0.1.23';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -997,6 +997,10 @@ $('btn-how').addEventListener('click', () => setMode('how'));
 $('btn-enter').addEventListener('click', () => { audio.start(settings.volume, settings.muted); setMode('main'); syncSettingsUI(); });
 $('btn-reset-save').addEventListener('click', () => {
   try { localStorage.removeItem('drive-america-save'); } catch {}
+  // Discard the outgoing session before setVehicle's normal progress banking;
+  // otherwise its top-speed field would repopulate a just-reset save.
+  bankedDistanceM = player.distance;
+  player.topSpeedSeen = 0;
   settings = migrateSave(null);
   input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile); input.setKeyBindings(settings.keyBindings); input.setDeviceProfiles(settings.deviceProfiles);
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
@@ -1449,7 +1453,23 @@ async function boot() {
   $('btn-enter').disabled = false;
   syncSettingsUI(); renderGarage();
   setMode('boot'); show('scr-boot');
-  window.__driveAmerica = { version: BUILD, settings, player, THREE, renderer, scene };
+  window.__driveAmerica = {
+    version: BUILD, THREE, renderer, scene,
+    get settings() { return settings; },
+    get player() { return player; },
+    get traffic() { return traffic; },
+    get police() { return { active: policeActive, visible: policeMesh.visible, busted, state: policeState }; },
+    get mode() { return mode; },
+    get chunks() { return chunks; },
+    getDiagnostics() {
+      return {
+        mode, version: BUILD,
+        player: { x: player.x, z: player.z, speed: player.speed, heading: player.heading },
+        chunks: [...chunks.keys()], trafficActive: traffic.filter((t) => t.active).length,
+        policeActive, policeVisible: policeMesh.visible, busted,
+      };
+    },
+  };
 }
 boot();
 animate();

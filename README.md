@@ -43,6 +43,7 @@ npm run check     # standalone gate: no WASM / no external refs
 npm run dev       # build + serve on 0.0.0.0:8080
 npm run gallery   # refresh real README gameplay captures (dev-only browser)
 npm run gallery:check # fail if captures are stale for index.html
+npm run validate:browser # real Chromium smoke scenarios + JSON report
 ```
 Docs: SPEC.md (requirements) · MASTER_PROMPT.md · AGENT_PROTOCOL.md ·
 ARCHITECTURE.md · TASKS.md / NEXT_TASK.md · REQUIREMENT_TRACEABILITY.md · REQUIREMENT_TRACEABILITY_FULL.md (complete generated inventory) ·

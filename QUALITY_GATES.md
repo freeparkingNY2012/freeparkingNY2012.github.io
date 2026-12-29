@@ -10,8 +10,7 @@ recorded, never invented (MASTER_PROMPT §§7,18–19).
 
 ## Behaviour gates
 - [x] `npm test` green (pure core: determinism, physics, saves, catalogue).
-- [ ] Manual browser pass (TEST_PLAN.md) — **owed for v0.1.0**; must run in a
-  real browser before claiming "Validated" beyond Prototyped/Implemented-core.
+- [ ] Full manual/hardware browser pass (TEST_PLAN.md) — automated Chromium smoke passed in v0.1.23, but natural driving and physical devices remain owed before claiming full Validated status.
 - [x] No fabricated claims: benchmark/FPS measured; vehicle data labelled; FFB
   described as rumble-only; limitations listed in CURRENT_STATE.md.
 
@@ -24,4 +23,4 @@ recorded, never invented (MASTER_PROMPT §§7,18–19).
 ## Release gate
 - [x] RELEASE_NOTES entry + version bump consistent (`package.json`, BUILD const).
 - [x] GitHub Pages path: root `index.html` is the deliverable.
-- [ ] Browser manual pass recorded in the release issue before "Validated" tag.
+- [ ] Full browser manual pass recorded in the release issue before "Validated" tag; automated report is in `docs/validation/browser.json`.

@@ -15,9 +15,17 @@ One-command gate: `npm run verify` (tests + build + standalone + committed-artif
 Gates (`tools/check-standalone.mjs`): single file exists; no `.wasm`; no
 external `<script src>`/stylesheet/`src|href` URLs; sane size; game marker.
 
-## Manual browser pass (owed — track in TASKS phase 9)
-Sandbox has no browser; the following are real-browser checks a human/agent
-with a browser must run and record honestly (never fabricate results):
+## Automated browser smoke (v0.1.23)
+`npm run validate:browser` runs real Chromium/SwiftShader scenarios and writes
+`docs/validation/browser.json`. It covers pause/resume, standalone save reload,
+low-quality rendering, four scripted district chunk streams, natural pursuit plus
+scripted close-range bust/R restart, and reset-save. Teleport/police setup is
+explicitly labelled in the report; this is not a physical-device or full manual
+playtest.
+
+## Manual browser pass (remaining — track in TASKS phase 9)
+The following still require natural play or physical hardware and must be run
+and recorded honestly (never fabricate results):
 1. Load `index.html` from `file://` and from GitHub Pages preview.
 2. Boot→Enter→Free Drive; drive 2 min (WASD), confirm no console errors.
 3. Cross ≥4 chunk boundaries in each district ring; confirm streaming, no
@@ -26,7 +34,7 @@ with a browser must run and record honestly (never fabricate results):
    (grip visibly lower, rain points), fog, night headlights.
 5. Speed in city >2 s ⇒ police appears; stop ⇒ busted; R restarts.
 6. Gamepad if available (steer/gas/brake/shift/rumble); touch device/emulator
-   (buttons drive the car). Cameras C: chase/hood/cinematic.
+   (buttons drive the car). Cameras C: chase/hood/cockpit/cinematic.
 7. Pause/resume; mute M; reload ⇒ save restored; Reset save ⇒ defaults.
 8. Perf overlay on: numbers correlate with Settings→Run benchmark output.
 9. Low-end sanity: quality Low still drives; Auto steps down under load.

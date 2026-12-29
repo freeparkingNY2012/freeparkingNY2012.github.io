@@ -1,5 +1,18 @@
 # Drive America — Release Notes
 
+## v0.1.23 — Automated browser validation and reset hardening
+- Added `npm run validate:browser` and `docs/validation/browser.json`: real
+  Chromium/SwiftShader scenarios for pause/resume, standalone save reload,
+  low-quality rendering, four district chunk streams, pursuit/busted/R restart,
+  and reset-save. All six passed with zero console errors.
+- The report explicitly labels scripted district teleports and close-range police
+  setup; physical devices, natural long drives, and live Pages validation remain
+  owed rather than being marked complete.
+- Fixed reset-save so the outgoing session cannot bank its top speed into a
+  freshly reset save. Added read-only diagnostics to the existing debug handle
+  for repeatable validation.
+- Refreshed stale test-plan, quality-gate, current-state, and next-task docs.
+
 ## v0.1.22 — Save hardening + active per-device input profiles
 - Hardened `migrateSave`: invalid/`NaN`/infinite numeric settings fall back to
   defaults, valid zero values such as midnight are preserved, and nested default

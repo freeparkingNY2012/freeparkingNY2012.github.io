@@ -109,16 +109,16 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   8.3.2.1 ✅ saved benchmark profiles (v0.1.11, tested) [PERF-002]
 
 ## 9 Validation & release hardening (NEXT — browser pass owed)
-- 9.1.1.1 🔄 Browser smoke boot→drive passed with zero console errors (v0.1.17, software WebGL); full 2-minute/hardware pass still ⬜ (TEST_PLAN §Manual 1–2)
-- 9.1.1.2 ⬜ Chunk-crossing ×4 districts, no holes/non-finite HUD (Manual 3)
-- 9.1.1.3 ⬜ Garage/settings/weather/night feature sweep (Manual 4)
-- 9.1.1.4 ⬜ Police loop: speeding→pursuit→busted→R restart (Manual 5)
+- 9.1.1.1 🔄 Automated boot/drive/pause smoke passed (v0.1.23); full natural 2-minute/hardware pass still ⬜
+- 9.1.1.2 🔄 Scripted four-district 3×3 chunk streams passed finite/HUD checks (v0.1.23); natural boundary driving still ⬜
+- 9.1.1.3 🔄 Gallery weather/night/cockpit + low-quality sweep passed; garage/seed natural sweep still ⬜
+- 9.1.1.4 🔄 Natural pursuit + scripted close-range bust/R restart passed (v0.1.23); fully natural bust still ⬜
 - 9.1.1.5 ⬜ Gamepad + touch device checks (Manual 6)
-- 9.1.1.6 ⬜ Pause/save-reload/reset-save checks (Manual 7)
+- 9.1.1.6 ✅ Automated pause/save-reload/reset-save checks passed (v0.1.23; standalone file URL)
 - 9.1.1.7 ⬜ Perf overlay vs benchmark correlation (Manual 8)
-- 9.1.1.8 ⬜ Low-tier + auto-step-down sanity (Manual 9)
+- 9.1.1.8 🔄 Low-tier renderer settings passed; auto-step-down soak still ⬜
 - 9.2.1.1 ⬜ GitHub Pages URL verification (root index.html live)
-- 9.2.1.2 ⬜ Record results honestly in RELEASE_NOTES/CURRENT_STATE; bump gates
+- 9.2.1.2 🔄 Automated browser report recorded in docs/validation/browser.json; full release gates remain
 
 ## 10 Advanced technique research (SPEC §§5/7 catalog)
 - 10.1.1.1 ⬜ Per-technique: benefit → compat → prototype → measure → decide (§18)

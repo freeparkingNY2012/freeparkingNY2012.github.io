@@ -1,0 +1,68 @@
+{
+  "buildVersion": "0.1.23",
+  "artifactSha256": "684199050bd1a4f9691b8f04a6f73e35e7bc230850baf88c968774ab99b157b1",
+  "capturedAt": "2026-12-29T00:26:58.218Z",
+  "browser": "Renderer: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) · 1280×720",
+  "scope": "Automated Chromium/SwiftShader smoke tests; not physical gamepad/touch/hardware validation.",
+  "consoleErrors": [],
+  "scenarios": [
+    {
+      "name": "pause and resume preserve the driving loop",
+      "passed": true,
+      "mode": "driving"
+    },
+    {
+      "name": "save survives a standalone reload",
+      "passed": true,
+      "drives": 1,
+      "seed": 20120704
+    },
+    {
+      "name": "low quality applies real renderer settings",
+      "passed": true,
+      "pixelRatio": 1,
+      "shadowCastingLights": 0
+    },
+    {
+      "name": "four district chunk streams remain finite",
+      "passed": true,
+      "method": "scripted road-grid teleport; not a natural drive",
+      "results": [
+        {
+          "requested": "city",
+          "actual": "city",
+          "chunks": 9
+        },
+        {
+          "requested": "suburban",
+          "actual": "suburban",
+          "chunks": 9
+        },
+        {
+          "requested": "desert",
+          "actual": "desert",
+          "chunks": 9
+        },
+        {
+          "requested": "forest",
+          "actual": "forest",
+          "chunks": 9
+        }
+      ]
+    },
+    {
+      "name": "speeding pursuit, stop, busted, and R restart",
+      "passed": true,
+      "pursuitActive": true,
+      "bustAndRestart": true,
+      "policeSetup": "natural pursuit + scripted close-range bust setup"
+    },
+    {
+      "name": "reset save restores defaults and clears device profiles",
+      "passed": true,
+      "drives": 0,
+      "timeOfDay": 10.5,
+      "deviceProfiles": 0
+    }
+  ]
+}

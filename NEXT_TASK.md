@@ -1,32 +1,26 @@
-# Drive America — Next Task (exact, claimable cold)
+# Drive America — Next Task (current after v0.1.23)
 
-Base: v0.1.12 (condition + clouds + spatial audio + wheel adapters +
-saved benchmark profiles + remappable driving keys).
+Base: `arena/dffabef2-freeparkingny2012-github-io`, v0.1.23. Verified gates:
+107/107 Node tests, standalone build/check, real gallery captures, and the six
+scenario automated Chromium smoke report in `docs/validation/browser.json`.
 
-## 8.1.2.1 — UI presets (sim/visual quick presets in settings)
-- **Requirements:** UX-001/UX-002 · **Phase:** 8 UX, saves, performance
-- **Objective:** offer one-click presets in settings (e.g. Cruise,
-  Simulation, Low-spec) that apply coherent bundles of existing
-  settings without introducing new modes or unshipped features.
-- **Exact scope:**
-  1. Pure helper in `src/save.js`: `SETTING_PRESETS` and
-     `applyPreset(settings, presetId)` returning a sanitised settings
-     copy (assists, simProfile, quality, trafficDensity, weather).
-  2. Settings UI buttons in `index.template.html` wired in `src/main.js`
-     to `applyPreset` → `syncSettingsUI()` → `save()`.
-  3. Unit tests covering every preset and unknown-preset safety.
-- **Non-goals:** cloud sync, custom user-saved presets, new render tiers.
-- **Expected files:** `src/save.js`, `src/main.js`,
-  `index.template.html`, `tests/save.test.mjs`, docs.
-- **Acceptance:** helper tests pass; combined `npm test` passes;
-  build + standalone gate pass. Visual check owed under #1/#5.
+## Ready feature backlog
+1. **2.2.2.1 / 2.2.2.2 — interchange ramps and bridge/tunnel placement rules
+   [WRL-003]**. Prototype pure road-graph geometry first, then connect it to
+   chunk rendering, surface/collision data, and traffic routing. Measure before
+   claiming a finished interchange.
+2. **4.2 / VIS advanced techniques — measured prototypes only**: reflections or
+   post-chain evaluation [VIS-007/VIS-008], with compatibility and frame-time
+   results before integration.
+3. **Manufacturer-sourced roster expansion [VEH-001]**: add categories only with
+   provenance and confidence labels; never present invented figures as verified.
 
-### Blocked-on-browser queue (do not fake; run when a real browser exists)
-#1 9.1.1.1 smoke → #2 chunk crossing → #14 feature sweep → #3 police loop →
-#5 save/pause → #6 low-tier → #7 Pages in-browser confirmation → #4 devices.
+## Validation still owed (do not fabricate)
+Natural two-minute drive and chunk-boundary feel; garage/seed/weather natural
+sweep; fully natural police bust; physical gamepad/touch/wheel checks; perf
+overlay vs benchmark correlation; auto-step-down soak; live GitHub Pages
+in-browser confirmation. See `docs/validation/browser.json` for the exact
+automated scope and `TEST_PLAN.md` for the manual checklist.
 
-### Other ready leaves after 8.1.2.1
-#10 suspension travel remainder (4.2.2.1, claimed) · #11/#32 interchanges
-(claimed) · #12 post-processing probe · #25 WebGPU probe · #38
-manufacturer-spec validation · per-device profiles (7.3 backlog).
-Reconcile duplicates (#19-#95, #243+ generated).
+After every gameplay/render change, run `npm test`, `npm run build`,
+`npm run gallery`, `npm run gallery:check`, and `npm run validate:browser`.
