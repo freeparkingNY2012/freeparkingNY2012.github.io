@@ -1,5 +1,27 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Session 2026-12-29 (b): side-by-side deploy — both builds live; CI contract split
+- Both builds are live for the maintainer's comparison decision (#369):
+  `/` = DA engine (hand-authored, maintained as source; boot panel now links
+  `/3d.html`); `/3d.html` = deterministic three.js build from `src/`
+  (committed copy; `npm run verify` + CI enforce `3d.html` == fresh
+  `dist/drive-america.html` byte-for-byte). Cross-links in both.
+- CI/verify contract split (supersedes pre-side-by-side state): the build
+  writes `dist/` only and never touches `index.html`; `ci.yml`/`verify` gate
+  the hand-authored `index.html` on self-containment (`check-standalone`)
+  and compile-only inline-script parse (`check-inline-scripts`), NOT
+  byte-equality with a build. The red-CI deploy fight is resolved without
+  reverting what is live.
+- Verified on branch this session: `npm test` 158/158; `npm run verify`
+  PASSED (tests + build + standalone ×3 + inline-script parse + 3d.html══dist);
+  `index.html` and `3d.html` both self-contained; `3d.html` byte-identical
+  to a fresh build.
+- NOT verified here: gameplay of either build in a real browser. The
+  /3d.html gameplay claim remains #368's headless-Chromium report
+  (25 mph after 6 s throttle), not independently observed. Live fetch after
+  merge is required to confirm pages serve (see below).
+- Decision pending (#369): which build stays at `/`.
+
 ## Session 2026-12-29 (record): direct-to-main "deploy: publish…" series; DA engine live briefly, retired via #368
 - What happened: after PRs #365 (three.js restore) and #366 (slow-frame fix)
   merged, `main` accumulated ~17 direct `deploy: publish Drive America build …`

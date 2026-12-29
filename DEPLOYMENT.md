@@ -7,24 +7,35 @@ more — see "Owed verification" below.
 
 ## The artifact
 
-- The deployable unit is the single self-contained file **`index.html` at the
-  repository root on `main`** (~836–841 KiB). No build step on the host, no
-  server, no functions, no backend, no cookies, no analytics.
-- One three.js build is bundled inline (MIT attribution in the page) — the
-  host never sees npm, esbuild, or network fetches.
+Two self-contained files are served by Pages (as of 2026-12-29, pending the
+/ decision tracked in #369):
+
+- **`/` = root `index.html`** — the hand-authored DA engine (single file;
+  maintained as source, NOT generated). What visitors get by default.
+  Contains no WASM, no network references. Gates: `check-standalone`
+  (self-containment) and `check-inline-scripts` (compile-only parse).
+  It has NO unit/runtime tests; treat gameplay claims accordingly.
+- **`/3d.html` = `3d.html`** — deterministic build of the three.js line
+  (`index.template.html` + esbuild bundle of `src/main.js`), committed so
+  Pages can serve it. Must equal `dist/drive-america.html` byte-for-byte;
+  `npm run verify` and CI enforce this (`cmp`).
+- No build step on the host, no server, no functions, no backend, no
+  cookies, no analytics.
 - `npm run check` (`tools/check-standalone.mjs`) proves: no WebAssembly, no
-  external runtime references (scripts/styles/images/fonts/fetches). This is
-  the gate for acceptance criterion "no network dependency at runtime".
-- `npm run verify` proves artifact ↔ source match (rebuilds and byte-compares
-  `dist/drive-america.html` with the committed `index.html`) plus the full
-  test suite. Any PR that changes sources that affect the bundle must
-  rebuild and commit `index.html` or verify fails — this keeps Pages honest.
+  external runtime references (scripts/styles/images/fonts/fetches) — for both
+  files. This is the gate for acceptance criterion "no network dependency at
+  runtime".
+- `npm run verify` proves: full test suite (158 tests), fresh build,
+  standalone gates on both files, inline-script syntax gate on `index.html`,
+  and `3d.html` == fresh build. Any PR that changes the bundle must
+  re-copy `dist/` → `3d.html` or verify fails.
 
 ## Hosting facts (as configured on GitHub)
 
 - Pages source: **deploy from branch `main`, folder `/`** → serves the root
-  `index.html` (task 1.2.2.1, SYS-004).
-- `dist/` is git-ignored and is not the Pages artifact; root `index.html` is.
+  `index.html` (task 1.2.2.1, SYS-004); `/3d.html` serves the built artifact.
+- `dist/` is git-ignored and is not served; committed `3d.html` is the served
+  copy of it. Root `index.html` is hand-maintained.
 - Serving path: https://freeparkingny2012.github.io/ (root).
 - Deploy latency: whatever Pages' usual branch rebuild takes (typically a
   couple of minutes) after a merge to `main`. No CI deploy job is required
@@ -70,17 +81,20 @@ assets observed in the fetched markup.
 ## No-WebGL fallback (added 2026-12-28)
 
 `fallback-2d.html` at the repo root is the legacy v0.1.4-era 2D top-down
-build, preserved verbatim for browsers where the 3D build cannot run. The
-3D page's "WebGL unavailable" screen links to it. It is self-contained
-(no network), older (its own feature set), and its in-game behaviour has
-never had a browser pass either — label it, do not claim otherwise.
-Primary product remains `index.html`.
+build, preserved verbatim for browsers where the 3D game cannot run. The
+built page (`/3d.html`) links to it from its "WebGL unavailable" screen; the
+DA engine (`/`) does the same from its own no-WebGL2 screen (since 2026-12-29).
+It is self-contained (no network), older (its own feature set), and its
+in-game behaviour has never had a browser pass either — label it, do not
+claim otherwise. Which build is "primary" at `/` is pending the #369
+decision; both are reachable.
 
 ## Rollback
 
 Static artifact → rollback = revert the merge commit on `main` (Pages
 rebuilds). No state to migrate; saves are per-browser localStorage with
-tolerant migration, independent of deployment.
+tolerant migration, independent of deployment. Rollback of `/` does not
+affect `/3d.html` (independent committed files).
 
 ## Owed verification (never claim otherwise)
 

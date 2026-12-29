@@ -19,7 +19,11 @@ jobs:
         run: npm test
       - name: Build single-file artifact
         run: npm run build
-      - name: Standalone / no-WASM / no-network gate
+      - name: Standalone / no-WASM / no-network gate (build)
         run: node tools/check-standalone.mjs dist/drive-america.html
-      - name: Committed artifact matches fresh build
-        run: git diff --exit-code -- index.html dist/drive-america.html
+      - name: Standalone / no-WASM / no-network gate (committed index.html)
+        run: node tools/check-standalone.mjs index.html
+      - name: Inline-script syntax gate (committed index.html)
+        run: node tools/check-inline-scripts.mjs index.html
+      - name: 3d.html matches fresh build (committed copy of the artifact)
+        run: cmp dist/drive-america.html 3d.html

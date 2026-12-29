@@ -1,10 +1,18 @@
 # Drive America — Architecture
 
 ## Deliverable shape
-One self-contained HTML file (`index.html`, built from `index.template.html` +
-esbuild bundle of `src/main.js`). No WASM, no network, no backend, no external
-assets. Three.js (MIT) is bundled inline at build time; the shipped file has
-zero runtime dependencies (enforced by `tools/check-standalone.mjs`).
+Two self-contained HTML deliverables are served by Pages (see DECISIONS.md
+ADR-010):
+
+- **`/` = `index.html`** — the hand-authored "DA engine" (single file; maintained
+  as source, not generated). No WASM, no network.
+- **`/3d.html` = `3d.html`** — deterministic build from `index.template.html` +
+  esbuild bundle of `src/main.js`; must equal `dist/drive-america.html`
+  byte-for-byte (enforced by `npm run verify` and CI).
+
+`dist/` is git-ignored; `index.html` is NOT build output. Three.js (MIT) is
+bundled inline at build time; the shipped files have zero runtime dependencies
+(enforced by `tools/check-standalone.mjs`).
 
 ## Module boundaries (source of truth in `src/`)
 | Module | Responsibility | Depends on |
