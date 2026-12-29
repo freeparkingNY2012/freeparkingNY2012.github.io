@@ -322,6 +322,9 @@
 
     const cam = DA.camera.createChaseCamera();
     const sky = DA.sky.create(gl, DA.gl);
+    const weather = DA.weather.createWeather(gl, DA.gl);
+    weather.setWeather(config.weather);
+    weather.setViewport(canvas.width, canvas.height);
 
     // Sun lighting: time-of-day drives the light direction, color, and sky tint.
     // timeOfDay cycles 0..1 over the day (noon = 0.5).
@@ -403,6 +406,8 @@
           // rebalance immediately: clear + respawn if the target dropped
           if (traffic.count > traffic.targetCount) { traffic.clear(); }
           traffic.spawn();
+        } else if (section === 'weather') {
+          weather.setWeather(cfg.weather);
         }
       }
 
@@ -425,6 +430,24 @@
       const h2 = document.createElement('h3'); h2.textContent = 'Traffic'; el.appendChild(h2);
       slider('Density', 'traffic', 'density', 0, 1, 0.1, function (v) { return Math.round(v * 100) + '%'; });
       slider('Max vehicles', 'traffic', 'maxVehicles', 0, 200, 10, function (v) { return String(v | 0); });
+
+      const h3 = document.createElement('h3'); h3.textContent = 'Weather'; el.appendChild(h3);
+      const wRow = document.createElement('div');
+      wRow.className = 'setting-row';
+      const wLab = document.createElement('label'); wLab.textContent = 'Conditions';
+      const wSel = document.createElement('select');
+      ['clear', 'rain'].forEach(function (opt) {
+        const o = document.createElement('option');
+        o.value = opt; o.textContent = opt; o.selected = cfg.weather === opt;
+        wSel.appendChild(o);
+      });
+      wSel.addEventListener('change', function () {
+        cfg.weather = wSel.value;
+        weather.setWeather(cfg.weather);
+        persist();
+      });
+      wRow.appendChild(wLab); wRow.appendChild(wSel);
+      el.appendChild(wRow);
     })();
 
     // --- Loop state ---
@@ -439,6 +462,7 @@
       const w = Math.floor(container.clientWidth * dpr);
       const h = Math.floor(container.clientHeight * dpr);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      if (weather) weather.setViewport(canvas.width, canvas.height);
     }
 
     function frame(now) {
@@ -490,12 +514,14 @@
         }
         // advance the day cycle (a full day over ~2 minutes of driving)
         timeOfDay = (timeOfDay + rdt / 120) % 1;
+        // advance weather (rain drop motion)
+        weather.update(rdt);
         hud.update(vehicle);
         // audio: engine follows RPM/throttle, environment follows speed/surface
         const st = vehicle.state;
         engineSound.update(st.rpm || 0, input.state.throttle || 0);
         const impacts = (collRes && collRes.impact > 0) ? [{ speed: collRes.impact }] : [];
-        envSound.update({ speed: st.speed, surface: st.surfaceType || 'arterial', weather: 'clear', impacts: impacts });
+        envSound.update({ speed: st.speed, surface: st.surfaceType || 'arterial', weather: weather.getWeather(), impacts: impacts });
         // auto-save every ~10s of play time
         saveTimer += DT;
         if (saveTimer >= 10) {
@@ -618,6 +644,8 @@
         drawMesh(carBodyBuf, trafficColors[(tv.id | 0) % trafficColors.length], 1, tv.yaw || 0, TRAFFIC_SCALE);
       }
       gl.uniform3f(prog.loc.uCarPos, st.x, st.y, st.z);
+      // weather overlay (rain) drawn on top of the world
+      weather.draw();
     }
 
     // --- Flow wiring ---

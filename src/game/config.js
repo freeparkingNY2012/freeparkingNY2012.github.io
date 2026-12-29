@@ -53,6 +53,8 @@
       maxVehicles: { type: 'number', default: 60, min: 0, max: 500 },
       speedLimitScale: { type: 'number', default: 1.0, min: 0.1, max: 2 },
     },
+    // weather
+    weather: { type: 'select', options: ['clear', 'rain'], default: 'clear' },
   };
 
   // Deep clone of a plain object.

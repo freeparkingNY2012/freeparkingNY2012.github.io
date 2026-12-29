@@ -4344,6 +4344,136 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 });
 
 
+// ===== src/render/weather.js =====
+// DRIVE AMERICA — render/weather.js
+// Lightweight screen-space weather effects: rain (falling lines with wind)
+// and a darkened, wet-looking sky tint. DOM-free; driven by an update(dt)
+// call and drawn as a transparent overlay in screen space. (SPEC §3.8.1.1)
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DA = root.DA || {}, root.DA.weather = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const VS = `#version 300 es
+  in vec2 aPos;       // screen-space position, pixels
+  in float aAlpha;    // per-drop opacity
+  uniform vec2 uViewport; // (width, height) in pixels
+  out float vAlpha;
+  void main(){
+    // map pixel coords to NDC
+    vec2 ndc = vec2(aPos.x / uViewport.x * 2.0 - 1.0, 1.0 - aPos.y / uViewport.y * 2.0);
+    gl_Position = vec4(ndc, 0.0, 1.0);
+    vAlpha = aAlpha;
+  }`;
+
+  const FS = `#version 300 es
+  precision highp float;
+  in float vAlpha;
+  uniform vec3 uColor;
+  out vec4 frag;
+  void main(){ frag = vec4(uColor, vAlpha); }`;
+
+  function createWeather(gl, renderer) {
+    const prog = renderer.createProgram(gl, VS, FS);
+    const loc = {
+      aPos: gl.getAttribLocation(prog.program, 'aPos'),
+      aAlpha: gl.getAttribLocation(prog.program, 'aAlpha'),
+      uViewport: gl.getUniformLocation(prog.program, 'uViewport'),
+      uColor: gl.getUniformLocation(prog.program, 'uColor'),
+    };
+
+    // Rain drops: each is a short vertical line. We store both endpoints
+    // as vertices (aPos = pixel x,y; aAlpha = opacity). N drops.
+    const N = 320;
+    const verts = new Float32Array(N * 2 * 3); // x, y, alpha per endpoint
+    const drops = new Array(N);
+    let width = 800, height = 600;
+
+    function spawnDrop(d, atTop) {
+      d.x = Math.random() * width;
+      d.y = atTop ? -Math.random() * height : Math.random() * height;
+      d.len = 10 + Math.random() * 14;
+      d.speed = 900 + Math.random() * 600; // px/s
+      d.alpha = 0.25 + Math.random() * 0.5;
+    }
+    for (let i = 0; i < N; i++) {
+      drops[i] = {};
+      spawnDrop(drops[i], true);
+    }
+    function regenBuffer() {
+      for (let i = 0; i < N; i++) {
+        const d = drops[i];
+        // two endpoints: top and bottom of the line
+        const top = i * 6, bot = i * 6 + 3;
+        verts[top] = d.x; verts[top + 1] = d.y; verts[top + 2] = d.alpha;
+        verts[bot] = d.x; verts[bot + 1] = d.y + d.len; verts[bot + 2] = d.alpha;
+      }
+    }
+    let buf = null;
+    function ensureBuffer() {
+      if (buf) return buf;
+      buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+      return buf;
+    }
+
+    let state = 'clear'; // 'clear' | 'rain'
+    let wind = 0.25;
+
+    function setWeather(w) {
+      state = (w === 'rain') ? 'rain' : 'clear';
+    }
+    function getWeather() { return state; }
+
+    function setViewport(w, h) { width = w; height = h; }
+
+    function update(dt) {
+      if (state !== 'rain') { regenBuffer(); return; }
+      dt = dt || 0;
+      for (let i = 0; i < N; i++) {
+        const d = drops[i];
+        d.y += d.speed * dt;
+        d.x += wind * d.speed * dt;
+        if (d.y > height + 20 || d.x > width + 20 || d.x < -20) {
+          spawnDrop(d, true);
+        }
+      }
+      regenBuffer();
+    }
+
+    function draw() {
+      if (state !== 'rain') return;
+      gl.useProgram(prog.program);
+      gl.uniform2f(loc.uViewport, width, height);
+      gl.uniform3f(loc.uColor, 0.75, 0.82, 0.95);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      const b = ensureBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts);
+      gl.enableVertexAttribArray(loc.aPos);
+      gl.vertexAttribPointer(loc.aPos, 2, gl.FLOAT, false, 12, 0);
+      gl.enableVertexAttribArray(loc.aAlpha);
+      gl.vertexAttribPointer(loc.aAlpha, 1, gl.FLOAT, false, 12, 8);
+      gl.drawArrays(gl.LINES, 0, N * 2);
+      gl.disable(gl.BLEND);
+    }
+
+    return {
+      setWeather: setWeather,
+      getWeather: getWeather,
+      setViewport: setViewport,
+      update: update,
+      draw: draw,
+    };
+  }
+
+  return { createWeather: createWeather };
+});
+
+
 // ===== src/render/postfx.js =====
 // DRIVE AMERICA — render/postfx.js
 // Tonemapping, color grading, and anti-aliasing (SPEC §5.8 post-processing, issue
@@ -6553,6 +6683,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       maxVehicles: { type: 'number', default: 60, min: 0, max: 500 },
       speedLimitScale: { type: 'number', default: 1.0, min: 0.1, max: 2 },
     },
+    // weather
+    weather: { type: 'select', options: ['clear', 'rain'], default: 'clear' },
   };
 
   // Deep clone of a plain object.
@@ -7221,6 +7353,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 
     const cam = DA.camera.createChaseCamera();
     const sky = DA.sky.create(gl, DA.gl);
+    const weather = DA.weather.createWeather(gl, DA.gl);
+    weather.setWeather(config.weather);
+    weather.setViewport(canvas.width, canvas.height);
 
     // Sun lighting: time-of-day drives the light direction, color, and sky tint.
     // timeOfDay cycles 0..1 over the day (noon = 0.5).
@@ -7302,6 +7437,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
           // rebalance immediately: clear + respawn if the target dropped
           if (traffic.count > traffic.targetCount) { traffic.clear(); }
           traffic.spawn();
+        } else if (section === 'weather') {
+          weather.setWeather(cfg.weather);
         }
       }
 
@@ -7324,6 +7461,24 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       const h2 = document.createElement('h3'); h2.textContent = 'Traffic'; el.appendChild(h2);
       slider('Density', 'traffic', 'density', 0, 1, 0.1, function (v) { return Math.round(v * 100) + '%'; });
       slider('Max vehicles', 'traffic', 'maxVehicles', 0, 200, 10, function (v) { return String(v | 0); });
+
+      const h3 = document.createElement('h3'); h3.textContent = 'Weather'; el.appendChild(h3);
+      const wRow = document.createElement('div');
+      wRow.className = 'setting-row';
+      const wLab = document.createElement('label'); wLab.textContent = 'Conditions';
+      const wSel = document.createElement('select');
+      ['clear', 'rain'].forEach(function (opt) {
+        const o = document.createElement('option');
+        o.value = opt; o.textContent = opt; o.selected = cfg.weather === opt;
+        wSel.appendChild(o);
+      });
+      wSel.addEventListener('change', function () {
+        cfg.weather = wSel.value;
+        weather.setWeather(cfg.weather);
+        persist();
+      });
+      wRow.appendChild(wLab); wRow.appendChild(wSel);
+      el.appendChild(wRow);
     })();
 
     // --- Loop state ---
@@ -7338,6 +7493,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       const w = Math.floor(container.clientWidth * dpr);
       const h = Math.floor(container.clientHeight * dpr);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      if (weather) weather.setViewport(canvas.width, canvas.height);
     }
 
     function frame(now) {
@@ -7389,12 +7545,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
         }
         // advance the day cycle (a full day over ~2 minutes of driving)
         timeOfDay = (timeOfDay + rdt / 120) % 1;
+        // advance weather (rain drop motion)
+        weather.update(rdt);
         hud.update(vehicle);
         // audio: engine follows RPM/throttle, environment follows speed/surface
         const st = vehicle.state;
         engineSound.update(st.rpm || 0, input.state.throttle || 0);
         const impacts = (collRes && collRes.impact > 0) ? [{ speed: collRes.impact }] : [];
-        envSound.update({ speed: st.speed, surface: st.surfaceType || 'arterial', weather: 'clear', impacts: impacts });
+        envSound.update({ speed: st.speed, surface: st.surfaceType || 'arterial', weather: weather.getWeather(), impacts: impacts });
         // auto-save every ~10s of play time
         saveTimer += DT;
         if (saveTimer >= 10) {
@@ -7517,6 +7675,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
         drawMesh(carBodyBuf, trafficColors[(tv.id | 0) % trafficColors.length], 1, tv.yaw || 0, TRAFFIC_SCALE);
       }
       gl.uniform3f(prog.loc.uCarPos, st.x, st.y, st.z);
+      // weather overlay (rain) drawn on top of the world
+      weather.draw();
     }
 
     // --- Flow wiring ---

@@ -42,6 +42,7 @@ const MODULES = [
   'src/render/camera.js',
   'src/render/sky.js',
   'src/render/sun.js',
+  'src/render/weather.js',
   'src/render/postfx.js',
   'src/input/input.js',
   'src/ui/flow.js',
