@@ -1,6 +1,23 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/a89f3142) — Intersection resolver wiring (5.1.3.1)
+
+- `resolveJunctionRightOfWay` in `src/traffic.js` derives each agent's
+  approachId and turn from its route nodes and arbitrates right-of-way at
+  unsignalized junctions through the control resolver in
+  `src/traffic/intersections.js` (arrival order, right-hand rule,
+  anti-deadlock waiver after 12 s). Reconciled with the v1
+  `junctionYieldAgent`: v1 still detects conflict presence (and preserves
+  flow-through at uncontested junctions); the resolver decides priority
+  when contested. `agent.waitedSec` accumulates at held stop lines for
+  the waiver.
+- New test: resolver arbitration through `advanceRouteFollower` —
+  conflicting approaches never occupy the junction box simultaneously and
+  both eventually cross.
+- Verification: `npm test` 160/160, build + standalone gate pass, 60 s
+  drive soak with zero page errors.
+
 ## Unreleased (branch arena/a89f3142) — Pursuit policy adoption (5.2.2.1, #296)
 
 - The inline speeding/bust block in `src/main.js` is replaced by the

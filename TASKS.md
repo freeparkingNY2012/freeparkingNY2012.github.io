@@ -135,6 +135,12 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 9.1.1.8 ⬜ Low-tier + auto-step-down sanity (Manual 9)
 - 9.2.1.1 ⬜ GitHub Pages URL verification (root index.html live)
   8.2.1.1 ✅ full regression gate — `npm run verify` (+ CI); failure semantics verified; QUALITY_GATES.md [TST-0001, SYS-0001..3]
+  5.1.3.1 ✅ intersection control/right-of-way — src/traffic/intersections.js
+  (policy + tests) WIRED: resolveJunctionRightOfWay derives approachId/turn
+  from route nodes and arbitrates priority via the control resolver
+  (arrival order, right-hand rule, anti-deadlock waiver); reconciled with
+  the v1 junctionYieldAgent conflict detection in advanceRouteFollower
+  [WRL-0039/0040]
   5.2.1.1 ✅ police patrol behavior — src/traffic/police.js (policy + tests)
   WIRED: ambient patrol cruisers spawn on the road graph, route and drive
   like traffic, obey signals/yield/LOD, collide gently with the player;

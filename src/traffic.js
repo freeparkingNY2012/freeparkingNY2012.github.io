@@ -3,6 +3,7 @@
 // converted to right-hand-lane waypoints the renderer-side follower can steer
 // toward. Roads run along x = i*ROAD_SPACING and z = j*ROAD_SPACING.
 import { ROAD_SPACING, districtAt, hash2 } from './rng.js';
+import { createIntersection, resolve as resolveIntersection, conflicts as conflictsIx } from './traffic/intersections.js';
 
 export const LANE_OFFSET = 3.1; // metres from road centreline to travel lane
 export const SIGNAL_CYCLE_SEC = 28;
@@ -234,6 +235,96 @@ export function junctionYieldAgent(agent, agents, target) {
     if (oWins && o.speed > 0.5) return o;
   }
   return null;
+}
+
+// ---------- intersection resolver wiring (task 5.1.3.1, WRL-0039) ----------
+// The v1 junctionYieldAgent detects whether a junction is contested and
+// preserves flow-through at uncontested ones; the intersection control
+// resolver (src/traffic/intersections.js) then arbitrates priority among
+// the conflicting approaches using arrival order, the right-hand rule and
+// the anti-deadlock waiver. Approach bearings follow the module convention:
+// the direction the vehicle comes FROM (0 = north, 90 = east).
+const APPROACH_BEARINGS = { N: 0, E: 90, S: 180, W: 270 };
+function bearingOfApproach(id) { return APPROACH_BEARINGS[id]; }
+// Travelling +Z comes from S, -Z from N, +X from W, -X from E.
+function approachIdFor(axis, dir) {
+  if (axis === 'z') return dir > 0 ? 'S' : 'N';
+  return dir > 0 ? 'W' : 'E';
+}
+function approachBearingFromAxis(axis, dir) {
+  return bearingOfApproach(approachIdFor(axis, dir));
+}
+// Turn at a junction from incoming/outgoing travel bearings (0 = straight).
+function turnBetween(inBearing, outBearing) {
+  const d = (outBearing - inBearing + 360) % 360;
+  if (d === 0 || d === 180) return 'straight';
+  return d === 90 ? 'right' : 'left';
+}
+// Travel bearing of the segment after the agent's current target waypoint.
+function outgoingTravelBearing(a) {
+  const r = a.route, i = a.waypointIndex;
+  if (!r || i < 0 || i + 1 >= r.length) return null;
+  const dx = r[i + 1].x - r[i].x, dz = r[i + 1].z - r[i].z;
+  if (Math.hypot(dx, dz) < 0.01) return null;
+  if (Math.abs(dz) >= Math.abs(dx)) return dz > 0 ? 0 : 180;
+  return dx > 0 ? 90 : 270;
+}
+function buildJunctionIntersection(node) {
+  return createIntersection({
+    id: `ix-${node.i}-${node.j}`,
+    approaches: ['N', 'E', 'S', 'W'].map((id) => ({ id, bearing: bearingOfApproach(id), control: 'stop' })),
+  });
+}
+function approachRecord(a, junc, node) {
+  const axis = junc ? junc.axis : travelAxisOf(a);
+  const dir = junc ? junc.dir
+    : (axis === 'z' ? (Math.sign(Math.cos(a.heading)) || 1) : (Math.sign(Math.sin(a.heading)) || 1));
+  const inTravel = approachBearingFromAxis(axis, dir) + 180;
+  const out = outgoingTravelBearing(a);
+  const inside = Math.hypot(a.x - node.i * ROAD_SPACING, a.z - node.j * ROAD_SPACING) < JUNCTION_BOX_HALF;
+  return {
+    id: a.id,
+    approachId: approachIdFor(axis, dir),
+    turn: out == null ? 'straight' : turnBetween(inTravel, out),
+    inside,
+    distToStopLine: junc ? junc.distanceToStopLine : -JUNCTION_BOX_HALF,
+    speed: a.speed,
+    arrivedAt: a.arrivedAt != null ? a.arrivedAt : a.spawnSerial,
+    waitedSec: a.waitedSec || 0,
+  };
+}
+/**
+ * Resolve right-of-way at the junction ahead using the control resolver.
+ * Returns { decision: 'go' | 'stop', yieldTo } where yieldTo is a
+ * conflicting agent granted entry this tick (diagnostics for yieldingTo).
+ * Returns null when there is no junction ahead or it is already crossed.
+ */
+export function resolveJunctionRightOfWay(agent, agents, target) {
+  const junc = nextJunctionAhead(agent, target);
+  if (!junc || junc.crossed) return null;
+  const node = junc.node;
+  const ix = buildJunctionIntersection(node);
+  const participants = [agent];
+  for (const o of agents || []) {
+    if (!o || o === agent) continue;
+    const ot = o.route && o.route.length ? o.route[o.waypointIndex] : null;
+    const ojunc = ot ? nextJunctionAhead(o, ot) : null;
+    const inside = Math.hypot(o.x - node.i * ROAD_SPACING, o.z - node.j * ROAD_SPACING) < JUNCTION_BOX_HALF;
+    if (inside || (ojunc && ojunc.node.i === node.i && ojunc.node.j === node.j && !ojunc.crossed)) participants.push(o);
+  }
+  const records = participants.map((a) => {
+    const aj = a === agent ? junc : (a.route && a.route.length ? nextJunctionAhead(a, a.route[a.waypointIndex]) : null);
+    return approachRecord(a, aj, node);
+  });
+  const decisions = resolveIntersection(ix, records);
+  const decision = decisions.get(agent.id);
+  if (decision === 'go') return { decision, yieldTo: null };
+  const mine = records[0];
+  for (const r of records) {
+    if (r.id === agent.id) continue;
+    if (decisions.get(r.id) === 'go' && conflictsIx(ix, mine, r)) return { decision, yieldTo: r.id };
+  }
+  return { decision, yieldTo: null };
 }
 
 // ---------- signal head visuals (task 6.1.2.2.3) ----------
@@ -474,22 +565,37 @@ export function advanceRouteFollower(agent, dt, options = {}) {
       }
     }
   }
-  // Unsignalized junction right-of-way (task 6.1.2.2, #35): when a
-  // perpendicular competitor holds priority, brake to the stop line and
-  // hold (same profile as a red). signalState stays null to signal this is
-  // not a phase stop; yieldingTo records the competitor for debugging.
+  // Unsignalized junction right-of-way (task 6.1.2.2, #35; arbitrated by
+  // the intersection resolver, task 5.1.3.1): when a perpendicular
+  // competitor holds priority, brake to the stop line and hold (same
+  // profile as a red). signalState stays null to signal this is not a
+  // phase stop; yieldingTo records the competitor for debugging.
+  // v1 junctionYieldAgent detects conflict presence (and preserves
+  // flow-through at uncontested junctions); resolveJunctionRightOfWay
+  // arbitrates priority among the conflicting approaches via arrival
+  // order, the right-hand rule and the anti-deadlock waiver.
   // Skipped for reduced-fidelity LOD agents (task 5.1.4.1).
   agent.yieldingTo = null;
   if (options.yieldUnsignalized && !agent.signalState && !options.lodDetail) {
     const yieldTo = junctionYieldAgent(agent, options.agents, target);
     if (yieldTo) {
-      agent.yieldingTo = yieldTo.id ?? null;
-      const junc = nextJunctionAhead(agent, target);
-      const dist = junc ? junc.distanceToStopLine : Infinity;
-      const cap = dist <= 0.5 ? 0 : Math.sqrt(2 * 3.0 * Math.max(0, dist - 0.4));
-      desiredSpeed = Math.min(desiredSpeed, cap);
-      if (cap === 0) agent.speed = 0;
+      const rw = resolveJunctionRightOfWay(agent, options.agents, target);
+      const blocking = rw && rw.decision === 'stop' ? (rw.yieldTo ?? yieldTo.id ?? null) : null;
+      agent.yieldingTo = blocking;
+      if (rw && rw.decision === 'stop') {
+        const junc = nextJunctionAhead(agent, target);
+        const dist = junc ? junc.distanceToStopLine : Infinity;
+        const cap = dist <= 0.5 ? 0 : Math.sqrt(2 * 3.0 * Math.max(0, dist - 0.4));
+        desiredSpeed = Math.min(desiredSpeed, cap);
+        if (cap === 0) agent.speed = 0;
+        // Accumulate wait time for the resolver's anti-deadlock waiver.
+        agent.waitedSec = (agent.waitedSec || 0) + stepDt;
+      }
+    } else {
+      agent.waitedSec = 0; // conflict cleared — wait credit resets
     }
+  } else {
+    agent.waitedSec = 0;
   }
   const speedRate = desiredSpeed < agent.speed ? 5 : 0.8;
   agent.speed += (desiredSpeed - agent.speed) * Math.min(1, stepDt * speedRate);
