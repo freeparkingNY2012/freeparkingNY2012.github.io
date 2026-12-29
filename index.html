@@ -60,6 +60,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
 .hud-damage { position: absolute; left: 30px; bottom: 132px; font-size: 16px; font-weight: 700; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,0.7); }
 .hud-speeding { position: absolute; left: 30px; bottom: 158px; font-size: 20px; font-weight: 800; color: transparent; text-shadow: 0 1px 8px rgba(0,0,0,0.7); letter-spacing: 0.05em; }
 .hud-speeding.active { color: #ff4040; animation: da-pulse 0.7s ease-in-out infinite; }
+.hud-offroad { position: absolute; left: 30px; bottom: 184px; font-size: 18px; font-weight: 800; color: transparent; text-shadow: 0 1px 8px rgba(0,0,0,0.7); letter-spacing: 0.05em; }
+.hud-offroad.active { color: #ffb040; animation: da-pulse 0.8s ease-in-out infinite; }
 @keyframes da-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .hud-hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); font-size: 12px; color: #7e90b0; }
 .touch-controls { position: absolute; inset: 0; pointer-events: none; }
@@ -4910,6 +4912,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       '<div class="hud-speed"><span id="hudSpeed">0</span><small>mph</small></div>' +
       '<div class="hud-limit" id="hudLimit"></div>' +
       '<div class="hud-speeding" id="hudSpeeding"></div>' +
+      '<div class="hud-offroad" id="hudOffroad"></div>' +
       '<div class="hud-bars"><div class="bar throttle" id="hudThr"></div><div class="bar brake" id="hudBrk"></div>' +
       '<div class="bar rpm" id="hudRpm"></div></div>' +
       '<div class="hud-gear" id="hudGear">P</div>' +
@@ -4919,6 +4922,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     const speedEl = el.querySelector('#hudSpeed');
     const limitEl = el.querySelector('#hudLimit');
     const speedingEl = el.querySelector('#hudSpeeding');
+    const offroadEl = el.querySelector('#hudOffroad');
     const thrEl = el.querySelector('#hudThr');
     const brkEl = el.querySelector('#hudBrk');
     const rpmEl = el.querySelector('#hudRpm');
@@ -4940,6 +4944,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
         speedingEl.textContent = '';
         if (speedingEl.classList) speedingEl.classList.remove('active');
         else speedingEl.className = (speedingEl.className || '').replace(' active', '');
+      }
+      // off-road warning: grip and speed are reduced off the pavement
+      if (!st.onRoad) {
+        offroadEl.textContent = 'OFF-ROAD';
+        if (offroadEl.classList) offroadEl.classList.add('active');
+        else offroadEl.className = (offroadEl.className || '') + ' active';
+      } else {
+        offroadEl.textContent = '';
+        if (offroadEl.classList) offroadEl.classList.remove('active');
+        else offroadEl.className = (offroadEl.className || '').replace(' active', '');
       }
       thrEl.style.width = Math.round(st.throttle * 100) + '%';
       brkEl.style.width = Math.round(st.brake * 100) + '%';
