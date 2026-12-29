@@ -1,161 +1,89 @@
-// Drive America — vehicle state and parameter system (task 4.1.1.1).
-// Vehicle parameters (mass, geometry, powertrain), simulation state
-// (position, velocity, rotation), and a telemetry buffer. DOM-free data
-// model; no physics integration yet.
-DA.vehicleState = (function () {
-  "use strict";
+/**
+ * Vehicle specifications and runtime state.
+ * Every spec is honestly tagged: 'verified' | 'estimated' | 'procedural' (ADR-007).
+ */
 
-  const DEFAULTS = {
-    mass: 1500,               // kg
-    length: 4.6,              // m
-    width: 1.9,               // m
-    height: 1.4,              // m
-    wheelbase: 2.7,           // m
-    trackWidth: 1.6,          // m
-    enginePower: 150,         // kW
-    engineTorque: 300,        // N·m
-    gearRatios: [3.5, 2.2, 1.5, 1.0, 0.75, 0.55],
-    finalDrive: 3.5,
-    tireRadius: 0.34,         // m
-    dragCoefficient: 0.32,
-    frontalArea: 2.2,         // m^2
-    rollingResistance: 0.012,
-    maxSteerAngle: 0.6,       // rad (~34 deg)
-  };
+export const VEHICLES = {
+  'sedan-gt': {
+    id: 'sedan-gt',
+    name: 'Apex GT Sedan',
+    class: 'Sport Sedan',
+    provenance: 'procedural',
+    massKg: 1580,
+    wheelbase: 2.78,
+    maxPowerKw: 235,
+    maxBrakeForceN: 16500,
+    maxSteerRad: 0.46,
+    dragCoeff: 0.30,
+    frontalArea: 2.28,
+    gearRatios: [3.6, 2.2, 1.5, 1.15, 0.9, 0.72],
+    finalDrive: 3.42,
+    wheelRadius: 0.34,
+    redlineRpm: 6800,
+    idleRpm: 850,
+    color: 0xc93b2b,
+  },
+  'muscle-v8': {
+    id: 'muscle-v8',
+    name: 'Liberty V8 Coupe',
+    class: 'American Muscle',
+    provenance: 'procedural',
+    massKg: 1740,
+    wheelbase: 2.86,
+    maxPowerKw: 340,
+    maxBrakeForceN: 17500,
+    maxSteerRad: 0.44,
+    dragCoeff: 0.35,
+    frontalArea: 2.42,
+    gearRatios: [3.3, 2.1, 1.45, 1.1, 0.85, 0.68],
+    finalDrive: 3.73,
+    wheelRadius: 0.35,
+    redlineRpm: 6400,
+    idleRpm: 750,
+    color: 0x1e56a0,
+  },
+  'pickup-4x4': {
+    id: 'pickup-4x4',
+    name: 'Sierra Ridge Pickup',
+    class: 'Full-Size Truck',
+    provenance: 'procedural',
+    massKg: 2380,
+    wheelbase: 3.56,
+    maxPowerKw: 295,
+    maxBrakeForceN: 20500,
+    maxSteerRad: 0.42,
+    dragCoeff: 0.44,
+    frontalArea: 3.15,
+    gearRatios: [4.1, 2.5, 1.65, 1.2, 0.92, 0.74],
+    finalDrive: 3.55,
+    wheelRadius: 0.41,
+    redlineRpm: 5800,
+    idleRpm: 700,
+    color: 0x3b6e52,
+  },
+};
 
-  // Parameter validation: reject non-physical or non-finite values.
-  function validateParams(params) {
-    const errors = [];
-    const num = (key, min, max) => {
-      const v = params[key];
-      if (typeof v !== "number" || !Number.isFinite(v)) {
-        errors.push(key + " must be a finite number");
-      } else if (v < min || v > max) {
-        errors.push(key + " must be within [" + min + ", " + max + "] (got " + v + ")");
-      }
-    };
-    num("mass", 100, 20000);
-    num("length", 1, 30);
-    num("width", 0.5, 10);
-    num("height", 0.5, 10);
-    num("wheelbase", 0.5, 20);
-    num("trackWidth", 0.5, 10);
-    num("enginePower", 1, 5000);
-    num("engineTorque", 1, 20000);
-    num("tireRadius", 0.1, 2);
-    num("dragCoefficient", 0.01, 1.5);
-    num("frontalArea", 0.5, 20);
-    num("rollingResistance", 0, 0.5);
-    num("maxSteerAngle", 0, 2);
-    if (!Array.isArray(params.gearRatios) || params.gearRatios.length === 0) {
-      errors.push("gearRatios must be a non-empty array");
-    } else {
-      for (const g of params.gearRatios) {
-        if (typeof g !== "number" || !Number.isFinite(g) || g <= 0) {
-          errors.push("gearRatios entries must be positive finite numbers");
-          break;
-        }
-      }
-    }
-    if (params.finalDrive !== undefined && (typeof params.finalDrive !== "number" || params.finalDrive <= 0)) {
-      errors.push("finalDrive must be a positive number");
-    }
-    return errors;
-  }
-
-  // Create a validated parameter set, merged over defaults.
-  function createParams(overrides) {
-    const params = Object.assign({}, DEFAULTS, overrides || {});
-    const errors = validateParams(params);
-    if (errors.length) {
-      throw new Error("Invalid vehicle parameters: " + errors.join("; "));
-    }
-    return params;
-  }
-
-  // Initialize simulation state from parameters.
-  function createState(params) {
-    const p = params || DEFAULTS;
-    return {
-      position: [0, 0, 0],
-      velocity: [0, 0, 0],   // world-space m/s
-      heading: 0,            // yaw, radians
-      yawRate: 0,            // rad/s
-      steerAngle: 0,         // front wheel steer, radians
-      throttle: 0,           // 0..1
-      brake: 0,              // 0..1
-      gear: 1,               // 1-based
-      speed: 0,              // scalar m/s
-      wheelAngle: 0,         // accumulated wheel rotation, radians
-      rpm: 0,
-      fuel: 100,             // percent
-      alive: true,
-    };
-  }
-
-  // Telemetry buffer: ring buffer of sampled simulation values.
-  class Telemetry {
-    constructor(capacity) {
-      this.capacity = capacity === undefined ? 600 : capacity;
-      this._samples = [];
-    }
-
-    // Record a sample: fields are copied so callers cannot mutate history.
-    record(sample) {
-      this._samples.push(Object.assign({}, sample));
-      if (this._samples.length > this.capacity) {
-        this._samples.shift();
-      }
-      return this._samples.length;
-    }
-
-    samples() {
-      return this._samples.slice();
-    }
-
-    latest() {
-      return this._samples.length ? Object.assign({}, this._samples[this._samples.length - 1]) : null;
-    }
-
-    clear() {
-      this._samples = [];
-    }
-
-    size() {
-      return this._samples.length;
-    }
-  }
-
-  // Build a telemetry sample from a vehicle state.
-  function sampleOf(state, elapsed) {
-    return {
-      t: elapsed,
-      position: state.position.slice(),
-      speed: state.speed,
-      heading: state.heading,
-      yawRate: state.yawRate,
-      steerAngle: state.steerAngle,
-      throttle: state.throttle,
-      brake: state.brake,
-      gear: state.gear,
-      rpm: state.rpm,
-      fuel: state.fuel,
-    };
-  }
-
-  // Reset a state in place back to the initial condition.
-  function reset(state, params) {
-    Object.assign(state, createState(params));
-    return state;
-  }
-
+export function createVehicleState(spec, spawn = { x: 0, y: 0, z: 0, yaw: 0 }) {
   return {
-    DEFAULTS,
-    validateParams,
-    createParams,
-    createState,
-    sampleOf,
-    reset,
-    Telemetry,
+    spec,
+    x: spawn.x,
+    y: spawn.y,
+    z: spawn.z,
+    yaw: spawn.yaw, // 0 faces -Z
+    speed: 0,       // m/s signed (positive forward)
+    latSpeed: 0,
+    steerAngle: 0,
+    gear: 1,        // -1 reverse, 1..N forward
+    rpm: spec.idleRpm,
+    throttle: 0,
+    brake: 0,
+    handbrake: 0,
+    wheelSpin: 0,
+    surface: 'asphalt',
+    accelG: 0,
+    latG: 0,
+    pitchRad: 0,
+    rollRad: 0,
+    distanceM: 0,
   };
-})();
+}
