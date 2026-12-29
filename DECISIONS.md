@@ -116,3 +116,16 @@ _(Renumbered from ADR-010 at the v0.2.30 merge: mainline ADR-010 is the built-ar
   fabricated gating would contradict the no-fabricated-specs rule.
 - Revisit only if a future SPEC revision defines unlock conditions.
 
+
+## ADR-012 — Side-by-side deployment split adopted on PR #345 line (2026-12-29)
+Supersedes the root-artifact clause of ADR-010. GitHub Pages serves two
+builds from one repo: `/` = the hand-authored DA engine (`index.html`,
+maintained as source, never build output) and `/3d.html` = the
+deterministic three.js build. The build writes `dist/drive-america.html`
+only; `3d.html` is a committed byte-copy of that artifact, refreshed with
+`cp dist/drive-america.html 3d.html` and enforced equal by `tools/verify.mjs`
+and CI (`cmp`). Gates on the DA engine are self-containment/parse only —
+no byte-equality claim (see CURRENT_STATE "Session 2026-12-29 (b)").
+Converged on this branch at v0.2.33 so PR #345 merges without clobbering
+the live `/` deployment; the screenshot harness captures the fresh
+`dist/` build. Revisit only via #369's decision on which build owns `/`.

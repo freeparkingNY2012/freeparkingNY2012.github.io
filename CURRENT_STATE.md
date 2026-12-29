@@ -1,5 +1,13 @@
 # Drive America — Current State (verified, no fabrications)
 
+## Session 2026-12-29 (c): PR #345 converges to the split contract; pursuit + LOD live in /3d.html (v0.2.33)
+- Branch merged main #375 and adopted ADR-012: build writes `dist/` only;
+  `3d.html` refreshed by copy and gated byte-equal (verify + CI `cmp`);
+  root `index.html` (DA engine) untouched by the build. Screenshot harness
+  captures fresh `dist/`; CI keeps committing frames to `screenshots/`.
+- v0.2.31 pursuit-policy adoption and v0.2.32 traffic-LOD adoption now ship
+  in the served three.js build. PR #345 mergeable again after convergence.
+
 ## Session 2026-12-29 (b): side-by-side deploy — both builds live; CI contract split
 - Both builds are live for the maintainer's comparison decision (#369):
   `/` = DA engine (hand-authored, maintained as source; boot panel now links

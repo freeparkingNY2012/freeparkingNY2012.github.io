@@ -5,7 +5,8 @@
 //   npx playwright install --with-deps chromium
 //   npm run build && node tools/screenshots.mjs
 //
-// Loads the built single-file index.html, seeds a deterministic save via
+// Loads the freshly built single-file dist/drive-america.html (the same
+// bytes committed as 3d.html; CI enforces equality), seeds a save via
 // localStorage (drive-america-save), drives with scripted keys, and writes
 // JPEGs into screenshots/. Console/page errors are collected and fail the
 // run — a clean capture doubles as a zero-console-error boot check.
@@ -48,7 +49,7 @@ async function newSeededPage(browser, seedSettings, scene) {
   await page.addInitScript((s) => {
     try { localStorage.setItem('drive-america-save', JSON.stringify(s)); } catch {}
   }, seedSettings);
-  await page.goto(pathToFileURL(join(root, 'index.html')).href, { waitUntil: 'load', timeout: 60_000 });
+  await page.goto(pathToFileURL(join(root, 'dist/drive-america.html')).href, { waitUntil: 'load', timeout: 60_000 });
   return { ctx, page };
 }
 

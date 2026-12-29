@@ -781,3 +781,12 @@ browser/device pass still owed. See CURRENT_STATE.md.
   + sourced Corvette C8); rain/pursuit captions unscrambled.
 - Verification: npm test + build/check/verify; CI capture run on push.
   Ambient patrol adoption + intersection-resolver live wiring remain.
+
+## v0.2.33 — Deployment-contract convergence (ADR-012)
+- Merged main #375's side-by-side split: root `index.html` is the
+  hand-authored DA engine (no longer overwritten by our build);
+  the three.js artifact ships as committed `3d.html` == fresh
+  `dist/drive-america.html` (verify + CI `cmp` enforce equality).
+- Screenshot harness now captures the freshly built `dist/` artifact.
+- Carries v0.2.31 pursuit adoption + v0.2.32 traffic-LOD adoption into
+  the served `/3d.html` build. Verification: npm test + verify; CI on push.
