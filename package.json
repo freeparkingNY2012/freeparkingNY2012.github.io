@@ -6,6 +6,8 @@
   "description": "Drive America — standalone, non-WASM procedural American open-world driving simulator",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node tests/run-tests.mjs"
+    "test": "node tests/run-tests.mjs",
+    "test:unit": "node --test tests/unit",
+    "test:all": "npm run build && npm test && npm run test:unit"
   }
 }
