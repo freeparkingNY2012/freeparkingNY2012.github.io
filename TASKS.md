@@ -84,7 +84,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   far cutoff are rejected; real-browser frame-time measurement recorded
   (tools/measure-frames.mjs); issue #294
 - 5.5 Advanced — 5.5.1.1 ⬜ reflections/probes prototype [VIS-007];
-  5.5.2.1 ⬜ post chain prototype (bloom/SMAA) measured [VIS-008];
+  5.5.2.1 🔄 post chain prototype (bloom/SMAA) — `src/postfx.js` builds an `EffectComposer` (RenderPass + UnrealBloomPass + SMAAPass) from a pure per-tier plan (`postfxPlan`: high/medium on, low off); wired into `src/main.js` via `renderFrame()`, rebuilt on quality change and resize, profiling hook `window.__driveAmerica.setPostFX`. Functional in headless software WebGL (soak clean); perf measurement owed on a real GPU — software-renderer frame-time comparison is noise-dominated [VIS-008]
   5.5.3.1 ⬜ volumetrics evaluation [VIS-007]
 - 5.6 Vegetation — 5.6.1.1 ✅ instanced flora density by tier [VIS-009]
 

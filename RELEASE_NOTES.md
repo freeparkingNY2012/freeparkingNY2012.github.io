@@ -1,6 +1,27 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/a89f3142) — Post-processing chain prototype (5.5.2.1, VIS-008)
+
+- `src/postfx.js` (new): post-processing chain prototype. A pure
+  per-quality-tier `postfxPlan` (high/medium: bloom + SMAA on; low: off)
+  feeds `createPostFX`, which builds an `EffectComposer` with
+  `RenderPass` + `UnrealBloomPass` + `SMAAPass`.
+- `src/main.js`: a single `renderFrame()` path uses the composer when the
+  tier enables it and falls back to a direct `renderer.render` otherwise;
+  the chain is rebuilt on quality changes and on resize. A profiling hook
+  (`window.__driveAmerica.setPostFX`) forces the chain on/off at a fixed
+  quality for measurement.
+- Measurement (`tools/measure-postfx.mjs`): the chain renders correctly in
+  headless software WebGL (Chromium/swiftshader) and the 60 s drive soak
+  is clean with it active. The software-renderer frame-time ON/OFF
+  comparison is noise-dominated (~350–400 ms/frame, ~2.5–3 fps, with a
+  spurious negative delta) and **does not isolate the chain cost** — a
+  real-GPU measurement is owed and not available in this environment. No
+  perf number is claimed.
+- Verification: `npm test` 174/174 (6 new `postfx` plan tests), build +
+  standalone gate pass, 60 s drive soak PASSED (zero page errors).
+
 ## Unreleased (branch arena/a89f3142) — Bridges and tunnels (2.2.2.2, WRL-003)
 
 - `src/bridges.js` (new): deterministic, DOM-free placement rules for

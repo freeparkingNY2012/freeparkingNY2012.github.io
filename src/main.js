@@ -12,6 +12,8 @@ import { createPatrolCar, stepPatrol, patrolSpawnOk } from './traffic/police.js'
 import { createPursuitState, stepPursuit } from './traffic/pursuit.js';
 import { resolveHudWidgets, hudWithPreset, hudWithWidgetToggle, HUD_PRESET_ORDER, HUD_PRESETS } from './hudPresets.js';
 import { distToRamps, rampArcs, RAMP_HALF_WIDTH, HIGHWAY_SPACING, RAMP_RADIUS } from './interchanges.js';
+import { bridgePlan, bridgeDeckHeight } from './bridges.js';
+import { postfxPlan, createPostFX } from './postfx.js';
 import { thermalVisualState } from './thermalVisuals.js';
 import { dirtStep, dirtTint, dirtRoughness, surfaceKeyOf } from './dirtVisuals.js';
 import { makeBenchmarkProfile, addBenchmarkProfile, removeBenchmarkProfile, applyProfileTier, formatProfileLine } from './benchmarkProfiles.js';
@@ -156,8 +158,26 @@ function roadCenterElevation(a, line, seed) {
   if (isHighwayLine(line)) return terrainHeight(a, line, seed, 0.0045) * 0.75;
   return terrainHeight(a, line, seed, 0.012);
 }
+// Bridge deck height at a point on a road corridor, or null (task 2.2.2.2).
+// Only the road line itself is lifted onto the deck; terrain beside and
+// under the bridge stays natural.
+function bridgeDeckAt(x, z) {
+  const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
+  const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
+  const hw = x - rx, hz = z - rz;
+  const onV = Math.abs(hw) < 9 && Math.abs(hw) <= Math.abs(hz);
+  const onH = Math.abs(hz) < 9 && Math.abs(hz) < Math.abs(hw);
+  if (!onV && !onH) return null;
+  return onV
+    ? bridgeDeckHeight('z', rx, z, settings.seed)
+    : bridgeDeckHeight('x', rz, x, settings.seed);
+}
 function groundHeight(x, z) {
   const base = terrainHeight(x, z, settings.seed);
+  // Bridge decks (task 2.2.2.2): physics and ground mesh follow the
+  // elevated deck surface where a bridge carries the road.
+  const deck = bridgeDeckAt(x, z);
+  if (deck !== null) return deck;
   // Flatten toward nearest grid-road centreline height.
   const rx = Math.round(x / ROAD_SPACING) * ROAD_SPACING;
   const rz = Math.round(z / ROAD_SPACING) * ROAD_SPACING;
@@ -323,6 +343,59 @@ function buildChunk(cx, cz) {
     }
   }
 
+  // Bridges and tunnels (task 2.2.2.2): piers under bridge decks and
+  // portal slabs at tunnel entrances. A structure segment is owned by the
+  // chunk containing its midpoint so nothing duplicates across chunk seams.
+  const piers = [], portals = [];
+  for (const lx of [ox, ox + ROAD_SPACING]) {
+    for (let k = Math.floor((oz - 90) / ROAD_SPACING) - 1; k <= Math.floor((oz + CHUNK_SIZE + 90) / ROAD_SPACING) + 1; k++) {
+      const plan = bridgePlan('z', lx, k, settings.seed);
+      if (!plan || !plan.kind) continue;
+      const aMid = k * ROAD_SPACING + ROAD_SPACING * 0.5;
+      if (aMid < oz || aMid >= oz + CHUNK_SIZE) continue;
+      if (plan.kind === 'bridge') {
+        const hw = roadHalfWidthAt(lx, aMid) || 5.6;
+        for (const off of [-(hw + 1.6), hw + 1.6]) {
+          for (const a of [aMid - 30, aMid, aMid + 30]) {
+            const py = groundHeight(lx + off, a);
+            const ph = plan.deckY - py;
+            if (ph > 1) piers.push(mat4(lx + off, py + ph / 2, a, 0, 1.2, ph, 1.2));
+          }
+        }
+      } else {
+        const hw = roadHalfWidthAt(lx, k * ROAD_SPACING) || 5.6;
+        for (const a of [k * ROAD_SPACING, k * ROAD_SPACING + ROAD_SPACING]) {
+          const py = groundHeight(lx, a);
+          portals.push(mat4(lx, py + 2.4, a, 0, hw * 2, 4.4, 1.4));
+        }
+      }
+    }
+  }
+  for (const lz of [oz, oz + ROAD_SPACING]) {
+    for (let k = Math.floor((ox - 90) / ROAD_SPACING) - 1; k <= Math.floor((ox + CHUNK_SIZE + 90) / ROAD_SPACING) + 1; k++) {
+      const plan = bridgePlan('x', lz, k, settings.seed);
+      if (!plan || !plan.kind) continue;
+      const aMid = k * ROAD_SPACING + ROAD_SPACING * 0.5;
+      if (aMid < ox || aMid >= ox + CHUNK_SIZE) continue;
+      if (plan.kind === 'bridge') {
+        const hw = roadHalfWidthAt(aMid, lz) || 5.6;
+        for (const off of [-(hw + 1.6), hw + 1.6]) {
+          for (const a of [aMid - 30, aMid, aMid + 30]) {
+            const py = groundHeight(a, lz + off);
+            const ph = plan.deckY - py;
+            if (ph > 1) piers.push(mat4(a, py + ph / 2, lz + off, 0, 1.2, 1.2, ph));
+          }
+        }
+      } else {
+        const hw = roadHalfWidthAt(k * ROAD_SPACING, lz) || 5.6;
+        for (const a of [k * ROAD_SPACING, k * ROAD_SPACING + ROAD_SPACING]) {
+          const py = groundHeight(a, lz);
+          portals.push(mat4(a, py + 2.4, lz, 0, 1.4, 4.4, hw * 2));
+        }
+      }
+    }
+  }
+
   const buildings = [], houses = [], roofs = [], trees = [], pines = [], poles = [], lamps = [], rocks = [], barriers = [];
   const bColors = [];
   const pushBuilding = (x, z, w, h, d, matArr, colorArr, mat) => {
@@ -428,6 +501,8 @@ function buildChunk(cx, cz) {
   addInst(GEO.box, MAT.lamp, lamps);
   addInst(GEO.rock, MAT.rock, rocks);
   addInst(GEO.box, MAT.barrier, barriers);
+  addInst(GEO.box, MAT.barrier, piers);
+  addInst(GEO.box, MAT.barrier, portals);
   let signals = null;
   if (signalHeadMats.length) {
     addInst(GEO.box, MAT.signalHead, signalHeadMats);
@@ -1008,6 +1083,24 @@ const QUALITY = {
   low: { pr: 1, shadow: 0, far: 430, veg: 0.35, bld: 0.5 },
 };
 let appliedQuality = 'high';
+// Post-processing chain (task 5.5.2.1): built from the quality tier plan.
+let postfx = null;
+let postfxForced = null; // null = follow quality tier; true/false = profiling override
+function applyPostFX() {
+  if (postfx) { postfx.dispose(); postfx = null; }
+  const plan = postfxPlan(postfxForced === null ? appliedQuality : (postfxForced ? 'high' : 'low'));
+  if (!plan.enabled) return;
+  const s = renderer.getSize(new THREE.Vector2());
+  postfx = createPostFX(renderer, scene, camera, plan, [s.x, s.y]);
+}
+function setPostFX(on) {
+  postfxForced = on === null ? null : Boolean(on);
+  applyPostFX();
+}
+function renderFrame() {
+  if (postfx) postfx.render();
+  else renderer.render(scene, camera);
+}
 // LOD tier for traffic (task 5.1.4.1): map the render quality preset to the
 // traffic LOD budget. 'auto' resolves through appliedQuality at runtime.
 const LOD_TIER_FOR_QUALITY = { low: 'low', medium: 'medium', high: 'high' };
@@ -1030,6 +1123,8 @@ function applyQuality(q) {
   // Rebuild chunks at new density
   for (const k of [...chunks.keys()]) disposeChunk(k);
   ensureChunks(player.x, player.z);
+  // Rebuild the post-processing chain for the new tier (task 5.5.2.1)
+  applyPostFX();
 }
 
 // ---------- UI wiring ----------
@@ -1651,7 +1746,7 @@ function animate() {
   sun.target.position.set(player.x, 0, player.z);
 
   if (driving) updateHUD(rawDt);
-  renderer.render(scene, camera);
+  renderFrame();
 
   // measured fps + auto quality
   const ft = performance.now() - t0;
@@ -1673,6 +1768,7 @@ function animate() {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  if (postfx) { const s = renderer.getSize(new THREE.Vector2()); postfx.setSize(s.x, s.y); }
 });
 
 // ---------- boot ----------
@@ -1701,7 +1797,7 @@ async function boot() {
   $('btn-enter').disabled = false;
   syncSettingsUI(); renderGarage(); applyHud();
   setMode('boot'); show('scr-boot');
-  window.__driveAmerica = { version: BUILD, settings, player, THREE, renderer, scene };
+  window.__driveAmerica = { version: BUILD, settings, player, THREE, renderer, scene, setPostFX };
 }
 boot();
 animate();

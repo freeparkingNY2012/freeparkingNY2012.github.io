@@ -11,7 +11,7 @@
     "verify": "node tools/verify.mjs",
     "screenshot": "node tools/screenshot.mjs",
     "soak": "node tools/drive-soak.mjs 120",
-    "test": "node --test tests/*.test.js tests/rng.test.mjs tests/world.test.mjs tests/physics.test.mjs tests/save.test.mjs tests/vehicles.test.mjs tests/cockpit.test.mjs tests/unit/traffic/intersections.test.js tests/unit/traffic/lod.test.js tests/unit/traffic/police.test.js tests/unit/traffic/pursuit.test.js tests/unit/bridges.test.js"
+    "test": "node --test tests/*.test.js tests/rng.test.mjs tests/world.test.mjs tests/physics.test.mjs tests/save.test.mjs tests/vehicles.test.mjs tests/cockpit.test.mjs tests/unit/traffic/intersections.test.js tests/unit/traffic/lod.test.js tests/unit/traffic/police.test.js tests/unit/traffic/pursuit.test.js tests/unit/bridges.test.js tests/unit/postfx.test.js"
   },
   "devDependencies": {
     "@sparticuz/chromium": "^158.0.1",
