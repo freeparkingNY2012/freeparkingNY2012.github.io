@@ -98,5 +98,57 @@
     };
   }
 
-  return { createInput: createInput, calibrateSteer: calibrateSteer, DEFAULTS: DEFAULTS };
+  // Build on-screen touch controls: a steer cluster (left/right) and a
+  // throttle/brake cluster (right side). Each control sets the input state
+  // on touch start and releases it on touch end. Returns the root element
+  // (hidden until shown). Only created/shown on touch-capable devices.
+  function createTouchControls(input, rootEl, options) {
+    options = options || {};
+    const root = document.createElement('div');
+    root.className = 'touch-controls';
+    root.style.display = 'none';
+
+    function makeBtn(label, cls, onDown, onUp) {
+      const b = document.createElement('button');
+      b.className = 'touch-btn ' + cls;
+      b.textContent = label;
+      const down = function (e) { e.preventDefault(); onDown(); };
+      const up = function (e) { e.preventDefault(); if (onUp) onUp(); };
+      b.addEventListener('pointerdown', down);
+      b.addEventListener('pointerup', up);
+      b.addEventListener('pointerleave', up);
+      b.addEventListener('pointercancel', up);
+      return b;
+    }
+
+    const steerLeft = makeBtn('◀', 'steer', function () { input.state.steerTarget = -1; },
+      function () { input.state.steerTarget = 0; });
+    const steerRight = makeBtn('▶', 'steer', function () { input.state.steerTarget = 1; },
+      function () { input.state.steerTarget = 0; });
+    const throttle = makeBtn('GAS', 'gas', function () { input.state.throttle = 1; },
+      function () { input.state.throttle = 0; });
+    const brake = makeBtn('BRAKE', 'brake', function () { input.state.brake = 1; },
+      function () { input.state.brake = 0; });
+
+    const steerCluster = document.createElement('div');
+    steerCluster.className = 'touch-cluster steer-cluster';
+    steerCluster.appendChild(steerLeft);
+    steerCluster.appendChild(steerRight);
+    const pedalCluster = document.createElement('div');
+    pedalCluster.className = 'touch-cluster pedal-cluster';
+    pedalCluster.appendChild(throttle);
+    pedalCluster.appendChild(brake);
+
+    root.appendChild(steerCluster);
+    root.appendChild(pedalCluster);
+    rootEl.appendChild(root);
+
+    return {
+      root: root,
+      show: function () { root.style.display = 'flex'; },
+      hide: function () { root.style.display = 'none'; },
+    };
+  }
+
+  return { createInput: createInput, createTouchControls: createTouchControls, calibrateSteer: calibrateSteer, DEFAULTS: DEFAULTS };
 });

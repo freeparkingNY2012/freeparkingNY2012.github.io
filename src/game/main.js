@@ -353,6 +353,10 @@
 
     // --- Input + UI ---
     const input = DA.input.createInput(window, config.input);
+    // On-screen touch controls (shown only on touch-capable devices).
+    const isTouch = (typeof window !== 'undefined') &&
+      ('ontouchstart' in window || (navigator && navigator.maxTouchPoints > 0));
+    const touchControls = isTouch ? DA.input.createTouchControls(input, container) : null;
     const flow = DA.flow.createFlow(container);
     flow.build();
     const hud = DA.hud.createHUD(container);
@@ -565,8 +569,8 @@
     const origShow = flow.show.bind(flow);
     flow.show = function (name) {
       origShow(name);
-      if (name === 'drive') { hud.show(); running = true; paused = false; last = performance.now(); traffic.spawn(); startAudio(); }
-      else { hud.hide(); stopAudio(); running = (name === 'pause'); }
+      if (name === 'drive') { hud.show(); if (touchControls) touchControls.show(); running = true; paused = false; last = performance.now(); traffic.spawn(); startAudio(); }
+      else { hud.hide(); if (touchControls) touchControls.hide(); stopAudio(); running = (name === 'pause'); }
     };
 
     // pause on Escape during drive
