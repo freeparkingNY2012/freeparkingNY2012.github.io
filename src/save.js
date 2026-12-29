@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS = {
   simProfile: 'assisted', // arcade|assisted|simulation|hardcore
   assists: { abs: true, tcs: true, stability: true },
   manualShift: false,
-  camera: 'chase', // chase|hood|cinematic
+  camera: 'chase', // chase|hood|cockpit|cinematic
   timeOfDay: 10.5, // hours
   weather: 'clear', // clear|rain|fog|storm
   units: 'mph',
@@ -58,25 +58,36 @@ export function bankProgress(progress, segmentMi, sessionTopSpeedMph) {
 }
 
 export function migrateSave(raw) {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: sanitizeProgress(null), inputCalibration: sanitizeCalibration(null), wheelProfile: sanitizeWheelProfile(null), benchmarkProfiles: sanitizeBenchmarkProfiles(null), keyBindings: sanitizeKeyBindings(null) };
-  const out = { ...DEFAULT_SETTINGS, ...raw, assists: { ...DEFAULT_SETTINGS.assists, ...(raw.assists || {}) } };
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const out = {
+    ...DEFAULT_SETTINGS,
+    ...src,
+    assists: { ...DEFAULT_SETTINGS.assists, ...(src.assists && typeof src.assists === 'object' ? src.assists : {}) },
+    progress: sanitizeProgress(src.progress),
+    inputCalibration: sanitizeCalibration(src.inputCalibration),
+    wheelProfile: sanitizeWheelProfile(src.wheelProfile),
+    benchmarkProfiles: sanitizeBenchmarkProfiles(src.benchmarkProfiles),
+    keyBindings: sanitizeKeyBindings(src.keyBindings),
+    deviceProfiles: sanitizeDeviceProfiles(src.deviceProfiles),
+  };
   // v1 -> v2: rename qualityPreset, add minimap/showPerf defaults.
-  if (raw.version === 1 && raw.qualityPreset) out.quality = raw.qualityPreset;
+  if (src.version === 1 && src.qualityPreset) out.quality = src.qualityPreset;
   out.version = SAVE_VERSION;
   if (typeof out.seed !== 'number' || !Number.isFinite(out.seed)) out.seed = DEFAULT_SETTINGS.seed;
   if (!['auto', 'high', 'medium', 'low'].includes(out.quality)) out.quality = 'auto';
   if (!['arcade', 'assisted', 'simulation', 'hardcore'].includes(out.simProfile)) out.simProfile = 'assisted';
   if (!['chase', 'hood', 'cockpit', 'cinematic'].includes(out.camera)) out.camera = 'chase';
   if (!['clear', 'rain', 'fog', 'storm'].includes(out.weather)) out.weather = 'clear';
-  out.timeOfDay = Math.max(0, Math.min(24, Number(out.timeOfDay) || 10.5));
-  out.volume = Math.max(0, Math.min(1, Number(out.volume) ?? 0.7));
-  out.trafficDensity = Math.max(0, Math.min(1, Number(out.trafficDensity) ?? 0.6));
-  out.progress = sanitizeProgress(raw.progress);
-  out.inputCalibration = sanitizeCalibration(raw.inputCalibration);
-  out.wheelProfile = sanitizeWheelProfile(raw.wheelProfile);
-  out.benchmarkProfiles = sanitizeBenchmarkProfiles(raw.benchmarkProfiles);
-  out.keyBindings = sanitizeKeyBindings(raw.keyBindings);
-  out.deviceProfiles = sanitizeDeviceProfiles(raw.deviceProfiles);
+  const numberOr = (value, fallback) => {
+    if (value === null || value === undefined || value === '') return fallback;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  // Preserve valid zeroes (especially midnight) and reject NaN/Infinity rather
+  // than allowing them into localStorage as null or non-finite game state.
+  out.timeOfDay = Math.max(0, Math.min(24, numberOr(out.timeOfDay, DEFAULT_SETTINGS.timeOfDay)));
+  out.volume = Math.max(0, Math.min(1, numberOr(out.volume, DEFAULT_SETTINGS.volume)));
+  out.trafficDensity = Math.max(0, Math.min(1, numberOr(out.trafficDensity, DEFAULT_SETTINGS.trafficDensity)));
   return out;
 }
 

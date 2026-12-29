@@ -3,7 +3,7 @@ import { mulberry32, terrainHeight, districtAt, ROAD_SPACING, CHUNK_SIZE, chunkO
 import { VEHICLES, getVehicle } from './vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, speedKmh, speedMph, applyImpactDamage, conditionSummary } from './physics.js';
 import { generateCloudPlacements, cloudCoverageForWeather, cloudWorldPosition, CLOUD_WIND } from './clouds.js';
-import { loadSave, persistSave, profileAssists, DEFAULT_SETTINGS, bankProgress, SETTING_PRESETS, applyPreset, isVehicleUnlocked, unlockRequirementText } from './save.js';
+import { loadSave, persistSave, migrateSave, profileAssists, DEFAULT_SETTINGS, bankProgress, SETTING_PRESETS, applyPreset, isVehicleUnlocked, unlockRequirementText } from './save.js';
 import { InputState, bindTouchButtons, sanitizeCalibration, sanitizeKeyBindings, REMAPPABLE_KEY_CODES, KEY_BINDING_ACTIONS, DEFAULT_KEY_BINDINGS } from './input.js';
 import { GameAudio } from './audio.js';
 import { recordBenchmarkProfile, recommendQuality, formatBenchmarkProfiles } from './perf.js';
@@ -12,7 +12,7 @@ import { roadStripIndices } from './roadGeometry.js';
 import { suspensionVisual } from './suspension.js';
 import { buildCockpitMesh, syncCockpitMesh } from './cockpitMesh.js';
 
-const BUILD = '0.1.21';
+const BUILD = '0.1.22';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -20,7 +20,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // ---------- settings ----------
 let settings = loadSave();
 const save = () => persistSave(settings);
-const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile); input.setKeyBindings(settings.keyBindings);
+const input = new InputState(); input.attach(window); input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile); input.setKeyBindings(settings.keyBindings); input.setDeviceProfiles(settings.deviceProfiles);
 bindTouchButtons(document, input);
 const audio = new GameAudio();
 
@@ -940,6 +940,8 @@ function readSettingsUI() {
     pedalExpo: parseFloat($('set-cal-pedal-expo').value),
   });
   input.setCalibration(settings.inputCalibration);
+  const activeProfiles = input.saveActiveDeviceProfile(settings.inputCalibration, input.activeWheelProfile);
+  if (activeProfiles) settings.deviceProfiles = activeProfiles;
   settings.keyBindings = sanitizeKeyBindings({
     throttle: $('set-key-throttle')?.value, brake: $('set-key-brake')?.value,
     left: $('set-key-left')?.value, right: $('set-key-right')?.value,
@@ -995,8 +997,8 @@ $('btn-how').addEventListener('click', () => setMode('how'));
 $('btn-enter').addEventListener('click', () => { audio.start(settings.volume, settings.muted); setMode('main'); syncSettingsUI(); });
 $('btn-reset-save').addEventListener('click', () => {
   try { localStorage.removeItem('drive-america-save'); } catch {}
-  settings = { ...DEFAULT_SETTINGS, assists: { ...DEFAULT_SETTINGS.assists }, progress: { ...DEFAULT_SETTINGS.progress }, inputCalibration: { ...DEFAULT_SETTINGS.inputCalibration }, wheelProfile: { ...DEFAULT_SETTINGS.wheelProfile }, benchmarkProfiles: { ...DEFAULT_SETTINGS.benchmarkProfiles }, keyBindings: { ...DEFAULT_SETTINGS.keyBindings } };
-  input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile); input.setKeyBindings(settings.keyBindings);
+  settings = migrateSave(null);
+  input.setCalibration(settings.inputCalibration); input.setWheelProfile(settings.wheelProfile); input.setKeyBindings(settings.keyBindings); input.setDeviceProfiles(settings.deviceProfiles);
   setVehicle(settings.vehicleId); syncSettingsUI(); toast('Save reset to defaults.');
 });
 document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('click', () => {

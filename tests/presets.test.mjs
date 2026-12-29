@@ -41,3 +41,13 @@ test('garage unlocks follow lifetime progress deterministically', () => {
   assert.equal(isVehicleUnlocked('nonexistent', { distanceMi: 999 }), false);
   assert.match(unlockRequirementText('supercar-rwd'), /15 mi/);
 });
+
+test('save migration preserves midnight and rejects non-finite numeric settings', () => {
+  const saved = migrateSave({ ...DEFAULT_SETTINGS, timeOfDay: 0, volume: 'bad', trafficDensity: Infinity });
+  assert.equal(saved.timeOfDay, 0);
+  assert.equal(saved.volume, DEFAULT_SETTINGS.volume);
+  assert.equal(saved.trafficDensity, DEFAULT_SETTINGS.trafficDensity);
+  const roundTrip = JSON.parse(JSON.stringify(saved));
+  assert.equal(roundTrip.timeOfDay, 0);
+  assert.ok(Number.isFinite(roundTrip.volume) && Number.isFinite(roundTrip.trafficDensity));
+});

@@ -95,14 +95,14 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   7.1.3.1 ✅ touch buttons [INP-003]
 - 7.2 Peripherals — 7.2.1.1 ✅ rumble adapter, labelled not-FFB [INP-005];
   7.2.2.1 ✅ wheel/pedal/shifter Gamepad-API adapters (v0.1.10, tested) [INP-004]
-- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; 7.3.2.1 ✅ remappable driving keys + settings selects + save migration (v0.1.12, tested) [INP-006]; per-device profiles ✅ (v0.1.15, tested, capped save map)
+- 7.3 Calibration — 7.3.1.1 ✅ dead-zones + expo curves + settings sliders + save migration (v0.1.7, tested) [INP-006]; 7.3.2.1 ✅ remappable driving keys + settings selects + save migration (v0.1.12, tested) [INP-006]; per-device profiles ✅ runtime normalized-id calibration/wheel mapping + active-device save updates (v0.1.22, tested)
 - 7.4 Audio — 7.4.1.1 ✅ engine RPM/load synth [AUD-001];
   7.4.1.2 ✅ tyre/wind/rain/thud [AUD-002]; 7.4.2.1 ✅ spatial/interior mix (v0.1.9, tested) [AUD-003]
 
 ## 8 UX, saves, performance
 - 8.1 Flow — 8.1.1.1 ✅ boot/menu/garage/settings/how/pause/HUD [UX-001];
   8.1.1.2 ✅ minimap [UX-003]; 8.1.2.1 ✅ 6 UI quick presets in settings (v0.1.16, tested) [UX-002]
-- 8.2 Saves — 8.2.1.1 ✅ versioned settings/seed/vehicle migration [SAV-001] (tests);
+- 8.2 Saves — 8.2.1.1 ✅ versioned settings/seed/vehicle migration with finite numeric sanitisation and midnight preservation [SAV-001] (tests, v0.1.22);
   8.2.2.1 🔄 lifetime distance/top-speed/drives persisted + banked (Issue #16) [SAV-002]; garage unlocks ✅ (v0.1.14, tested, derived from lifetime progress)
 - 8.3 Performance — 8.3.1.1 ✅ tiers + measured auto + target FPS [PERF-001/002];
   8.3.1.2 ✅ perf overlay (FPS/ms/calls/tris) [PERF-003];

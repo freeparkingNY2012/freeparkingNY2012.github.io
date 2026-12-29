@@ -1,5 +1,16 @@
 # Drive America — Release Notes
 
+## v0.1.22 — Save hardening + active per-device input profiles
+- Hardened `migrateSave`: invalid/`NaN`/infinite numeric settings fall back to
+  defaults, valid zero values such as midnight are preserved, and nested default
+  sections are cloned safely instead of sharing mutable objects.
+- `InputState` now applies saved calibration and wheel profiles by normalized
+  gamepad id, including standard pads and racing wheels. Changing settings while
+  a device is active updates that device's saved profile; reset-save clears the
+  complete settings state through the same migration path.
+- Added regression tests for active-device profile selection/update and numeric
+  save round-trips. Verified: **107/107 tests**, build + standalone gate pass.
+
 ## v0.1.21 — Real gameplay gallery + freshness gate
 - Added `npm run gallery`: real Chromium/SwiftShader captures of city driving,
   the procedural cockpit, and storm/night driving from the standalone HTML.

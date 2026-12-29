@@ -209,9 +209,25 @@ export class InputState {
     this._padPreCalibrated = false;
     this._attached = false;
     this.calibration = sanitizeCalibration(null);
+    this.deviceProfiles = {};
+    this.activeDeviceId = '';
+    this.activeCalibration = this.calibration;
+    this.activeWheelProfile = this.wheelProfile;
   }
-  setCalibration(cal) { this.calibration = sanitizeCalibration(cal); return this.calibration; }
-  setWheelProfile(profile) { this.wheelProfile = sanitizeWheelProfile(profile); return this.wheelProfile; }
+  setCalibration(cal) { this.calibration = sanitizeCalibration(cal); this._applyActiveDevice(); return this.calibration; }
+  setWheelProfile(profile) { this.wheelProfile = sanitizeWheelProfile(profile); this._applyActiveDevice(); return this.wheelProfile; }
+  setDeviceProfiles(profiles) { this.deviceProfiles = sanitizeDeviceProfiles(profiles); this._applyActiveDevice(); return this.deviceProfiles; }
+  _applyActiveDevice() {
+    const profile = this.activeDeviceId ? getDeviceProfile(this.deviceProfiles, this.activeDeviceId) : null;
+    this.activeCalibration = profile?.calibration || this.calibration;
+    this.activeWheelProfile = profile?.wheelProfile || this.wheelProfile;
+  }
+  saveActiveDeviceProfile(calibration = this.activeCalibration, wheelProfile = this.activeWheelProfile) {
+    if (!this.activeDeviceId) return null;
+    this.deviceProfiles = saveDeviceProfile(this.deviceProfiles, this.activeDeviceId, { calibration, wheelProfile });
+    this._applyActiveDevice();
+    return this.deviceProfiles;
+  }
   setKeyBindings(bindings) { this.bindings = sanitizeKeyBindings(bindings); return this.bindings; }
   attach(el) {
     if (this._attached || typeof window === 'undefined') return;
@@ -232,6 +248,7 @@ export class InputState {
     this.padSteer = 0; this.padThrottle = 0; this.padBrake = 0;
     this.shiftUpPressed = false; this.shiftDownPressed = false;
     this.wheelActive = false; this._padPreCalibrated = false;
+    this.activeDeviceId = ''; this._applyActiveDevice();
     if (typeof navigator === 'undefined' || !navigator.getGamepads) return null;
     const pads = navigator.getGamepads();
     let pad = null;
@@ -240,8 +257,10 @@ export class InputState {
     for (const p of pads) if (p && p.connected && classifyGamepadId(p.id)) { pad = p; break; }
     if (!pad) for (const p of pads) if (p && p.connected) { pad = p; break; }
     if (!pad) return null;
+    this.activeDeviceId = normalizeDeviceId(pad.id);
+    this._applyActiveDevice();
     if (classifyGamepadId(pad.id)) {
-      const mapped = mapWheelDevice(pad, this.wheelProfile, this.calibration);
+      const mapped = mapWheelDevice(pad, this.activeWheelProfile, this.activeCalibration);
       this.wheelActive = true; this._padPreCalibrated = true;
       this.padSteer = mapped.steer; this.padThrottle = mapped.throttle; this.padBrake = mapped.brake;
       this.shiftUpPressed = mapped.shiftUp && !this._lastShiftUp;
@@ -278,7 +297,7 @@ export class InputState {
     const k = this.keys;
     const b = this.bindings || DEFAULT_KEY_BINDINGS;
     const keyDown = (action) => k.has(b[action]) || (LEGACY_KEY_ALTERNATES[action] ? k.has(LEGACY_KEY_ALTERNATES[action]) : false);
-    const cal = this.calibration || DEFAULT_CALIBRATION;
+    const cal = this.activeCalibration || this.calibration || DEFAULT_CALIBRATION;
     const padThrottle = this._padPreCalibrated ? this.padThrottle : calibratePedal(this.padThrottle, cal);
     const padBrake = this._padPreCalibrated ? this.padBrake : calibratePedal(this.padBrake, cal);
     const throttle = Math.max(

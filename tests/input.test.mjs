@@ -161,3 +161,23 @@ test('per-device profiles: normalize, sanitize, cap, round-trip, and migrate', (
   const migrated = migrateSave({ deviceProfiles: { ' My Pad ': { calibration: { steerExpo: 1.5 } } } });
   assert.equal(migrated.deviceProfiles['my pad'].calibration.steerExpo, 1.5);
 });
+
+test('InputState applies and updates the normalized active device profile', () => {
+  const pad = fakePad({ id: 'Xbox 360 Controller', axes: [0.5, 0, 0] });
+  const prevNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [pad] }, configurable: true });
+  try {
+    const input = new InputState();
+    input.setDeviceProfiles(saveDeviceProfile({}, 'XBOX 360 CONTROLLER', {
+      calibration: { steerDeadzone: 0, steerExpo: 1 },
+    }));
+    input.pollGamepad();
+    assert.equal(input.activeDeviceId, 'xbox 360 controller');
+    assert.ok(Math.abs(input.snapshot().steer - 0.5) < 1e-9, 'saved zero dead-zone replaces global calibration');
+    const updated = input.saveActiveDeviceProfile({ steerDeadzone: 0.2, steerExpo: 1 }, input.activeWheelProfile);
+    assert.equal(updated['xbox 360 controller'].calibration.steerDeadzone, 0.2);
+  } finally {
+    if (prevNav) Object.defineProperty(globalThis, 'navigator', prevNav);
+    else delete globalThis.navigator;
+  }
+});
