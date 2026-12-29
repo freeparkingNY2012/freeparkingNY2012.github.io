@@ -275,6 +275,7 @@
         follower: follower,
         position: { x: pos.x, z: pos.z },
         speed: speed,
+        baseSpeed: speed,
         surface: startRoadObj.surface,
         yaw: roadYawAt(startRoadObj.points, t),
         distance: 0,
@@ -305,25 +306,56 @@
         v.lifetime += dt;
         if (v.lifetime > cfg.maxLifetime) { vehicles.splice(i, 1); continue; }
 
-        // Lane-change decisions: find vehicles on the same road ahead/behind,
-        // ask the follower whether a lane change is safe, and ease the
-        // visual lane toward the target so the move is smooth.
-        if (v.follower) {
-          const road = roadById.get(v.route[v.roadIndex]);
-          if (road) {
-            const numLanes = DA.lanes.lanesForSurface(road.surface && road.surface.type);
-            const myDist = v.t * roadLength(road.points);
-            const neighbors = [];
-            for (let j = 0; j < vehicles.length; j++) {
-              const other = vehicles[j];
-              if (other === v || other.roadIndex !== v.roadIndex) continue;
-              const or = roadById.get(other.route[other.roadIndex]);
-              if (!or || or.id !== road.id) continue;
-              const od = other.t * roadLength(or.points);
-              if (Math.abs(od - myDist) < 50) {
-                neighbors.push({ distance: od, lane: other.lane, speed: other.speed });
-              }
+        // Neighbors on the same road (used for both lane changes and
+        // car-following). Compute once per vehicle per update.
+        let neighbors = [];
+        const road0 = roadById.get(v.route[v.roadIndex]);
+        if (road0) {
+          const myDist = v.t * roadLength(road0.points);
+          for (let j = 0; j < vehicles.length; j++) {
+            const other = vehicles[j];
+            if (other === v || other.roadIndex !== v.roadIndex) continue;
+            const or = roadById.get(other.route[other.roadIndex]);
+            if (!or || or.id !== road0.id) continue;
+            const od = other.t * roadLength(or.points);
+            if (Math.abs(od - myDist) < 60) {
+              neighbors.push({ distance: od, lane: other.lane, speed: other.speed });
             }
+          }
+
+          // Car-following: if a vehicle ahead in the same lane is within the
+          // safe gap, cap this vehicle's speed so it doesn't drive through
+          // the car in front. Simple gap-based model: target speed scales
+          // with the gap down to the leader's speed.
+          const numLanes0 = DA.lanes.lanesForSurface(road0.surface && road0.surface.type);
+          let leader = null;
+          for (let k = 0; k < neighbors.length; k++) {
+            const nb = neighbors[k];
+            if (nb.lane !== v.lane) continue;
+            if (nb.distance > v.t * roadLength(road0.points)) {
+              if (!leader || nb.distance < leader.distance) leader = nb;
+            }
+          }
+          if (leader) {
+            const myDist2 = v.t * roadLength(road0.points);
+            const gap = leader.distance - myDist2;
+            const minGap = 3.0;                 // m, static safe distance
+            const safeGap = minGap + v.speed * 0.6; // reaction distance
+            if (gap < safeGap && gap > -2) {
+              const target = Math.max(1, leader.speed * Math.min(1, gap / safeGap));
+              if (target < v.speed) v.speed = target;
+            } else {
+              // leader is far / gone: ease back toward cruising speed
+              v.speed += (v.baseSpeed - v.speed) * Math.min(1, dt * 0.8);
+            }
+          } else {
+            // no leader in lane: ease back toward cruising speed
+            v.speed += (v.baseSpeed - v.speed) * Math.min(1, dt * 0.8);
+          }
+
+          // Lane-change decisions using the same neighbor set.
+          if (v.follower) {
+            const numLanes = DA.lanes.lanesForSurface(road0.surface && road0.surface.type);
             const dec = v.follower.decide({
               currentLane: v.lane, lanes: numLanes,
               myDistance: myDist, mySpeed: v.speed, neighbors: neighbors,
