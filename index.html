@@ -6986,6 +6986,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
     // Instanced road segment rendering: one shared unit-segment quad, per-chunk
     // instance transform + color buffers. Roads draw with a single instanced call.
     const roadSegmentBuf = DA.meshes.upload(gl, DA.instance.unitRoadSegment());
+    // Shared unit box for roadside props (trees, signs, buildings, ...).
+    const propBoxBuf = DA.meshes.upload(gl, DA.meshes.unitBox());
     const chunkRoadInstances = new Map();
     function ensureRoadInstances(ch) {
       const k = DA.chunks.chunkKey(ch.cx, ch.cz);
@@ -7252,6 +7254,21 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e14; f
       for (const entry of chunkTerrainBufs.values()) drawMesh(entry.buf, 0x3b6b3b, 0);
       drawMesh(groundBuf, 0x3b6b3b, 0);
       for (const entry of chunkRoadInstances.values()) drawRoadInstances(entry);
+      // roadside props (trees, signs, buildings, ...): simple oriented boxes
+      // at their world positions, culled to a ring around the player.
+      for (const ch of chunkManager.activeChunks()) {
+        const props = propsForChunk(ch);
+        for (let i = 0; i < props.length; i++) {
+          const p = props[i];
+          const dx = p.x - st.x, dz = p.z - st.z;
+          if (dx * dx + dz * dz > 350 * 350) continue;
+          const py = terrain.terrainHeight(p.x, p.z) + (p.scale || 2) * 0.5;
+          gl.uniform3f(prog.loc.uCarPos, p.x, py, p.z);
+          drawMesh(propBoxBuf, p.color || 0x888888, 1, 0, p.scale || 2);
+        }
+      }
+      // reset uCarPos to the vehicle (props/traffic set it per-object above)
+      gl.uniform3f(prog.loc.uCarPos, st.x, st.y, st.z);
       // vehicle (mode 1), scaled box — body tints toward dark/damaged as damage rises
       const carScale = spec.wheelbase * 1.4;
       const dmg = Math.max(0, Math.min(1, vehicle.damage || 0));
