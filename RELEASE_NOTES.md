@@ -1,6 +1,91 @@
 # Drive America — Release Notes
 
 
+## Unreleased (branch arena/a89f3142) — Bridges and tunnels (2.2.2.2, WRL-003)
+
+- `src/bridges.js` (new): deterministic, DOM-free placement rules for
+  bridges and tunnels. Each 180 m road segment (axis, line, k) samples
+  road-centreline terrain across the segment; a valley that dips ≥2.5 m
+  below the road-end elevation qualifies for a flat bridge deck (clearance
+  1.1 m above the higher end), a ridge that rises ≥2.5 m qualifies for a
+  tunnel tube. A `hash2` gate keeps structures sparse and deterministic.
+  `bridgeDeckHeight` returns the ramped deck surface height (approach ramps
+  blend into the natural road elevation, so no cliff at the abutments).
+- `src/main.js`: `groundHeight` returns the deck elevation on the road
+  corridor where a bridge carries the road, so the ground mesh, road
+  strips, and physics height field all follow the deck and agree by
+  construction. `buildChunk` builds instanced bridge piers under decks and
+  tunnel portal slabs at entrances; each structure is owned by the chunk
+  containing its segment midpoint so nothing duplicates across seams.
+- Verification: `npm test` 160/160, build + standalone gate pass, 60 s
+  drive soak with zero page errors, `npm run verify` PASSED.
+
+## Unreleased (branch arena/a89f3142) — Intersection resolver wiring (5.1.3.1)
+
+- `resolveJunctionRightOfWay` in `src/traffic.js` derives each agent's
+  approachId and turn from its route nodes and arbitrates right-of-way at
+  unsignalized junctions through the control resolver in
+  `src/traffic/intersections.js` (arrival order, right-hand rule,
+  anti-deadlock waiver after 12 s). Reconciled with the v1
+  `junctionYieldAgent`: v1 still detects conflict presence (and preserves
+  flow-through at uncontested junctions); the resolver decides priority
+  when contested. `agent.waitedSec` accumulates at held stop lines for
+  the waiver.
+- New test: resolver arbitration through `advanceRouteFollower` —
+  conflicting approaches never occupy the junction box simultaneously and
+  both eventually cross.
+- Verification: `npm test` 160/160, build + standalone gate pass, 60 s
+  drive soak with zero page errors.
+
+## Unreleased (branch arena/a89f3142) — Pursuit policy adoption (5.2.2.1, #296)
+
+- The inline speeding/bust block in `src/main.js` is replaced by the
+  DOM-free pursuit state machine from `src/traffic/pursuit.js`:
+  sustained speeding (2.2 s) alerts and engages the interceptor,
+  close + nearly-stationary for 1.6 s busts, police >250 m behind for
+  8 s escapes, and 6 s cooldown resets. `handlePursuitTransitions`
+  maps stage changes onto HUD/toasts; `stepPolice` is now pure
+  movement + rendering. Browser probe: sustained city speeding engages
+  the pursuit HUD with zero page errors.
+- Verification: `npm test` 159/159, build + standalone gate pass.
+
+## Unreleased (branch arena/a89f3142) — Police patrol wiring (5.2.1.1, #295)
+
+- `src/traffic/police.js` policy wired into the game: a pool of 2 ambient
+  patrol cruisers spawns on the road graph (density-weighted acceptance,
+  LOD far-cutoff), routes and drives like ordinary traffic via
+  `stepPatrol`, obeys signals/yield/LOD (the follower skips lane-change
+  and yield work at reduced fidelity), and collides gently with the
+  player. Spawned in free drive and the menu backdrop; patrol ids live in
+  a distinct id space so they share the per-frame LOD decision map.
+  `stepPatrol` forwards `lodDetail` to the route follower.
+- Drive soak (60 s with patrols active): zero page/console errors, finite
+  player and HUD.
+- Verification: `npm test` 159/159, build + standalone gate pass.
+
+## Unreleased (branch arena/a89f3142) — Traffic LOD call-site wiring (5.1.4.1, #294)
+
+- `lodPlan` wired into the traffic step in `src/main.js`: one plan per
+  frame, keyed by agent id. Culled agents (beyond the tier's far
+  cutoff / over the population budget) skip simulation and hide;
+  reduced-fidelity agents update on their deterministic slot and skip
+  lane-change and junction-yield work; spawn acceptance rejects
+  candidates beyond the tier's far cutoff.
+- `src/traffic.js`: `advanceRouteFollower` accepts `lodDetail` — when
+  set, the overtake and unsignalized-yield blocks are skipped (signal
+  compliance stays enforced).
+- `src/physics.js`: `suspensionTargets` now consumes the per-corner
+  `wheelLoads` (task 4.2.6.1) so lateral load transfer under steering
+  produces real body roll; body roll/pitch are owned by the per-corner
+  model (the per-axle travel block no longer overwrites `suspRoll`).
+- Real-browser measurement (`tools/measure-frames.mjs`, headless
+  Chromium + software WebGL, 960×540, max traffic density, 10 s per
+  tier): LOD high 501.7 ms avg / 1133 ms p95 per frame vs LOD low
+  296.2 ms avg / 567 ms p95 — ~41% avg and ~62% p95 frame-time
+  reduction. Software-renderer relative numbers, not absolute GPU
+  figures.
+- Verification: `npm test` 159/159, build + standalone gate pass.
+
 ## Unreleased (branch arena/4c62d6b1) — Pursuit interaction policy (5.2.2.1, #296)
 
 - New `src/traffic/pursuit.js` (DOM-free state machine, no radio/UI):

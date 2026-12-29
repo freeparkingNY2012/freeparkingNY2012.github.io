@@ -31,9 +31,9 @@ export function createVehicleState(spec) {
     coolantTemp: 0.3,    // 0 cold .. 1 overheated (task 4.9.2.1 proxy)
     prevAccel: 0,        // m/s^2 from previous substep (load transfer)
     axleLoadF: 0.5, axleLoadR: 0.5, // dynamic axle load fractions (sum 1)
-    suspTravel: [0.07, 0.07, 0.07, 0.07], // per-wheel compression m (FL FR RL RR)
-    suspVel: [0, 0, 0, 0],               // compression velocity m/s
-    suspPitch: 0, suspRoll: 0,           // derived body angles (rad) for renderer
+    suspTravelF: 0, suspTravelR: 0, // m (+ compression, - extension)
+    suspVelF: 0, suspVelR: 0,       // m/s damped spring velocity
+    suspRoll: 0,                    // rad body roll from lateral accel
     distance: 0,
     topSpeedSeen: 0,
     wheelLoads: { fl: 0.25, fr: 0.25, rl: 0.25, rr: 0.25 }, // per-corner shares (sum 1)
@@ -69,7 +69,13 @@ export const SUSP_REST = 0.07;   // m, static deflection at nominal load
 export const SUSP_MAX = 0.24;    // m, bump-stop limit
 export function suspensionTargets(state, spec, ground = null) {
   const staticF = spec.weightFront ?? (spec.drivetrain === 'FWD' ? 0.58 : spec.drivetrain === 'RWD' ? 0.50 : 0.54);
-  const loadFrac = [state.axleLoadF / 2, state.axleLoadF / 2, state.axleLoadR / 2, state.axleLoadR / 2];
+  // Per-corner loads when available (task 4.2.6.1): lateral load transfer
+  // under steering makes the loaded-side corners compress, which is what
+  // produces body roll. Falls back to axle loads otherwise.
+  const w = state.wheelLoads;
+  const loadFrac = w
+    ? [w.fl, w.fr, w.rl, w.rr]
+    : [state.axleLoadF / 2, state.axleLoadF / 2, state.axleLoadR / 2, state.axleLoadR / 2];
   const nominal = [staticF / 2, staticF / 2, (1 - staticF) / 2, (1 - staticF) / 2];
   return loadFrac.map((f, i) => {
     const bump = ground && Number.isFinite(ground[i]) ? ground[i] : 0;
@@ -214,6 +220,21 @@ export function stepVehicle(state, spec, input, dt, surface, assists = {}, env =
     state.suspRoll = Math.atan2(leftAvg - rightAvg, Math.max(1.2, spec.width * 0.8));
   }
 
+
+  // Per-axle overdamped spring/damper suspension travel (task 4.2.2.1-remainder).
+  const suspK = 90.0;
+  const suspC = 22.0;
+  const maxTravel = 0.12;
+  const targetF = Math.max(-maxTravel, Math.min(maxTravel, (state.axleLoadF - staticF) * 0.35));
+  const targetR = Math.max(-maxTravel, Math.min(maxTravel, (state.axleLoadR - (1 - staticF)) * 0.35));
+  const accF = suspK * (targetF - state.suspTravelF) - suspC * state.suspVelF;
+  const accR = suspK * (targetR - state.suspTravelR) - suspC * state.suspVelR;
+  state.suspVelF += accF * dt;
+  state.suspVelR += accR * dt;
+  state.suspTravelF = Math.max(-maxTravel, Math.min(maxTravel, state.suspTravelF + state.suspVelF * dt));
+  state.suspTravelR = Math.max(-maxTravel, Math.min(maxTravel, state.suspTravelR + state.suspVelR * dt));
+  // Body roll/pitch are owned by the per-corner model above (state.suspRoll /
+  // state.suspPitch); the per-axle travel here feeds heave and the renderer.
 
   // Drivetrain force
   let driveForce = 0;

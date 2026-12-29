@@ -5,7 +5,7 @@ import { VEHICLES, getVehicle } from '../src/vehicles.js';
 import { createVehicleState, stepVehicle, SURFACES, torqueFactor, rpmForSpeed } from '../src/physics.js';
 import { migrateSave, DEFAULT_SETTINGS, profileAssists, sanitizeProgress, bankProgress } from '../src/save.js';
 import { InputState, applyDeadzone, applyCurve, calibrateSteer, calibratePedal, sanitizeCalibration, DEFAULT_CALIBRATION } from '../src/input.js';
-import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, nextJunctionAhead, junctionYieldAgent, JUNCTION_BOX_HALF, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
+import { planGridRoute, buildLaneRoute, lanePoint, chooseRouteGoal, nodeAtWorld, nodeToWorld, sampleRoutePoints, routeLength, distanceToRoad, isOnRoad, trafficDensityWeight, advanceRouteFollower, headingBetween, signalStateAt, signalInfoAt, upcomingSignal, nextJunctionAhead, junctionYieldAgent, resolveJunctionRightOfWay, JUNCTION_BOX_HALF, SIGNAL_CYCLE_SEC, STOP_LINE_OFFSET, signalLampStates, signalHeadPlacements, signalLampPlacements, SIGNAL_CORNER_OFFSET, SIGNAL_LAMP_HEIGHTS } from '../src/traffic.js';
 
 test('RNG is deterministic for a seed and differs across seeds', () => {
   const a = mulberry32(42), b = mulberry32(42), c = mulberry32(43);
@@ -87,6 +87,40 @@ test('traffic routing: seeded goals are bounded, non-trivial, deterministic', ()
   assert.deepEqual(g1, g2);
   const manhattan = Math.abs(g1.i - start.i) + Math.abs(g1.j - start.j);
   assert.ok(manhattan >= 3 && manhattan <= 20, `goal distance ${manhattan}`);
+});
+test('LOD: lodDetail skips lane changes and junction yield work (Task 5.1.4.1)', () => {
+  // Slow leader directly ahead: a full-fidelity agent starts an overtake.
+  const mkAgent = () => ({
+    x: 0, z: 0, heading: 0, speed: 12, targetSpeed: 12,
+    route: [{ x: 0, z: 0 }, { x: 0, z: 30 }, { x: 0, z: 60 }, { x: 0, z: 120 }], waypointIndex: 1,
+  });
+  const leader = { id: 7, x: 0, z: 12, heading: 0, speed: 4, targetSpeed: 4 };
+
+  const full = mkAgent();
+  for (let i = 0; i < 30; i++) advanceRouteFollower(full, 1 / 60, { agents: [leader] });
+  assert.ok(full.lane && full.lane.lateral > 0, `full-fidelity agent overtakes (lateral ${full.lane && full.lane.lateral})`);
+
+  const reduced = mkAgent();
+  for (let i = 0; i < 30; i++) advanceRouteFollower(reduced, 1 / 60, { agents: [leader], lodDetail: 1 });
+  assert.ok(!reduced.lane || reduced.lane.lateral === 0, 'reduced-fidelity agent skips lane changes');
+
+  // Perpendicular competitor holding the junction box: full-fidelity yields,
+  // reduced-fidelity skips the yield decision.
+  const mkYieldAgent = () => ({
+    x: 0, z: -40, heading: 0, speed: 10, targetSpeed: 10,
+    route: [{ x: 0, z: -40 }, { x: 0, z: 60 }], waypointIndex: 1,
+  });
+  const competitor = {
+    id: 3, x: 0, z: 0, heading: Math.PI / 2, speed: 10, targetSpeed: 10,
+    route: [{ x: -30, z: 0 }, { x: 30, z: 0 }], waypointIndex: 1,
+  };
+  const yieldFull = mkYieldAgent();
+  advanceRouteFollower(yieldFull, 1 / 60, { agents: [competitor], yieldUnsignalized: true });
+  assert.equal(yieldFull.yieldingTo, 3, 'full-fidelity agent yields to the box occupant');
+
+  const yieldReduced = mkYieldAgent();
+  advanceRouteFollower(yieldReduced, 1 / 60, { agents: [competitor], yieldUnsignalized: true, lodDetail: 1 });
+  assert.equal(yieldReduced.yieldingTo, null, 'reduced-fidelity agent skips junction yield');
 });
 test('traffic density weights rank districts plausibly', () => {
   assert.ok(trafficDensityWeight('city') > trafficDensityWeight('suburban'));
@@ -1026,4 +1060,42 @@ test('traffic right-of-way: conflicting agents never occupy the junction box sim
     assert.ok(!(box(a) && box(b)), `both agents inside junction box at step ${step}`);
   }
   assert.ok(aBox > 0 && bBox > 0, `both agents should have used the box eventually: a=${aBox} b=${bBox}`);
+});
+test('intersection resolver: right-of-way arbitration via resolveJunctionRightOfWay (Task 5.1.3.1)', () => {
+  // Two agents arriving at the same all-way stop from perpendicular
+  // approaches. Approaching (not yet at the line) vehicles must hold; the
+  // resolver grants entry to at most one conflicting approach at a time.
+  const mk = (id, nodes) => {
+    const route = buildLaneRoute(nodes, 0);
+    return {
+      id, x: route[0].x, z: route[0].z, heading: headingBetween(route[0], route[1]),
+      speed: 12, targetSpeed: 12, route, waypointIndex: 1,
+    };
+  };
+  // a approaches the (0,1) junction from the south (travels +Z);
+  // b approaches from the west (travels +X).
+  const a = mk(1, [{ i: 0, j: 0 }, { i: 0, j: 1 }, { i: 0, j: 2 }]);
+  const b = mk(2, [{ i: -1, j: 1 }, { i: 0, j: 1 }, { i: 1, j: 1 }]);
+  const ra = resolveJunctionRightOfWay(a, [a, b], a.route[a.waypointIndex]);
+  const rb = resolveJunctionRightOfWay(b, [a, b], b.route[b.waypointIndex]);
+  assert.ok(ra && rb, 'resolver returns decisions for both approaches');
+  assert.ok(ra.decision === 'stop' && rb.decision === 'stop',
+    `approaching vehicles hold at the line: a=${ra.decision} b=${rb.decision}`);
+  assert.ok(!(ra.decision === 'go' && rb.decision === 'go'), 'conflicting approaches cannot both enter');
+
+  // Through the follower: arbitration never lets both agents inside the
+  // box, and both eventually pass (the resolver grants each its turn).
+  const nx = 0, nz = 180;
+  const box = (t) => Math.abs(t.x - nx) < JUNCTION_BOX_HALF && Math.abs(t.z - nz) < JUNCTION_BOX_HALF;
+  let bothInBox = false, aPass = false, bPass = false;
+  for (let step = 0; step < 60 * 90; step++) {
+    advanceRouteFollower(a, 1 / 60, { agents: [a, b], yieldUnsignalized: true });
+    advanceRouteFollower(b, 1 / 60, { agents: [a, b], yieldUnsignalized: true });
+    const aIn = box(a), bIn = box(b);
+    if (aIn && bIn) { bothInBox = true; break; }
+    if (aIn) aPass = true;
+    if (bIn) bPass = true;
+  }
+  assert.equal(bothInBox, false, 'resolver wiring never lets both agents occupy the box');
+  assert.ok(aPass && bPass, `both agents should have crossed eventually: a=${aPass} b=${bPass}`);
 });

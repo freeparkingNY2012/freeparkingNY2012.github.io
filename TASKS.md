@@ -30,7 +30,7 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   - 2.2.1.1 ✅ 180 m grid + 720 m interstate lines, terrain-following strips [WRL-002]
   - 2.2.1.2 ✅ Procedural asphalt canvas w/ edge lines + centre dashes [WRL-007]
   - 2.2.2.1 ✅ Interchange ramps at-grade prototype (v0.2.0, #11, tested) [WRL-003]
-  - 2.2.2.2 ⬜ Bridges/tunnels placement rules [WRL-003]
+  - 2.2.2.2 ✅ Bridges/tunnels placement rules — `src/bridges.js` deterministic segment qualification (valley → bridge deck, ridge → tunnel tube, hash-gated sparse), `bridgeDeckHeight` surface height wired into `groundHeight` in `src/main.js` so physics and ground/road meshes follow the deck; `buildChunk` adds instanced bridge piers and tunnel portal slabs, chunk-owned by segment midpoint [WRL-003]
 - 2.3 Districts
   - 2.3.1.1 ✅ city/suburban/smalltown/rural/desert/forest/mountain [WRL-005] (tests)
 - 2.4 Roadside placement
@@ -76,9 +76,13 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 5.3 Environment — 5.3.1.1 ✅ sun cycle/day-night [VIS-003];
   5.3.2.1 ✅ fog tiers by weather [VIS-004]; 5.3.2.2 ✅ rain points [VIS-005]
 - 5.4 Cameras — 5.4.1.1 ✅ chase/hood/cinematic [UX-001]
-- 5.1.4.1 ✅ traffic LOD policy — LOD module (src/traffic/lod.js, tiered
-  budgets/update stagger, population cap) [WRL-0048, PERF-0016]; DOM-free; policy
-  only, call-site wiring (spawn/step distance scaling) is follow-up; issue #294
+- 5.1.4.1 ✅ traffic LOD policy + call-site wiring — LOD module
+  (src/traffic/lod.js, tiered budgets/update stagger, population cap)
+  [WRL-0048, PERF-0016]; DOM-free; wired into the traffic step: culled
+  agents skip simulation, reduced-fidelity agents skip lane-change /
+  junction-yield work and update on their slot, spawns beyond the tier
+  far cutoff are rejected; real-browser frame-time measurement recorded
+  (tools/measure-frames.mjs); issue #294
 - 5.5 Advanced — 5.5.1.1 ⬜ reflections/probes prototype [VIS-007];
   5.5.2.1 ⬜ post chain prototype (bloom/SMAA) measured [VIS-008];
   5.5.3.1 ⬜ volumetrics evaluation [VIS-007]
@@ -116,8 +120,13 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
   8.3.2.1 ✅ saved benchmark profiles (v0.2.7, tested)
 
 ## 9 Validation & release hardening (NEXT — browser pass owed)
-- 9.1.1.1 ⬜ Browser pass: boot→drive 2 min, zero console errors (TEST_PLAN §Manual 1–2)
+- 9.1.1.1 🔄 Browser pass: boot→drive 2 min, zero console errors — headless
+  drive soak (tools/drive-soak.mjs, `npm run soak`) drives the real game for
+  2 min wall-clock: zero page/console errors, finite player + HUD values.
+  Human interactive pass still owed (TEST_PLAN §Manual 1–2).
 - 9.1.1.2 ⬜ Chunk-crossing ×4 districts, no holes/non-finite HUD (Manual 3)
+  — headless soak evidence limited to one district (software renderer ~2 fps
+  caps travel distance); interactive multi-district pass still owed.
 - 9.1.1.3 ⬜ Garage/settings/weather/night feature sweep (Manual 4)
 - 9.1.1.4 ⬜ Police loop: speeding→pursuit→busted→R restart (Manual 5)
 - 9.1.1.5 ⬜ Gamepad + touch device checks (Manual 6)
@@ -126,8 +135,20 @@ CURRENT_STATE.md). Every leaf uses TASK_TEMPLATE.md fields when claimed.
 - 9.1.1.8 ⬜ Low-tier + auto-step-down sanity (Manual 9)
 - 9.2.1.1 ⬜ GitHub Pages URL verification (root index.html live)
   8.2.1.1 ✅ full regression gate — `npm run verify` (+ CI); failure semantics verified; QUALITY_GATES.md [TST-0001, SYS-0001..3]
-  5.2.1.1 🔄 police patrol behavior — src/traffic/police.js (policy + tests; wiring post-#345) [WRL-0046/0047] — issue #295 stays open for wiring
-  5.2.2.1 🔄 pursuit interaction — src/traffic/pursuit.js (state machine + termination, tests; wiring post-#345) [WRL-0048/0049] — issue #296 stays open for wiring
+  5.1.3.1 ✅ intersection control/right-of-way — src/traffic/intersections.js
+  (policy + tests) WIRED: resolveJunctionRightOfWay derives approachId/turn
+  from route nodes and arbitrates priority via the control resolver
+  (arrival order, right-hand rule, anti-deadlock waiver); reconciled with
+  the v1 junctionYieldAgent conflict detection in advanceRouteFollower
+  [WRL-0039/0040]
+  5.2.1.1 ✅ police patrol behavior — src/traffic/police.js (policy + tests)
+  WIRED: ambient patrol cruisers spawn on the road graph, route and drive
+  like traffic, obey signals/yield/LOD, collide gently with the player;
+  pool of 2 in driving + menu backdrop [WRL-0046/0047] — issue #295
+  5.2.2.1 ✅ pursuit interaction — src/traffic/pursuit.js (state machine +
+  termination) WIRED: inline speeding/bust block replaced by the policy
+  machine; engage on alert, bust/escape transitions drive HUD + interceptor
+  [WRL-0048/0049] — issue #296
   8.2.3.1 ✅ known-limitations registry — LIMITATIONS.md; traceability files reference it [SYS-0008]
   8.1.2.1 ✅ Pages deployment check — DEPLOYMENT.md + live markup fetch 2026-12-28
   (served; browser pass owed #1) [SYS-0004]
