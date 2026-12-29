@@ -59,6 +59,7 @@ const MODULE_ORDER = [
   "src/render/dynamic_lights.js",
   "src/render/postfx.js",
   "src/render/weather_fx.js",
+  "src/render/scene.js",
   "src/render/hud.js",
   "src/vehicle/state.js",
   "src/vehicle/mass.js",

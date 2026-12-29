@@ -3860,6 +3860,556 @@ DA.renderWeatherFX = (function () {
 })();
 
 
+/* ===== src/render/scene.js ===== */
+// Drive America — composed 3D scene renderer (chase-cam driving view).
+// Wires the existing render modules into a working WebGL2 scene: sky dome,
+// streamed terrain chunks with LOD, instanced road quads, and a parametric
+// vehicle. All shaders are GLSL ES 3.00 (WebGL2-correct); the pure-math
+// helpers (sun direction, palette, lighting constants) come from the tested
+// render modules. Any GL failure throws so the caller can fall back to the
+// 2D view. GL is injected for testability.
+DA.renderScene = (function () {
+  "use strict";
+
+  // ---------- shaders (GLSL ES 3.00) ----------
+
+  const WORLD_VERT = `#version 300 es
+    in vec3 aPos;
+    in vec3 aNormal;
+    in vec4 aColor;
+    in vec3 aInstPos;
+    in float aInstRotY;
+    in vec2 aInstScale;
+    in float aInstTint;
+    uniform mat4 uProj;
+    uniform mat4 uView;
+    uniform mat4 uModel;
+    uniform int uInstanced;
+    out vec3 vN;
+    out vec4 vColor;
+    out vec3 vWorld;
+    void main() {
+      vec4 wp;
+      if (uInstanced == 1) {
+        float c = cos(aInstRotY), s = sin(aInstRotY);
+        vec3 local = vec3(aPos.x * aInstScale.x, aPos.y, aPos.z * aInstScale.y);
+        vec3 r = vec3(local.x * c + local.z * s, local.y, -local.x * s + local.z * c);
+        wp = vec4(r + aInstPos, 1.0);
+        vN = aNormal;
+        vColor = vec4(aInstTint, aInstTint, aInstTint, 1.0);
+      } else {
+        wp = uModel * vec4(aPos, 1.0);
+        vN = mat3(uModel) * aNormal;
+        vColor = aColor;
+      }
+      vWorld = wp.xyz;
+      gl_Position = uProj * uView * wp;
+    }`;
+
+  const WORLD_FRAG = `#version 300 es
+    precision highp float;
+    in vec3 vN;
+    in vec4 vColor;
+    in vec3 vWorld;
+    uniform vec3 uLightDir;
+    uniform vec3 uSunColor;
+    uniform vec3 uAmbient;
+    uniform vec3 uFogColor;
+    uniform vec3 uCarPos;
+    uniform float uFogNear;
+    uniform float uFogFar;
+    out vec4 fragColor;
+    void main() {
+      vec3 n = normalize(vN);
+      float diff = max(dot(n, uLightDir), 0.0);
+      vec3 lit = vColor.rgb * (uAmbient + uSunColor * diff);
+      float d = distance(vWorld, uCarPos);
+      float fog = clamp((d - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
+      vec3 c = mix(lit, uFogColor, fog);
+      c = c / (c + vec3(1.0)); // reinhard tonemap
+      fragColor = vec4(c, 1.0);
+    }`;
+
+  const SKY_VERT = `#version 300 es
+    in vec3 aPosition;
+    uniform mat4 uViewProjection;
+    out vec3 vDir;
+    void main() {
+      vDir = aPosition;
+      gl_Position = uViewProjection * vec4(aPosition, 1.0);
+    }`;
+
+  const SKY_FRAG = `#version 300 es
+    precision highp float;
+    in vec3 vDir;
+    uniform vec3 uSunPos;
+    uniform vec3 uSunColor;
+    uniform vec3 uZenith;
+    uniform vec3 uHorizon;
+    uniform float uTimeOfDay;
+    uniform float uHaze;
+    out vec4 fragColor;
+    void main() {
+      vec3 dir = normalize(vDir);
+      float h = dir.y;
+      float t = clamp(h * 0.5 + 0.5, 0.0, 1.0);
+      vec3 col = mix(uHorizon, uZenith, pow(t, 0.8));
+      vec3 sunDir = normalize(uSunPos);
+      float cosAngle = clamp(dot(dir, sunDir), 0.0, 1.0);
+      float disc = smoothstep(0.9993, 0.9996, cosAngle);
+      float glow = pow(cosAngle, 256.0) * 0.8 + pow(cosAngle, 32.0) * 0.25;
+      col += uSunColor * disc;
+      col += uSunColor * glow * 0.5;
+      float horizonHaze = exp(-abs(h) * 6.0) * uHaze;
+      col = mix(col, uHorizon, horizonHaze * 0.7);
+      col *= clamp(uTimeOfDay * 2.0, 0.25, 1.0) + 0.25;
+      fragColor = vec4(col, 1.0);
+    }`;
+
+  // ---------- helpers ----------
+
+  function rotX(m, rad) {
+    const s = Math.sin(rad), c = Math.cos(rad);
+    const out = m.slice();
+    const m4 = m[4], m5 = m[5], m6 = m[6], m7 = m[7];
+    const m8 = m[8], m9 = m[9], m10 = m[10], m11 = m[11];
+    out[4] = m4 * c + m8 * s; out[5] = m5 * c + m9 * s; out[6] = m6 * c + m10 * s; out[7] = m7 * c + m11 * s;
+    out[8] = m8 * c - m4 * s; out[9] = m9 * c - m5 * s; out[10] = m10 * c - m6 * s; out[11] = m11 * c - m7 * s;
+    return out;
+  }
+
+  function terrainColor(h, heightScale) {
+    const t = Math.max(0, Math.min(1, (h * heightScale - 18) / 30));
+    if (t < 0.45) return [0.22, 0.38, 0.18];
+    if (t < 0.75) return [0.55, 0.45, 0.28];
+    return [0.45, 0.42, 0.38];
+  }
+
+  // Wheel cylinder (axis along local X), built once.
+  function buildWheelMesh(radius, width, segs) {
+    const r = radius, hw = width / 2, n = segs || 16;
+    const positions = [], normals = [], indices = [];
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      for (const sx of [-hw, hw]) {
+        positions.push(sx, r * sa, r * ca);
+        normals.push(0, sa, ca);
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const a = i, b = i + 1;
+      indices.push(a * 2, b * 2, b * 2 + 1, a * 2, b * 2 + 1, a * 2 + 1);
+    }
+    // Caps (two fans).
+    for (const sx of [-hw, hw]) {
+      const center = positions.length / 3;
+      positions.push(sx, 0, 0);
+      normals.push(sx < 0 ? -1 : 1, 0, 0);
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        positions.push(sx, r * Math.sin(a), r * Math.cos(a));
+        normals.push(sx < 0 ? -1 : 1, 0, 0);
+      }
+      for (let i = 0; i < n; i++) {
+        indices.push(center, center + i + 1, center + i + 2);
+      }
+    }
+    return {
+      positions: new Float32Array(positions),
+      normals: new Float32Array(normals),
+      indices: new Uint32Array(indices),
+    };
+  }
+
+  // ---------- scene ----------
+
+  function create3DScene(opts) {
+    const gl = opts.gl;
+    const canvas = opts.canvas;
+    const world = opts.world;          // { terrain, graph }
+    const heightScale = opts.heightScale === undefined ? 0.25 : opts.heightScale;
+    const shaders = opts.shaderManager || new DA.renderShader.ShaderManager(gl);
+    const camera = opts.camera || DA.renderCamera.create();
+    // Far plane must exceed the sky dome radius (10000).
+    camera.near = 0.5;
+    camera.far = 20000;
+    const sky = DA.renderSky.create(world.seed || 1, null);
+
+    const CHUNK = world.terrain.chunkSize;
+    const LOAD_RADIUS = 3;   // chunks loaded around the car (each side)
+    const UNLOAD_RADIUS = 4; // chunks kept loaded beyond the car
+
+    // Programs.
+    const worldProg = shaders.create(WORLD_VERT, WORLD_FRAG);
+    const skyProg = shaders.create(SKY_VERT, SKY_FRAG);
+
+    // ---------- buffers: sky box (rebuilt each frame around the camera) ----------
+    const skyPosBuf = gl.createBuffer();
+    const skyIdxBuf = gl.createBuffer();
+    const SKY_R = 10000;
+    const skyVerts = [];
+    const skyIdx = [];
+    // Five faces (bottom never visible): +X, -X, +Y, +Z, -Z.
+    const faces = [
+      { n: [1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
+      { n: [-1, 0, 0], u: [0, 1, 0], v: [0, 0, 1] },
+      { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+      { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },
+      { n: [0, 0, -1], u: [1, 0, 0], v: [0, 1, 0] },
+    ];
+    for (const f of faces) {
+      const base = skyVerts.length / 3;
+      for (const su of [-1, 1]) for (const sv of [-1, 1]) {
+        skyVerts.push(
+          f.n[0] * SKY_R + f.u[0] * su * SKY_R + f.v[0] * sv * SKY_R,
+          f.n[1] * SKY_R + f.u[1] * su * SKY_R + f.v[1] * sv * SKY_R,
+          f.n[2] * SKY_R + f.u[2] * su * SKY_R + f.v[2] * sv * SKY_R
+        );
+      }
+      skyIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, skyPosBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(skyVerts), gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, skyIdxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(skyIdx), gl.STATIC_DRAW);
+
+    // ---------- roads: unit quad + index (shared by all instances) ----------
+    const ROAD_QUAD = [-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5];
+    const ROAD_QUAD_NRM = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+    const ROAD_QUAD_IDX = [0, 1, 2, 0, 2, 3];
+    const roadQuadBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, roadQuadBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ROAD_QUAD), gl.STATIC_DRAW);
+    const roadQuadNrmBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, roadQuadNrmBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ROAD_QUAD_NRM), gl.STATIC_DRAW);
+    const roadQuadIdxBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, roadQuadIdxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ROAD_QUAD_IDX), gl.STATIC_DRAW);
+
+    const ROAD_WIDTH = { interstate: 14, highway: 11, arterial: 8, collector: 5.5, local: 4 };
+
+    // ---------- vehicle meshes ----------
+    const bodyMesh = DA.renderVehicle.buildBody();
+    const cabinMesh = DA.renderVehicle.buildCabin();
+    const wheelMesh = buildWheelMesh(DA.renderVehicle.BODY.wheelRadius, 0.3, 16);
+
+    function uploadMesh(mesh) {
+      const pos = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, pos);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.STATIC_DRAW);
+      const nrm = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, nrm);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.STATIC_DRAW);
+      const idx = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+      return { pos, nrm, idx, count: mesh.indices.length };
+    }
+    const bodyBuf = uploadMesh(bodyMesh);
+    const cabinBuf = uploadMesh(cabinMesh);
+    const wheelBuf = uploadMesh(wheelMesh);
+
+    // ---------- chunk state ----------
+    const terrainChunks = new Map(); // key -> { pos, nrm, col, idx, count, cx, cy }
+    const roadChunks = new Map();    // key -> { inst, tbuf, sbuf, tint, count }
+
+    function terrainKey(cx, cy) { return cx + "," + cy; }
+
+    function buildTerrainChunk(cx, cy) {
+      const data = world.terrain.chunk(cx, cy);
+      const lod = DA.renderTerrainMesh.lodForDistance(Math.hypot(
+        (cx + 0.5) * CHUNK - camera.position[0],
+        (cy + 0.5) * CHUNK - camera.position[2]
+      ));
+      const step = DA.renderTerrainMesh.LOD_LEVELS[lod].step;
+      const mesh = DA.renderTerrainMesh.buildMesh(data, step);
+      const n = mesh.positions.length / 3;
+      const pos = new Float32Array(mesh.positions);
+      const col = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) {
+        pos[i * 3] += cx * CHUNK;
+        pos[i * 3 + 1] *= heightScale;
+        pos[i * 3 + 2] += cy * CHUNK;
+        const c = terrainColor(mesh.positions[i * 3 + 1], heightScale);
+        col[i * 4] = c[0]; col[i * 4 + 1] = c[1]; col[i * 4 + 2] = c[2]; col[i * 4 + 3] = 1;
+      }
+      const posBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+      const nrmBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, nrmBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.STATIC_DRAW);
+      const colBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, colBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
+      const idxBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+      return { pos: posBuf, nrm: nrmBuf, col: colBuf, idx: idxBuf, count: mesh.indices.length };
+    }
+
+    function buildRoadChunk(cx, cy) {
+      const x0 = cx * CHUNK, x1 = x0 + CHUNK, z0 = cy * CHUNK, z1 = z0 + CHUNK;
+      const segments = [];
+      const edges = world.graph.edges;
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        const a = world.graph.nodes[e.from], b = world.graph.nodes[e.to];
+        const mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2;
+        if (mx < x0 || mx >= x1 || mz < z0 || mz >= z1) continue;
+        segments.push({
+          from: { x: a.x, y: a.y }, to: { x: b.x, y: b.y },
+          length: e.length, class: e.class,
+          width: ROAD_WIDTH[e.class] || 6,
+          surface: { friction: 0.85 },
+          elevation: world.terrain.heightAt(mx, mz) * heightScale,
+        });
+      }
+      const built = DA.renderRoads.buildRoadInstances(segments);
+      const insts = built.instances;
+      if (!insts.length) return null;
+      // Pack [posX, posY, posZ, rotY, scaleX, scaleZ, tint, 0] per instance.
+      const data = new Float32Array(insts.length * 8);
+      for (let i = 0; i < insts.length; i++) {
+        const inst = insts[i];
+        data[i * 8] = inst.position[0];
+        data[i * 8 + 1] = inst.position[1];
+        data[i * 8 + 2] = inst.position[2];
+        data[i * 8 + 3] = inst.angle - Math.PI / 2;
+        data[i * 8 + 4] = inst.length;
+        data[i * 8 + 5] = inst.width;
+        data[i * 8 + 6] = inst.tint;
+        data[i * 8 + 7] = 0;
+      }
+      const tbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, tbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      return { inst: insts, tbuf, count: insts.length };
+    }
+
+    function dropChunk(cx, cy) {
+      const tk = terrainKey(cx, cy);
+      const t = terrainChunks.get(tk);
+      if (t) {
+        gl.deleteBuffer(t.pos); gl.deleteBuffer(t.nrm); gl.deleteBuffer(t.col); gl.deleteBuffer(t.idx);
+        terrainChunks.delete(tk);
+      }
+      const r = roadChunks.get(tk);
+      if (r) {
+        gl.deleteBuffer(r.tbuf);
+        roadChunks.delete(tk);
+      }
+    }
+
+    // ---------- public API ----------
+
+    function resize() {
+      const w = canvas.width, h = canvas.height;
+      gl.viewport(0, 0, w, h);
+      camera.setAspect(w / Math.max(1, h));
+    }
+
+    function update(dt, simState) {
+      // Stream terrain + road chunks around the car.
+      const px = simState.position[0], pz = simState.position[2];
+      const carCx = Math.floor(px / CHUNK), carCy = Math.floor(pz / CHUNK);
+      const loaded = new Set();
+      for (let cx = carCx - LOAD_RADIUS; cx <= carCx + LOAD_RADIUS; cx++) {
+        for (let cy = carCy - LOAD_RADIUS; cy <= carCy + LOAD_RADIUS; cy++) {
+          const k = terrainKey(cx, cy);
+          loaded.add(k);
+          if (!terrainChunks.has(k)) terrainChunks.set(k, buildTerrainChunk(cx, cy));
+          if (!roadChunks.has(k)) {
+            const r = buildRoadChunk(cx, cy);
+            if (r) roadChunks.set(k, r);
+          }
+        }
+      }
+      // Unload chunks far outside the loaded ring.
+      for (const k of Array.from(terrainChunks.keys())) {
+        if (!loaded.has(k)) dropChunk(k.split(",")[0] | 0, k.split(",")[1] | 0);
+      }
+
+      // Chase camera follows the car (sitting on the terrain).
+      const carY = world.terrain.heightAt(px, pz) * heightScale + 0.7;
+      camera.updateChase({ position: [px, carY, pz], heading: simState.heading }, dt);
+    }
+
+    function bindWorldAttribs(posBuf, nrmBuf, colBuf) {
+      const a = worldProg.attributes;
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.enableVertexAttribArray(a.aPos);
+      gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, nrmBuf);
+      gl.enableVertexAttribArray(a.aNormal);
+      gl.vertexAttribPointer(a.aNormal, 3, gl.FLOAT, false, 0, 0);
+      if (colBuf) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, colBuf);
+        gl.enableVertexAttribArray(a.aColor);
+        gl.vertexAttribPointer(a.aColor, 4, gl.FLOAT, false, 0, 0);
+      } else {
+        gl.disableVertexAttribArray(a.aColor);
+      }
+    }
+
+    function setWorldUniforms(carPos) {
+      const u = worldProg.uniforms;
+      const vp = camera.viewProjection();
+      if (u.uProj) gl.uniformMatrix4fv(u.uProj, false, camera.projectionMatrix());
+      if (u.uView) gl.uniformMatrix4fv(u.uView, false, camera.viewMatrix());
+      const p = sky.params();
+      const light = DA.renderLighting.directionalLight(p.sunDir, DA.renderLighting.SUN_INTENSITY);
+      if (u.uLightDir) gl.uniform3fv(u.uLightDir, light.direction);
+      if (u.uSunColor) gl.uniform3fv(u.uSunColor, light.color.map((v) => v * light.intensity));
+      if (u.uAmbient) gl.uniform3fv(u.uAmbient, DA.renderLighting.AMBIENT_COLOR);
+      if (u.uFogColor) gl.uniform3fv(u.uFogColor, p.horizon);
+      if (u.uCarPos) gl.uniform3fv(u.uCarPos, carPos);
+      if (u.uFogNear) gl.uniform1f(u.uFogNear, 260);
+      if (u.uFogFar) gl.uniform1f(u.uFogFar, 1300);
+    }
+
+    function render(simState) {
+      const p = sky.params();
+      const carPos = [
+        simState.position[0],
+        world.terrain.heightAt(simState.position[0], simState.position[2]) * heightScale + 0.7,
+        simState.position[2],
+      ];
+
+      gl.clearColor(p.horizon[0], p.horizon[1], p.horizon[2], 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.CULL_FACE);
+
+      // --- sky dome (depth test off, drawn first) ---
+      gl.disable(gl.DEPTH_TEST);
+      gl.useProgram(skyProg.program);
+      const su = skyProg.uniforms;
+      // Rebuild sky vertex positions around the camera each frame.
+      const verts = [];
+      for (let i = 0; i < skyVerts.length; i += 3) {
+        verts.push(skyVerts[i] + camera.position[0], skyVerts[i + 1] + camera.position[1], skyVerts[i + 2] + camera.position[2]);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, skyPosBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
+      const sa = skyProg.attributes;
+      gl.enableVertexAttribArray(sa.aPosition);
+      gl.vertexAttribPointer(sa.aPosition, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, skyIdxBuf);
+      if (su.uViewProjection) gl.uniformMatrix4fv(su.uViewProjection, false, camera.viewProjection());
+      if (su.uSunPos) gl.uniform3fv(su.uSunPos, p.sunDir);
+      if (su.uSunColor) gl.uniform3fv(su.uSunColor, p.sunColor);
+      if (su.uZenith) gl.uniform3fv(su.uZenith, p.zenith);
+      if (su.uHorizon) gl.uniform3fv(su.uHorizon, p.horizon);
+      if (su.uTimeOfDay) gl.uniform1f(su.uTimeOfDay, p.timeOfDay);
+      if (su.uHaze) gl.uniform1f(su.uHaze, p.haze);
+      gl.drawElements(gl.TRIANGLES, skyIdx.length, gl.UNSIGNED_SHORT, 0);
+      gl.disableVertexAttribArray(sa.aPosition);
+      gl.enable(gl.DEPTH_TEST);
+
+      // --- world ---
+      gl.useProgram(worldProg.program);
+      setWorldUniforms(carPos);
+      const w = worldProg.uniforms;
+      if (w.uInstanced) gl.uniform1i(w.uInstanced, 0);
+
+      // Terrain chunks.
+      for (const chunk of terrainChunks.values()) {
+        bindWorldAttribs(chunk.pos, chunk.nrm, chunk.col);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, chunk.idx);
+        if (w.uModel) gl.uniformMatrix4fv(w.uModel, false, DA.math.M4.identity());
+        gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
+      }
+
+      // Roads: instanced quads, one draw per chunk.
+      const a = worldProg.attributes;
+      gl.bindBuffer(gl.ARRAY_BUFFER, roadQuadBuf);
+      gl.enableVertexAttribArray(a.aPos);
+      gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, roadQuadNrmBuf);
+      gl.enableVertexAttribArray(a.aNormal);
+      gl.vertexAttribPointer(a.aNormal, 3, gl.FLOAT, false, 0, 0);
+      gl.disableVertexAttribArray(a.aColor);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, roadQuadIdxBuf);
+      for (const chunk of roadChunks.values()) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, chunk.tbuf);
+        const stride = 8 * 4;
+        gl.enableVertexAttribArray(a.aInstPos);
+        gl.vertexAttribPointer(a.aInstPos, 3, gl.FLOAT, false, stride, 0);
+        gl.vertexAttribDivisor(a.aInstPos, 1);
+        gl.enableVertexAttribArray(a.aInstRotY);
+        gl.vertexAttribPointer(a.aInstRotY, 1, gl.FLOAT, false, stride, 3 * 4);
+        gl.vertexAttribDivisor(a.aInstRotY, 1);
+        gl.enableVertexAttribArray(a.aInstScale);
+        gl.vertexAttribPointer(a.aInstScale, 2, gl.FLOAT, false, stride, 4 * 4);
+        gl.vertexAttribDivisor(a.aInstScale, 1);
+        gl.enableVertexAttribArray(a.aInstTint);
+        gl.vertexAttribPointer(a.aInstTint, 1, gl.FLOAT, false, stride, 6 * 4);
+        gl.vertexAttribDivisor(a.aInstTint, 1);
+        if (w.uInstanced) gl.uniform1i(w.uInstanced, 1);
+        gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, chunk.count);
+      }
+      gl.vertexAttribDivisor(a.aInstPos, 0);
+      gl.vertexAttribDivisor(a.aInstRotY, 0);
+      gl.vertexAttribDivisor(a.aInstScale, 0);
+      gl.vertexAttribDivisor(a.aInstTint, 0);
+
+      // Vehicle: body + cabin + wheels with per-frame transforms.
+      const heading = simState.heading;
+      const meshRot = heading + Math.PI / 2;
+      const carM = DA.math.M4.translate(DA.math.M4.rotateY(DA.math.M4.identity(), meshRot), carPos);
+      drawMeshTinted(bodyBuf, carM, [0.75, 0.2, 0.2]);
+      drawMeshTinted(cabinBuf, carM, [0.45, 0.62, 0.88]);
+      const wheels = DA.renderVehicle.wheelPositions();
+      const spin = DA.renderVehicle.wheelAngle(simState.speed, 1);
+      for (const wheel of wheels) {
+        const local = DA.math.M4.translate(rotX(DA.math.M4.identity(), spin), [wheel.x, wheel.y, wheel.z]);
+        const m = DA.math.M4.multiply(carM, local);
+        drawMeshTinted(wheelBuf, m, [0.08, 0.08, 0.1]);
+      }
+    }
+
+    // Draw a static mesh with a flat color. Uses a tiny color buffer bound
+    // per draw (one 4-float buffer shared, updated per color).
+    const tintBuf = gl.createBuffer();
+    function drawMeshTinted(buf, model, color) {
+      const a = worldProg.attributes;
+      gl.bindBuffer(gl.ARRAY_BUFFER, tintBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([color[0], color[1], color[2], 1]), gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(a.aColor);
+      gl.vertexAttribPointer(a.aColor, 4, gl.FLOAT, false, 0, 0);
+      const w = worldProg.uniforms;
+      if (w.uModel) gl.uniformMatrix4fv(w.uModel, false, model);
+      if (w.uInstanced) gl.uniform1i(w.uInstanced, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf.pos);
+      gl.enableVertexAttribArray(a.aPos);
+      gl.vertexAttribPointer(a.aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf.nrm);
+      gl.enableVertexAttribArray(a.aNormal);
+      gl.vertexAttribPointer(a.aNormal, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.idx);
+      gl.drawElements(gl.TRIANGLES, buf.count, gl.UNSIGNED_INT, 0);
+    }
+
+    function dispose() {
+      const all = [skyPosBuf, skyIdxBuf, roadQuadBuf, roadQuadNrmBuf, roadQuadIdxBuf, tintBuf,
+        bodyBuf.pos, bodyBuf.nrm, bodyBuf.idx, cabinBuf.pos, cabinBuf.nrm, cabinBuf.idx,
+        wheelBuf.pos, wheelBuf.nrm, wheelBuf.idx];
+      for (const chunk of terrainChunks.values()) all.push(chunk.pos, chunk.nrm, chunk.col, chunk.idx);
+      for (const chunk of roadChunks.values()) all.push(chunk.tbuf);
+      for (const b of all) gl.deleteBuffer(b);
+      shaders.dispose();
+    }
+
+    resize();
+    return { update, render, resize, dispose, camera };
+  }
+
+  return { create3DScene, WORLD_VERT, WORLD_FRAG, SKY_VERT, SKY_FRAG };
+})();
+
+
 /* ===== src/render/hud.js ===== */
 // Drive America — canvas HUD and DOM overlay rendering (task 3.8.1.1).
 // Canvas HUD drawing primitives, DOM overlay management, and the widget
@@ -10910,10 +11460,12 @@ DA.perf_adaptive = (function () {
 
 /* ===== src/main.js ===== */
 // Drive America — main entry and orchestration (deployed playable build).
-// Boots the procedural world (road network, terrain, districts), wires the
-// fixed-timestep vehicle simulation, and renders a playable top-down driving
-// view on Canvas 2D. The boot screen shows progress while the world generates,
-// then hands off to the game loop. Controls: Arrow keys / WASD, R to restart.
+// Boots the procedural world and starts a driving game. The preferred view
+// is the 3D chase-camera scene (WebGL2). If WebGL2 is unavailable or the 3D
+// scene fails for any reason, the game falls back to the Canvas 2D top-down
+// view — the site always shows a working game. Controls: Arrow keys / WASD,
+// R to restart. The boot screen shows progress while the world generates,
+// then hands off to the game loop.
 DA.main = (function () {
   "use strict";
 
@@ -10923,7 +11475,9 @@ DA.main = (function () {
     var WORLD_SEED = DA.rng.hashSeed("drive-america-demo");
     var region = 1200;
 
-    var terrain = DA.terrain.create(WORLD_SEED, 64, 8);
+    // Resolution 33 gives the 3D terrain meshes enough detail; the 2D view
+    // samples the same field for its elevation tint.
+    var terrain = DA.terrain.create(WORLD_SEED, 64, 33);
     var graph = DA.roadGraph.create(WORLD_SEED, region).generate();
     var districts = DA.districts.create(WORLD_SEED, terrain, null);
 
@@ -10934,15 +11488,13 @@ DA.main = (function () {
     var gridW = Math.ceil(region / cell), gridH = gridW;
     var roadGrid = new Float32Array(gridW * gridH);
     roadGrid.fill(Infinity);
-    var maxSeg = 0;
     for (var i = 0; i < graph.edges.length; i++) {
       var e = graph.edges[i];
       var a = graph.nodes[e.from], b = graph.nodes[e.to];
-      if (e.length > maxSeg) maxSeg = e.length;
       roadGrid[Math.floor((a.x + half) / cell) * gridW + Math.floor((a.y + half) / cell)] = 0;
       roadGrid[Math.floor((b.x + half) / cell) * gridW + Math.floor((b.y + half) / cell)] = 0;
     }
-    // Propagate: approximate distance field via two passes (cheap BFS-ish).
+    // Distance field via two passes.
     var pass = function () {
       for (var y = 0; y < gridH; y++) {
         for (var x = 0; x < gridW; x++) {
@@ -10979,75 +11531,58 @@ DA.main = (function () {
     };
   }
 
-  // ---------- game ----------
+  // ---------- shared game plumbing ----------
 
   // Heading so the sim's forward vector (-sin h, -cos h) points along (dx, dy).
   function headingForDirection(dx, dy) {
     return Math.atan2(-dx, -dy);
   }
 
-  function createGame(root, world) {
-    var canvas = document.getElementById("da-canvas");
-    var ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-
-    // Pick a start node and a far-away destination node.
-    var nodes = world.graph.nodes;
-    var start = nodes[Math.floor(nodes.length * 0.25)];
-    var goal = null, bestD = -1;
-    for (var i = 0; i < nodes.length; i += 7) {
-      var dx = nodes[i].x - start.x, dy = nodes[i].y - start.y;
-      var d = dx * dx + dy * dy;
-      if (d > bestD) { bestD = d; goal = nodes[i]; }
-    }
-
-    var sim = DA.vehicleSim.createSim({
+  function makeSim(world) {
+    return DA.vehicleSim.createSim({
       timestep: 1 / 120,
       maxSubsteps: 8,
-      // Arcade-drivable demo tuning: gentler full-lock steer and stronger
-      // brakes than the physics defaults (which are validation-oriented).
+      // Arcade-drivable tuning: gentler full-lock steer and stronger brakes
+      // than the physics defaults (which are validation-oriented).
       vehicleParams: { mass: 1500, maxSteerAngle: 0.3, brakePower: 6500 },
       world: world,
     });
-    // Drop the car on the start node heading along its first road.
+  }
+
+  function placeOnRoad(sim, world) {
+    var nodes = world.graph.nodes;
+    var start = nodes[Math.floor(nodes.length * 0.25)];
     sim.state.position = [start.x, 0, start.y];
     var incident = world.graph.edgesOf(start.id);
     if (incident.length) {
       var other = incident[0].from === start.id ? world.graph.nodes[incident[0].to] : world.graph.nodes[incident[0].from];
       sim.state.heading = headingForDirection(other.x - start.x, other.y - start.y);
     }
-
-    var state = {
-      root: root, canvas: canvas, ctx: ctx, sim: sim, world: world,
-      start: start, goal: goal,
-      accumulator: 0, lastMs: 0, raf: 0,
-      running: true,
-      distance: 0, maxSpeed: 0,
-      arrived: false,
-      keys: {},
-      touch: { throttle: 0, brake: 0, steer: 0 },
-      dpr: Math.min(window.devicePixelRatio || 1, 2),
-      viewport: { w: 0, h: 0 },
-      fog: 0,
-    };
-    resize(state);
-    wireInput(state);
-    return state;
+    return start;
   }
 
-  function resize(g) {
-    var rect = g.canvas.getBoundingClientRect();
-    var w = Math.max(320, rect.width || window.innerWidth);
-    var h = Math.max(240, rect.height || window.innerHeight);
-    g.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    g.canvas.width = Math.floor(w * g.dpr);
-    g.canvas.height = Math.floor(h * g.dpr);
-    g.viewport.w = w; g.viewport.h = h;
-    g.canvas.style.width = w + "px";
-    g.canvas.style.height = h + "px";
+  function pickGoal(world, start) {
+    var nodes = world.graph.nodes;
+    var goal = null, bestD = -1;
+    for (var i = 0; i < nodes.length; i += 7) {
+      var dx = nodes[i].x - start.x, dy = nodes[i].y - start.y;
+      var d = dx * dx + dy * dy;
+      if (d > bestD) { bestD = d; goal = nodes[i]; }
+    }
+    return goal;
   }
 
-  // ---------- input ----------
+  function resizeCanvas(canvas, w, h, dpr) {
+    var rect = canvas.getBoundingClientRect();
+    var cw = Math.max(320, rect.width || w);
+    var ch = Math.max(240, rect.height || h);
+    var dp = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(cw * dp);
+    canvas.height = Math.floor(ch * dp);
+    canvas.style.width = cw + "px";
+    canvas.style.height = ch + "px";
+    return { w: cw, h: ch, dpr: dp };
+  }
 
   function wireInput(g) {
     window.addEventListener("keydown", function (ev) {
@@ -11059,7 +11594,6 @@ DA.main = (function () {
     window.addEventListener("keyup", function (ev) { g.keys[ev.key] = false; });
 
     // Touch controls: left half steers, right half drives.
-    var steerZone = { x: null };
     g.canvas.addEventListener("touchstart", touchMove, { passive: false });
     g.canvas.addEventListener("touchmove", touchMove, { passive: false });
     g.canvas.addEventListener("touchend", touchEnd, { passive: false });
@@ -11085,22 +11619,7 @@ DA.main = (function () {
       g.keys = {};
       g.touch.steer = 0; g.touch.throttle = 0; g.touch.brake = 0;
     });
-    window.addEventListener("resize", function () { resize(g); });
-  }
-
-  function restart(g) {
-    var start = g.world.graph.nodes[Math.floor(g.world.graph.nodes.length * 0.25)];
-    g.sim.state.position = [start.x, 0, start.y];
-    var incident = g.world.graph.edgesOf(start.id);
-    if (incident.length) {
-      var other = incident[0].from === start.id ? g.world.graph.nodes[incident[0].to] : g.world.graph.nodes[incident[0].from];
-      g.sim.state.heading = headingForDirection(other.x - start.x, other.y - start.y);
-    }
-    DA.vehicleSim.reset(g.sim);
-    g.accumulator = 0;
-    g.distance = 0;
-    g.maxSpeed = 0;
-    g.arrived = false;
+    window.addEventListener("resize", function () { g.resize(); });
   }
 
   function readInput(g) {
@@ -11118,9 +11637,7 @@ DA.main = (function () {
     };
   }
 
-  // ---------- update ----------
-
-  function update(g, dt) {
+  function stepSim(g, dt) {
     if (g.arrived) return;
     var input = readInput(g);
     g.accumulator += dt;
@@ -11130,7 +11647,7 @@ DA.main = (function () {
       g.accumulator -= g.sim.timestep;
       steps++;
     }
-    if (steps >= g.sim.maxSubsteps) g.accumulator = 0; // avoid spiral of death
+    if (steps >= g.sim.maxSubsteps) g.accumulator = 0;
 
     var s = g.sim.state;
     var px = s.position[0], py = s.position[2];
@@ -11140,7 +11657,6 @@ DA.main = (function () {
     g.distance += Math.sqrt((px - prevX) * (px - prevX) + (py - prevY) * (py - prevY));
     if (s.speed > g.maxSpeed) g.maxSpeed = s.speed;
 
-    // Destination check.
     if (g.goal) {
       var gdx = g.goal.x - px, gdy = g.goal.y - py;
       if (Math.sqrt(gdx * gdx + gdy * gdy) < 18) {
@@ -11150,153 +11666,25 @@ DA.main = (function () {
     }
   }
 
-  // ---------- render ----------
-
-  var ROAD_CLASSES = ["interstate", "highway", "arterial", "collector", "local"];
-
-  var ROAD_STYLE = {
-    interstate: { width: 16, color: "#2f3a4a" },
-    highway: { width: 12, color: "#34404e" },
-    arterial: { width: 8, color: "#3a4453" },
-    collector: { width: 5, color: "#414c5c" },
-    local: { width: 3, color: "#4a5466" },
-  };
-
-  function worldToScreen(g, wx, wy) {
-    var cx = g.viewport.w / 2, cy = g.viewport.h / 2;
-    var s = g.camScale;
-    return [cx + (wx - g.camX) * s, cy + (wy - g.camY) * s];
+  function restart(g) {
+    var start = placeOnRoad(g.sim, g.world);
+    DA.vehicleSim.reset(g.sim);
+    g.sim.state.position = [start.x, 0, start.y];
+    var incident = g.world.graph.edgesOf(start.id);
+    if (incident.length) {
+      var other = incident[0].from === start.id ? g.world.graph.nodes[incident[0].to] : g.world.graph.nodes[incident[0].from];
+      g.sim.state.heading = headingForDirection(other.x - start.x, other.y - start.y);
+    }
+    g.accumulator = 0;
+    g.distance = 0;
+    g.maxSpeed = 0;
+    g.arrived = false;
+    g._prevX = undefined; g._prevY = undefined;
   }
 
-  function render(g) {
-    var ctx = g.ctx;
-    var W = g.viewport.w, H = g.viewport.h;
-    var s = g.sim.state;
-    g.camX = s.position[0];
-    g.camY = s.position[2];
-    // Scale so the road network reads well at street speed.
-    g.camScale = Math.max(0.45, Math.min(1.6, 55 / (Math.sqrt(W * H) / 26)));
-    var viewRadius = Math.max(W, H) / g.camScale / 2 + 120;
+  // ---------- HUD (shared by both views) ----------
 
-    // Background: terrain elevation tint.
-    var terrain = g.world.terrain;
-    ctx.fillStyle = "#141a16";
-    ctx.fillRect(0, 0, W, H);
-    var step = 26;
-    var x0 = Math.floor((g.camX - W / 2 / g.camScale) / step) * step;
-    var y0 = Math.floor((g.camY - H / 2 / g.camScale) / step) * step;
-    var x1 = g.camX + W / 2 / g.camScale + step;
-    var y1 = g.camY + H / 2 / g.camScale + step;
-    for (var bx = x0; bx < x1; bx += step) {
-      for (var by = y0; by < y1; by += step) {
-        var h = terrain.heightAt(bx, by);
-        var t = Math.max(0, Math.min(1, h / 40));
-        var r = 18 + t * 22, gg = 34 + t * 18, b = 22 + t * 14;
-        ctx.fillStyle = "rgb(" + Math.floor(r) + "," + Math.floor(gg) + "," + Math.floor(b) + ")";
-        var p = worldToScreen(g, bx, by);
-        ctx.fillRect(p[0], p[1], step * g.camScale + 2, step * g.camScale + 2);
-      }
-    }
-
-    // Buildings in urban areas.
-    var districts = g.world.districts;
-    var rect = g.canvas.getBoundingClientRect();
-    var built = 0;
-    for (var bxi = -2; bxi <= 2; bxi++) {
-      for (var byi = -2; byi <= 2; byi++) {
-        var cxg = Math.floor((g.camX + bxi * 130) / 64), cyg = Math.floor((g.camY + byi * 130) / 64);
-        var blds = districts.generateChunk(cxg, cyg, 64, g.world.isRoad);
-        for (var bi = 0; bi < blds.length && built < 400; bi++, built++) {
-          var b = blds[bi];
-          if (Math.abs(b.x - g.camX) > viewRadius || Math.abs(b.y - g.camY) > viewRadius) continue;
-          var p0 = worldToScreen(g, b.x, b.y);
-          var p1 = worldToScreen(g, b.x + b.width, b.y + b.depth);
-          var tone = b.type === "residential" ? "#3b4a3f" : b.type === "commercial" ? "#4a4450" : "#46464a";
-          ctx.fillStyle = tone;
-          ctx.fillRect(p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1]);
-        }
-      }
-    }
-
-    // Roads: draw edges whose midpoint is in view, thicker classes first.
-    var edges = g.world.graph.edges;
-    for (var lv = 0; lv < ROAD_CLASSES.length; lv++) {
-      ctx.lineWidth = Math.max(1, ROAD_STYLE[ROAD_CLASSES[lv]].width * g.camScale * 0.9);
-      ctx.strokeStyle = ROAD_STYLE[ROAD_CLASSES[lv]].color;
-      ctx.beginPath();
-      for (var ei = 0; ei < edges.length; ei++) {
-        var e = edges[ei];
-        if (e.level !== lv) continue;
-        var a = g.world.graph.nodes[e.from], b = g.world.graph.nodes[e.to];
-        if (Math.abs((a.x + b.x) / 2 - g.camX) > viewRadius || Math.abs((a.y + b.y) / 2 - g.camY) > viewRadius) continue;
-        var pA = worldToScreen(g, a.x, a.y), pB = worldToScreen(g, b.x, b.y);
-        ctx.moveTo(pA[0], pA[1]);
-        ctx.lineTo(pB[0], pB[1]);
-      }
-      ctx.stroke();
-    }
-    // Center dashes on interstates/highways for readability.
-    ctx.setLineDash([10 * g.camScale, 12 * g.camScale]);
-    ctx.lineWidth = Math.max(1, 1.5 * g.camScale);
-    ctx.strokeStyle = "rgba(220, 220, 180, 0.5)";
-    ctx.beginPath();
-    for (var ei2 = 0; ei2 < edges.length; ei2++) {
-      var e2 = edges[ei2];
-      if (e2.level > 1) continue;
-      var a2 = g.world.graph.nodes[e2.from], b2 = g.world.graph.nodes[e2.to];
-      if (Math.abs((a2.x + b2.x) / 2 - g.camX) > viewRadius || Math.abs((a2.y + b2.y) / 2 - g.camY) > viewRadius) continue;
-      var pA2 = worldToScreen(g, a2.x, a2.y), pB2 = worldToScreen(g, b2.x, b2.y);
-      ctx.moveTo(pA2[0], pA2[1]);
-      ctx.lineTo(pB2[0], pB2[1]);
-    }
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Start and goal markers.
-    drawMarker(g, g.start, "#7ee08a", "START");
-    if (g.goal) drawMarker(g, g.goal, "#ffd166", "GOAL");
-
-    // The car. Canvas rotate(θ) maps local +x to screen (cos θ, sin θ);
-    // world forward is (-sin h, -cos h), so θ = 3π/2 − h points the
-    // windshield along the direction of travel.
-    var cs = worldToScreen(g, s.position[0], s.position[2]);
-    ctx.save();
-    ctx.translate(cs[0], cs[1]);
-    ctx.rotate(Math.PI * 1.5 - s.heading);
-    ctx.fillStyle = "#e8e8ef";
-    ctx.strokeStyle = "#1c2230";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(-13 * g.camScale, -7 * g.camScale, 26 * g.camScale, 14 * g.camScale, 4 * g.camScale)
-      : ctx.rect(-13 * g.camScale, -7 * g.camScale, 26 * g.camScale, 14 * g.camScale);
-    ctx.fill();
-    ctx.stroke();
-    // Windshield (front).
-    ctx.fillStyle = "#9fd0e8";
-    ctx.fillRect(2 * g.camScale, -5 * g.camScale, 5 * g.camScale, 10 * g.camScale);
-    ctx.restore();
-  }
-
-  function drawMarker(g, node, color, label) {
-    var p = worldToScreen(g, node.x, node.y);
-    var r = 7 * g.camScale;
-    g.ctx.beginPath();
-    g.ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
-    g.ctx.fillStyle = color;
-    g.ctx.fill();
-    g.ctx.lineWidth = 2;
-    g.ctx.strokeStyle = "rgba(0,0,0,0.5)";
-    g.ctx.stroke();
-    g.ctx.fillStyle = color;
-    g.ctx.font = "bold 11px system-ui, sans-serif";
-    g.ctx.textAlign = "center";
-    g.ctx.fillText(label, p[0], p[1] - r - 6);
-  }
-
-  // ---------- HUD ----------
-
-  function drawHUD(g) {
-    var ctx = g.ctx;
+  function drawHUD(g, ctx) {
     var s = g.sim.state;
     var W = g.viewport.w;
     var kmh = s.speed * 3.6;
@@ -11333,16 +11721,281 @@ DA.main = (function () {
     }
   }
 
+  // ---------- 3D view ----------
+
+  function createGame3D(root, world, canvas, hudCanvas) {
+    var ctx3d = DA.renderGL.createContext(canvas);
+    if (!ctx3d.ok) throw new Error(ctx3d.reason || "WebGL2 unavailable");
+    var gl = ctx3d.gl;
+
+    var scene = DA.renderScene.create3DScene({
+      gl: gl, canvas: canvas, world: world,
+      shaderManager: new DA.renderShader.ShaderManager(gl),
+      camera: DA.renderCamera.create(),
+    });
+
+    var sim = makeSim(world);
+    var start = placeOnRoad(sim, world);
+
+    var g = {
+      mode: "3d", scene: scene, gl: gl, canvas: canvas, hudCanvas: hudCanvas,
+      sim: sim, world: world, start: start, goal: pickGoal(world, start),
+      accumulator: 0, lastMs: 0, raf: 0, running: true,
+      distance: 0, maxSpeed: 0, arrived: false,
+      keys: {}, touch: { throttle: 0, brake: 0, steer: 0 },
+      viewport: { w: 0, h: 0 },
+      emitter: DA.game.emitter,
+    };
+
+    g.resize = function () {
+      var v = resizeCanvas(canvas, window.innerWidth, window.innerHeight);
+      g.viewport = v;
+      if (hudCanvas) {
+        var hv = resizeCanvas(hudCanvas, window.innerWidth, window.innerHeight);
+        g.hudViewport = hv;
+      }
+      scene.resize();
+    };
+    g.resize();
+
+    wireInput(g);
+
+    g.update = function (dt) {
+      stepSim(g, dt);
+      if (!g.arrived) scene.update(dt, g.sim.state);
+    };
+    g.render = function () {
+      scene.render(g.sim.state);
+    };
+    g.drawHUD = function () {
+      if (hudCanvas) drawHUD(g, hudCanvas.getContext("2d"));
+    };
+    g.dispose = function () {
+      try { scene.dispose(); } catch (e) { /* best effort */ }
+    };
+    return g;
+  }
+
+  // ---------- 2D top-down view (fallback / no-WebGL path) ----------
+
+  var ROAD_CLASSES = ["interstate", "highway", "arterial", "collector", "local"];
+
+  var ROAD_STYLE = {
+    interstate: { width: 16, color: "#2f3a4a" },
+    highway: { width: 12, color: "#34404e" },
+    arterial: { width: 8, color: "#3a4453" },
+    collector: { width: 5, color: "#414c5c" },
+    local: { width: 3, color: "#4a5466" },
+  };
+
+  function createGame2D(root, world, canvas) {
+    var ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("2D canvas unavailable");
+
+    var sim = makeSim(world);
+    var start = placeOnRoad(sim, world);
+
+    var g = {
+      mode: "2d", canvas: canvas, ctx: ctx,
+      sim: sim, world: world, start: start, goal: pickGoal(world, start),
+      accumulator: 0, lastMs: 0, raf: 0, running: true,
+      distance: 0, maxSpeed: 0, arrived: false,
+      keys: {}, touch: { throttle: 0, brake: 0, steer: 0 },
+      viewport: { w: 0, h: 0 },
+      emitter: DA.game.emitter,
+    };
+
+    g.resize = function () {
+      var v = resizeCanvas(canvas, window.innerWidth, window.innerHeight);
+      g.viewport = v;
+      g.dpr = v.dpr;
+    };
+    g.resize();
+
+    wireInput(g);
+
+    g.update = function (dt) { stepSim(g, dt); };
+    g.render = function () { render2D(g); };
+    g.drawHUD = function () { drawHUD(g, g.ctx); };
+    g.dispose = function () {};
+    return g;
+  }
+
+  function worldToScreen(g, wx, wy) {
+    var cx = g.viewport.w / 2, cy = g.viewport.h / 2;
+    var s = g.camScale;
+    return [cx + (wx - g.camX) * s, cy + (wy - g.camY) * s];
+  }
+
+  function render2D(g) {
+    var ctx = g.ctx;
+    var W = g.viewport.w, H = g.viewport.h;
+    var s = g.sim.state;
+    g.camX = s.position[0];
+    g.camY = s.position[2];
+    g.camScale = Math.max(0.45, Math.min(1.6, 55 / (Math.sqrt(W * H) / 26)));
+    var viewRadius = Math.max(W, H) / g.camScale / 2 + 120;
+
+    // Background: terrain elevation tint.
+    var terrain = g.world.terrain;
+    ctx.fillStyle = "#141a16";
+    ctx.fillRect(0, 0, W, H);
+    var step = 26;
+    var x0 = Math.floor((g.camX - W / 2 / g.camScale) / step) * step;
+    var y0 = Math.floor((g.camY - H / 2 / g.camScale) / step) * step;
+    var x1 = g.camX + W / 2 / g.camScale + step;
+    var y1 = g.camY + H / 2 / g.camScale + step;
+    for (var bx = x0; bx < x1; bx += step) {
+      for (var by = y0; by < y1; by += step) {
+        var h = terrain.heightAt(bx, by);
+        var t = Math.max(0, Math.min(1, h / 40));
+        var r = 18 + t * 22, gg = 34 + t * 18, b = 22 + t * 14;
+        ctx.fillStyle = "rgb(" + Math.floor(r) + "," + Math.floor(gg) + "," + Math.floor(b) + ")";
+        var p = worldToScreen(g, bx, by);
+        ctx.fillRect(p[0], p[1], step * g.camScale + 2, step * g.camScale + 2);
+      }
+    }
+
+    // Buildings in urban areas.
+    var districts = g.world.districts;
+    var built = 0;
+    for (var bxi = -2; bxi <= 2; bxi++) {
+      for (var byi = -2; byi <= 2; byi++) {
+        var cxg = Math.floor((g.camX + bxi * 130) / 64), cyg = Math.floor((g.camY + byi * 130) / 64);
+        var blds = districts.generateChunk(cxg, cyg, 64, g.world.isRoad);
+        for (var bi = 0; bi < blds.length && built < 400; bi++, built++) {
+          var b = blds[bi];
+          if (Math.abs(b.x - g.camX) > viewRadius || Math.abs(b.y - g.camY) > viewRadius) continue;
+          var p0 = worldToScreen(g, b.x, b.y);
+          var p1 = worldToScreen(g, b.x + b.width, b.y + b.depth);
+          var tone = b.type === "residential" ? "#3b4a3f" : b.type === "commercial" ? "#4a4450" : "#46464a";
+          ctx.fillStyle = tone;
+          ctx.fillRect(p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1]);
+        }
+      }
+    }
+
+    // Roads.
+    var edges = g.world.graph.edges;
+    for (var lv = 0; lv < ROAD_CLASSES.length; lv++) {
+      ctx.lineWidth = Math.max(1, ROAD_STYLE[ROAD_CLASSES[lv]].width * g.camScale * 0.9);
+      ctx.strokeStyle = ROAD_STYLE[ROAD_CLASSES[lv]].color;
+      ctx.beginPath();
+      for (var ei = 0; ei < edges.length; ei++) {
+        var e = edges[ei];
+        if (e.level !== lv) continue;
+        var a = g.world.graph.nodes[e.from], b2 = g.world.graph.nodes[e.to];
+        if (Math.abs((a.x + b2.x) / 2 - g.camX) > viewRadius || Math.abs((a.y + b2.y) / 2 - g.camY) > viewRadius) continue;
+        var pA = worldToScreen(g, a.x, a.y), pB = worldToScreen(g, b2.x, b2.y);
+        ctx.moveTo(pA[0], pA[1]);
+        ctx.lineTo(pB[0], pB[1]);
+      }
+      ctx.stroke();
+    }
+    // Center dashes on interstates/highways.
+    ctx.setLineDash([10 * g.camScale, 12 * g.camScale]);
+    ctx.lineWidth = Math.max(1, 1.5 * g.camScale);
+    ctx.strokeStyle = "rgba(220, 220, 180, 0.5)";
+    ctx.beginPath();
+    for (var ei2 = 0; ei2 < edges.length; ei2++) {
+      var e2 = edges[ei2];
+      if (e2.level > 1) continue;
+      var a2 = g.world.graph.nodes[e2.from], b3 = g.world.graph.nodes[e2.to];
+      if (Math.abs((a2.x + b3.x) / 2 - g.camX) > viewRadius || Math.abs((a2.y + b3.y) / 2 - g.camY) > viewRadius) continue;
+      var pA2 = worldToScreen(g, a2.x, a2.y), pB2 = worldToScreen(g, b3.x, b3.y);
+      ctx.moveTo(pA2[0], pA2[1]);
+      ctx.lineTo(pB2[0], pB2[1]);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    drawMarker(g, g.start, "#7ee08a", "START");
+    if (g.goal) drawMarker(g, g.goal, "#ffd166", "GOAL");
+
+    // The car. Canvas rotate(θ) maps local +x to screen (cos θ, sin θ);
+    // world forward is (-sin h, -cos h), so θ = 3π/2 − h.
+    var cs = worldToScreen(g, s.position[0], s.position[2]);
+    ctx.save();
+    ctx.translate(cs[0], cs[1]);
+    ctx.rotate(Math.PI * 1.5 - s.heading);
+    ctx.fillStyle = "#e8e8ef";
+    ctx.strokeStyle = "#1c2230";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(-13 * g.camScale, -7 * g.camScale, 26 * g.camScale, 14 * g.camScale, 4 * g.camScale);
+    else ctx.rect(-13 * g.camScale, -7 * g.camScale, 26 * g.camScale, 14 * g.camScale);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#9fd0e8";
+    ctx.fillRect(2 * g.camScale, -5 * g.camScale, 5 * g.camScale, 10 * g.camScale);
+    ctx.restore();
+  }
+
+  function drawMarker(g, node, color, label) {
+    var p = worldToScreen(g, node.x, node.y);
+    var r = 7 * g.camScale;
+    g.ctx.beginPath();
+    g.ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+    g.ctx.fillStyle = color;
+    g.ctx.fill();
+    g.ctx.lineWidth = 2;
+    g.ctx.strokeStyle = "rgba(0,0,0,0.5)";
+    g.ctx.stroke();
+    g.ctx.fillStyle = color;
+    g.ctx.font = "bold 11px system-ui, sans-serif";
+    g.ctx.textAlign = "center";
+    g.ctx.fillText(label, p[0], p[1] - r - 6);
+  }
+
   // ---------- loop ----------
 
-  function loop(g, now) {
-    if (!g.running) return;
+  // The 3D path must never leave the user with a dead screen: on any
+  // runtime failure, fall back to the 2D view.
+  var g3dHudUsed = false;
+
+  function loop(holder, now) {
+    var g = holder.game;
+    if (!g || !g.running) return;
     var dt = g.lastMs ? Math.min(0.05, (now - g.lastMs) / 1000) : 0;
     g.lastMs = now;
-    update(g, dt);
-    render(g);
-    drawHUD(g);
-    g.raf = requestAnimationFrame(function (t) { loop(g, t); });
+    try {
+      g.update(dt);
+      g.render();
+      g.drawHUD();
+    } catch (err) {
+      // The 3D path must never leave the user with a dead screen: on any
+      // runtime failure, fall back to the 2D view.
+      if (g.mode === "3d") {
+        try { console.warn("3D view failed, falling back to 2D:", err); g.dispose(); } catch (e2) { /* ignore */ }
+        holder.game = build2DFallback(holder.root, holder.world);
+      } else {
+        throw err;
+      }
+    }
+    var next = holder.game;
+    next.raf = requestAnimationFrame(function (t) { loop(holder, t); });
+  }
+
+  function build2DFallback(root, world) {
+    var canvas = document.getElementById("da-canvas");
+    if (!canvas || canvas.getContext("webgl2")) {
+      // canvas exists but is a WebGL canvas; rebuild a 2D canvas in its place
+      if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      canvas = document.createElement("canvas");
+      canvas.id = "da-canvas";
+      root.appendChild(canvas);
+    }
+    var hud = document.getElementById("da-hud");
+    if (hud && hud.parentNode && g3dHudUsed) hud.parentNode.removeChild(hud);
+    g3dHudUsed = false;
+    try {
+      var game = createGame2D(root, world, canvas);
+      DA.game.demo = game;
+      return game;
+    } catch (e) {
+      console.error("2D fallback failed:", e);
+      return null;
+    }
   }
 
   // ---------- boot ----------
@@ -11374,7 +12027,6 @@ DA.main = (function () {
 
     setProgress(10, "Loading core systems…");
 
-    // Generate the world (deterministic from the seed).
     var world = null, err = null;
     try {
       world = buildWorld();
@@ -11395,29 +12047,49 @@ DA.main = (function () {
       return;
     }
 
+    // Replace the boot screen with the game canvas (+ HUD overlay).
+    bootEl.classList.add("done");
+    setTimeout(function () { if (bootEl.parentNode) bootEl.parentNode.removeChild(bootEl); }, 400);
+
     var canvas = document.getElementById("da-canvas");
     if (!canvas) {
       canvas = document.createElement("canvas");
       canvas.id = "da-canvas";
       root.appendChild(canvas);
     }
-    var game = createGame(root, world);
-    if (!game) {
-      if (status) status.textContent = "This browser does not support 2D canvas rendering.";
-      return;
+    var hudCanvas = document.getElementById("da-hud");
+    if (!hudCanvas) {
+      hudCanvas = document.createElement("canvas");
+      hudCanvas.id = "da-hud";
+      root.appendChild(hudCanvas);
     }
-    game.emitter = DA.game.emitter;
+
+    var game = null;
+    // Prefer the 3D chase-camera view; fall back to 2D on any failure.
+    try {
+      game = createGame3D(root, world, canvas, hudCanvas);
+      g3dHudUsed = true;
+      DA.game.mode = "3d";
+    } catch (e3d) {
+      console.warn("3D view unavailable, using 2D view:", e3d && e3d.message ? e3d.message : e3d);
+      // The canvas may already hold a WebGL context; build2DFallback swaps
+      // in a fresh 2D-capable canvas.
+      game = build2DFallback(root, world);
+      if (!game) {
+        if (status) status.textContent = "This browser cannot run the game: " + (e3d && e3d.message ? e3d.message : e3d);
+        return;
+      }
+      DA.game.mode = "2d";
+    }
+
     DA.game.demo = game;
     DA.game.world = world;
-
-    // Replace the boot screen with the playable canvas.
-    bootEl.classList.add("done");
-    setTimeout(function () { if (bootEl.parentNode) bootEl.parentNode.removeChild(bootEl); }, 400);
-    loop(game, 0);
+    var holder = { game: game, root: root, world: world };
+    loop(holder, 0);
   }
 
   DA.boot = boot;
-  return { boot: boot, buildWorld: buildWorld, createGame: createGame };
+  return { boot: boot, buildWorld: buildWorld, createGame2D: createGame2D, createGame3D: createGame3D };
 })();
 
 
