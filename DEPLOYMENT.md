@@ -10,11 +10,16 @@ more — see "Owed verification" below.
 Two self-contained files are served by Pages (as of 2026-12-29, pending the
 / decision tracked in #369):
 
-- **`/` = root `index.html`** — the hand-authored DA engine (single file;
-  maintained as source, NOT generated). What visitors get by default.
-  Contains no WASM, no network references. Gates: `check-standalone`
-  (self-containment) and `check-inline-scripts` (compile-only parse).
-  It has NO unit/runtime tests; treat gameplay claims accordingly.
+- **`/` = root `index.html`** — a static chooser menu (link to either build;
+  keys `1`/`2`). No game code at the root. NOTE: the `deploy: publish …`
+  automation keeps pushing its own `index.html`; if it overwrites the menu,
+  restore it from git (`git show <merge>:index.html`) — `/da-engine.html` and
+  `/3d.html` are unaffected (the loop pushes only `index.html`).
+- **`/da-engine.html`** — the hand-authored DA engine (single file; maintained
+  as source, NOT generated). Same origin ⇒ saves carry over. Gates:
+  `check-standalone` (self-containment) and `check-inline-scripts`
+  (compile-only parse). NO unit/runtime tests; treat gameplay claims
+  accordingly.
 - **`/3d.html` = `3d.html`** — deterministic build of the three.js line
   (`index.template.html` + esbuild bundle of `src/main.js`), committed so
   Pages can serve it. Must equal `dist/drive-america.html` byte-for-byte;

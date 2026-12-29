@@ -1,15 +1,13 @@
-// One-command local verification mirroring CI. Only `index.html` (the tracked,
-// Pages-served file) is compared before/after the build: `dist/` is git-ignored
-// build output, and the build no longer writes `index.html` — it is the
-// hand-authored DA engine (see CURRENT_STATE.md / DECISIONS.md).
+// One-command local verification mirroring CI. The build writes dist/ only;
+// Pages serves: index.html (choose-a-build menu), da-engine.html (DA engine,
+// hand-authored), 3d.html (committed copy of the build, byte-checked).
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-// Only index.html is committed (Pages entry point). dist/ is git-ignored build output,
-// so it cannot be compared against the committed tree.
+// Only index.html is checked for build-untouched-ness; dist/ is git-ignored.
 const artifactPaths = ['index.html'];
 const absolute = (path) => resolve(root, path);
 
@@ -58,8 +56,9 @@ function run(label, command, args) {
 run('Unit tests', 'npm', ['test']);
 run('Build standalone artifact', 'npm', ['run', 'build']);
 built = snapshot();
-run('Standalone / no-WASM / no-network gates (build + committed index.html)', 'npm', ['run', 'check']);
-run('Inline-script syntax gate — committed index.html', 'node', ['tools/check-inline-scripts.mjs', 'index.html']);
+run('Standalone / no-WASM / no-network gates (dist, index.html menu, da-engine.html, 3d.html)', 'npm', ['run', 'check']);
+run('Inline-script syntax gate — chooser index.html', 'node', ['tools/check-inline-scripts.mjs', 'index.html']);
+run('Inline-script syntax gate — da-engine.html', 'node', ['tools/check-inline-scripts.mjs', 'da-engine.html']);
 
 const stale = artifactPaths.filter((_, index) => !sameFile(before[index], built[index]));
 run('Standalone gate — 3d.html (built artifact, Pages path)', 'node', ['tools/check-standalone.mjs', '3d.html']);
@@ -81,4 +80,4 @@ if (stale.length) {
 }
 
 console.log('\nVERIFY PASSED: tests, build, standalone gates, inline-script syntax gate.');
-console.log('Note: index.html is the hand-authored game; the gates prove self-containment and parseability, NOT gameplay.');
+console.log('Note: index.html is a chooser menu; da-engine.html is the hand-authored game. Gates prove self-containment and parseability, NOT gameplay.');

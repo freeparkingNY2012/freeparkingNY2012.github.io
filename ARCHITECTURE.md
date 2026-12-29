@@ -4,7 +4,9 @@
 Two self-contained HTML deliverables are served by Pages (see DECISIONS.md
 ADR-010):
 
-- **`/` = `index.html`** — the hand-authored "DA engine" (single file; maintained
+- **`/` = `index.html`** — a static choose-your-build menu (pick DA engine or
+  three.js; keyboard `1`/`2`).
+- **`/da-engine.html`** — the hand-authored "DA engine" (single file; maintained
   as source, not generated). No WASM, no network.
 - **`/3d.html` = `3d.html`** — deterministic build from `index.template.html` +
   esbuild bundle of `src/main.js`; must equal `dist/drive-america.html`
