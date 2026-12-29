@@ -320,7 +320,7 @@
     }
 
     // --- Input + UI ---
-    const input = DA.input.createInput(window);
+    const input = DA.input.createInput(window, config.input);
     const flow = DA.flow.createFlow(container);
     flow.build();
     const hud = DA.hud.createHUD(container);
@@ -379,6 +379,7 @@
           const s = terrain.sampleSurface(vehicle.state.x, vehicle.state.z);
           vehicle.setSurface(s.onRoad, s.surfaceType, s.speedLimit);
           vehicle.state.y = s.height + vehicle.state.rideHeight;
+          input.tick(DT);
           vehicle.step({ throttle: input.state.throttle, brake: input.state.brake, steer: input.state.steer, dt: DT });
           // resolve collisions with nearby roadside props and traffic vehicles
           const collObjs = nearbyProps(vehicle.state.x, vehicle.state.z, 25).concat(nearbyTraffic(vehicle.state.x, vehicle.state.z, 30));

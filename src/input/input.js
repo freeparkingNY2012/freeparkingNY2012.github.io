@@ -1,15 +1,42 @@
 // DRIVE AMERICA — input/input.js
-// Input abstraction: keyboard/mouse now; gamepad/touch/wheel in later phases (INP-001..).
+// Input abstraction with calibration: keyboard/mouse now; gamepad/touch/wheel
+// can feed the same normalized axes later (INP-001..). Applies a steering
+// dead-zone, sensitivity, optional inversion, and per-frame steering easing so
+// the yaw response feels smooth instead of snapping on/off with the keys.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.DA = root.DA || {}, root.DA.input = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
+  // Default calibration. createInput merges user options over these.
+  const DEFAULTS = {
+    steerSensitivity: 1.0,   // multiplier on steering authority (0.2..2.0)
+    steerDeadzone: 0.05,     // |raw| below this is treated as 0 (analog sources)
+    throttleDeadzone: 0.05,  // throttle/brake below this is treated as 0
+    invertSteer: false,      // flip steering sign
+    steerEase: 8.0,          // steering easing rate (higher = snappier, per second)
+  };
+
+  // Apply calibration to a raw steering value in [-1, 1].
+  function calibrateSteer(raw, cfg) {
+    let s = raw;
+    if (cfg.invertSteer) s = -s;
+    // dead-zone
+    if (Math.abs(s) < cfg.steerDeadzone) s = 0;
+    // progressive curve: softens the very center, reaches full authority at lock
+    s = Math.sign(s) * Math.pow(Math.abs(s), 0.85);
+    // sensitivity scales the authority
+    s = s * cfg.steerSensitivity;
+    return Math.max(-1, Math.min(1, s));
+  }
+
   // Returns an input state object with normalized axes:
-  //   throttle (0..1), brake (0..1), steer (-1..1), and raw key flags.
-  function createInput(target) {
-    const state = { throttle: 0, brake: 0, steer: 0, keys: {}, pointer: { x: 0, y: 0, dx: 0 } };
+  //   throttle (0..1), brake (0..1), steer (-1..1, eased), and raw key flags.
+  // tick(dt) eases the applied steering toward the target for smooth yaw.
+  function createInput(target, options) {
+    const cfg = Object.assign({}, DEFAULTS, options || {});
+    const state = { throttle: 0, brake: 0, steer: 0, steerTarget: 0, keys: {}, pointer: { x: 0, y: 0, dx: 0 } };
 
     function onKey(e, down) {
       const k = e.code;
@@ -17,13 +44,22 @@
       update();
     }
     function update() {
-      // throttle/brake
+      // throttle/brake (digital for keyboard; analog sources set these directly)
       if (state.keys['KeyW'] || state.keys['ArrowUp']) state.throttle = 1; else state.throttle = 0;
       if (state.keys['KeyS'] || state.keys['ArrowDown']) state.brake = 1; else state.brake = 0;
-      // steer from A/D and arrows
+      if (state.throttle < cfg.throttleDeadzone) state.throttle = 0;
+      if (state.brake < cfg.throttleDeadzone) state.brake = 0;
+      // steer target from A/D and arrows, then calibrate
       const l = (state.keys['KeyA'] || state.keys['ArrowLeft']) ? 1 : 0;
       const r = (state.keys['KeyD'] || state.keys['ArrowRight']) ? 1 : 0;
-      state.steer = (r - l);
+      state.steerTarget = calibrateSteer(r - l, cfg);
+    }
+
+    // Ease the applied steering toward the target. Call once per sim step.
+    function tick(dt) {
+      dt = dt || 0;
+      const k = Math.min(1, cfg.steerEase * dt);
+      state.steer += (state.steerTarget - state.steer) * k;
     }
 
     const kd = function (e) { onKey(e, true); };
@@ -33,9 +69,11 @@
 
     return {
       state: state,
+      tick: tick,
+      calibrateSteer: function (raw) { return calibrateSteer(raw, cfg); },
       dispose: function () { target.removeEventListener('keydown', kd); target.removeEventListener('keyup', ku); },
     };
   }
 
-  return { createInput: createInput };
+  return { createInput: createInput, calibrateSteer: calibrateSteer, DEFAULTS: DEFAULTS };
 });
