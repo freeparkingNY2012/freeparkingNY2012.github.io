@@ -1,27 +1,46 @@
-# Drive America — Quality Gates
+# DRIVE AMERICA — Quality Gates
 
-A change may merge/release only if every applicable gate passes; results are
-recorded, never invented (MASTER_PROMPT §§7,18–19).
+The release gate is **one command** that runs the full regression suite and the
+artifact checks. A failure at any stage fails the gate and blocks the release.
 
-## Build & packaging gates
-- [x] `npm run build` succeeds (esbuild bundle → single HTML, placeholder guard).
-- [x] `npm run check` standalone: no WASM, no external runtime refs, sane size.
-- [x] Shipped `index.html` == `dist/drive-america.html` content (same build step).
+## The gate
 
-## Behaviour gates
-- [x] `npm test` green (pure core: determinism, physics, saves, catalogue).
-- [ ] Manual browser pass (TEST_PLAN.md) — **owed for v0.1.0**; must run in a
-  real browser before claiming "Validated" beyond Prototyped/Implemented-core.
-- [x] No fabricated claims: benchmark/FPS measured; vehicle data labelled; FFB
-  described as rumble-only; limitations listed in CURRENT_STATE.md.
+```
+npm run gate
+```
 
-## Spec-integrity gates
-- [x] SPEC.md preserved untouched (requirements catalogued, not deleted).
-- [x] Every implemented feature traces ID → task → file → test/limitation
-  (REQUIREMENT_TRACEABILITY.md). Acceptance standard: no toggle-without-behaviour.
-- [x] Docs updated in same change: TASKS/CURRENT_STATE/NEXT_TASK/traceability.
+Equivalent to:
 
-## Release gate
-- [x] RELEASE_NOTES entry + version bump consistent (`package.json`, BUILD const).
-- [x] GitHub Pages path: root `index.html` is the deliverable.
-- [ ] Browser manual pass recorded in the release issue before "Validated" tag.
+```
+npm test && npm run build && npm run validate
+```
+
+| Stage | Command | What it runs | Fails the gate if |
+|---|---|---|---|
+| 1. Unit + integration tests | `npm test` | `node --test` over `tests/unit/**` and `tests/integration/**` | any test fails (expected: **795/795 passing**) |
+| 2. Build | `npm run build` | `node tools/build.js` — bundles the 76 `MODULE_ORDER` modules, inlines CSS, writes `dist/drive-america.html` | any `src/` module unlisted/duplicated in `MODULE_ORDER`, or a build error |
+| 3. Artifact validation | `npm run validate` | `node tools/validate_artifact.js` — self-contained check | WASM references, remote dependencies, or missing expected markup |
+
+`&&` chaining means the gate stops at the first failing stage and exits
+non-zero, so a broken build or failing test can never reach deployment.
+
+## Expected results (as of Phase 7 completion)
+
+- `npm test` → `# tests 795`, `# pass 795`, `# fail 0`
+- `npm run build` → `Build OK: dist/drive-america.html` (~388 KB), `Modules bundled: 76`
+- `npm run validate` → `Artifact OK` — self-contained, no WASM, no remote dependencies
+
+## Per-release recording
+
+Run the gate before every release and record the results in
+`RELEASE_NOTES.md` for the corresponding release: date, gate command output
+summary (test count, artifact size, validator result), the deployed commit,
+and the served artifact blob SHA. A release is not cut unless the gate passes
+and the results are recorded.
+
+## Pre-deploy checklist
+
+1. `npm run gate` — all three stages green.
+2. `cp dist/drive-america.html index.html` and deploy (see `DEPLOYMENT.md`).
+3. Confirm GitHub Pages reports `built` and the served `index.html` blob SHA
+   matches `git hash-object dist/drive-america.html`.

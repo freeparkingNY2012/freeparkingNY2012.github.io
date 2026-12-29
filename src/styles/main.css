@@ -1,0 +1,65 @@
+/* Drive America — base styles. All styling is inlined at build time. */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: #05060a;
+  color: #e8eef5;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#da-root { position: fixed; inset: 0; }
+#da-canvas { display: block; width: 100%; height: 100%; }
+
+/* Boot / loading screen */
+#da-boot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: radial-gradient(ellipse at center, #14202e 0%, #05060a 70%);
+  z-index: 10;
+}
+#da-boot h1 {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 4.5rem);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f2f6fb;
+  text-shadow: 0 0 32px rgba(90, 160, 255, 0.35);
+}
+#da-boot .sub {
+  color: #7f93a8;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+}
+#da-boot .bar {
+  width: min(420px, 60vw);
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+}
+#da-boot .bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #3d7dd8, #7fb4ff);
+  transition: width 0.2s ease;
+}
+#da-boot .status { color: #55677c; font-size: 0.85rem; }
+#da-boot .unsupported {
+  color: #ff8a8a;
+  max-width: 520px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+/* HUD base layer */
+#da-hud { position: absolute; inset: 0; pointer-events: none; z-index: 5; }

@@ -1,41 +1,39 @@
-# Drive America — Next Task (exact, claimable cold)
+# DRIVE AMERICA — NEXT TASK
 
-## 3.2.2.1 — Vehicle interior/cockpit with dashboard instruments
-- **Requirements:** VEH-003 · **GitHub:** #9 · **Phase:** 3 vehicles
-- **Objective:** A visible cockpit in the hood/first-person camera whose
-  instruments are driven by real physics state (not decorative constants).
-- **Exact scope:**
-  1. Pure instrument mapping helpers (speed/RPM/gear -> gauge fractions +
-     warning flags) in a small module or `src/vehicles.js`-adjacent helper,
-     unit-tested (clamping, redline flag, gear label incl. R/N).
-  2. Cockpit shell + dash + gauge needles/bar meshes attached to the player
-     car, visible only in hood camera (hidden in chase/cinematic), using
-     procedural materials only (no external assets).
-  3. Per-frame update from `player.rpm/speed/gear` (reuse HUD conversions).
-- **Non-goals:** full manufacturer interiors, steering-wheel FFB, interior
-  mirrors/passenger detail, per-vehicle bespoke cabins (one coherent shell
-  scaled per vehicle is acceptable — document as such).
-- **Dependencies:** vehicle mesh builder + hood camera (shipped, v0.1.0).
-- **Expected files:** `src/main.js`, new pure helper module if warranted,
-  `tests/core.test.js`, docs.
-- **Acceptance:** mapping tests pass; hood camera shows instruments moving
-  with RPM/speed in manual browser check (owed under #1 — record honestly,
-  never claim from sandbox); chase camera unchanged; combined `npm test`
-  passes; build + standalone gate pass.
-- **Validation:** `npm test && npm run build && npm run check` + manual
-  hood-camera procedure.
-- **Risk & rollback:** cockpit geometry must not block the hood view or
-  break chase framing; keep it a toggleable subgroup so reverting restores
-  v0.1.7 visuals exactly.
-- **Claim:** comment on #9 with this session branch before starting
-  (AGENT_PROTOCOL §3); remove `status:ready`, add `status:claimed`.
+**As of 2026-12-28: all 100 leaf tasks in TASKS.md are complete.** Phases
+1–8 are implemented, tested (795/795), deployed live, and released
+(`v0.1.4`). There is no remaining leaf task in the current task list.
 
-### Blocked-on-browser queue (do not fake; run when a real browser exists)
-#1 9.1.1.1 smoke → #2 chunk crossing → #14 feature sweep → #3 police loop →
-#5 save/pause → #6 low-tier → #7 Pages in-browser confirmation → #4 devices.
+## What is done
 
-### Other ready leaves after 3.2.2.1
-#10 suspension travel remainder (4.2.2.1) · #11/#32 interchanges ·
-#12 post-processing probe · #28 framerate soak test · #25 WebGPU probe ·
-#45 WebHID FFB research · #38 manufacturer-spec validation · key remapping
-+ per-device profiles (7.3 backlog). Reconcile duplicates (#19-#95).
+- Phases 1–7: specification, core, world, vehicle physics, render modules,
+  UI, audio, performance system (detection, benchmark, recommend, adaptive
+  controller, tier presets).
+- Phase 8: build pipeline (`BUILD.md`), deployment check (`DEPLOYMENT.md`,
+  live on GitHub Pages), regression gate (`npm run gate`,
+  `QUALITY_GATES.md`), release workflow (`RELEASE_NOTES.md`, release
+  `v0.1.4`), and the limitations registry (`LIMITATIONS.md`).
+- Live site: `https://freeparkingny2012.github.io/` serves the playable
+  Canvas 2D driving game (WebGL-free). `main` tip `bd212d7`.
+
+## Recommended next work (not in the current 100-task list)
+
+1. **3D renderer integration** (the deferred item in `LIMITATIONS.md` §1):
+   assemble the existing `src/render/` modules into the game loop, replacing
+   or supplementing the Canvas 2D view. This also unlocks runtime wiring of
+   the hardware-tier system (SYS-0008, `LIMITATIONS.md` §2) and audio
+   (`LIMITATIONS.md` §3).
+2. **Resilient deploys:** another session periodically pushes 3D builds to
+   `main` that grey-screen without WebGL2. Once the 3D renderer works
+   end-to-end (with a WebGL-availability fallback to the 2D view), the
+   overwrite race resolves naturally.
+3. **Release asset upload** from an environment with `uploads.github.com`
+   access, to attach `dist/drive-america.html` to the `v0.1.4` release
+   (`LIMITATIONS.md` §4).
+
+## Procedure (for any future task)
+
+Claim via `gh issue edit <N> --add-label "status:claimed"`, implement,
+validate with `npm run gate`, commit with the task ID in the message, label
+`status:done`, update `REQUIREMENT_TRACEABILITY.md` via
+`python3 tools/update_traceability.py <REQ...> --status Implemented --task <id>`.

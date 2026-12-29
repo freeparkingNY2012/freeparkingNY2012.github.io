@@ -1,21 +1,58 @@
-# Task template (copy for every atomic task; ≥4-level numeric ID)
+# DRIVE AMERICA — TASK TEMPLATE
 
-## ID / Title
-`<phase>.<subphase>.<task>.<leaf>` — one-line imperative title.
+Every executable leaf task must follow this template. Tasks are recorded in
+`TASKS.md` and mirrored as GitHub Issues (the Issue is the live claim record).
+Tasks must not contain time estimates, durations, deadlines, schedules, or
+time-based targets (MASTER_PROMPT §4, §6).
 
-- **Requirement IDs:** SYS-…/WRL-…/PHY-… (see REQUIREMENT_TRACEABILITY.md)
-- **Objective:** the single behaviour this delivers.
-- **Exact scope:** files/modules touched; behaviour in/out.
-- **Non-goals:** explicitly excluded neighbours (prevents scope creep).
-- **Dependencies:** task IDs that must be done first; `none` if leaf-ready.
-- **Expected files:** e.g. `src/physics.js`, `tests/core.test.js`.
-- **Acceptance criteria:** checkbox list of observable outcomes.
-- **Validation:** exact command (`npm test`, `npm run build`, `npm run check`)
-  or precise manual steps (browser, input, expected on-screen result).
-- **Risk & rollback:** what could regress; revert path (single commit/revert of named files).
-- **Status:** proposed → claimed → in-progress → validated → done (+ date-free).
-- **GitHub:** Issue #__ · Branch `__` · PR #__
-- **Claim:** agent/session id + claimed task IDs (per AGENT_PROTOCOL §3).
+---
 
-Rules (MASTER_PROMPT §6): one behaviour per leaf; no time estimates anywhere;
-leave CURRENT_STATE/NEXT_TASK updated so a fresh agent can resume cold.
+## Required fields
+
+- **Task ID:** Stable hierarchical numeric ID with at least four levels,
+  e.g. `4.12.3.16`. Go deeper (`4.12.3.16.2`) whenever a task still contains
+  multiple independent changes.
+- **Title:** Short, descriptive.
+- **Requirement IDs:** Every SPEC requirement covered (e.g. `WRL-0007`).
+- **Objective:** One sentence stating what the task produces.
+- **Exact scope:** The specific behaviors, files, and modules included.
+- **Explicit non-goals:** What this task explicitly does not do.
+- **Dependencies:** Task IDs that must complete first.
+- **Expected files or modules:** Paths created or modified.
+- **Acceptance criteria:** Observable conditions that prove completion.
+- **Validation:** Exact command or precise manual procedure with expected
+  results.
+- **Risk and rollback:** Failure modes and how to revert safely.
+- **Status:** ready / claimed / blocked / review / done.
+- **GitHub Issue:** Issue number and URL.
+- **Branch and PR:** Branch name and PR reference.
+- **Claim/ownership:** Claiming agent/contributor and claim date.
+
+## Example
+
+```markdown
+### Task 1.2.1.1 — Deterministic seeded PRNG
+
+- **Task ID:** 1.2.1.1
+- **Title:** Deterministic seeded PRNG
+- **Requirement IDs:** SYS-0005, WRL-0007
+- **Objective:** Provide a seedable, deterministic pseudo-random number
+  generator that all world generation builds on.
+- **Exact scope:** `src/core/rng.js` implementing a 64-bit PRNG with seed,
+  stream helpers, and range utilities. No world code yet.
+- **Explicit non-goals:** No terrain, road, or placement generation in this
+  task; no cryptographic strength required.
+- **Dependencies:** None.
+- **Expected files:** `src/core/rng.js`, `tests/unit/core/rng.test.js`.
+- **Acceptance criteria:**
+  1. Same seed produces an identical output sequence across runs.
+  2. Range helpers return values within bounds and are uniform.
+  3. Streams derived from one seed do not repeat parent streams.
+- **Validation:** `node --test tests/unit/core/rng.test.js` passes.
+- **Risk and rollback:** PRNG quality issues; rollback by reverting the
+  commit. New API only; no existing callers.
+- **Status:** ready
+- **GitHub Issue:** (issue number)
+- **Branch and PR:** session branch; PR reference
+- **Claim/ownership:** claimed by Drive America agent, 2026-12-28
+```

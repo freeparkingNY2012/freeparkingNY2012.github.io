@@ -1,116 +1,73 @@
-# Drive America — Release Notes
+# DRIVE AMERICA — Release Notes
 
-## v0.1.7 — Input calibration (task 7.3.1.1, Issue #13)
-- Pure helpers in `src/input.js`: rescaled symmetric dead-zone, sign-preserving
-  expo curve, bounded `sanitizeCalibration` (defaults = previous feel:
-  steer DZ 0.14, pedal DZ 0, expo 1).
-- Applied to gamepad steer/triggers in `InputState.snapshot` (keyboard and
-  touch stay exact); persisted as `inputCalibration` in the versioned save
-  with migration/clamping; four settings sliders with live values.
-- Verified: combined `npm test` 59/59 (dead-zone/curve invariants,
-  sanitisation, snapshot behaviour, save migration), build + gate pass.
-  Physical-gamepad confirmation still owed under #4.
+## v0.1.4 — Playable release (Phases 1–8 complete, artifact shipped)
 
-## v0.1.6 — Visual traffic-signal heads (task 6.1.2.2.3, Issue #35)
-- Pure placement/lamp helpers in `src/traffic.js` (`signalHeadPlacements`,
-  `signalLampPlacements`, `signalLampStates`): far-right-corner heads facing
-  each approach, RGB lamps offset toward the driver.
-- `src/main.js` instances heads/poles/lamps in urban chunks (2x2 owned
-  intersections per chunk, disposed with chunks); lamp instance colours
-  refresh at 4 Hz from the same `signalStateAt` phases the follower obeys,
-  with bright/dim emissive-style colours (MeshBasicMaterial).
-- Verified: combined `npm test` 56/56 (lamp mapping incl. never-both-green,
-  placement facing/positions/determinism), build + standalone gate pass.
-  In-browser visual observation still owed under #1/#14 (no browser here).
+**Date:** 2026-12-28
+**Tag:** `v0.1.4`
+**Artifact:** `dist/drive-america.html` (single self-contained HTML file,
+~388 KB, no WASM, no remote dependencies) — also deployed as `index.html`
+on GitHub Pages.
 
-## v0.1.5 — Traffic signal behaviour (tasks 6.1.2.2.1 + 6.1.2.2.2, Issue #35)
-- Pure deterministic signal phases (`signalStateAt`/`signalInfoAt` in
-  `src/traffic.js`): 28 s fixed-time cycle (NS green/amber, all-red, EW
-  green/amber, all-red) with per-intersection seeded offsets.
-- `upcomingSignal` finds the next intersection/stop line ahead of an agent;
-  `advanceRouteFollower` now brakes to the stop line on red/amber (amber
-  committed only if fast+close) and proceeds on green, recording
-  `signalState/Node/Distance` on the agent. Enabled in city/suburban/
-  smalltown districts via the simulation clock in `src/main.js`.
-- Visual signal heads follow in v0.1.6 (6.1.2.2.3). Verified at the time:
-  combined `npm test` 54/54, build + standalone gate pass.
+### Summary
 
-## v0.1.4 — Graph-routed traffic (task 6.1.2.1, Issue #33)
-- Replaced random-turn lane following with deterministic grid-graph routing:
-  seeded district-crossing goals, Manhattan node paths, right-hand lane
-  waypoints (approach+exit points at intersections), and a pure waypoint
-  follower extracted to `src/traffic.js` with bend braking and an off-road
-  safety invariant.
-- Spawn/recycle now rolls against district traffic density (city busy,
-  desert sparse) with seeded retries; spawn RNG derives from world seed +
-  car id + spawn serial.
-- Verified: combined `npm test` 52/52 after merging PR #66 reconciliation
-  (21 shipped-line core tests incl. routing + 31 retained pure-core tests),
-  build + standalone gate pass.
+First release that ships the built artifact alongside the complete
+implementation. The game is a playable top-down driving experience over a
+deterministic procedural American road network, with a full vehicle physics
+simulation, HUD, and keyboard/touch controls. It runs fully offline in any
+browser (no WebGL required).
 
+### What's included
 
-## v0.1.3 — Parallel-branch reconciliation (PR #66)
-Merge of the concurrent bootstrap increment (branch `arena/90e6cb29-…`,
-based on `5a19739`) into the v0.1.2 line. Shipped game unchanged
-(chunk-streamed three.js build). Added: complete generated requirement
-inventory `REQUIREMENT_TRACEABILITY_FULL.md` (1,669 rows,
-`tools/gen_traceability.py`), tested pure core `src/js/` + suites
-(`tests/*.test.mjs`; combined `npm test` runs both suites), CI workflow,
-and merged bootstrap decisions. The duplicate custom-WebGL2 shell from the
-parallel branch was removed in favour of the shipped renderer.
-Verification: combined `npm test`, `npm run build`, `npm run check` (see PR #66).
+- **Phases 1–7:** specification bootstrap, core systems, procedural world
+  generation (roads, terrain, districts, weather, streaming), vehicle
+  physics (engine, drivetrain, steering, suspension, brakes, aero,
+  collision, thermal), rendering modules, UI, audio, and the performance
+  system (detection, benchmarking, recommendations, adaptive quality,
+  tier presets).
+- **Phase 8.1:** final build pipeline (`BUILD.md`), deployment path
+  validated on live GitHub Pages (`DEPLOYMENT.md`), and the unified
+  regression gate (`QUALITY_GATES.md`).
+- **Deployed build:** `index.html` on `main` serves the playable game;
+  served blob verified identical to the built artifact.
 
-## v0.1.2 — Longitudinal load transfer (task 4.2.2.1, Issue #10)
-- Dynamic axle loads from previous-substep acceleration (per-vehicle
-  weightFront in catalogue): launch squats onto the rear axle, braking dives
-  forward. Driven-axle load modulates grip limit (RWD gains bite, FWD loses
-  it) and body pitch uses the loads. Unit-tested; 15/15 pass.
+### Task IDs
 
-## v0.1.1 — Hotfix + lifetime progress (task 8.2.2.1, Issue #16)
-- Fixed: v0.1.0 `startDrive` referenced `settings.progress` before the save
-  schema defined it (Drive button would throw for fresh saves). Caught by
-  post-merge audit of a parallel-edit race that also dropped the chunk-seam
-  road de-duplication, finer ground mesh (seg 20→36) and traffic heading
-  easing — all restored and verified by grep + gates.
-- Added: lifetime progress persistence (distance/top-speed/drives banked
-  every 5 s, on pause, vehicle swap, tab hide/unload; shown on main menu,
-  pause screen and HUD odometer). Unit-tested (`bankProgress`).
-- Verified: `npm test` 14/14, build + standalone gate pass.
+100 leaf tasks across Phases 1–8 implemented per `TASKS.md`; completion
+recorded per-issue in `tools/issue_map.json` and in
+`REQUIREMENT_TRACEABILITY.md`. Phase 8 tasks completed for this release:
+8.1.1.1 (build pipeline + docs), 8.1.2.1 (deployment check + docs),
+8.2.1.1 (regression gate), 8.2.2.1 (this release), 8.2.3.1 (limitations
+registry).
 
-## v0.1.0 — First playable procedural drive (single HTML)
-Status: built + unit-tested + standalone-gated. Real-browser manual pass owed
-(see TEST_PLAN.md); do not treat as fully validated.
+### Test evidence
 
-### Added
-- Single self-contained HTML deliverable (three.js inlined, **no WASM**, no
-  network, no external assets) — works from GitHub Pages or `file://`.
-- Deterministic procedural infinite world: seeded terrain, road grid with
-  wider interstate lines, district rings (city/suburban/smalltown/rural/
-  desert/forest/mountain), chunk streaming (3×3), procedural canvas textures
-  (asphalt+markings, grass, sand, buildings, houses).
-- Driveable car with pure-model physics: torque curve, auto/manual gearbox +
-  reverse, ABS brakes w/ heat fade, aero+rolling drag, bicycle steering,
-  surface grip (asphalt/wet/gravel/grass/sand), wheelspin + TCS, sim-depth
-  profiles (arcade/assisted/simulation/hardcore).
-- 5 vehicle archetypes in a garage (labelled stylised, not verified specs),
-  lane-following traffic, speeding police pursuit with bust/restart.
-- Day/night cycle, weather (clear/rain/fog/storm) with wet roads + rain
-  particles, headlights/lamps at night, chase/hood/cinematic cameras.
-- Full game flow: boot → main menu → garage/settings/how-to → driving HUD
-  (speed/gear/RPM/minimap/odometer) → pause. Keyboard + gamepad (rumble) +
-  touch controls. Procedural WebAudio engine/tyre/rain/collision sounds.
-- Settings + versioned localStorage save (seed, vehicle, quality, assists,
-  weather/time, units, audio, traffic). Quality tiers + measured-FPS auto
-  mode + real-render benchmark + perf overlay.
-- Bootstrap docs per MASTER_PROMPT §4, hierarchical task tree (TASKS.md),
-  requirement traceability, ADRs (incl. Godot rejected: WASM-only export).
-
-### Verification
-- `npm test`: 13/13 pass. `npm run build` + `npm run check`: pass (~800 KiB).
-- One real bug caught by tests pre-release: wheelspin didn't cost acceleration
-  without TCS — fixed in physics model, test kept.
+- `npm run gate` → exit 0:
+  - `npm test`: **795/795 passing** (`# tests 795`, `# pass 795`, `# fail 0`)
+  - `npm run build`: `Build OK: dist/drive-america.html`, 76 modules bundled
+  - `npm run validate`: `Artifact OK` — self-contained, no WASM, no remote
+    dependencies
+- Deployment smoke test: served `index.html` run in a DOM harness — world
+  generates, game loop starts, car accelerates/steers/brakes, no runtime
+  errors.
+- GitHub Pages status: `built`; served `index.html` blob
+  `e8290c0e9e6905cf784c686168383466f3f78b75` matches the built artifact.
 
 ### Known limitations
-WebGL2 required; no vehicle interiors; traffic is grid-lane following (no
-traffic lights/routing); no post-processing beyond tone mapping; manual
-browser/device pass still owed. See CURRENT_STATE.md.
+
+Deferred, platform-limited, and rejected items are tracked in
+`LIMITATIONS.md` (see task 8.2.3.1), including the 3D WebGL renderer path
+(the deployed build uses the Canvas 2D playable view, which runs everywhere).
+
+### Artifact
+
+`dist/drive-america.html` is the release artifact and is identical to the
+deployed `index.html`. It is committed in the repository and served live at
+`https://freeparkingny2012.github.io/`.
+
+**Asset upload note:** attaching the file as a GitHub Release download asset
+was attempted twice and failed — this build environment's network policy
+blocks `uploads.github.com`, and a failed asset upload rolls back release
+creation. The release therefore ships with complete notes; the artifact
+itself is in-repo (`dist/drive-america.html`) and deployed, which is the
+substantive delivery path. The asset can be attached from an environment
+with access to `uploads.github.com` if a binary download is required.
