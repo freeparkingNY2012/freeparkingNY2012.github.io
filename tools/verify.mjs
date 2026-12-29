@@ -6,7 +6,9 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const artifactPaths = ['index.html', 'dist/drive-america.html'];
+// Only index.html is committed (Pages entry point). dist/ is git-ignored build output,
+// so it cannot be compared against the committed tree.
+const artifactPaths = ['index.html'];
 const absolute = (path) => resolve(root, path);
 
 function snapshot() {
