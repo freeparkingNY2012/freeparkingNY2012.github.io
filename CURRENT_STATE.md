@@ -1,44 +1,33 @@
 # Drive America — Current State (verified, no fabrications)
 
-## Session 2026-12-29 (remediation, branch arena/64186e6a): direct-to-main "deploy: publish…" series; hand-authored DA-engine index.html
-- What is live: after PRs #365 and #366 landed, `main` received ~17 direct
-  `deploy: publish Drive America build …` commits (author "Drive America
-  <drive-america@localhost>", co-authored by arena-ai-coding-agent[bot]).
-  They are NOT PRs, were never CI-gated, and incrementally replaced the
-  built three.js `index.html` with a hand-authored single-file WebGL2 game
-  ("DA engine"; inline modules like `// ===== src/perf/detect.js =====`;
-  ~51 sections). Verified via `git log`/`git show` on `origin/main`.
-- CI was red on `main` from 8a50a27 through 297526f (GitHub Actions runs
-  52419767636, 52419992003, 52429848645 — all failure: tests/build pass,
-  the "committed artifact == fresh build" gate cannot pass for a
-  hand-authored file).
-- The DA-engine's module sources are NOT present in this repository (5 of
-  51 section paths coincide with in-repo files, none of which match; e.g.
-  `src/perf/detect.js` does not exist here). The single `index.html` is the
-  only checked-in copy of that codebase. It has no unit tests and its
-  gameplay has not had a browser pass in this environment (no browser
-  binary available).
-- What this remediation does (branch arena/64186e6a):
-  - `npm run build` no longer writes `index.html`; it builds only
-    `dist/drive-america.html` (three.js line, unchanged).
-  - `npm run verify` = unit tests + build + standalone gate on
-    `dist/drive-america.html` AND on committed `index.html` + compile-only
-    inline-script syntax gate (`tools/check-inline-scripts.mjs`,
-    vm.Script; body never executes).
-  - CI mirrors that; the "artifact == fresh build" gate is removed.
-  - `index.html`'s no-WebGL2 panel now links `fallback-2d.html` (the 2D
-    drive was the pre-DA-engine behavior of that screen).
-  - The DA-engine ships as source (hand-maintained); it is gated on
-    self-containment + parse only. It is NOT tested and NOT claimed to be.
-- Still owed / decisions pending (tracked in #369):
-  whether the DA engine's sources get extracted into `src/` under tests or
-  the engine is retired in favor of the three.js line; who owns the
-  direct-to-main deploy flow with respect to PR review; whether `index.html`
-  should eventually become a build artifact of one track or the other.
-  Destructive options (replacing or force-pushing `main`) were NOT taken
-  and need explicit maintainer approval.
-- `dist/drive-america.html` remains the three.js build of record for that
-  line; it is not what Pages serves.
+## Session 2026-12-29 (record): direct-to-main "deploy: publish…" series; DA engine live briefly, retired via #368
+- What happened: after PRs #365 (three.js restore) and #366 (slow-frame fix)
+  merged, `main` accumulated ~17 direct `deploy: publish Drive America build …`
+  commits (56551c8 → dadfb04; author "Drive America <drive-america@localhost>",
+  co-author arena-ai-coding-agent[bot]). They replaced the built three.js
+  `index.html` with a hand-authored single-file WebGL2 game ("DA engine"; inline
+  module banners `// ===== src/perf/detect.js =====`, ~51 sections) whose module
+  sources were never in this repository. Touch controls, live settings panel,
+  traffic lane changes, gamepad support, rain weather — all shipped this way.
+- Cost: CI was red on `main` from 8a50a27 through dadfb04 (runs 52419767636,
+  52419992003, 52429848645, 52430473270 — failure: the "committed artifact ==
+  fresh build" gate cannot pass for a hand-authored file). The DA engine had no
+  tests and never had an in-repo gameplay verification; no browser binary was
+  available to this build environment.
+- Resolution: PR #368 ("Fix stale GitHub Pages build; remove dead touch UI
+  module", merged 84d745a 2026-12-29) regenerated `index.html` from the three.js
+  sources, removed dead `src/ui/app.js`. CI green on `main` (run 52430689443);
+  Pages rebuilt; verify PASS reported (158 tests; deterministic build; headless
+  Chromium reported 25 mph after 6 s throttle, 21 mph via on-screen GAS).
+  The DA engine is no longer served; it survives only in `main` history
+  (56551c8..dadfb04). No release was ever cut from those builds.
+- The remediation branch for the red CI (arena/64186e6a, PR #370) was rewritten
+  onto current `main` and now carries only this record + ADR-010 + the
+  LIMITATIONS note. It does NOT change tooling, gates, or index.html.
+- INCIDENT DEBT / decisions (tracked in #369): DA engine had no sources in-repo
+  and no tests — retired, not extracted (extraction would require re-authoring
+  ~51 modules). Open: policy for direct `deploy: publish` commits vs PR review;
+  whether future feature work lands via PR against the three.js sources.
 
 ## Session note (branch arena/aa48883f): slow-frame driving and browser smoke test
 - Three.js build (`src/main.js`): the frame cap was 0.1 s with a fixed 4 substeps, so the car ran in slow motion below ~10 fps. Frames now simulate up to 0.25 s, and substeps rise to keep each at or below 1/240 s. At normal frame rates the substep count stays at 4.

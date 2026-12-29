@@ -10,25 +10,22 @@ established 2026-12-28.
 Runs, in order (any non-zero exit aborts the gate):
 
 1. **Unit tests** — `npm test` (node:test over `tests/*.test.js`,
-   `tests/*.mjs`, `tests/unit/traffic/*.test.js`; currently 158 tests).
-2. **Build** — `npm run build` (esbuild → `dist/drive-america.html`;
-   one self-contained, non-WASM file). Root `index.html` is NOT generated
-   here — since 2026-12-29 it is the hand-authored DA-engine game (source,
-   not output).
+   `tests/*.mjs`, `tests/unit/traffic/*.test.js`; currently 145 tests).
+2. **Build** — `npm run build` (esbuild → `dist/drive-america.html` +
+   root `index.html`; one self-contained, non-WASM file).
 3. **Standalone gate** — `npm run check` (`tools/check-standalone.mjs`):
    fails on any WebAssembly, any external runtime reference
    (scripts/styles/images/fonts/fetch/XHR/WebSocket/import()), and on a
-   missing artifact. Run against the build (`dist/drive-america.html`)
-   AND the committed `index.html`. SYS-0002/0003.
-4. **Inline-script syntax gate** — `tools/check-inline-scripts.mjs
-   index.html`: compile-only parse of the inline `<script>` blocks in the
-   hand-authored `index.html` (vm.Script; body never executes). Catches
-   edits that no longer parse; it does not exercise gameplay.
+   missing artifact. SYS-0002/0003.
+4. **Artifact match** — committed `index.html` / `dist/drive-america.html`
+   must equal the fresh build byte-for-byte. A stale artifact is a
+   failure, not a silent rewrite (the build may refresh artifacts, but
+   verify then fails so the human reviews and commits).
 
-CI mirrors the same steps on every push and pull request
+CI mirrors the same four steps on every push and pull request
 (`.github/workflows/ci.yml`, job `verify`); PRs are merged only with the
 check green. npm install happens at build time only; nothing from
-`node_modules` ships in any artifact.
+`node_modules` ships in the artifact.
 
 ## Failure semantics (verified 2026-12-28)
 

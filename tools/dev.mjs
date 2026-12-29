@@ -24,4 +24,4 @@ const server = createServer((req, res) => {
     res.end(readFileSync(file));
   } catch (e) { res.writeHead(500); res.end(String(e)); }
 });
-server.listen(8080, '0.0.0.0', () => console.log('Drive America dev server: http://0.0.0.0:8080/ (serves repo root: index.html = hand-authored game; three.js build at /dist/drive-america.html)'));
+server.listen(8080, '0.0.0.0', () => console.log('Drive America dev server: http://0.0.0.0:8080/ (serving built index.html)'));

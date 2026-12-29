@@ -84,22 +84,14 @@ Statuses: **DEFERRED** (scheduled later, issue exists) ·
 - **PLATFORM (Pages)** — GitHub Pages serves the artifact; no server means
   no authoritative leaderboard, accounts, or cross-device save sync. Saves
   are local only (ADR-006).
-- **DA-ENGINE (index.html, 2026-12-29)** — the game Pages currently serves
-  is the hand-authored "DA engine" single-file WebGL2 game. It has NO unit
-  tests and has NOT had a browser-based gameplay pass in this environment
-  (no browser binary available). Gates on it prove only self-containment
-  (`check-standalone`) and inline-script parse (`check-inline-scripts`).
-  Its module sources are not in this repository; the file is the source.
-  The 2D `fallback-2d.html` has likewise never had a browser pass. Claims
-  about either beyond those gates are not verified.
-- **PLATFORM (repo uploads)** — Binary release assets cannot be uploaded
-  from the build sandbox (uploads.github.com egress). The v0.2.11-rc.1
-  pre-release therefore points to the committed `index.html` at the tag
-  instead of 836 KiB of downloadable binaries.
-- **PLATFORM (WebGPU/WGSL)** — Baseline remains WebGL2 + three.js inline;
-  WebGPU only as ADR-009 probe.
-- **PLATFORM (audio)** — WebAudio only; no VST/engine samples; engine
-  sound is synthesized and labelled as such.
+- **DA ENGINE (2026-12-29, retired)** — A hand-authored single-file WebGL2
+  game ("DA engine") was deployed live to Pages for roughly two hours on
+  2026-12-29 (`main` history 56551c8..dadfb04) with no in-repo sources, no
+  tests, and no browser gameplay pass; CI was red throughout that window.
+  PR #368 (84d745a) retired it and restored the built three.js artifact
+  (verify + CI green; headless-Chromium gameplay reported, not repeated
+  here). Treat any cached copies of those deploys as unverified builds; no
+  release was ever cut from them.
 
 ## Rejected (considered and not adopted — with rationale)
 

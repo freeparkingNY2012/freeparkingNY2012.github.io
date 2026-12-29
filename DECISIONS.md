@@ -76,28 +76,30 @@ work, tracked in TASKS.md (parallel backlog section).
   limits, one-triangle success, and a measured instancing/shadow sanity
   benchmark before considering any renderer work.
 
-## ADR-010 — CI/verify lost "index.html == build output"; index.html is the hand-authored DA engine (2026-12-29)
+
+## ADR-010 — Pages serves the deterministic built artifact; DA-engine episode recorded (2026-12-29)
 - Context: after PRs #365/#366, `main` accumulated the direct
-  `deploy: publish Drive America build …` series (56551c8…297526f), which
-  incrementally replaced the built three.js `index.html` with a
-  hand-authored single-file WebGL2 game (inline module banners
-  `// ===== src/… =====`, ~51 sections; authors "Drive America
-  <drive-america@localhost>", co-author arena-ai-coding-agent[bot]).
-  Its module sources are not in this repository. The old gates
-  ("committed index.html must equal fresh esbuild output", and CI's
-  `git diff --exit-code`) therefore could never pass, and CI was red on
-  `main` from 8a50a27 through 297526f. Reverting those deploys would
-  delete the live product without maintainer approval — not done.
-- Decision: the artifact contract is split honestly:
-  1. `npm run build` generates only `dist/drive-america.html` (three.js
-     line, ADR-002/004). It no longer writes `index.html`.
-  2. Pages' `index.html` is source (hand-maintained), gated on
-     self-containment (`check-standalone`) and compile-only inline-script
-     parse (`check-inline-scripts`, vm.Script; body never executes).
-  3. The build/CI "artifact == fresh build" gate is removed, not waived.
-- Non-goals / still owed: unit or gameplay tests for the DA engine; a
-  browser pass (no browser binary in the build sandbox); extracting the
-  DA-engine sources into `src/` under tests, or retiring the engine in
-  favor of the three.js line. Tracked in #369.
-- Status: Accepted (remediation; branch arena/64186e6a). Revisit when the
-  engine is extracted under tests or retired.
+  `deploy: publish Drive America build …` series (56551c8 → dadfb04), which
+  incrementally replaced the built three.js `index.html` with a hand-authored
+  single-file WebGL2 game ("DA engine", ~51 inline-module sections; author
+  "Drive America <drive-america@localhost>", co-author arena-ai-coding-agent).
+  Its module sources were never in this repository. CI was red on `main` from
+  8a50a27 through dadfb04: the "committed artifact == fresh build" gate cannot
+  pass for a hand-authored file. Reverting those deploys unilaterally was
+  avoided; the artifact contract was, however, considered for splitting
+  (build → dist/ only; hand-authored index.html gated on self-containment +
+  parse) on branch arena/64186e6a — but PR #368 landed first and restored the
+  original contract instead: `index.html` regenerated from the three.js
+  sources (deterministic esbuild), dead `src/ui/app.js` removed, CI green
+  (run 52430689443), headless-Chromium gameplay reported in the PR body
+  (25/21 mph after 6 s throttle; not independently observed here).
+- Decision: KEEP the original built-artifact contract. Pages' `index.html` is
+  the deterministic output of `npm run build` and must equal a fresh build
+  (CI + `npm run verify` enforce this, byte-for-byte). The DA engine is
+  retired, not adopted: its sources do not exist in-repo, it had no tests,
+  and its gameplay was never verified here. It remains recoverable from
+  `main` history (56551c8..dadfb04). The split-contract design is NOT adopted.
+- Non-goals / still owed (tracked in #369): policy on direct `deploy: publish`
+  commits vs mandatory PR review; where feature work lands from here.
+- Status: Accepted (2026-12-29, post-#368). Supersedes the interim gate-split
+  proposal from branch arena/64186e6a (never merged).
